@@ -239,9 +239,9 @@ const entries = {
   summary: [
     {
       term: 'Annual sales and allocation',
-      definition: 'Sales for the year (January to December) so far, next to the supplier-allocation level you picked.',
-      plain: 'The allocation is last year’s sales times the level you choose (103%, 105% or 108%). The card shows whether this year’s sales are on pace to reach it.',
-      technical: 'The allocation is the prior year’s sales multiplied by the selected 103%, 105%, or 108% level. The pace compares average monthly sales so far with that level’s monthly amount. Year-to-date sales are compared with the same months in the prior year; if the months on record differ, the page marks the comparison as not like-for-like. Years are calendar years.',
+      definition: 'Calendar-year sales so far, next to that year’s supplier-allocation reference based on the previous year’s sales.',
+      plain: 'Each year’s allocation comes from the previous calendar year’s sales times the level you choose (103%, 105% or 108%). The card labels both years.',
+      technical: 'The target is the prior calendar year’s sales multiplied by the selected 103%, 105%, or 108% level. The pace compares average monthly sales so far with that level’s monthly amount. Year-to-date sales are compared with the same months in the prior year; if the months on record differ, the page marks the comparison as not like-for-like. Years are calendar years.',
     },
     {
       term: 'Inventory value',

@@ -1,10 +1,6 @@
-// The dashboard's top row (2026-10-18 redesign, after Thea's mock-up): the
-// annual sales card across the full width in two columns (Allocation |
-// Progress so far, the latest month as one line at its foot; the monthly
-// chart and the Latest month column came off 2026-10-18), then the four KPI
-// cards in one row of
-// equal columns. The bottom two (below safety stock, pending reorders) are
-// operational and tinted, so the things to act on read apart from the rest.
+// The dashboard's KPI area leads with the action and stock-risk cards:
+// pending reorders, below safety stock, and stock cover. The annual sales /
+// allocation and inventory-value cards follow as context.
 //
 // Presentation only. Every figure is one GET /dashboard already serves and
 // Dashboard.jsx already reads; the arithmetic on them (a pace, a split, a
@@ -13,9 +9,9 @@
 // (HoverValue: dotted underline, hover or tap) for its formula with the live
 // values; a base figure opens its detail (NumLink: underlined on hover); each
 // card's own explanation opens from its title. A figure the backend does not
-// send yet is "—" with the reason, never a made-up number: the same month a
-// year earlier on the annual card, the reasons Class A products can't be
-// checked, and the value of the pending orders (no cost data from SSM).
+// send yet is "—" with the reason, never a made-up number: comparisons without
+// matching months, the reasons Class A products can't be checked, and the value
+// of pending orders (no cost data from SSM).
 import React from 'react';
 import { COULD_RUN_OUT } from '../labels';
 import { Link } from 'react-router-dom';
@@ -121,17 +117,147 @@ export const KpiCard = ({
   );
 };
 
-// ── Card 1: annual sales and the supplier allocation ──────────────────────
-// `tooltip` is the sales basis sentence from Dashboard.jsx. `ytdSynthetic`,
-// `allocSynthetic` and `latest.synthetic` name generated months beside the
-// figure they are in (the Technical Adviser's rule).
-// `onOpenYearly` scrolls to the Sales per year chart. `pct` / `onPctChange`:
-// the SSM target picked (Dashboard.jsx holds it, so the Sales per year chart
-// follows the same level); null means the allocation's default_pct.
+const CalendarYearAllocationCard = ({
+  yearView, basis = null, tooltip = null, allocSynthetic = null, pct: chosenPct = null, onPctChange = null,
+  onOpenYearly = null,
+}) => {
+  const levels = yearView.levels || [];
+  const pct = chosenPct ?? yearView.defaultPct ?? levels[0]?.pct ?? null;
+  const level = levels.find((item) => item.pct === pct) || levels[0] || null;
+  const fullYearTarget = level?.annual ?? null;
+  const monthlyTarget = level?.monthly ?? null;
+  const tooltipLines = Array.isArray(tooltip) ? tooltip : tooltip ? [tooltip] : [];
+  const comparisonText = yearView.yoy
+    ? `${signed(yearView.yoy.pct)} vs ${yearView.yoy.label}`
+    : null;
+  const levelButtons = levels.length > 0 ? (
+    <div className="hero-alloc-levels" role="group" aria-label="Allocation level">
+      {levels.map((item) => (
+        <button
+          key={item.pct}
+          type="button"
+          className={`hero-level${item.pct === pct ? ' is-active' : ''}`}
+          aria-pressed={item.pct === pct}
+          onClick={() => onPctChange?.(item.pct)}
+        >
+          {item.pct}%
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  return (
+    <KpiCard
+      tone="blue"
+      title={`Calendar year ${yearView.year} sales and allocation`}
+      tooltip={[
+        ...tooltipLines,
+        `Calendar year ${yearView.year} sales are compared with the prior year. This year's allocation uses `
+          + `${yearView.basisYear} sales × the selected SSM level. This visual does not change order quantities.`,
+      ]}
+      basis={basis}
+      className="hero-card-wide"
+    >
+      <div className="hero-annual-lead">
+        <div className="hero-annual-figure">
+          <p className="hero-label">Calendar year {yearView.year} sales</p>
+          <p className="hero-value hero-value-xl">{yearView.sales == null ? '—' : fp(yearView.sales)}</p>
+          {yearView.months > 0 && (
+            <p className="hero-kpi-asof">{yearView.months} of 12 months on record</p>
+          )}
+        </div>
+        <div className="hero-annual-figure">
+          <p className="hero-label">
+            Calendar year {yearView.allocationYear} allocation · based on {yearView.basisYear} sales
+          </p>
+          {level ? (
+            <>
+              <p className="hero-value hero-value-xl">
+                <HoverValue
+                  label="How this year's allocation is worked out"
+                  what={fullYearTarget != null
+                    ? `Calendar year ${yearView.basisYear} sales × the ${level.pct}% SSM target.`
+                    : `Average monthly sales in calendar year ${yearView.basisYear} × the ${level.pct}% SSM target.`}
+                  sums={[fullYearTarget != null
+                    ? `${fp(yearView.basisSales)} × ${level.pct}% = ${fp(fullYearTarget)}`
+                    : `${fp(yearView.basisSales)} ÷ ${yearView.basisMonths} months × ${level.pct}% = ${fp(monthlyTarget)} a month`]}
+                >
+                  {fullYearTarget != null
+                    ? fp(fullYearTarget)
+                    : <>{fp(monthlyTarget)}<span className="hero-value-per">/month</span></>}
+                </HoverValue>
+              </p>
+              {fullYearTarget == null && (
+                <p className="hero-kpi-asof">
+                  Based on {yearView.basisMonths} of 12 months; no annual total is projected.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="hero-note">{yearView.blockedReason || 'The allocation target is unavailable for this year.'}</p>
+          )}
+          {yearView.basisSales != null && (
+            <p className="hero-kpi-asof">
+              Previous calendar year {yearView.basisYear} sales: <strong>{fp(yearView.basisSales)}</strong>
+              {' '}({yearView.basisMonths} of 12 months on record)
+            </p>
+          )}
+          {levelButtons && (
+            <div className="hero-alloc-levels-box">
+              <p className="hero-label">Target level</p>
+              {levelButtons}
+            </div>
+          )}
+        </div>
+        <div className="hero-pills">
+          {comparisonText ? (
+            <Pill
+              text={comparisonText}
+              tone={yearView.yoy.pct >= 0 ? 'positive' : 'negative'}
+              icon={yearView.yoy.pct >= 0 ? ArrowUpRight : ArrowDownRight}
+            />
+          ) : (
+            <span className="hero-note">{yearView.comparisonNote || `No like-for-like comparison with ${yearView.year - 1} is available.`}</span>
+          )}
+        </div>
+      </div>
+      {allocSynthetic && <p className="hero-note hero-synthetic">{allocSynthetic}</p>}
+      <details className="dash-more">
+        <summary>Details</summary>
+        <p className="hero-kpi-asof">
+          Sales are compared with the previous calendar year. The allocation shown is for {yearView.allocationYear} and is based on
+          {' '}{yearView.basisYear} sales. The current order plan is unchanged.
+          {onOpenYearly && (
+            <> See <button type="button" className="hero-num-link" onClick={onOpenYearly}>sales per calendar year</button>.</>
+          )}
+        </p>
+      </details>
+    </KpiCard>
+  );
+};
+
+// The selected calendar year's sales and its allocation, based on the
+// previous calendar year's sales. The legacy allocation display below remains
+// for callers that do not supply `yearView`.
 export const AnnualSalesCard = ({
   allocation, yoy = null, latest = null, range = null, basis = null, tooltip = null,
-  allocSynthetic = null, ytdSynthetic = null, onOpenYearly = null, pct: chosenPct = null, onPctChange = null,
+  allocSynthetic = null, ytdSynthetic = null, yearView = null, onOpenYearly = null,
+  pct: chosenPct = null, onPctChange = null,
 }) => {
+  if (yearView) {
+    return (
+      <CalendarYearAllocationCard
+        yearView={yearView}
+        basis={basis}
+        tooltip={tooltip}
+        allocSynthetic={allocSynthetic}
+        pct={chosenPct}
+        onPctChange={onPctChange}
+        onOpenYearly={onOpenYearly}
+      />
+    );
+  }
+
   const a = allocation || {};
   const levels = [...(a.levels || [])].sort((x, y) => x.pct - y.pct);
   const setChosenPct = (value) => onPctChange?.(value);

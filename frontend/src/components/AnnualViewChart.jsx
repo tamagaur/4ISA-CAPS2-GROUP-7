@@ -20,8 +20,8 @@
 // is an empty slot labelled "No data recorded" and when SSM's records start;
 // with synthetic data on, its synthetic months make it a hatched bar.
 //
-// Fixed, like the allocation card: the date filter and the comparison
-// setting do not change it (the "All years" tag says so).
+// Every year's bar stays visible; the highlighted basis year and its next-
+// year target band follow the selected date range.
 import React from 'react';
 import BasisTag from './BasisTag';
 import {
@@ -393,7 +393,7 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
                     level selected on the Summary card{hasToGo ? ', and the dashed bar is what is still to go to it' : ''}.
                   </>
                 )}
-                {' '}This chart shows all years and doesn&apos;t follow the date filter.
+                {' '}All years stay visible; the highlighted basis year and following-year target follow the date filter.
               </span>
               <span className="chart-tip-line">
                 SSM&apos;s records start {recordsStart}
@@ -403,7 +403,7 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
               </span>
               {note && <span className="chart-tip-line">{note}.</span>}
             </InfoTip>
-            <BasisTag label="All years" follows={false} />
+            <BasisTag label="Target follows filter" follows />
           </h4>
         </div>
       </div>
