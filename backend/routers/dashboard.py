@@ -432,6 +432,7 @@ from backend.principals import (
     normalize_principal,
 )
 from backend.routers.recommendations import select_one as _recommendation_select_one
+from backend.routers.recommendations import _present as _recommendation_present
 from backend.routers.recommendations import _to_item as _to_recommendation_item
 from backend.routers.recommendations import whole_units
 from backend.stock_status import CRITICAL, NO_DATA, URGENCY_RANK, URGENT
@@ -1031,26 +1032,46 @@ def _product_count_query(scope: str, mode: str, lp_cycle) -> tuple[str, dict]:
 def _forecast_counts_query(scope: str, mode: str) -> tuple[str, dict]:
     fc_src, fc_params = forecast_source(mode)
     return f"""
+            -- The latest forecast date of the principals in scope (2026-11-17): before, every principal's latest, so a newer
+            -- forecast of another principal would have emptied these counts. Live holds Unilever forecasts only.
             WITH latest AS (
-                SELECT MAX(forecast_date) AS forecast_date FROM {fc_src}
+                SELECT MAX(lf.forecast_date) AS forecast_date
+                FROM {fc_src} lf JOIN Product_Dimension pd ON pd.product_key = lf.product_key
+                WHERE 1=1 {_principal_filter(scope)}
+            ),
+            -- The plan's entry test on Unilever's latest forecast (scripts/run_lp.py CANDIDATE_QUERY: status 'ok'
+            -- AND mase < MASE_GATE), for the error card: products with a holdout MASE, how many pass, the median.
+            -- Its own latest date and its own rows, both Unilever's (2026-11-17): before, the date was every principal's
+            -- latest and entry_forecast_date was taken over every row of it, so a newer forecast of another principal
+            -- would have emptied the test or dated it wrong. Live holds Unilever forecasts only (189 rows, read 2026-11-17).
+            entry_latest AS (
+                SELECT MAX(f.forecast_date) AS forecast_date
+                FROM {fc_src} f JOIN Product_Dimension p ON p.product_key = f.product_key
+                WHERE p.principal = :entry_principal
+            ),
+            entry AS (
+                SELECT COUNT(f.mase) FILTER (WHERE f.status = 'ok') AS entry_scored,
+                       COUNT(*) FILTER (WHERE f.status = 'ok' AND f.mase < :mase_gate) AS entry_passed,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY f.mase)
+                           FILTER (WHERE f.status = 'ok' AND f.mase IS NOT NULL) AS entry_median,
+                       MAX(f.forecast_date) AS entry_forecast_date
+                FROM {fc_src} f JOIN Product_Dimension p ON p.product_key = f.product_key
+                JOIN entry_latest el ON f.forecast_date = el.forecast_date
+                WHERE p.principal = :entry_principal
             )
             SELECT
                 COUNT(*) AS total_count,
                 COUNT(fr.mase) AS evaluated_count,
                 COUNT(*) FILTER (WHERE fr.mase >= :mase_gate) AS unreliable_count,
-                -- The plan's entry test on Unilever's latest forecast (scripts/run_lp.py CANDIDATE_QUERY: status 'ok'
-                -- AND mase < MASE_GATE), for the error card: products with a holdout MASE, how many pass, the median.
-                COUNT(fr.mase) FILTER (WHERE pd.principal = 'unilever' AND fr.status = 'ok') AS entry_scored,
-                COUNT(*) FILTER (WHERE pd.principal = 'unilever' AND fr.status = 'ok' AND fr.mase < :mase_gate)
-                    AS entry_passed,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY fr.mase)
-                    FILTER (WHERE pd.principal = 'unilever' AND fr.status = 'ok' AND fr.mase IS NOT NULL) AS entry_median,
-                MAX(fr.forecast_date) AS entry_forecast_date
+                (SELECT entry_scored FROM entry) AS entry_scored,
+                (SELECT entry_passed FROM entry) AS entry_passed,
+                (SELECT entry_median FROM entry) AS entry_median,
+                (SELECT entry_forecast_date FROM entry) AS entry_forecast_date
             FROM {fc_src} fr
             JOIN Product_Dimension pd ON pd.product_key = fr.product_key
             JOIN latest ON fr.forecast_date = latest.forecast_date
             WHERE 1=1 {_principal_filter(scope)}
-        """, {"mase_gate": MASE_GATE, **fc_params}
+        """, {"mase_gate": MASE_GATE, "entry_principal": "unilever", **fc_params}
 
 
 ENTRY_TEST_MEASURE = ("MASE: the served model's mean absolute one-step error over its holdout months (the last 20% of the "
@@ -1105,8 +1126,12 @@ def _pending_keys_query(mode: str, lp_cycle) -> tuple[str, dict]:
 
 
 def _latest_forecast_date_query(mode: str) -> tuple[str, dict]:
+    """Unilever's latest forecast date (marts.ACCURACY_PRINCIPAL: the only principal with product forecasts). Before
+    2026-11-17 it was every principal's latest, so a newer forecast row of another principal would have emptied the
+    gated rows, the portfolio forecast and the calendar block. Live holds Unilever forecasts only."""
     fc_src, fc_params = forecast_source(mode)
-    return f"SELECT MAX(forecast_date) AS d FROM {fc_src}", fc_params
+    return (f"SELECT MAX(f.forecast_date) AS d FROM {fc_src} f JOIN Product_Dimension p ON p.product_key = f.product_key "
+            f"WHERE p.principal = :forecast_principal"), {"forecast_principal": marts.ACCURACY_PRINCIPAL, **fc_params}
 
 
 def _gated_rows_query(scope: str, mode: str, forecast_date) -> tuple[str, dict]:
@@ -1208,8 +1233,12 @@ def _action_counts(items) -> dict:
     }
 
 
-def _reorder_preview_query(scope: str, mode: str, lp_cycle, stock_period, abc_periods: dict[str, str]) -> tuple[str, dict]:
-    rp_select, rp_select_params = _recommendation_select_one(mode)
+def _reorder_preview_query(scope: str, mode: str, lp_cycle, stock_period, abc_periods: dict[str, str],
+                           present: dict | None = None) -> tuple[str, dict]:
+    # `present` is recommendations._present(db). Without it select_one assumes migration 0062's decision columns are
+    # absent and reads the decided quantity as NULL, so until 2026-11-17 a row accepted at another quantity counted its q_i here
+    # while GET /recommendations counted the decided quantity (the two screens disagreed after such an accept).
+    rp_select, rp_select_params = _recommendation_select_one(mode, present)
     return rp_select + f" WHERE {PLAN_STATUS_SQL} {_principal_filter(scope)} {_lp_cycle_filter(lp_cycle)}", {
         "inv_period": stock_period,
         **abc_period_params(abc_periods),
@@ -1244,7 +1273,7 @@ def _range_periods(db: Session, period: str | None, start_period: str | None, sc
 
 
 def _prefetch(db: Session, scope: str, mode: str, period: str | None, start_period: str | None) -> None:
-    """Every statement get_dashboard reads, in three round trips instead of ~29
+    """Every statement get_dashboard reads, in three round trips instead of ~29 (as of 2026-10-04)
     (backend/batch.py). Each wave holds the queries whose parameters the waves
     before it settle: wave 1 needs only the request, wave 2 the LP cycle, the
     range and the counts the month-level marts name, wave 3 the product keys wave
@@ -1281,7 +1310,8 @@ def _prefetch(db: Session, scope: str, mode: str, period: str | None, start_peri
         freshness_query(lp_cycle, fc_at, scope, mode),
         _product_count_query(scope, mode, lp_cycle),
         _pending_keys_query(mode, lp_cycle),
-        _reorder_preview_query(scope, mode, lp_cycle, rp_stock_period, _cycle_abc_periods(db, scope, lp_cycle)),
+        _reorder_preview_query(scope, mode, lp_cycle, rp_stock_period, _cycle_abc_periods(db, scope, lp_cycle),
+                               _recommendation_present(db)),
         _policy_rows_query(scope, mode, lp_cycle),
     ]
     wave2 += [marts.pareto_query(range_start, range_end, who, mode)
@@ -1894,7 +1924,7 @@ def get_dashboard(
         # the months they lack are fetched, in one call.
         # Unilever: stock and sales are both in PIECES. Stock was valued at purchase cost and
         # sales at selling price, so the peso ratio understated cover by the margin (freeze
-        # package 1a: 3.0285 -> 3.1321 weeks). Del Monte has no pack size, so no pieces: its
+        # package 1a: 3.0285 -> 3.1321 weeks). Del Monte has no pack size, so no pieces: its (as of 2026-10-20)
         # ratio stays in pesos (stock at cost / sales at selling price) and says so in `basis`.
         in_pieces = cover_scope == "unilever"
         if in_pieces:
@@ -2075,7 +2105,7 @@ def get_dashboard(
     # The card's own series, so its sparkline and delta cover the same
     # principals as its value — and the same principals' unusual counts,
     # which the delta skips: Mar 2026 vs Unilever's Feb 2026 outlier read
-    # "−51.3%"; against Jan 2026, the last ordinary count, it is −6.7%.
+    # "−51.3%"; against Jan 2026, the last ordinary count, it is −6.7%. (as of 2026-10-01)
     soh_trend = kpi_trend(
         {p: soh_card_by_period.get(p) for p in soh_periods}, inventory_period,
         unusual=unusual_stock_snapshots(card_scope, soh_periods),
@@ -2304,7 +2334,8 @@ def get_dashboard(
     # end month, and reorder_preview answers "order now".
     rp_stock_period = opening_period(lp_cycle) if lp_cycle is not None else None
     rp_rows = batch.rows(
-        db, *_reorder_preview_query(scope, mode, lp_cycle, rp_stock_period, _cycle_abc_periods(db, scope, lp_cycle))
+        db, *_reorder_preview_query(scope, mode, lp_cycle, rp_stock_period, _cycle_abc_periods(db, scope, lp_cycle),
+                                    _recommendation_present(db))
     )
     # The whole plan: a decided row stays in it (backend/lp_cycle.PLAN_STATUSES), so the total and the
     # count below agree with GET /recommendations after an accept. What is still open work is rp_open.
@@ -2450,7 +2481,7 @@ def get_dashboard(
             marts.accuracy_aggregates_from_query(batch.rows(db, *marts.accuracy_summary_query(range_start, range_end))),
             range_start, range_end, REVIEW_OVER_RUN_MONTHS,
         )
-    forecast_accuracy["coverage"] = [] if scope == "delmonte" else ["unilever"]
+    # coverage (the principals the figures cover) comes with the summary, from the scored rows (marts.accuracy_coverage).
     # Which actuals the figures were computed on (analytics/actuals_version.py): a published figure moves when a
     # month loads or is corrected, so it names the data behind it.
     forecast_accuracy["actuals_version"] = None if scope == "delmonte" else marts.actuals_version(db)

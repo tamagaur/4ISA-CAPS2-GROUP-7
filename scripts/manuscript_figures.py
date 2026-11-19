@@ -86,17 +86,43 @@ def api_get(paths: dict[str, str]) -> dict[str, dict]:
     from backend.deps import get_current_user, get_token_payload
     from backend.main import app
 
+    from sqlalchemy import create_engine
+    from sqlalchemy import text as sa_text
+    from sqlalchemy.orm import Session
+
+    from backend.deps import get_db
+
     deps._db_url = long_read_db_url
+    # Every route reads through ONE transaction that is SET TRANSACTION READ ONLY and rolled back (tests/invariants/conftest.py's
+    # pattern). Until 2026-11-17 the routes used the app's own GET pool (autocommit, not read-only), so a GET that wrote would
+    # have landed on live during a manuscript check.
+    engine = create_engine(long_read_db_url())
+    conn = engine.connect()
+    tx = conn.begin()
+    conn.execute(sa_text("SET TRANSACTION READ ONLY"))
+    session = Session(bind=conn, autoflush=False)
+    session.info["read_request"] = True
+
+    def _db():
+        yield session
+    app.dependency_overrides[get_db] = _db
     app.dependency_overrides[get_current_user] = get_token_payload
     headers = {"Authorization": "Bearer " + create_access_token(
         user_id=1, email="figures@local", role="admin", full_name="Manuscript figures")}
     client = TestClient(app)
     out = {}
-    for key, path in paths.items():
-        r = client.get(path, headers=headers)
-        if r.status_code != 200:
-            raise SystemExit(f"GET {path} returned {r.status_code}: {r.text[:300]}")
-        out[key] = r.json()
+    try:
+        for key, path in paths.items():
+            r = client.get(path, headers=headers)
+            if r.status_code != 200:
+                raise SystemExit(f"GET {path} returned {r.status_code}: {r.text[:300]}")
+            out[key] = r.json()
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        session.close()
+        tx.rollback()
+        conn.close()
+        engine.dispose()
     return out
 
 
@@ -132,13 +158,21 @@ def load() -> dict:
         d["sku_category"] = sql(cur, """
             SELECT sku_code AS sku_id, category_path FROM product_dimension
             WHERE principal = 'unilever' AND grain = 'sku'""")
+        # The backtest rows, money, MASE and decomposition behind figures h-k, read from LIVE (the stored as-served runs,
+        # the demand view, the latest Unilever forecast, mart.error_decomposition_row). Until 2026-11-17 these four came from
+        # the committed frozen CSVs of docs/published_snapshot_2026-10-24/, so a "statement against live" for h-k compared
+        # the manuscript with a file and could never move. scripts.snapshot_published_figures --verify still holds the
+        # frozen files equal to live on every pinned figure.
+        from scripts.snapshot_published_figures import live_inputs
+        d["acc_rows"], d["money"], d["mase"], d["dec"] = live_inputs(cur)
+        # Del Monte's category vocabularies on either side of the January 2025 change (figure f's annotation)
+        d["dm_paths"] = sql(cur, """
+            SELECT COUNT(DISTINCT category_path) FILTER (WHERE _period::text < '2025-01') AS before,
+                   COUNT(DISTINCT category_path) FILTER (WHERE _period::text >= '2025-01') AS after
+            FROM sellout_fact_real WHERE category_path IS NOT NULL""").iloc[0].to_dict()
     finally:
         conn.rollback()
         conn.close()
-    d["acc_rows"] = pd.read_csv(SNAP / "accuracy_as_served_rows.csv")
-    d["money"] = pd.read_csv(SNAP / "demand_money.csv")
-    d["mase"] = pd.read_csv(SNAP / "mase_rows.csv")
-    d["dec"] = pd.read_csv(SNAP / "error_decomposition_row.csv")
     d["pinned"] = json.loads(SNAP_JSON.read_text(encoding="utf-8"))
     d["bakeoff"] = pd.read_csv(BAKEOFF)
     d["cells"] = pd.read_csv(CELLS)
@@ -158,6 +192,7 @@ class Fig:
     not_shown: str
     chart_note: str = ""                 # why the chart type differs from the one asked for, if it does
     checks: list = field(default_factory=list)
+    values: dict = field(default_factory=dict)   # figures computed from the rows, for sentences written about the figure
 
     def check(self, label: str, got, expected, tol: float = 0.0, basis: str = ""):
         ok = (abs(float(got) - float(expected)) <= tol) if isinstance(expected, (int, float)) else got == expected
@@ -231,16 +266,18 @@ TABLE_4_2_2 = {  # manuscript Table 4.2.2: products, pieces, sales (PHP), stock 
 
 
 def fig_a(plt, d) -> Fig:
+    sm = d["sales_month_u"].set_index("period").loc[WINDOW[0]:WINDOW[1]]
+    svs = pd.DataFrame(d["api"]["dashboard"]["sales_vs_stock"]).set_index("period")
+    # the count taken after the window's last month (2 March 2026), from the rows drawn; a literal "₱46.6 M" until 2026-11-17
+    last_count = f"₱{float(svs.loc[WINDOW[1], 'stock_on_hand']) / 1e6:.1f} M"
     f = Fig("a", "fig_a_monthly_sales_stock.png", "Monthly Pieces Sold and Stock on Hand, Unilever",
             "mart.sales_month (real rows, pieces sold); GET /dashboard sales_vs_stock (stock on hand at the count "
             "taken after each month, last purchase price)", "March 2025 – February 2026",
-            "stock in pieces; peso sales (Table 4.2.2); the 2 March 2026 count (₱46.6 M) is flagged as unusually "
+            f"stock in pieces; peso sales (Table 4.2.2); the 2 March 2026 count ({last_count}) is flagged as unusually "
             "high and SSM has not confirmed it; stock is counted at the Ilocos Sur warehouse while sales are La Union's",
             chart_note="Two panels on one month axis instead of one chart with two y-axes: pieces and pesos do not "
                        "share a scale, and a second axis makes the bar tops and the line appear to cross where "
                        "nothing meets.")
-    sm = d["sales_month_u"].set_index("period").loc[WINDOW[0]:WINDOW[1]]
-    svs = pd.DataFrame(d["api"]["dashboard"]["sales_vs_stock"]).set_index("period")
     months = list(sm.index)
     for m in months:
         prod, pcs, pesos, stock = TABLE_4_2_2[m]
@@ -262,7 +299,7 @@ def fig_a(plt, d) -> Fig:
     ygrid(ax2)
     ax2.set_ylim(0, stock.max() * 1.18)
     last = len(months) - 1
-    ax2.annotate("2 Mar 2026 count: ₱46.6 M,\nflagged unusually high,\nnot confirmed by SSM", (last, stock.iloc[-1]),
+    ax2.annotate(f"2 Mar 2026 count: {last_count},\nflagged unusually high,\nnot confirmed by SSM", (last, stock.iloc[-1]),
                  xytext=(last - 3.6, stock.iloc[-1] * 0.93), fontsize=6.5, arrowprops={"arrowstyle": "-", "lw": 0.6})
     ax2.set_xticks(x, [mlabel(m) for m in months])
     ax2.set_xlabel("Sales month (stock is the count taken at the start of the next month)")
@@ -442,7 +479,7 @@ def fig_e(plt, d) -> Fig:
     fsn = pd.DataFrame(d["api"]["fsn"]["items"])[["product_key", "fsn"]]
     j = abc.merge(fsn, on="product_key", how="left")
     ct = pd.crosstab(j.tier, j.fsn).reindex(columns=["F", "S", "N"], fill_value=0)
-    expected = {"A": (164, 20, 5), "B": (190, 24, 16), "C": (265, 307, 100)}
+    expected = {"A": (165, 19, 5), "B": (190, 24, 16), "C": (265, 307, 100)}
     for t, vals in expected.items():
         for k, v in zip("FSN", vals):
             f.check(f"Class {t} {k}", int(ct.loc[t, k]), v, basis="Table 4.2.7")
@@ -523,7 +560,9 @@ def fig_f(plt, d) -> Fig:
                 color="#555555", bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5})
     brk = months.index("2025-01")
     ax.axvline(brk - 0.5, color=INK, linewidth=0.8, linestyle="--")
-    ax.text(brk - 0.4, top * 1.01, "Jan 2025: category list changed (82 paths → 5)", fontsize=6.3, va="bottom")
+    paths = d["dm_paths"]   # distinct real category paths before 2025 and from 2025 (a literal "82 → 5" until 2026-11-17)
+    ax.text(brk - 0.4, top * 1.01, f"Jan 2025: category list changed ({paths['before']} paths → {paths['after']})",
+            fontsize=6.3, va="bottom")
     ax.yaxis.set_major_formatter(millions)
     ax.set_ylim(0, top * 1.08)
     ax.set_ylabel("Sales (₱ millions, ex-VAT)")
@@ -614,11 +653,32 @@ TABLE_4_2_18 = {  # forecast, actual, WAPE %, direction, surplus PHP, shortage P
 }
 
 
+def _window_rows(d) -> pd.DataFrame:
+    """The calendar-adjusted as-served rows of WINDOW with the net pieces sold (act) beside each forecast."""
+    r = d["acc_rows"]
+    c = r[r.run == "as_served_calendar"].merge(d["money"], on=["product_key", "month"], how="left")
+    c["act"] = c.quantity_raw.fillna(0.0)
+    return c[(c.month >= WINDOW[0]) & (c.month <= WINDOW[1])].copy()
+
+
+def median_product_wape(d) -> tuple[float, int]:
+    """(median over products of sum|forecast - net sold| / sum|net sold|, in %, and the number of products) on WINDOW: the
+    per-product rule of backend/marts (median_product_wape). Computed here so the captions of figures h and i state the
+    value of the rows they draw; until 2026-11-17 they carried two literals for this one measure, "about 40%" (no source
+    found: no stored Tier A run gives it on this window) and "35.49%" (stored mart.forecast_run 11, calendar-adjusted, on
+    this rule over 222 products: reproduced read-only on live 2026-11-17; these figures read run 21, not run 11)."""
+    w = _window_rows(d)
+    g = w.assign(e=(w.value - w.act).abs(), a=w.act.abs()).groupby("product_key")[["e", "a"]].sum()
+    per = (g.e / g.a)[g.a > 0]
+    return 100 * float(per.median()), int(len(per))
+
+
 def monthly_accuracy(d) -> pd.DataFrame:
-    """Table 4.2.18 from the frozen as-served rows (calendar-adjusted run), scored as the dashboard's accuracy card
-    scores it (backend/marts.accuracy_summary_from over mart.accuracy_mart): actual = net pieces sold (a month whose
-    returns exceed sales stays negative), price per piece = the product's pesos over pieces across all its scored
-    months, NULL when either sum is not positive (migration 0043)."""
+    """Table 4.2.18 from the stored as-served rows (calendar-adjusted run; live since 2026-11-17, scripts.
+    snapshot_published_figures.live_inputs), on the rule the dashboard's accuracy card used until 2026-11-17: actual = net
+    pieces sold (a month whose returns exceed sales stays negative; the card's monthly WAPE counts such a month as 0 sold since
+    then), price per piece = the product's pesos over pieces across all its scored months, NULL when either sum is not
+    positive (migration 0043). The rule is kept because Table 4.2.18 is stated on it."""
     r = d["acc_rows"]
     c = r[r.run == "as_served_calendar"].merge(d["money"], on=["product_key", "month"], how="left")
     c["act"] = c.quantity_raw.fillna(0.0)
@@ -650,15 +710,17 @@ def check_monthly(f: Fig, m: pd.DataFrame, cols: tuple[str, ...]):
                 f.check(f"{mo} {col}", round(got), exp[col], tol=1, basis="Table 4.2.18")
 
 
-ACC_SOURCE = ("docs/published_snapshot_2026-10-24 frozen as-served rows (calendar-adjusted run; pinned by "
-              "docs/PUBLISHED_FIGURES_SNAPSHOT_2026-10-24.json), scored as GET /dashboard forecast_accuracy scores them")
+ACC_SOURCE = ("the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in "
+              "scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17")
 
 
 def fig_h(plt, d) -> Fig:
+    med, n_med = median_product_wape(d)
     f = Fig("h", "fig_h_forecast_vs_actual.png", "Forecast against Actual Pieces by Month, Unilever (as-served backtest)",
             ACC_SOURCE, "March 2025 – February 2026",
             "live performance (this is a backtest: each month forecast from the months before it); per-product error, "
-            "which is far larger than the total's (median product WAPE about 40%); products not forecast that month")
+            f"which is far larger than the total's (median product WAPE {med:.1f}% over {n_med} products); products not "
+            "forecast that month")
     m = monthly_accuracy(d)
     check_monthly(f, m, ("forecast", "actual", "direction"))
     over = m.direction.eq("over")
@@ -686,10 +748,11 @@ def fig_h(plt, d) -> Fig:
 
 
 def fig_i(plt, d) -> Fig:
+    pmed, n_med = median_product_wape(d)
     f = Fig("i", "fig_i_monthly_wape.png", "Monthly WAPE in Pieces, Unilever (as-served backtest)", ACC_SOURCE,
             "March 2025 – February 2026",
-            "live performance (a backtest); the median product WAPE (35.49% for this window, a different measure); "
-            "error in pesos; months before March 2025")
+            f"live performance (a backtest); the median product WAPE ({pmed:.1f}% over {n_med} products for this window, a "
+            "different measure); error in pesos; months before March 2025")
     m = monthly_accuracy(d)
     check_monthly(f, m, ("wape",))
     med = float(np.median(m.wape))
@@ -740,18 +803,25 @@ def fig_j(plt, d) -> Fig:
 
 
 def fig_k(plt, d) -> Fig:
-    f = Fig("k", "fig_k_mase_distribution.png", "MASE Distribution of the 175 Forecast Products, Unilever Tier A "
-            "(as of 2026-02)", "Forecast_Result for March 2026, status ok (frozen in docs/published_snapshot_2026-10-24/"
-            "mase_rows.csv; pinned figure 'MASE < 1 for 109 of 175')", "forecast month March 2026 (served model's "
-            "rolling one-step holdout, DEC-25)",
-            "the 9 insufficient-data and 5 dead Tier A products (no MASE); which model served each product; the size "
-            "of each product's sales")
+    # The pinned figure is read from the pin: this source line said "109 of 175" (the manuscript's Table 4.2.15) for four
+    # days after the pin, and live, had moved to 115 of 175 (2026-11-16).
+    pin = json.loads(SNAP_JSON.read_text(encoding="utf-8"))["figures"]["mase"]
     mm = d["mase"]
+    # the products without a MASE, by status, from the rows (until 2026-11-17 the caption said "the 9 insufficient-data and
+    # 5 dead" as a literal, and the source line named the frozen mase_rows.csv these rows no longer come from)
+    no_mase = mm[~((mm.status == "ok") & mm.mase.notna())].status.value_counts()
+    no_mase_txt = " and ".join(f"{int(n)} {s.replace('_', ' ')}" for s, n in sorted(no_mase.items())) or "no"
+    f = Fig("k", "fig_k_mase_distribution.png", "MASE Distribution of the 175 Forecast Products, Unilever Tier A "
+            "(as of 2026-02)", "Forecast_Result of the latest Unilever forecast date, status ok, read from live "
+            f"(scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for {pin['mase_below_1']} of "
+            f"{pin['products_scored']}'", "forecast month March 2026 (served model's rolling one-step holdout, DEC-25)",
+            f"the {no_mase_txt} Tier A products (no MASE); which model served each product; the size of each product's sales")
     ok = mm[(mm.status == "ok") & mm.mase.notna()].mase.astype(float)
     passed, failed = int((ok < 1).sum()), int((ok >= 1).sum())
-    f.check("products with a MASE", len(ok), 175, basis="Table 4.2.15 / pinned")
-    f.check("MASE below 1", passed, 109, basis="Table 4.2.15 / pinned")
-    f.check("median MASE", round(float(ok.median()), 3), 0.827, tol=0.0005, basis="§4.2.2.1.3 / pinned")
+    f.check("products with a MASE", len(ok), 175, basis="Table 4.2.15")
+    # The manuscript's own values, not the pin's: the pin and live moved with the product-grain calendar (2026-11-13).
+    f.check("MASE below 1", passed, 109, basis="Table 4.2.15 (the manuscript's value)")
+    f.check("median MASE", round(float(ok.median()), 3), 0.827, tol=0.0005, basis="§4.2.2.1.3 (the manuscript's value)")
     cap = 3.0
     fig, ax = plt.subplots(figsize=(6.5, 3.6))
     edges = np.arange(0, cap + 0.1001, 0.1)
@@ -1046,8 +1116,11 @@ def fig_o(plt, d) -> Fig:
     return f
 
 
-DEC_SOURCE = ("docs/published_snapshot_2026-10-24/error_decomposition_row.csv (frozen mart.error_decomposition_row, "
-              "Tier A, calendar-adjusted as-served backtest; pinned by docs/PUBLISHED_FIGURES_SNAPSHOT_2026-10-24.json)")
+MANUSCRIPT_BASIS = "manuscript as published 2026-10-24 (live and the pin moved since)"
+
+DEC_SOURCE = ("mart.error_decomposition_row on live (Tier A, calendar-adjusted as-served backtest; read by "
+              "scripts.snapshot_published_figures.live_inputs since 2026-11-17, the frozen CSV before; its pinned figures "
+              "are compared to live by scripts.snapshot_published_figures --verify)")
 
 
 def tier_a_dec(d) -> pd.DataFrame:
@@ -1063,22 +1136,32 @@ def dec_period(a: pd.DataFrame) -> str:
 
 def fig_p(plt, d) -> Fig:
     pin = d["pinned"]
-    f = Fig("p", "fig_p_error_decomposition.png", "Forecast Error Decomposition by Month, Unilever Tier A (pieces)",
-            DEC_SOURCE, dec_period(tier_a_dec(d)) + ", 4,370 Tier A product-months",
-            "Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, "
-            "₱38,187,551, are a separate figure); observed stockouts (a miss beyond safety stock is potential "
-            "exposure, not a recorded stockout); live performance (a backtest)")
     a = tier_a_dec(d)
+    # The caption's figures are the rows' own (until 2026-11-17 it stated "4,370" and "₱38,187,551" as literals; the second
+    # was the manuscript's published value of 2026-10-24, which live and the pin no longer give).
+    f = Fig("p", "fig_p_error_decomposition.png", "Forecast Error Decomposition by Month, Unilever Tier A (pieces)",
+            DEC_SOURCE, dec_period(a) + f", {len(a):,} Tier A product-months",
+            "Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, "
+            f"₱{a.beyond_pesos.fillna(0).sum():,.0f}, are a separate figure); observed stockouts (a miss beyond safety "
+            "stock is potential exposure, not a recorded stockout); live performance (a backtest)")
     pinned_a = {k.rsplit(".", 1)[1]: v for k, v in _flatten(pin) if ".error_decomposition.A." in f".{k}"}
-    f.check("product-months", len(a), 4370, basis="pinned")
+    f.check("product-months", len(a), round(pinned_a.get("product_months", -1)), basis="pinned JSON")
     for col in ("over_pieces", "absorbed_pieces", "beyond_pieces"):
         f.check(f"{col} total", round(a[col].fillna(0).sum()), round(pinned_a.get(col, -1)), basis="pinned JSON")
+    # The three below hold the manuscript's values (Chapter 4 as published 2026-10-24); live and the pin moved since
+    # (the succession and fading rules of 2026-11-10, the product-grain calendar of 2026-11-13). Until 2026-11-17 their
+    # basis said "pinned", "STATE.md headline" and "docs/PUBLISHED_FIGURES_SNAPSHOT_2026-10-24.md", none of which holds
+    # these values any more.
     f.check("over / absorbed / beyond as published", tuple(round(a[c].fillna(0).sum()) for c in
                                                            ("over_pieces", "absorbed_pieces", "beyond_pieces")),
-            (12242746, 4847983, 2669295), basis="docs/PUBLISHED_FIGURES_SNAPSHOT_2026-10-24.md")
+            (12242746, 4847983, 2669295), basis=MANUSCRIPT_BASIS)
     f.check("months beyond safety stock", int(a.exceeds_safety_stock.fillna(False).astype(bool).sum()), 749,
-            basis="STATE.md headline")
-    f.check("pesos beyond safety stock", round(a.beyond_pesos.fillna(0).sum()), 38187551, basis="pinned")
+            basis=MANUSCRIPT_BASIS)
+    f.check("pesos beyond safety stock", round(a.beyond_pesos.fillna(0).sum()), 38187551, basis=MANUSCRIPT_BASIS)
+    beyond_months = int(a.exceeds_safety_stock.fillna(False).astype(bool).sum())
+    f.values = {"over": a.over_pieces.fillna(0).sum(), "absorbed": a.absorbed_pieces.fillna(0).sum(),
+                "beyond": a.beyond_pieces.fillna(0).sum(), "beyond_months": beyond_months, "months": len(a),
+                "beyond_share": 100 * beyond_months / len(a), "beyond_pesos": a.beyond_pesos.fillna(0).sum()}
     m = a.groupby("month")[["over_pieces", "absorbed_pieces", "beyond_pieces"]].sum()
     fig, ax = plt.subplots(figsize=(6.5, 3.9))
     x = np.arange(len(m))
@@ -1109,7 +1192,7 @@ def fig_q(plt, d) -> Fig:
     a = tier_a_dec(d)
     p = a.groupby("product_key").beyond_pesos.sum()
     p = p[p > 0].sort_values(ascending=False)
-    f.check("pesos beyond safety stock", round(p.sum()), 38187551, basis="pinned")
+    f.check("pesos beyond safety stock", round(p.sum()), 38187551, basis=MANUSCRIPT_BASIS)
     cum = p.cumsum() / p.sum()
     n50, n80 = int((cum < 0.5).sum() + 1), int((cum < 0.8).sum() + 1)
     rank = np.arange(1, len(p) + 1)
@@ -1123,7 +1206,9 @@ def fig_q(plt, d) -> Fig:
     ax2.spines["right"].set_visible(True)
     ax2.plot(rank, 100 * cum.to_numpy(), color=INK, linewidth=1.3)
     ax2.set_ylim(0, 102)
-    ax2.set_ylabel("Cumulative share of the ₱38.2 M (%)")
+    # the total the curve is a share of, from the rows drawn: a literal "₱38.2 M" until 2026-11-17, the value published on
+    # 2026-10-24, which live no longer gives
+    ax2.set_ylabel(f"Cumulative share of the ₱{p.sum() / 1e6:.1f} M (%)")
     for n, lvl in ((n50, 50), (n80, 80)):
         ax2.plot([0, n, n], [lvl, lvl, 0], color=INK, linewidth=0.7, linestyle="--")
         ax2.text(n + len(p) * 0.015, lvl - 6, f"{lvl}% reached by {n} products ({100 * n / len(p):.0f}%)",
@@ -1157,7 +1242,7 @@ SEQUENCE = [
     ("new", "d", "§4.2.1.1.4, after Table 4.2.5, before \"As of February 2026, 1,091 Unilever products were ranked…\""),
     ("old", "4.2.6", "Products Entering and Leaving Class A, Unilever (Dashboard)"),
     ("old", "4.2.7", "FSN Classification, Unilever (ABC Classification page)"),
-    ("new", "e", "§4.2.1.1.6, after Table 4.2.7, before \"Of 1,091 products, 619 (56.7%) were Fast-moving…\""),
+    ("new", "e", "§4.2.1.1.6, after Table 4.2.7, before \"Of 1,091 products, 620 (56.8%) were Fast-moving…\""),
     ("old", "4.2.8", "Demand Pattern Panel of a Tier A Product (SKU Forecast page)"),
     ("old", "4.2.9", "Idle Stock and Stock Above Policy, Unilever (Dashboard)"),
     ("old", "4.2.10", "Key Performance Indicators, Del Monte (Dashboard)"),
@@ -1247,11 +1332,13 @@ def write_manifest(figs: dict[str, Fig]):
             "l": "\"(Figure {n})\" after \"…the blocks\" in §4.2.2.3.2's \"For each history segment…\" sentence — HELD, "
                  "see the gate",
             "h": "\"(Figures {n}, {n1} and {n2})\" after \"The monthly table shows when the error was largest\"",
+            # the suggested sentence states the figure's own rows (until 2026-11-17 it carried the values published on
+            # 2026-10-24 as literals: 12,242,746 / 4,847,983 / 2,669,295 pieces, 749 of 4,370, ₱38,187,551)
             "p": "new sentence at the end of §4.2.3.1.1: \"Figure {n} splits the backtest's forecast error for Tier A "
-                 "into over-buying (12,242,746 pieces), under-forecast absorbed by safety stock (4,847,983) and "
-                 "under-forecast beyond it (2,669,295); demand exceeded the forecast by more than the safety stock in "
-                 "749 of 4,370 product-months (17.14%), worth ₱38,187,551 at average selling price, and Figure {nq} "
-                 "shows how few products carry most of it.\"",
+                 "into over-buying ({over:,.0f} pieces), under-forecast absorbed by safety stock ({absorbed:,.0f}) and "
+                 "under-forecast beyond it ({beyond:,.0f}); demand exceeded the forecast by more than the safety stock "
+                 "in {beyond_months:,} of {months:,} product-months ({beyond_share:.2f}%), worth ₱{beyond_pesos:,.0f} at "
+                 "average selling price, and Figure {nq} shows how few products carry most of it.\"",
             "m": "\"(Figure {n})\" after the first sentence of the rewritten urgency paragraph",
             "n": "\"(Table 4.2.20, Figure {n})\" in place of the first mention of the category orders",
             "o": "\"(Figure {n})\" after \"…or 3.59 weeks of sales\""}
@@ -1260,7 +1347,7 @@ def write_manifest(figs: dict[str, Fig]):
               "| Figure | Add |", "|---|---|"]
     for ref, text in adds.items():
         lines.append(f"| Figure {num[ref]} | " + text.format(n=num[ref], n1=num.get("i"), n2=num.get("j"),
-                                                                 nq=num.get("q")) + " |")
+                                                                 nq=num.get("q"), **figs[ref].values) + " |")
     lines += ["", "## Captions and gate results", ""]
     for new, ref, title, place in nm:
         if place is None:
@@ -1412,13 +1499,124 @@ total. Year-over-year: `GET /dashboard/yoy?principal=unilever&start_period=2025-
 
 
 # --------------------------------------------------------------------------------------------------------------
+FIG_FUNCS = (fig_a, fig_b, fig_c, fig_d, fig_e, fig_f, fig_g, fig_h, fig_i, fig_j, fig_k, fig_l, fig_m, fig_n,
+             fig_o, fig_p, fig_q)
+
+# THE MANUSCRIPT'S STATEMENTS AGAINST LIVE, AS A CHECK (2026-11-16). Each figure compares what live gives with what the
+# manuscript states (Fig.check). Until this date that comparison ran only when someone regenerated the figures by hand, and
+# its exit 2 had been standing since 2026-11-13, so a NEW disagreement would have gone unnoticed among the known ones.
+# --verify runs every check read-only, writes nothing in the repository (the figures are drawn at low resolution into a
+# temporary folder and discarded) and compares the disagreements with HELD_PIN: the ones on record, each with live's value
+# and the manuscript's. It fails on a disagreement not on record, on a recorded one whose live value moved, and on a
+# recorded one that now agrees (the record is then stale). A recorded disagreement is NOT a pass: it is a statement of the
+# chapter text that live contradicts, kept visible until a person settles which is right. scripts/check.sh --full runs it.
+HELD_PIN = REPO / "docs" / "MANUSCRIPT_HELD_CHECKS.json"
+
+
+def _plain(v):
+    """A check's value as JSON keeps it: numpy numbers as Python ones, tuples as lists."""
+    if isinstance(v, (tuple, list)):
+        return [_plain(x) for x in v]
+    if isinstance(v, (bool, np.bool_)):
+        return bool(v)
+    if isinstance(v, (int, np.integer)):
+        return int(v)
+    if isinstance(v, (float, np.floating)):
+        return round(float(v), 6)
+    return v
+
+
+def run_checks() -> dict:
+    """{checks_total, held: [{figure, check, live, manuscript, basis}], table_problems} from live, nothing kept on disk."""
+    import tempfile
+    global FIG_DIR, MANIFEST, TABLE_DOC, DPI
+    keep = (FIG_DIR, MANIFEST, TABLE_DOC, DPI)
+    with tempfile.TemporaryDirectory() as tmp:
+        FIG_DIR, MANIFEST, TABLE_DOC, DPI = Path(tmp), Path(tmp) / "FIGURES.md", Path(tmp) / "TABLES.md", 40
+        try:
+            plt = style()
+            d = load()
+            total, held, figs = 0, [], {}
+            for fn in FIG_FUNCS:
+                f = fn(plt, d)
+                figs[f.letter] = f
+                plt.close("all")
+                total += len(f.checks)
+                held += [{"figure": f.letter, "check": label, "live": _plain(got), "manuscript": _plain(exp), "basis": basis}
+                         for label, got, exp, ok, basis in f.checks if not ok]
+            _, problems = write_tables(d)
+            write_manifest(figs)
+            # The two committed text outputs must be what this code writes from live now (2026-11-17). Until then --verify
+            # wrote them into this temporary folder and discarded them, so reports/figures/FIGURES.md kept the captions of
+            # 2026-11-13 (sources named as frozen files, "median product WAPE about 40%" beside "35.49%") with nothing failing.
+            # The figures' PNGs are not compared: --verify draws them at a lower resolution.
+            stale = [str(committed.relative_to(REPO)) for tmp_file, committed in
+                     ((MANIFEST, keep[1]), (TABLE_DOC, keep[2]))
+                     if tmp_file.read_text(encoding="utf-8") != (committed.read_text(encoding="utf-8") if committed.exists() else "")]
+        finally:
+            FIG_DIR, MANIFEST, TABLE_DOC, DPI = keep
+    return {"checks_total": total, "held": held, "table_problems": problems, "stale_outputs": stale}
+
+
+def cmd_write_held() -> int:
+    now = run_checks()
+    now.pop("stale_outputs")                    # a property of the working tree, not of the record
+    HELD_PIN.write_text(json.dumps({
+        "what": "The manuscript statements that live contradicts, as scripts.manuscript_figures finds them. Not passed: each "
+                "is a sentence, table cell or figure of the chapter text whose value is not what the system gives.",
+        "rule": "python -m scripts.manuscript_figures --verify (scripts/check.sh --full) fails when this list and live part: a "
+                "new disagreement, a listed one whose live value moved, or a listed one that now agrees. Re-pin "
+                "(--write-held) only on purpose, in the commit that says why; settling an entry means correcting the "
+                "chapter text and the expected value in scripts/manuscript_figures.py together.",
+        **now}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {HELD_PIN.relative_to(REPO)}: {now['checks_total']} checks, {len(now['held'])} held, "
+          f"{len(now['table_problems'])} table problem(s)")
+    return 0
+
+
+def cmd_verify() -> int:
+    pin = json.loads(HELD_PIN.read_text(encoding="utf-8"))
+    now = run_checks()
+    key = lambda h: (h["figure"], h["check"])
+    was, got = {key(h): h for h in pin["held"]}, {key(h): h for h in now["held"]}
+    bad = []
+    for k in sorted(set(was) | set(got)):
+        if k not in was:
+            bad.append(f"NEW disagreement, figure {k[0]}, {k[1]}: live {got[k]['live']!r}, manuscript {got[k]['manuscript']!r} ({got[k]['basis']})")
+        elif k not in got:
+            bad.append(f"figure {k[0]}, {k[1]}: on record as disagreeing, and live now agrees (or the check is gone): re-pin")
+        elif (was[k]["live"], was[k]["manuscript"]) != (got[k]["live"], got[k]["manuscript"]):
+            bad.append(f"figure {k[0]}, {k[1]}: on record live {was[k]['live']!r} / manuscript {was[k]['manuscript']!r}, "
+                       f"now live {got[k]['live']!r} / manuscript {got[k]['manuscript']!r}")
+    if now["checks_total"] != pin["checks_total"]:
+        bad.append(f"{now['checks_total']} checks ran, {pin['checks_total']} on record: a check was added or removed")
+    if now["table_problems"] != pin["table_problems"]:
+        bad.append(f"table problems {now['table_problems']} != on record {pin['table_problems']}")
+    for path in now["stale_outputs"]:
+        bad.append(f"{path} is not what `python -m scripts.manuscript_figures` writes from live now: regenerate it "
+                   "(read-only on live) and commit the result")
+    for b in bad:
+        print("FAIL", b)
+    if bad:
+        print(f"FAIL: the manuscript's statements and live have moved apart from the record ({HELD_PIN.relative_to(REPO)}).")
+        return 1
+    agree = now["checks_total"] - len(got)
+    print(f"OK: {now['checks_total']} manuscript statements read against live: {agree} agree; {len(got)} disagree, each one "
+          f"on record in {HELD_PIN.relative_to(REPO)} with live's value unchanged (NOT passed: the chapter text and live "
+          f"differ there, figures {sorted({k[0] for k in got})}); {len(now['table_problems'])} table problem(s)")
+    return 0
+
+
 def main() -> int:
+    if "--verify" in sys.argv[1:]:
+        return cmd_verify()
+    if "--write-held" in sys.argv[1:]:
+        return cmd_write_held()
     plt = style()
     print("loading (live read-only GETs and SQL, frozen rows, stored reports) ...")
     d = load()
     figs = {}
-    for fn in (fig_a, fig_b, fig_c, fig_d, fig_e, fig_f, fig_g, fig_h, fig_i, fig_j, fig_k, fig_l, fig_m, fig_n,
-               fig_o, fig_p, fig_q):
+    for fn in FIG_FUNCS:
         f = fn(plt, d)
         figs[f.letter] = f
         print(f"  {f.letter}  {'HELD' if f.held else 'pass'}  {len(f.checks):3d} checks  {f.file}")

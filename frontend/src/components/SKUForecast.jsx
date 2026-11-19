@@ -58,6 +58,7 @@ import { CATEGORY_MISS_COLUMNS, ForecastErrorSummaryCard, OVER_RUN_COLUMNS, Prod
 import { accuracyScopeLine } from '../utils/forecastAccuracyScope';
 import ExactValue from './ExactValue';
 import { formatApprox } from '../utils/formatNumber';
+import { philippineDay } from '../utils/formatDate';
 import {
   PAGE_NAMES, RELIABILITY_SHORT, TIER_LABEL, tierBadge, tierSingular, tierTechnical,
 } from '../labels';
@@ -112,12 +113,18 @@ const coverText = (item, weeks) => {
 // never below 0, less any cut to fit the supplier allocation.
 const orderBreakdown = (item, month) => {
   const n = (v) => Math.round(v).toLocaleString();
-  const stock = item.stock_not_in_count ? '0 (not in the stock count)' : n(item.current_stock ?? 0);
+  // NO DATA: a count row with no usable pack size (or no count) has no stock in pieces. The sum cannot be shown without
+  // inventing the stock, so it says so and gives the plan's own order (until 2026-11-17 it printed "− 0 in stock").
+  if (!item.stock_not_in_count && item.current_stock == null) {
+    return `Stock on hand is not known in pieces for this product (${item.stock_blocked_reason || 'no usable stock count'}), `
+      + `so the sum is not shown. The plan's order is ${n(item.q_i ?? 0)} pcs.`;
+  }
+  const stock = item.stock_not_in_count ? '0 (not in the stock count)' : n(item.current_stock);
   const parts = [
     item.forecast_units != null ? `${n(item.forecast_units)} forecast${month ? ` for ${month}` : ''}` : null,
     `${n(item.rop_i)} order up to (includes ${n(item.ss_i)} keep at least)`,
   ].filter(Boolean).join(' + ');
-  const need = Math.max(0, (item.forecast_units ?? 0) + item.rop_i - (item.current_stock ?? 0));
+  const need = Math.max(0, (item.forecast_units ?? 0) + item.rop_i - (item.stock_not_in_count ? 0 : item.current_stock));
   const line = `${parts} − ${stock} in stock = ${n(need)} pcs.`;
   return item.short_units > 0
     ? `${line} ${n(item.short_units)} cut to fit the supplier allocation, so the order is ${n(item.q_i)} pcs.`
@@ -1265,8 +1272,14 @@ const SKUForecast = () => {
         const qtyByPeriod = new Map(history.map((a) => [a.period, a.quantity]));
         const windowStart = periodMinusMonths(cutoff, MA_WINDOW);
         let sum = 0;
-        for (let p = windowStart; p <= cutoff; p = addMonth(p)) sum += qtyByPeriod.get(p) ?? 0;
-        return {
+        let blankMonth = false;
+        for (let p = windowStart; p <= cutoff; p = addMonth(p)) {
+          // A month with a row but no quantity is a blank capture, not a zero sale (CLAUDE.md, NULL QUANTITY): the
+          // runner leaves it out, so this page does not average it in as 0 (scenario audit 2026-11-18).
+          if (qtyByPeriod.has(p) && qtyByPeriod.get(p) == null) blankMonth = true;
+          sum += qtyByPeriod.get(p) ?? 0;
+        }
+        if (!blankMonth) return {
           period: target,
           value: Math.max(0, sum / MA_WINDOW),
           confidenceLower: null,
@@ -1504,7 +1517,7 @@ const SKUForecast = () => {
   // an actionable "demand is rising/falling" read. null when either side
   // is missing (no forecast yet, no sales history), the last actual was 0
   // or below (returns can make a month negative: against -1 unit a rise
-  // read "↓ 78,800%"), or the stored row isn't a forecast at all
+  // read "↓ 78,800%"), or the stored row isn't a forecast at all (as of 2026-09-29)
   // (provisional / no-order — no trend to read).
   const forecastTrendPct = useMemo(() => {
     if (!derivedForecast || servedModel?.kind !== 'forecast') return null;
@@ -1730,7 +1743,7 @@ const SKUForecast = () => {
             {whatIf && !syntheticOn && (
               <p className="chart-placeholder-note">
                 Sample data: this forecast is a what-if run of the same models on the five-year history, 2021–22
-                sample months included (built {String(dashboardRange.previewInfo.outputs.built_at).slice(0, 10)}).
+                sample months included (built {philippineDay(dashboardRange.previewInfo.outputs.built_at)}).
                 It is never saved and is not the live forecast.
               </p>
             )}

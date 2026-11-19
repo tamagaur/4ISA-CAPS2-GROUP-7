@@ -486,7 +486,7 @@ const ReorderRecommendations = () => {
   // (an admin starts on Pending, staff on All).
   const [requestsFilter, setRequestsFilter] = useState(null);
   const requestsView = requestsFilter ?? (isAdmin ? 'pending_approval' : 'all');
-  const staffRequests = useStaffRequests({ enabled: canSeeRequests, isAdmin });
+  const staffRequests = useStaffRequests({ enabled: canSeeRequests, isAdmin, cycle: meta?.cycleDate || null });
 
   // Deep link from the notification bell: /reorder?tab=requests&request=quantity_change-7
   // (or dismissal-4) opens the Requests tab, and the tab opens that request
@@ -845,8 +845,9 @@ const ReorderRecommendations = () => {
   // Rows the allocation couldn't fully fund (short_units > 0) — the
   // allocation binds, so the total above is the allocation, not the need.
   const cutCount = cycleRows.filter((item) => item.shortUnits > 0).length;
-  // Rows whose suggested order is 0 pieces: 36 of the 109 in the Mar 2026 plan.
-  // "109 in the plan" reads as 109 orders without this. Over the whole plan, like
+  // Rows whose suggested order is 0 pieces: 51 of the 115 in the Mar 2026 plan
+  // (lp_run 10, STATE.md 2026-11-16; it was 36 of 109 under lp_run 6).
+  // "115 in the plan" reads as 115 orders without this. Over the whole plan, like
   // the total beside it.
   const { ordering: orderingCount, none: noOrderCount } = planOrderCounts(cycleRows);
   // The LP's own settings (backend/lp_cycle.lp_model_info), so the page's
@@ -1509,6 +1510,8 @@ const ReorderRecommendations = () => {
             ? `Suggested by the optimizer within the ${allocationPct}% supplier allocation.`
             : 'Suggested by the optimizer.'}${noOrderCount > 0
             ? ` ${noOrderCount} of the ${cycleRows.length} SKUs in the plan have a suggested order of 0 pieces.`
+            : ''}${cycleRows.some((r) => r.actionStatus)
+            ? " Decided rows stay in the total: an accepted order counts at the quantity accepted, a dismissed one at the optimizer's."
             : ''} ${MONTH_TOTAL_NOTE}`}
           decoration={<ShoppingCart size={38} strokeWidth={1.4} />}
           icon={<ShoppingCart size={20} />}

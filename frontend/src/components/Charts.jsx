@@ -350,7 +350,7 @@ const useElementWidth = (ref) => {
   return width;
 };
 // The tooltip gives the exact peso amount (the axis and end labels stay
-// compact): ₱19,217,832 — whole pesos, the source rows carry centavos the
+// compact): ₱19,217,832 — whole pesos, the source rows carry centavos the (as of 2026-10-03)
 // reader never acts on.
 
 // Which metrics the chart shows. The table always holds both.
@@ -2009,7 +2009,7 @@ const AbcHoverTooltip = ({ hover, facts, ringRef }) => {
 // The subtitle says what the card is FOR and how a tier is decided (the
 // 80 / 95% revenue cutoffs) and for which month — the ring alone answered
 // "how big is each slice" but not "why should I care", and without the
-// month the 132 here read as contradicting the ABC page's carried-forward
+// month the 132 here read as contradicting the ABC page's carried-forward (as of 2026-09-26)
 // total.
 // `coverage` names the principals the run covers when narrower than the
 // page's filter ("Unilever only", Dashboard.jsx's coverageNote). `units` is
@@ -2018,7 +2018,7 @@ const AbcHoverTooltip = ({ hover, facts, ringRef }) => {
 // `onFilterTier` (the Dashboard, F5 2026-11-09): picking a class also filters the card beside the ring
 // ("Changes in the top sellers"); picking the class already filtered clears it. `filterTier` is that filter,
 // and the ring shows it (Class A while there is none), so the two cards never disagree.
-export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, coverage = null, units = 'SKUs', atRisk = null, onOpenClass = null, syntheticNote = null, filterTier = null, onFilterTier = null }) => {
+export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, coverage = null, units = 'SKUs', atRisk = null, onOpenClass = null, syntheticNote = null, planningNote = null, filterTier = null, onFilterTier = null }) => {
   const [ownTier, setOwnTier] = useState('A');
   const selectedTier = onFilterTier ? (filterTier ?? 'A') : ownTier;
   const pickTier = (tier) => {
@@ -2115,6 +2115,8 @@ export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, c
     !sharesAddUp ? revenue?.blocked_reason : null,
     note,
     syntheticNote,
+    // Says on the card why its Class A count can be lower than the ABC page's, the SKU list's and the plan's (2026-11-18).
+    planningNote,
   ].filter(Boolean);
 
   // The card, top to bottom (2026-10-19, after the mockup): the finding,
@@ -3499,7 +3501,8 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
           {c.skus_above_rule != null && (
             <p className="dashboard-chart-footnote">
               {c.skus_above_rule} of {c.sku_count} SKUs get a target above {ruleWeeks} weeks (the ones with the
-              most volatile demand); the other {c.sku_count - c.skus_above_rule} get less.
+              most volatile demand); the other {c.sku_count - c.skus_above_rule} get the same or less (a product forecast
+              at 0 has a target of 0, the same as the rule).
             </p>
           )}
           <div className="policy-bars">

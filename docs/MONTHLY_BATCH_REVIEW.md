@@ -1,3 +1,5 @@
+> **Dated record (2026-11-04; last edited 2026-11-17), not a maintained document.** Its figures are as of that date and have not been re-checked against live since; they are not current claims. Current state: STATE.md; the provenance rules: docs/FIGURE_PROVENANCE.json.
+
 # Monthly batch safeguard: review notes
 
 **Status, 2026-11-04.** Built by Audrey with Claude Code, on `thea-dashboardedits`, pushed to tamagaur/4ISA-CAPS2-GROUP-7 only, not the canonical repo: it has not reached `Main-BE` or any other branch of the group's repo. **Provisional: neither Yuan nor Kelvin has reviewed or verified any of it.** **No part has run against a PostgreSQL database end to end**, because the machine it was built on has no PostgreSQL, no `backups/` folder and an empty `data/raw`. The new read-only SQL did run against live.
@@ -19,7 +21,7 @@ The Data Management panel now goes: upload, validate, run, review, close.
 | | |
 |---|---|
 | **Implemented** | Nothing about where `/batch` runs changed. The routes mount only with `MONTHLY_BATCH_ENABLED` on and the database at `127.0.0.1:55432`, and the three new routes sit behind the same check |
-| **Why** | A run on live replaces the 109-row plan. Uploaded files have nowhere to live on the deployed server, and no real new month exists |
+| **Why** | A run on live replaces the live plan (STATE.md's `plan:` line; 109 rows when this was written). Uploaded files have nowhere to live on the deployed server, and no real new month exists |
 | **Files** | `backend/routers/monthly_batch.py` |
 | **Limitations** | The deployed Data Management page still says ingestion is not connected. Jobs are held in one process's memory |
 | **Verify** | The deployed API stays at 84 routes (`check.sh --fast` pins it). Decide whether and when this should reach the deployed service |

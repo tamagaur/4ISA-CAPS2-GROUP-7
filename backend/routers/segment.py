@@ -7,7 +7,7 @@ Phase-2 segmentation layer (reports/BINNING_ROUND1_2026-09.md, migration
 0018): sku_traits holds the measured facts (history length, Mann-Kendall
 trend, coefficient of variation, stability group, restart flag) and
 sku_segment holds the bin each scheme put the SKU in, with a human-
-readable bin_reason. Both were fully populated (132 rows each) but had no
+readable bin_reason. Both were fully populated (132 rows each) but had no (as of 2026-09-18)
 endpoint, so nothing in the app could show them. This reads them for one
 SKU at a time — the SKU Forecast page and the Reorder detail modal each
 show one product, so a per-SKU read is the natural grain.
@@ -216,6 +216,13 @@ def get_segment(
     ]
 
     analyzed = traits is not None or bool(segments)
+    covered = None
+    if not analyzed:
+        # The cohort the segmentation run has covered, read from its own rows (was the literal "as of 2026-02", which a
+        # later run would have left stating the old month).
+        covered = db.execute(text("SELECT MAX(cohort_period) AS p FROM sku_traits WHERE abc_method = :abc_method"),
+                             {"abc_method": basis}).mappings().first()
+        covered = covered["p"] if covered else None
     response = SegmentResponse(
         sku_id=sku,
         product_name=product["product_name"],
@@ -224,7 +231,8 @@ def get_segment(
         not_analyzed_reason=(
             None if analyzed
             else "This SKU has no row in sku_traits or sku_segment — the segmentation run "
-                 "has only covered its cohort (Unilever Tier A as of 2026-02) so far."
+                 + (f"has only covered its cohort (Unilever Tier A as of {covered}) so far." if covered
+                    else "has not covered any cohort on this Tier A basis.")
         ),
         traits=traits,
         segments=segments,

@@ -24,9 +24,10 @@ from sqlalchemy.orm import Session
 
 from analytics import actuals_version as _av
 from analytics.classification.abc import TIER_A_CUTOFF, TIER_B_CUTOFF
-from backend import batch
+from backend import batch, stock_signal
 from backend.data_mode import PREVIEW, REAL
 from backend.demo_flag import demo_enabled
+from backend.lp_cycle import PLAN_STATUS_SQL
 
 PRINCIPALS = ("unilever", "delmonte")
 
@@ -378,7 +379,10 @@ def flow_by_period(db: Session, periods: list[str], principal: str, flow: str) -
         for r in snap.flows.get((principal, p, flow), []):
             value = _f(r["pesos"])
             if r["data_kind"] == "real":
-                slot["real"] = value if slot["real"] is None or value is None else slot["real"] + value
+                # A NULL-peso row adds nothing; until 2026-11-17 it replaced the sum already accumulated from the period's other
+                # real rows (more than one source tag in a period), and a later row then restarted the sum from it.
+                if value is not None:
+                    slot["real"] = value if slot["real"] is None else slot["real"] + value
             elif flow != "returns" and r["data_kind"] == "filled" and value is not None:
                 slot["estimated"] = (slot["estimated"] or 0.0) + value
                 slot["estimated_kind"] = "filled"
@@ -758,13 +762,16 @@ def product_yoy(db: Session, start: str, end: str, principal: str) -> list[dict]
         cur, prior = r["pesos"], r["prior_pesos"]
         item_reasons = {}
         if cur is None:
-            reason = _null_side_reason(principal, r.get("first_period"), r.get("last_period"), start, end,
-                                       r.get("principal_months"))
+            # A side with rows in range whose every amount is NULL is a blank capture, not a month of no sale (2026-11-18).
+            reason = ("blank_capture" if principal == "unilever" and (r.get("months") or 0) > 0 else
+                      _null_side_reason(principal, r.get("first_period"), r.get("last_period"), start, end,
+                                        r.get("principal_months")))
             if reason:
                 item_reasons["pesos_reason"] = reason
         if prior is None:
-            reason = _null_side_reason(principal, r.get("first_period"), r.get("last_period"), prior_start, prior_end,
-                                       r.get("principal_prior_months"))
+            reason = ("blank_capture" if principal == "unilever" and (r.get("prior_months") or 0) > 0 else
+                      _null_side_reason(principal, r.get("first_period"), r.get("last_period"), prior_start, prior_end,
+                                        r.get("principal_prior_months")))
             if reason:
                 item_reasons["prior_pesos_reason"] = reason
         out.append({**item_reasons,
@@ -1050,22 +1057,37 @@ def accuracy_runs(db: Session) -> list[dict]:
     ]
 
 
+# The principal the error card and the category view score: the only one with product-level forecasts (Del Monte's sales are
+# category grain, so none exists to score; its routes answer blocked_reason before reading). Until 2026-11-17 the queries below
+# filtered by month and run only, so "Unilever only" held because of what mart.accuracy_mart happened to contain (88,809 rows,
+# all Unilever, read 2026-11-17), not because anything enforced it. The filter is on the product master
+# (product_dimension.principal); the coverage a response reports is the scored rows' own principal column (accuracy_coverage),
+# so a disagreement between the two would show instead of being hidden.
+ACCURACY_PRINCIPAL = "unilever"
+
+
+def accuracy_coverage(principals) -> list[str]:
+    """A response's coverage: the principals of its scored rows, sorted; [] when nothing was scored. Never written in by hand."""
+    return sorted({str(p) for p in (principals or []) if p})
+
+
 def accuracy_rows(db: Session, start: str, end: str, run_id: int | None = None) -> list[dict]:
     """Scored product-months (actual known) in start..end. With no run_id: each month from
     the default backtest when it covers the month, else from the newest stored run that
     forecast it — so the card never mixes two forecasts for one month."""
-    return [dict(r) for r in batch.rows(db, *accuracy_rows_query(start, end, run_id))]
+    # The stock-limited label as served (backend/stock_signal: the candidate rule since 2026-11-15; the stored column stays selectable).
+    return stock_signal.apply_to_rows([dict(r) for r in batch.rows(db, *accuracy_rows_query(start, end, run_id))])
 
 
 def accuracy_rows_query(start: str, end: str, run_id: int | None = None) -> tuple[str, dict]:
     if run_id is not None:
         return f"""
             SELECT a.*, pd.sku_code, pd.product_name
-            FROM mart.accuracy_mart a LEFT JOIN product_dimension pd ON pd.product_key = a.product_key
+            FROM mart.accuracy_mart a JOIN product_dimension pd ON pd.product_key = a.product_key
             WHERE a.run_id = :run_id AND a.month BETWEEN :start AND :end AND a.actual_pieces IS NOT NULL
-                  AND a.forecast_pieces IS NOT NULL
+                  AND a.forecast_pieces IS NOT NULL AND pd.principal = :principal
             ORDER BY a.product_key, a.month
-        """, {"run_id": run_id, "start": start, "end": end}
+        """, {"run_id": run_id, "start": start, "end": end, "principal": ACCURACY_PRINCIPAL}
     # The run_id each month resolves to (the default backtest when it covers the month,
     # else the newest stored run that forecast it) is the SAME for every row of that
     # month, so it is resolved ONCE per DISTINCT month in range here, not re-evaluated as
@@ -1074,17 +1096,25 @@ def accuracy_rows_query(start: str, end: str, run_id: int | None = None) -> tupl
     # run's rows in the month range because accuracy_mart_month's index is (run_id, month)
     # and the old WHERE had no run_id to seek on). month_run is bounded by the number of
     # months in the range (at most a few dozen), not by accuracy_mart's row count.
+    # The principal applies at every step, not only to the rows returned: which months exist and which run a month resolves to
+    # are decided on ACCURACY_PRINCIPAL's rows alone, so another principal's rows could not pick a month's run.
     return f"""
-        WITH months AS (
-            SELECT DISTINCT month FROM mart.accuracy_mart WHERE month BETWEEN :start AND :end
+        WITH scoped AS (
+            SELECT product_key FROM product_dimension WHERE principal = :principal
+        ),
+        months AS (
+            SELECT DISTINCT a.month FROM mart.accuracy_mart a JOIN scoped USING (product_key)
+            WHERE a.month BETWEEN :start AND :end
         ),
         month_run AS (
             SELECT m.month,
                    CASE WHEN EXISTS (SELECT 1 FROM mart.accuracy_mart b
                                      JOIN mart.forecast_run r ON r.run_id = b.run_id
+                                     JOIN scoped sb ON sb.product_key = b.product_key
                                      WHERE r.label = :default_label AND b.month = m.month)
                         THEN (SELECT run_id FROM mart.forecast_run WHERE label = :default_label)
                         ELSE (SELECT MAX(s.run_id) FROM mart.accuracy_mart s
+                              JOIN scoped ss ON ss.product_key = s.product_key
                               WHERE s.forecast_source = 'stored_run' AND s.month = m.month
                                 AND s.actual_pieces IS NOT NULL)
                    END AS run_id
@@ -1093,11 +1123,11 @@ def accuracy_rows_query(start: str, end: str, run_id: int | None = None) -> tupl
         SELECT a.*, pd.sku_code, pd.product_name
         FROM mart.accuracy_mart a
         JOIN month_run mr ON mr.month = a.month AND mr.run_id = a.run_id
-        LEFT JOIN product_dimension pd ON pd.product_key = a.product_key
+        JOIN product_dimension pd ON pd.product_key = a.product_key
         WHERE a.month BETWEEN :start AND :end AND a.actual_pieces IS NOT NULL
-              AND a.forecast_pieces IS NOT NULL
+              AND a.forecast_pieces IS NOT NULL AND pd.principal = :principal
         ORDER BY a.product_key, a.month
-    """, {"default_label": DEFAULT_BACKTEST_LABEL, "start": start, "end": end}
+    """, {"default_label": DEFAULT_BACKTEST_LABEL, "start": start, "end": end, "principal": ACCURACY_PRINCIPAL}
 
 
 def _wape(abs_miss: float, actual: float) -> float | None:
@@ -1112,15 +1142,18 @@ def _num(row: dict, key: str) -> float | None:
 # over-forecast `review_months` (REVIEW_OVER_RUN_MONTHS) months or more in a row as of its last
 # scored month in the range. The plan's own flag for the cycle is review_flag (GET /recommendations).
 # The two headline error figures, always returned together and always under these names
-# (Yuan, 2026-10-05): the same forecasts read 9.9% or 29.6% on the default backtest depending
-# on which is meant, so neither is ever called just "the total" or "the accuracy".
+# (Yuan, 2026-10-05): the same forecasts read 9.9% or 29.6% on the default backtest of THAT date depending
+# on which is meant, so neither is ever called just "the total" or "the accuracy". Those two figures are a dated record, not
+# current: the pinned set is docs/EVALUATION_METRICS.json (scripts/evaluation_metrics.py, checked against live by check.sh).
 ACCURACY_LABELS = {
     "company_total": (
         "Company total: every product's forecast and sales are added up first, month by month, then "
         "compared in pesos. Misses on different products cancel out, so this is the smaller figure."),
     "typical_product_weighted": (
-        "Typical product, weighted by sales: each product's own miss in pieces, with bigger sellers "
-        "counting more. Nothing cancels out, so this is what a planner sees product by product."),
+        "Pooled product WAPE, every scored product: each product's own miss in pieces, with bigger sellers "
+        "counting more. Nothing cancels out, so this is what a planner sees product by product. It covers every product "
+        "scored in the range, the near-zero ones and those that sold nothing there included, so its product count is larger "
+        "than the MAPE's. Not the typical product's MAPE."),
 }
 
 
@@ -1133,37 +1166,139 @@ def accuracy_headlines(company_total: float | None, typical_product_weighted: fl
             "unit": "pesos at selling price, VAT-inclusive"},
         "typical_product_weighted": {
             "value": typical_product_weighted, "label": ACCURACY_LABELS["typical_product_weighted"],
-            "measure": "sum over product-months of |forecast - actual| / actual",
+            "measure": "sum over product-months of |forecast - actual| / sum of actual, " + POOLED_WAPE_RULE,
             "unit": "pieces"},
     }
 
 
-# Chapter 3's MAPE (section 3.4.4.2.2.2; Kelvin, 2026-11-12: the Technical Adviser and panel ask for MAPE). Each product's
-# mean |forecast - actual| / actual over its months with a sale, the median over products. Graded apart, and counted in the
-# answer, never dropped silently: months whose opening or closing stock count is zero (sales capped by an empty shelf measure
-# stock, not demand) and any product-month served by an ordering rule instead of a forecast (method 'rule_order'; none is
-# written today: the forecastability gate of kelvin/forecastability-gate was not adopted, so that count is 0).
+# Chapter 3's MAPE (section 3.4.4.2.2.2; Kelvin, 2026-11-12: the Technical Adviser and panel ask for MAPE). Chapter 3 defines the
+# mean absolute percentage error and sets no month apart. The HEADLINE is that measure and nothing else: each product's mean
+# |forecast - actual| / actual over the months it sold, the median over products, no month set apart (Kelvin, 2026-11-15). Beside it
+# a VARIANT that also sets apart the stock-limited months (the product absent from the month-end count, backend/stock_signal), which
+# Chapter 3 never mentions, counted in the answer and never dropped silently. A product-month served by an ordering rule instead of a
+# forecast (method 'rule_order'; none is written today: the forecastability gate of kelvin/forecastability-gate was not adopted,
+# so that count is 0) is set apart from both.
 RULE_ORDER_METHOD = "rule_order"
-MAPE_LABEL = ("Typical product's percentage miss (MAPE, as Chapter 3 defines it): each product's average monthly percentage "
-              "miss over the months it sold, the middle product of them. Months with a zero stock count are counted apart, since "
-              "their sales measure an empty shelf, not demand.")
+MAPE_LABEL = ("Typical product's percentage miss (MAPE): each product's average monthly percentage miss over the months it sold, "
+              "the middle product of them, over the products a percentage can score. No month is set apart; products with a "
+              "near-zero month are counted and scored in pieces instead (below).")
+MAPE_STOCK_LIMITED_LABEL = ("The same measure leaving out the months flagged stock-limited (the product was missing from the "
+                            "month-end stock count, so its sales may measure an empty shelf, not demand). Chapter 3 does not set "
+                            "months apart; this variant does.")
 
 
-def _zero_stock(row: dict) -> bool:
-    return any(row.get(k) is not None and float(row[k]) == 0 for k in ("opening_pieces", "closing_pieces"))
+def _stock_limited_month(row: dict) -> bool:
+    # The months the MAPE variant sets apart (backend/stock_signal.MAPE_VARIANT_APART: absent from the month-end count).
+    return stock_signal.zero_stock_row(row, stock_signal.MAPE_VARIANT_APART)
 
 
-def mape_summary(by_product: dict) -> dict:
-    vals = sorted(p["ape_sum"] / p["ape_n"] for p in by_product.values() if p.get("ape_n"))
+# A product with a month this far below its usual level cannot be scored with a percentage: |f - a| / a is divided by a few
+# pieces, so one such month (forecast 5,000, sold 2) is a 250,000% miss that says nothing about the forecast. Measured 2026-11-15
+# on the card's default range: 46 product-months (2.5% of the months sold) carried 94% of the sum of the percentage errors, and 38
+# of them were the first month of a collapse nobody could forecast. "Usual level" = the product's mean monthly pieces over the
+# 12 months before (accuracy_mart.avg_monthly_pieces, the stock-limited rule's own yardstick). 5% is a measurement rule, not
+# tuned: 2% and 10% are reported beside it (docs/CHAPTER4_MOVED_FIGURES_2026-11-11.md 9.2). Flagged products are shown with their
+# count and scored on MAE and RMSE; their forecasts and their place in the plan are unchanged.
+NEAR_ZERO_SHARE = 0.05
+NEAR_ZERO_LABEL = ("Products with a month where sales were under 5% of their usual monthly level (their average of the 12 months "
+                   "before). A percentage miss is not meaningful there, so they are left out of the MAPE above, counted here, and "
+                   "scored in pieces: MAE (mean absolute miss) and RMSE (root mean squared miss) over all their scored months, "
+                   "these products only (not the MAE or RMSE of the forecastable products), a net-negative month counting as "
+                   "0 sold as in the WAPE. Their forecasts and the order plan are unchanged.")
+
+
+def _near_zero_month(row: dict) -> bool:
+    a, avg = row.get("actual_pieces"), row.get("avg_monthly_pieces")
+    return a is not None and avg is not None and float(avg) > 0 and 0 < float(a) < NEAR_ZERO_SHARE * float(avg)
+
+
+def _median_block(vals: list[float]) -> dict:
+    vals = sorted(vals)
     n = len(vals)
     median = None if not n else (vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2)
+    return {"value": round(median, 6) if median is not None else None, "products": n,
+            "mean": round(sum(vals) / n, 6) if n else None,
+            "under_20_pct": sum(1 for v in vals if v < 0.20), "at_or_above_50_pct": sum(1 for v in vals if v >= 0.5),
+            "at_or_above_100_pct": sum(1 for v in vals if v >= 1.0)}
+
+
+# THE POPULATION THE PLAN ACTS ON (2026-11-16). The card's MAPE is over every scored Tier A product, most of which the system
+# never orders (live: 179 scored on a percentage, 115 plan rows). The planned line is the SAME measure on the SAME rows of the
+# SAME window, kept to the products with a row in the current cycle's plan (backend/lp_cycle.PLAN_STATUS_SQL, Unilever: the only
+# principal with a plan and with forecasts to score): same MAPE definition, same near-zero treatment, no third basis. These are
+# backtest errors on past months. They are not the plan's quantities, and the plan's own month is not scored by them.
+PLAN_POPULATION_PRINCIPAL = "unilever"
+PLANNED_LABEL = ("Products in the current order plan only: the products with a row in the plan of the cycle named here. The same "
+                 "measure as the MAPE above, the same near-zero treatment and the same months, on those products alone. These "
+                 "are backtest errors on past months, not the plan's order quantities.")
+PLANNED_CAVEAT = "Backtest errors on past months, not the plan's quantities."
+
+
+def plan_population_query() -> tuple[str, dict]:
+    """One row (none when there is no plan): the current cycle, its LP run, its row count and its products' keys."""
+    plan = f"""FROM lp_recommendation lr JOIN product_dimension pd ON pd.product_key = lr.product_key
+               WHERE {PLAN_STATUS_SQL} AND pd.principal = :plan_principal"""
+    return f"""
+        SELECT to_char(lr.planning_cycle_date, 'YYYY-MM-DD') AS planning_cycle_date, MAX(lr.lp_run_key) AS lp_run_key,
+               COUNT(*)::int AS plan_rows, array_agg(DISTINCT lr.product_key) AS product_keys
+        {plan} AND lr.planning_cycle_date = (SELECT MAX(lr.planning_cycle_date) {plan})
+        GROUP BY lr.planning_cycle_date
+    """, {"plan_principal": PLAN_POPULATION_PRINCIPAL}
+
+
+def plan_population(db: Session) -> dict | None:
+    row = batch.first(db, *plan_population_query())
+    return dict(row) if row else None
+
+
+def planned_products_block(by_product: dict, plan: dict | None) -> dict | None:
+    """mape_summary's headline on the plan's products alone; None when there is no plan to name."""
+    if not plan or not plan.get("product_keys"):
+        return None
+    keys = {int(k) for k in plan["product_keys"]}
+    scored = [p for k, p in by_product.items() if int(k) in keys]
+    ok = [p for p in scored if not p.get("near_zero_months")]
+    with_pct = [p for p in ok if p.get("ape_n")]
     return {
-        "value": round(median, 6) if median is not None else None, "label": MAPE_LABEL,
-        "measure": "median over products of mean(|forecast - actual| / actual) over the product's months with actual > 0",
-        "products": n, "under_20_pct": sum(1 for v in vals if v < 0.20), "at_or_above_100_pct": sum(1 for v in vals if v >= 1.0),
+        **_median_block([p["ape_sum"] / p["ape_n"] for p in with_pct]),
+        "label": PLANNED_LABEL, "caveat": PLANNED_CAVEAT,
+        "measure": "the headline's: median over the plan's forecastable products of mean(|forecast - actual| / actual) over "
+                   "the product's months with actual > 0",
+        "population": "products with a row in the current cycle's order plan",
+        "planning_cycle_date": plan.get("planning_cycle_date"), "lp_run_key": plan.get("lp_run_key"),
+        "plan_rows": int(plan.get("plan_rows") or len(keys)), "plan_products": len(keys),
+        # Where every plan product went, so the counts on the line add up to the plan.
+        "near_zero_products": len(scored) - len(ok),
+        "no_percentage_products": len(ok) - len(with_pct),      # scored, but sold nothing in the window
+        "not_scored_products": len(keys) - len(scored),         # no scored month in the window
+    }
+
+
+def mape_summary(by_product: dict, plan: dict | None = None) -> dict:
+    ok = [p for p in by_product.values() if not p.get("near_zero_months")]
+    flagged = [p for p in by_product.values() if p.get("near_zero_months")]
+    head = _median_block([p["ape_sum"] / p["ape_n"] for p in ok if p.get("ape_n")])
+    var = _median_block([p["ape_sum_sl"] / p["ape_n_sl"] for p in ok if p.get("ape_n_sl")])
+    every = _median_block([p["ape_sum"] / p["ape_n"] for p in by_product.values() if p.get("ape_n")])
+    n_m = sum(int(p.get("n_months") or 0) for p in flagged)
+    return {
+        **head, "label": MAPE_LABEL,
+        "measure": "median over forecastable products of mean(|forecast - actual| / actual) over the product's months with actual > 0",
         "rule_ordered_products": sum(1 for p in by_product.values() if p.get("rule_rows")),
         "rule_ordered_product_months": sum(int(p.get("rule_rows") or 0) for p in by_product.values()),
-        "zero_stock_months_apart": sum(int(p.get("stockout_rows") or 0) for p in by_product.values()),
+        # Every product with a scored month in the window: the population of the two WAPEs. It is larger than all_products'
+        # (the products a percentage can score) by the products that sold nothing in the window.
+        "scored_products": len(by_product),
+        "planned_products": planned_products_block(by_product, plan),
+        "all_products": {**every, "label": "Every product scored, the near-zero ones included: the plain MAPE this card showed before the near-zero flag."},
+        "stock_limited_variant": {
+            **var, "label": MAPE_STOCK_LIMITED_LABEL,
+            "measure": "the same, leaving out the months flagged stock-limited (absent from the month-end count)",
+            "months_set_apart": sum(int(p.get("stockout_rows") or 0) for p in ok)},
+        "near_zero_flag": {
+            "products": len(flagged), "product_months": n_m, "threshold_share": NEAR_ZERO_SHARE, "label": NEAR_ZERO_LABEL,
+            "mae_pieces": round(sum(float(p.get("abs_sold") or 0) for p in flagged) / n_m, 2) if n_m else None,
+            "rmse_pieces": round((sum(float(p.get("sq_miss") or 0) for p in flagged) / n_m) ** 0.5, 2) if n_m else None},
     }
 
 
@@ -1182,12 +1317,16 @@ def accuracy_aggregates(rows: list[dict]) -> dict:
         m = by_month.setdefault(r["month"], {
             "period": r["month"], "products": 0, "forecast_pieces": 0.0, "actual_pieces": 0.0,
             "net_miss_pieces": 0.0, "abs_miss_pieces": 0.0, "net_miss_pesos": 0.0, "abs_miss_pesos": 0.0,
-            "surplus_pesos": 0.0, "shortage_pesos": 0.0, "actual_pesos": 0.0, "sources": set()})
+            "surplus_pesos": 0.0, "shortage_pesos": 0.0, "actual_pesos": 0.0,
+            "wape_abs_miss_pieces": 0.0, "wape_actual_pieces": 0.0, "sources": set()})
         m["products"] += 1
         m["forecast_pieces"] += fc
         m["actual_pieces"] += act
         m["net_miss_pieces"] += fc - act
         m["abs_miss_pieces"] += abs(fc - act)
+        sold = max(act, 0.0)                       # POOLED_WAPE_RULE: a net-negative month counts as 0 sold
+        m["wape_abs_miss_pieces"] += abs(fc - sold)
+        m["wape_actual_pieces"] += sold
         m["sources"].add(r["forecast_source"])
         price = _num(r, "price_per_piece")
         if price is not None:
@@ -1197,23 +1336,38 @@ def accuracy_aggregates(rows: list[dict]) -> dict:
             m["shortage_pesos"] += max(act - fc, 0.0) * price
             m["actual_pesos"] += act * price
         p = by_product.setdefault(int(r["product_key"]), {"abs": 0.0, "act": 0.0, "last": None, "priced": False,
-                                                          "ape_sum": 0.0, "ape_n": 0, "rule_rows": 0, "stockout_rows": 0})
+                                                          "ape_sum": 0.0, "ape_n": 0, "ape_sum_sl": 0.0, "ape_n_sl": 0,
+                                                          "rule_rows": 0, "stockout_rows": 0,
+                                                          "near_zero_months": 0, "n_months": 0, "sq_miss": 0.0,
+                                                          "abs_sold": 0.0})
         p["abs"] += abs(fc - act)
+        p["n_months"] += 1
+        # The near-zero line's MAE and RMSE, on POOLED_WAPE_RULE like the WAPE beside them (2026-11-17)
+        p["abs_sold"] += abs(fc - sold)
+        p["sq_miss"] += (fc - sold) ** 2
+        if r.get("method") != RULE_ORDER_METHOD and _near_zero_month(r):
+            p["near_zero_months"] += 1
         p["act"] += abs(act)
         p["priced"] = p["priced"] or price is not None
-        # Chapter 3 MAPE (mape_summary): months the product sold, not under the ordering rule, stock count not zero
+        # Chapter 3 MAPE (mape_summary): months the product sold, not under the ordering rule. The variant also leaves out
+        # the stock-limited months (absent from the month-end count).
         if r.get("method") == RULE_ORDER_METHOD:
             p["rule_rows"] += 1
-        elif _zero_stock(r):
-            p["stockout_rows"] += 1
-        elif act > 0:
-            p["ape_sum"] += abs(fc - act) / act
-            p["ape_n"] += 1
+        else:
+            if act > 0:
+                p["ape_sum"] += abs(fc - act) / act
+                p["ape_n"] += 1
+            if _stock_limited_month(r):
+                p["stockout_rows"] += 1
+            elif act > 0:
+                p["ape_sum_sl"] += abs(fc - act) / act
+                p["ape_n_sl"] += 1
         p["last"] = r  # rows arrive ordered by product, then month
     return {
         "product_months": len(rows),
         "sources": sorted({r["forecast_source"] for r in rows}),
         "run_labels": sorted({r["run_label"] for r in rows}),
+        "coverage": accuracy_coverage(r.get("principal") for r in rows),
         "possibly_stock_limited": sum(1 for r in rows if r.get("possibly_stock_limited") is True),
         "possibly_stock_limited_unknown": sum(1 for r in rows if r["direction"] == "over"
                                               and r.get("possibly_stock_limited") is None),
@@ -1227,11 +1381,26 @@ def accuracy_aggregates(rows: list[dict]) -> dict:
 # three times (Postgres computes it once). Three kinds of row, each {kind, d}: one per month,
 # one per product, one for the whole range.
 _SUM_KEYS = ("forecast_pieces", "actual_pieces", "net_miss_pieces", "abs_miss_pieces", "net_miss_pesos",
-             "abs_miss_pesos", "surplus_pesos", "shortage_pesos", "actual_pesos")
+             "abs_miss_pesos", "surplus_pesos", "shortage_pesos", "actual_pesos",
+             "wape_abs_miss_pieces", "wape_actual_pieces")
+# The pooled WAPE in pieces (typical_product_weighted, wape_pieces; each month's wape_pieces) is scored on the manuscript's
+# rule, the one scripts/accuracy_as_served.py and docs/ACCURACY_AS_SERVED.md state: a net-negative month (returns above
+# sales) counts as 0 sold. mart.accuracy_mart keeps the raw net quantity, so the rule is applied where the figure is
+# summed: wape_abs_miss_pieces / wape_actual_pieces, both in the answer. Until 2026-11-17 the card divided the raw
+# abs_miss_pieces by the raw actual_pieces instead (32.04% against 31.95% on its default window). The other sums on
+# the card (pieces, pesos, the median, the MAPE) are unchanged and stay on the mart's raw quantity.
+POOLED_WAPE_RULE = "a net-negative month counts as 0 sold"
 
 
 def accuracy_summary_query(start: str, end: str, run_id: int | None = None) -> tuple[str, dict]:
     sql, params = accuracy_rows_query(start, end, run_id)
+    # backend/stock_signal's switches. At today's values these are the stored column and the zero-count test, so the SQL is the
+    # same text as before they existed (tests/backend/test_stock_signal.py).
+    flag = stock_signal.flag_sql()
+    flag_col = flag if flag == "possibly_stock_limited" else f"{flag} AS possibly_stock_limited"
+    zero = stock_signal.zero_stock_sql(stock_signal.MAPE_VARIANT_APART)
+    zero_bare = zero[1:-1] if zero.startswith("(") and zero.endswith(")") else zero   # inside COALESCE( , false)
+    plan_sql, plan_params = plan_population_query()
     return f"""
         WITH scored AS ({sql})
         SELECT 'month' AS kind, row_to_json(x) AS d FROM (
@@ -1239,6 +1408,8 @@ def accuracy_summary_query(start: str, end: str, run_id: int | None = None) -> t
                    SUM(forecast_pieces) AS forecast_pieces, SUM(actual_pieces) AS actual_pieces,
                    SUM(forecast_pieces - actual_pieces) AS net_miss_pieces,
                    SUM(ABS(forecast_pieces - actual_pieces)) AS abs_miss_pieces,
+                   SUM(ABS(forecast_pieces - GREATEST(actual_pieces, 0))) AS wape_abs_miss_pieces,
+                   SUM(GREATEST(actual_pieces, 0)) AS wape_actual_pieces,
                    COALESCE(SUM((forecast_pieces - actual_pieces) * price_per_piece), 0) AS net_miss_pesos,
                    COALESCE(SUM(ABS(forecast_pieces - actual_pieces) * price_per_piece), 0) AS abs_miss_pesos,
                    COALESCE(SUM(GREATEST(forecast_pieces - actual_pieces, 0) * price_per_piece), 0) AS surplus_pesos,
@@ -1248,33 +1419,46 @@ def accuracy_summary_query(start: str, end: str, run_id: int | None = None) -> t
             FROM scored GROUP BY month) x
         UNION ALL
         SELECT 'product', row_to_json(x) FROM (
-            SELECT p.product_key, p.abs_miss, p.abs_actual, p.priced, p.rule_rows, p.stockout_rows, p.ape_sum, p.ape_n, l.month, l.direction, l.run_length,
+            SELECT p.product_key, p.abs_miss, p.abs_actual, p.priced, p.rule_rows, p.stockout_rows, p.ape_sum, p.ape_n, p.ape_sum_sl, p.ape_n_sl, p.near_zero_months, p.n_months, p.sq_miss, p.abs_miss_sold, l.month, l.direction, l.run_length,
                    l.miss_pieces, l.price_per_piece, l.sku_code, l.product_name, l.possibly_stock_limited
             FROM (SELECT product_key, SUM(ABS(forecast_pieces - actual_pieces)) AS abs_miss,
                          SUM(ABS(actual_pieces)) AS abs_actual, bool_or(price_per_piece IS NOT NULL) AS priced,
                          -- Chapter 3 MAPE (mape_summary): the same three cases as accuracy_aggregates
                          COUNT(*) FILTER (WHERE method = 'rule_order') AS rule_rows,
+                         COUNT(*) FILTER (WHERE method IS DISTINCT FROM 'rule_order' AND actual_pieces > 0
+                                          AND avg_monthly_pieces > 0
+                                          AND actual_pieces < {NEAR_ZERO_SHARE} * avg_monthly_pieces) AS near_zero_months,
+                         COUNT(*) AS n_months,
+                         -- the near-zero line's MAE and RMSE, on POOLED_WAPE_RULE like the WAPE beside them (2026-11-17)
+                         COALESCE(SUM(POWER(forecast_pieces - GREATEST(actual_pieces, 0), 2)), 0) AS sq_miss,
+                         SUM(ABS(forecast_pieces - GREATEST(actual_pieces, 0))) AS abs_miss_sold,
                          COUNT(*) FILTER (WHERE method IS DISTINCT FROM 'rule_order'
-                                          AND (opening_pieces = 0 OR closing_pieces = 0)) AS stockout_rows,
+                                          AND {zero}) AS stockout_rows,
                          COALESCE(SUM(ABS(forecast_pieces - actual_pieces) / actual_pieces) FILTER (
-                             WHERE method IS DISTINCT FROM 'rule_order' AND NOT COALESCE(opening_pieces = 0 OR closing_pieces = 0, false)
-                               AND actual_pieces > 0), 0) AS ape_sum,
+                             WHERE method IS DISTINCT FROM 'rule_order' AND actual_pieces > 0), 0) AS ape_sum,
                          COUNT(*) FILTER (WHERE method IS DISTINCT FROM 'rule_order'
-                                          AND NOT COALESCE(opening_pieces = 0 OR closing_pieces = 0, false)
-                                          AND actual_pieces > 0) AS ape_n
+                                          AND actual_pieces > 0) AS ape_n,
+                         COALESCE(SUM(ABS(forecast_pieces - actual_pieces) / actual_pieces) FILTER (
+                             WHERE method IS DISTINCT FROM 'rule_order' AND NOT COALESCE({zero_bare}, false)
+                               AND actual_pieces > 0), 0) AS ape_sum_sl,
+                         COUNT(*) FILTER (WHERE method IS DISTINCT FROM 'rule_order'
+                                          AND NOT COALESCE({zero_bare}, false)
+                                          AND actual_pieces > 0) AS ape_n_sl
                   FROM scored GROUP BY product_key) p
             JOIN (SELECT DISTINCT ON (product_key) product_key, month, direction, run_length, miss_pieces,
-                         price_per_piece, sku_code, product_name, possibly_stock_limited
+                         price_per_piece, sku_code, product_name, {flag_col}
                   FROM scored ORDER BY product_key, month DESC) l ON l.product_key = p.product_key) x
         UNION ALL
         SELECT 'total', row_to_json(x) FROM (
             SELECT COUNT(*)::int AS product_months, array_agg(DISTINCT forecast_source) AS sources,
-                   array_agg(DISTINCT run_label) AS run_labels,
-                   (COUNT(*) FILTER (WHERE possibly_stock_limited IS TRUE))::int AS possibly_stock_limited,
-                   (COUNT(*) FILTER (WHERE direction = 'over' AND possibly_stock_limited IS NULL))::int
+                   array_agg(DISTINCT run_label) AS run_labels, array_agg(DISTINCT principal) AS principals,
+                   (COUNT(*) FILTER (WHERE {flag} IS TRUE))::int AS possibly_stock_limited,
+                   (COUNT(*) FILTER (WHERE direction = 'over' AND {flag} IS NULL))::int
                        AS possibly_stock_limited_unknown
             FROM scored) x
-    """, params
+        UNION ALL
+        SELECT 'plan', row_to_json(x) FROM ({plan_sql}) x
+    """, {**params, **plan_params}
 
 
 def accuracy_aggregates_from_query(rows: list[dict]) -> dict:
@@ -1282,6 +1466,7 @@ def accuracy_aggregates_from_query(rows: list[dict]) -> dict:
     months: dict[str, dict] = {}
     products: dict[int, dict] = {}
     total: dict = {}
+    plan: dict | None = None
     for r in rows:
         d = r["d"]
         if r["kind"] == "month":
@@ -1291,42 +1476,48 @@ def accuracy_aggregates_from_query(rows: list[dict]) -> dict:
             products[int(d["product_key"])] = {
                 "abs": float(d["abs_miss"]), "act": float(d["abs_actual"]), "priced": bool(d["priced"]),
                 "ape_sum": float(d.get("ape_sum") or 0), "ape_n": int(d.get("ape_n") or 0),
+                "ape_sum_sl": float(d.get("ape_sum_sl") or 0), "ape_n_sl": int(d.get("ape_n_sl") or 0),
+                "near_zero_months": int(d.get("near_zero_months") or 0), "n_months": int(d.get("n_months") or 0),
+                "sq_miss": float(d.get("sq_miss") or 0), "abs_sold": float(d.get("abs_miss_sold") or 0),
                 "rule_rows": int(d.get("rule_rows") or 0), "stockout_rows": int(d.get("stockout_rows") or 0),
                 "last": {k: d[k] for k in ("month", "direction", "run_length", "miss_pieces", "price_per_piece",
                                            "sku_code", "product_name", "possibly_stock_limited")}}
+        elif r["kind"] == "plan":
+            plan = d
         else:
             total = d
     return {
         "product_months": int(total.get("product_months") or 0),
         "sources": sorted(total.get("sources") or []), "run_labels": sorted(total.get("run_labels") or []),
+        "coverage": accuracy_coverage(total.get("principals")),
         "possibly_stock_limited": int(total.get("possibly_stock_limited") or 0),
         "possibly_stock_limited_unknown": int(total.get("possibly_stock_limited_unknown") or 0),
-        "months": months, "products": dict(sorted(products.items())),
+        "months": months, "products": dict(sorted(products.items())), "plan": plan,
     }
 
 
-def accuracy_summary(rows: list[dict], start: str, end: str, review_months: int, review_limit: int = 20) -> dict:
+def accuracy_summary(rows: list[dict], start: str, end: str, review_months: int, review_limit: int = 20,
+                     plan: dict | None = None) -> dict:
     """The forecast-error card for the scored rows of a range (accuracy_rows): pieces and
     pesos (selling price, VAT-inclusive), surplus against shortage, each month's direction
     (the colour chips), and the products to review before ordering: over-forecast
-    `review_months` months or more in a row as of their last scored month in the range."""
-    return accuracy_summary_from(accuracy_aggregates(rows), start, end, review_months, review_limit)
+    `review_months` months or more in a row as of their last scored month in the range.
+    `plan` is plan_population(db): the planned-products line needs it and the rows do not carry it."""
+    return accuracy_summary_from({**accuracy_aggregates(rows), "plan": plan}, start, end, review_months, review_limit)
 
 
 def accuracy_summary_from(agg: dict, start: str, end: str, review_months: int, review_limit: int = 20) -> dict:
     """accuracy_summary from aggregates (accuracy_aggregates or accuracy_aggregates_from_query)."""
     if not agg["product_months"]:
         return {"start_period": start, "end_period": end, "label": None, "months": [], "forecast_source": None,
-                "run_labels": [], "calendar_adjusted": None, "products": 0, "product_months": 0, "by_month": [],
+                "run_labels": [], "coverage": [], "calendar_adjusted": None, "products": 0, "product_months": 0, "by_month": [],
                 **accuracy_headlines(None, None), "mape": None,   # nothing scored: no MAPE block (a withheld range is built from this)
                 "over_forecast_runs": {"run_months": review_months, "count": 0, "items": [], "rule": OVER_RUN_RULE.format(n=review_months)},
                 "blocked_reason": (f"No scored forecasts for {range_label(start, end)}: no forecast "
                                    "with a real actual in these months.")}
     by_month, by_product = agg["months"], agg["products"]
     months = sorted(by_month)
-    keys = ("forecast_pieces", "actual_pieces", "net_miss_pieces", "abs_miss_pieces", "net_miss_pesos",
-            "abs_miss_pesos", "surplus_pesos", "shortage_pesos", "actual_pesos")
-    totals = {k: sum(by_month[mo][k] for mo in months) for k in keys}
+    totals = {k: sum(by_month[mo][k] for mo in months) for k in _SUM_KEYS}
     wapes = sorted(v["abs"] / v["act"] for v in by_product.values() if v["act"] > 0)
     median = None
     if wapes:
@@ -1354,10 +1545,10 @@ def accuracy_summary_from(agg: dict, start: str, end: str, review_months: int, r
             **{k: (round(v, 2) if isinstance(v, float) else v) for k, v in m.items() if k != "sources"},
             "direction": "over" if net > 0 else "under" if net < 0 else "exact",
             "forecast_source": "/".join(sorted(m["sources"])),
-            "wape_pieces": _wape(m["abs_miss_pieces"], m["actual_pieces"]),
+            "wape_pieces": _wape(m["wape_abs_miss_pieces"], m["wape_actual_pieces"]),
         })
     net = totals["net_miss_pieces"]
-    pooled_wape = _wape(totals["abs_miss_pieces"], totals["actual_pieces"])
+    pooled_wape = _wape(totals["wape_abs_miss_pieces"], totals["wape_actual_pieces"])
     month_total_wape = _wape(sum(abs(by_month[mo]["net_miss_pesos"]) for mo in months), totals["actual_pesos"])
     return {
         "start_period": start, "end_period": end, "label": range_label(months[0], months[-1]), "months": months,
@@ -1366,6 +1557,8 @@ def accuracy_summary_from(agg: dict, start: str, end: str, review_months: int, r
         # Whether those runs' forecasts carry the calendar factor (2026-10-19; per product since 2026-11-13):
         # 'yes' / 'partly' / 'no' (calendar_adjusted_state).
         "calendar_adjusted": calendar_adjusted_state(agg["run_labels"]),
+        # The principals the figures cover, from the scored rows (accuracy_coverage), never written in by a route.
+        "coverage": agg.get("coverage", []),
         "products": len(by_product), "product_months": agg["product_months"],
         **{k: round(v, 2) for k, v in totals.items()},
         "direction": "over" if net > 0 else "under" if net < 0 else "exact",
@@ -1374,8 +1567,8 @@ def accuracy_summary_from(agg: dict, start: str, end: str, review_months: int, r
         # company_total / typical_product_weighted are the labelled pair to show; wape_pieces
         # and total_wape_pesos are the same two numbers under their older names.
         **accuracy_headlines(month_total_wape, pooled_wape),
-        "mape": mape_summary(by_product),
-        "wape_pieces": pooled_wape,
+        "mape": mape_summary(by_product, agg.get("plan")),
+        "wape_pieces": pooled_wape, "wape_pieces_rule": POOLED_WAPE_RULE,
         "median_product_wape": round(median, 6) if median is not None else None,
         "total_wape_pesos": month_total_wape,
         "surplus_share_of_miss_pesos": (round(totals["surplus_pesos"] / totals["abs_miss_pesos"], 6)
@@ -1392,13 +1585,16 @@ def accuracy_summary_from(agg: dict, start: str, end: str, review_months: int, r
 
 
 def accuracy_by_category(rows: list[dict]) -> list[dict]:
-    """The same scored rows summed per product category, pieces and pesos."""
+    """The same scored rows summed per product category, pieces and pesos. wape_pieces is on the card's rule
+    (POOLED_WAPE_RULE: a net-negative month counts as 0 sold), from wape_abs_miss_pieces / wape_actual_pieces;
+    the raw sums beside them are unchanged. Until 2026-11-17 it divided the raw abs_miss_pieces / actual_pieces."""
     cats: dict[str, dict] = {}
     for r in rows:
         name = r.get("category_path") or "UNCLASSIFIED"
         c = cats.setdefault(name, {"category_path": name, "keys": set(), "product_months": 0,
                                    "forecast_pieces": 0.0, "actual_pieces": 0.0, "net_miss_pieces": 0.0,
-                                   "abs_miss_pieces": 0.0, "surplus_pesos": 0.0, "shortage_pesos": 0.0})
+                                   "abs_miss_pieces": 0.0, "wape_abs_miss_pieces": 0.0, "wape_actual_pieces": 0.0,
+                                   "surplus_pesos": 0.0, "shortage_pesos": 0.0})
         fc, act = float(r["forecast_pieces"]), float(r["actual_pieces"])
         c["keys"].add(r["product_key"])
         c["product_months"] += 1
@@ -1406,12 +1602,16 @@ def accuracy_by_category(rows: list[dict]) -> list[dict]:
         c["actual_pieces"] += act
         c["net_miss_pieces"] += fc - act
         c["abs_miss_pieces"] += abs(fc - act)
+        sold = max(act, 0.0)                       # POOLED_WAPE_RULE
+        c["wape_abs_miss_pieces"] += abs(fc - sold)
+        c["wape_actual_pieces"] += sold
         price = _num(r, "price_per_piece")
         if price is not None:
             c["surplus_pesos"] += max(fc - act, 0.0) * price
             c["shortage_pesos"] += max(act - fc, 0.0) * price
     out = [{**{k: (round(v, 2) if isinstance(v, float) else v) for k, v in c.items() if k != "keys"},
-            "products": len(c["keys"]), "wape_pieces": _wape(c["abs_miss_pieces"], c["actual_pieces"])}
+            "products": len(c["keys"]), "wape_pieces": _wape(c["wape_abs_miss_pieces"], c["wape_actual_pieces"]),
+            "wape_pieces_rule": POOLED_WAPE_RULE}
            for c in cats.values()]
     return sorted(out, key=lambda c: -(c["surplus_pesos"] + c["shortage_pesos"]))
 

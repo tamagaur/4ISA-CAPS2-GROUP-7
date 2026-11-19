@@ -65,12 +65,17 @@ class FakeSession:
         stamp = [{"latest_actual_month": "2026-02", "demand_rows": 10, "demand_pieces": 100.0, "fingerprint": "ab" * 16,
                   "latest_load_event_key": 7, "mart_refresh_id": 3, "mart_refreshed_at": "2026-10-22T14:25:29+00:00"}]
         self.routes = [("'sales' AS src", default if snapshot is None else snapshot),
+                       # marts.REAL_COVERAGE_SQL: each principal's first and latest month of real sales (2023-01, as live)
+                       ("MAX(period) AS latest", [{"principal": "unilever", "first": "2023-01", "latest": "2026-02"},
+                                                 {"principal": "delmonte", "first": "2023-01", "latest": "2025-12"}]),
                        ("to_regclass('mart.refresh_log')", [{"present": False}]),
                        ("AS fingerprint", stamp),
                        # the plan's entry test beside the error card's WAPEs (dashboard_range._range_entry_test)
                        ("AS entry_scored", [{"total_count": 175, "evaluated_count": 175, "unreliable_count": 65,
                                              "entry_scored": 175, "entry_passed": 110, "entry_median": 0.823,
-                                             "entry_forecast_date": "2026-03-01"}])] + routes
+                                             "entry_forecast_date": "2026-03-01"}])] + routes + [
+                           # marts.plan_population (the rows path asks for the plan apart): no plan unless a test routes one
+                           ("array_agg(DISTINCT lr.product_key) AS product_keys", [])]
         self.calls: list[tuple[str, dict]] = []
         self.info: dict = {}
 
@@ -202,6 +207,21 @@ def test_yoy_says_why_a_side_is_empty_sold_nothing_or_outside_lifespan():
     assert "[no_sale]" in body["gap_note"] and "[outside_product_lifespan]" in body["gap_note"]
 
 
+def test_yoy_with_the_whole_prior_window_before_the_data_is_not_new():
+    """Scenario audit 2026-11-18: quick range '2023' has its prior window in 2022, before SSM's records. A null prior there
+    is 'no earlier data', not 'new' (the page printed 'new' for every product)."""
+    def yoy(_p, first="2023-01"):
+        return [{"sku_code": "S", "product_name": "P", "category_path": "C", "pieces": None, "prior_pieces": None,
+                 "principal_months": 12, "principal_prior_months": 0, "product_key": 1, "pesos": 10.0, "months": 12,
+                 "prior_pesos": None, "prior_months": 0, "first_period": first, "last_period": "2026-02"}]
+    body = get(FakeSession([("WITH cur AS", yoy)]), "/dashboard/yoy?principal=unilever&period=2023-12&start_period=2023-01")
+    assert body["principals"][0]["rows"][0]["prior_pesos_reason"] == "before_data_began"
+    # a prior window that overlaps the data keeps the old reading
+    later = get(FakeSession([("WITH cur AS", lambda p: yoy(p, first="2025-01"))]),
+                "/dashboard/yoy?principal=unilever&period=2024-12&start_period=2024-01")
+    assert later["principals"][0]["rows"][0]["prior_pesos_reason"] == "outside_product_lifespan"
+
+
 def test_yoy_del_monte_distinguishes_a_month_nobody_reported_from_a_category_that_is_absent():
     def yoy(_p):
         base = {"sku_code": None, "product_name": None, "category_path": "BEVERAGE", "pieces": None, "prior_pieces": None,
@@ -224,7 +244,7 @@ def _acc(key, month, forecast, actual, cat="CAT"):
             "ma3_pieces": actual, "miss_pieces": miss, "abs_miss_pieces": abs(miss),
             "direction": "over" if miss > 0 else "under", "run_length": 1, "price_per_piece": 2.0,
             "miss_pesos": miss * 2.0, "abs_miss_pesos": abs(miss) * 2.0, "surplus_pesos": max(miss, 0) * 2.0,
-            "shortage_pesos": max(-miss, 0) * 2.0, "opening_pieces": 5.0, "closing_pieces": 0.0,
+            "shortage_pesos": max(-miss, 0) * 2.0, "opening_pieces": 5.0, "closing_pieces": 0.0 if miss > 0 else 5.0,
             "possibly_stock_limited": miss > 0, "method": "ma3", "bin": "short"}
 
 
@@ -238,6 +258,29 @@ def test_accuracy_by_category_and_by_product():
     body = get(session, "/dashboard/accuracy?principal=unilever&level=product")
     assert [(r["product_key"], r["direction"], r["possibly_stock_limited"]) for r in body["rows"]] == [
         (1, "over", True), (2, "under", False)]
+
+
+def test_the_pooled_wape_counts_a_net_negative_month_as_zero_sold():
+    """The manuscript's rule (scripts/accuracy_as_served.py): returns above sales in a month is 0 sold, not negative sales.
+    Product 2 sold -20 net: the miss is |30 - 0| = 30 and the sales 0, so (20 + 30) / (100 + 0), not (20 + 50) / (100 - 20).
+    The same on both paths: summed here from the rows, and summed as the database's own query answers (the fake's)."""
+    from backend import marts
+    rows = [_acc(1, "2025-12", 120, 100), _acc(2, "2025-12", 30, -20)]
+    from_rows = marts.accuracy_summary(rows, "2025-12", "2025-12", 3)
+    from_query = marts.accuracy_summary_from(marts.accuracy_aggregates_from_query(accuracy_summary_rows(rows)), "2025-12", "2025-12", 3)
+    for card in (from_rows, from_query):
+        assert card["wape_pieces"] == card["typical_product_weighted"]["value"] == 0.5 == card["by_month"][0]["wape_pieces"]
+        assert (card["wape_abs_miss_pieces"], card["wape_actual_pieces"]) == (50.0, 100.0)
+        assert (card["abs_miss_pieces"], card["actual_pieces"]) == (70.0, 80.0), "the raw sums beside it are unchanged"
+        assert marts.POOLED_WAPE_RULE in card["typical_product_weighted"]["measure"]
+    cats = {c["category_path"]: c for c in marts.accuracy_by_category([_acc(1, "2025-12", 120, 100, "SOAP"), _acc(2, "2025-12", 30, -20, "SOAP")])}
+    soap = cats["SOAP"]
+    assert soap["wape_pieces"] == 0.5 and (soap["wape_abs_miss_pieces"], soap["wape_actual_pieces"]) == (50.0, 100.0), (
+        "the category detail view divides on the card's rule too")
+    assert (soap["abs_miss_pieces"], soap["actual_pieces"]) == (70.0, 80.0) and soap["wape_pieces_rule"] == marts.POOLED_WAPE_RULE
+    sql, _ = marts.accuracy_summary_query("2025-12", "2025-12")
+    assert "SUM(ABS(forecast_pieces - GREATEST(actual_pieces, 0))) AS wape_abs_miss_pieces" in sql
+    assert "SUM(GREATEST(actual_pieces, 0)) AS wape_actual_pieces" in sql
 
 
 def test_accuracy_reads_a_chosen_run():
@@ -337,6 +380,21 @@ def test_class_changes_list_who_entered_and_left_class_a():
     assert len(ranked) == 2
 
 
+def test_class_changes_refuse_a_compare_window_that_starts_before_the_data():
+    """Scenario audit 2026-11-18: the Dashboard's quick range '2023' compares with 2022, where nothing was ever sold. Ranked
+    from nothing, every top seller 'entered' from 0. It must say there is nothing to compare, and never rank the empty side."""
+    session = FakeSession([])
+    body = get(session, "/dashboard/class-changes?principal=unilever&period=2023-12&start_period=2023-01")
+    assert (body["compare_start_period"], body["compare_end_period"]) == ("2022-01", "2022-12")
+    uni = body["principals"][0]
+    assert "No comparison" in uni["blocked_reason"] and "Jan 2023" in uni["blocked_reason"]
+    assert uni["entered"] == [] and uni["left"] == [] and uni["class_a_count"] is None
+    assert not any("WITH rev AS" in s for s, _ in session.calls), "the empty window is never ranked"
+    # a window that only STRADDLES the first month is refused too: N months against fewer would inflate every delta
+    straddle = get(FakeSession([]), "/dashboard/class-changes?principal=unilever&period=2023-12&start_period=2023-07")
+    assert "No comparison" in straddle["principals"][0]["blocked_reason"]
+
+
 def test_class_changes_say_why_a_side_has_no_class():
     now = [(1, 900.0, 0.9, 0.9, "A"), (7, 100.0, 0.1, 1.0, "B")]       # 1 is new; 8 and 9 are gone
     before = [(8, 500.0, 0.5, 0.5, "A"), (9, 300.0, 0.3, 0.8, "A"), (7, 200.0, 0.2, 1.0, "C")]
@@ -384,7 +442,8 @@ def test_accuracy_returns_both_headline_figures_with_plain_labels():
     assert company["value"] == pytest.approx(30 / 200)      # |170 - 200| x price / (200 x price)
     assert typical["value"] == pytest.approx(70 / 200)      # (20 + 50) / 200
     assert company["label"].startswith("Company total:") and "added up first" in company["label"]
-    assert typical["label"].startswith("Typical product, weighted by sales:")
+    assert typical["label"].startswith("Pooled product WAPE, every scored product:")
+    assert "Not the typical product's MAPE" in typical["label"], "the WAPE is named apart from the MAPE (2026-11-17)"
     assert "pesos" in company["unit"] and typical["unit"] == "pieces"
     assert "total" not in body, "never a bare total"
     # The old names carry the same two numbers; 'total' is still accepted as the level and read as 'summary'.

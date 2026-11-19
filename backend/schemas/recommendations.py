@@ -136,9 +136,11 @@ class RecommendationItem(BaseModel):
     # q_i for every undecided row, so with nothing decided the plan total is unchanged.
     plan_q_i: float | None = None
     decision_reason: str | None = None
+    # 2026-11-16: also every row of a cycle other than the current plan's (cycle=all: the 179 pending rows of 33 earlier
+    # cycles), labelled the same way. The plan clauses already leave them out of every count and total.
     # A13 (2026-10-31): a decided row that no LP run produced (lp_run_key NULL: row 4 of cycle 2026-03, accepted
     # 2026-08-24, before runs were recorded). Shown by cycle=all, labelled; never in the plan count or total
-    # (backend/lp_cycle.PLAN_STATUS_SQL), which is why 109 and 435,988 do not move.
+    # (backend/lp_cycle.PLAN_STATUS_SQL), so it never moves the plan's rows or pieces (STATE.md's plan line).
     outside_plan: bool = False
     plan_note: str | None = None
     decided_at: datetime.datetime | None = None
@@ -159,7 +161,7 @@ class NotPlannedItem(BaseModel):
     stock_not_in_count: bool = False
     stock_blocked_reason: str | None = None
     # Mean pieces a month over the 3 sales months up to the cycle's opening count (SKU_COVER_HISTORY_MONTHS; a month with no row = 0).
-    recent_monthly_pieces: float
+    recent_monthly_pieces: float | None = None   # None: no sales window at all (not zero sales)
     # The cycle's review_flag row, as on RecommendationItem. needs_review None = not assessed. No order follows from it.
     needs_review: bool | None = None
     review_reasons: list[str] = []

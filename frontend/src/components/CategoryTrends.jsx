@@ -49,7 +49,7 @@ import { gapLabel } from '../utils/gapReasons';
 
 // formatCompactPesos is unsigned by design (callers such as "falling ₱42k a
 // month" supply the direction in words). Revenue itself can be negative when
-// returns outweigh sales in a month — Del Monte DAIRY, Apr 2025, read "₱925"
+// returns outweigh sales in a month — Del Monte DAIRY, Apr 2025, read "₱925" (as of 2026-09-29)
 // for -₱925 — so revenue figures carry their own sign.
 const formatRevenue = (value) => (value < 0 ? `−${formatCompactPesos(value)}` : formatCompactPesos(value));
 
@@ -184,7 +184,10 @@ const TrendPopup = ({ category, method }) => {
   const history = category.history || [];
   const fitted = category.fitted || [];
   const pLine = clearText(category, method);
-  if (history.length < 2) {
+  // A month with revenue null is one nobody collected (Del Monte, category absent in a reported month): it is left out of the
+  // line and of High/Low, never drawn as ₱0 (until 2026-11-17 it was read as 0 and could be labelled "Low <month>: ₱0").
+  const known = history.map((h, i) => ({ i, v: h.revenue })).filter((p) => p.v != null);
+  if (history.length < 2 || known.length < 2) {
     return (
       <span>
         {TREND_SENTENCE[category.direction] ?? ''}
@@ -192,7 +195,7 @@ const TrendPopup = ({ category, method }) => {
       </span>
     );
   }
-  const values = history.map((h) => h.revenue ?? 0);
+  const values = known.map((p) => p.v);
   const offset = history.length - fitted.length;
   const all = [...values, ...fitted];
   // Scaled to the series' own range (not from ₱0), so the shape fills the
@@ -204,10 +207,13 @@ const TrendPopup = ({ category, method }) => {
   const ih = POP_H - POP_PAD.top - POP_PAD.bottom;
   const x = (i) => POP_PAD.left + (i / (history.length - 1)) * iw;
   const y = (v) => POP_PAD.top + ih - ((v - min) / span) * ih;
-  const line = values.map((v, i) => ({ x: x(i), y: y(v) }));
+  const line = known.map((p) => ({ x: x(p.i), y: y(p.v) }));
   const trend = fitted.map((v, i) => `${x(i + offset).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const hi = values.indexOf(Math.max(...values));
-  const lo = values.indexOf(Math.min(...values));
+  // Positions in `known`, translated to history positions for x() and the month labels.
+  const hiK = values.indexOf(Math.max(...values));
+  const loK = values.indexOf(Math.min(...values));
+  const hi = known[hiK].i;
+  const lo = known[loK].i;
   // A label sits inside the chart: left-aligned near the left edge,
   // right-aligned near the right one.
   const anchor = (i) => (x(i) < 40 ? 'start' : x(i) > POP_W - 40 ? 'end' : 'middle');
@@ -220,15 +226,15 @@ const TrendPopup = ({ category, method }) => {
         <Curve type="monotone" layout="horizontal" points={line} baseLine={POP_PAD.top + ih} stroke="none" fill={`url(#${shadeId})`} />
         <Curve type="monotone" layout="horizontal" points={line} fill="none" stroke={POP_REVENUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         {trend && <polyline points={trend} fill="none" stroke="#FFFFFF" strokeOpacity="0.9" strokeWidth="1.4" strokeDasharray="4 3" />}
-        <circle cx={x(hi)} cy={y(values[hi])} r="2.5" fill={POP_REVENUE} />
-        <text x={x(hi)} y={y(values[hi]) - 4} textAnchor={anchor(hi)} className="ct-trend-pop-mark">
-          {`High ${formatMonth(history[hi].period)}: ${formatRevenue(values[hi])}`}
+        <circle cx={x(hi)} cy={y(history[hi].revenue)} r="2.5" fill={POP_REVENUE} />
+        <text x={x(hi)} y={y(history[hi].revenue) - 4} textAnchor={anchor(hi)} className="ct-trend-pop-mark">
+          {`High ${formatMonth(history[hi].period)}: ${formatRevenue(history[hi].revenue)}`}
         </text>
         {lo !== hi && (
           <>
-            <circle cx={x(lo)} cy={y(values[lo])} r="2.5" fill={POP_REVENUE} />
-            <text x={x(lo)} y={y(values[lo]) + 11} textAnchor={anchor(lo)} className="ct-trend-pop-mark">
-              {`Low ${formatMonth(history[lo].period)}: ${formatRevenue(values[lo])}`}
+            <circle cx={x(lo)} cy={y(history[lo].revenue)} r="2.5" fill={POP_REVENUE} />
+            <text x={x(lo)} y={y(history[lo].revenue) + 11} textAnchor={anchor(lo)} className="ct-trend-pop-mark">
+              {`Low ${formatMonth(history[lo].period)}: ${formatRevenue(history[lo].revenue)}`}
             </text>
           </>
         )}
@@ -689,6 +695,13 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
       - (Number(trailing[0].slice(0, 4)) * 12 + Number(trailing[0].slice(5, 7))) + 1
     : 0;
   const trailingGapNote = spanMonths > trailing.length ? ` (${trailing.length} months with data)` : '';
+  // Sample (generated) months in preview, labelled where they feed a figure, never hidden (2026-11-18): the revenue column sums
+  // the last trailing_months observed months and the trend line and projection fit the last window_months, so either window
+  // can reach back into the generated 2021-22 months when the range ends early.
+  const sampleHere = method && section.principal === placeholder?.principal ? placeholder : null;
+  const revenueUsesSample = Boolean(sampleHere) && trailing.some((m) => isPlaceholderPeriod(m, sampleHere));
+  const trendUsesSample = Boolean(sampleHere) && Boolean(method?.window_months)
+    && observed.slice(-method.window_months).some((m) => isPlaceholderPeriod(m, sampleHere));
   const sharedProjection = categories.find((c) => c.projection_periods?.length)?.projection_periods || [];
   const projectionWindow = monthSpan(sharedProjection[0], sharedProjection[sharedProjection.length - 1]);
   const exactWindows = projectionWindow && trailingWindow ? `${projectionWindow} vs ${trailingWindow}` : null;
@@ -736,7 +749,12 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
             ` Only months since ${labelForPrincipal(section.principal)} regrouped its categories in ${formatMonth(section.series_start)} count — the older sub-categories are different categories.`}
           {method && section.principal === placeholder?.principal && observed.some((m) => isPlaceholderPeriod(m, placeholder)) &&
             ` ${formatMonth(placeholder.start)} – ${formatMonth(placeholder.end)} is sample data, not SSM's.`
-            + ` The trend line and projection use only the last ${method.window_months} months, all real, so they are the same as without it.`}
+            + (observed.slice(-method.window_months).some((m) => isPlaceholderPeriod(m, placeholder))
+              // The fit takes the last window_months observed months up to the range's end: a range ending before the
+              // sample months end uses some of them, so it must not say "all real" (2026-11-18: HAIR CARE ending Dec 2023
+              // fitted 12 generated months of 24 and read as a real trend).
+              ? ` The trend line and projection for this range use sample months among the last ${method.window_months}, so they are not a measure of SSM's sales.`
+              : ` The trend line and projection use only the last ${method.window_months} months, all real, so they are the same as without it.`)}
           {/* The page sends only the range's end (CategoryTrends below), and
               the fit takes the last window_months observed months up to it
               (category_trend.py), so the range's start never moves a trend. */}
@@ -780,9 +798,11 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                   {trailingWindow
                     ? <span className="ct-th-period">{trailingWindow}{trailingGapNote}</span>
                     : <span className="ct-th-period">last {method?.trailing_months} months</span>}
+                  {revenueUsesSample && <span className="ct-th-period">includes sample months, not SSM&apos;s</span>}
                 </th>
                 <th role="columnheader" className="table-center">
                   Trend
+                  {trendUsesSample && <span className="ct-th-period">fit uses sample months</span>}
                   <InfoTip label="About the trend">
                     Clear means the direction is unlikely to be chance: a Mann–Kendall test p-value below{' '}
                     {method?.significance_alpha}. No clear trend means it could be noise. Each row&apos;s p-value is in
@@ -847,6 +867,13 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                         <InfoTip label="About small categories" trigger="Small category" triggerClassName="ct-small-tag" className="ct-small-tip">
                           {`${(share * 100).toFixed(2)}% of ${labelForPrincipal(section.principal)}'s revenue over these months: `
                             + 'a large % change here is a small amount of money.'}
+                        </InfoTip>
+                      )}
+                      {(revenueUsesSample || trendUsesSample) && (
+                        <InfoTip label="About sample months" trigger="Sample months" triggerClassName="ct-small-tag" className="ct-small-tip">
+                          {`${formatMonth(sampleHere.start)} – ${formatMonth(sampleHere.end)} is sample data, not SSM's. `
+                            + `${revenueUsesSample ? "This row's revenue adds some of it. " : ''}`
+                            + `${trendUsesSample ? "Its trend line and projection fit some of it." : ''}`}
                         </InfoTip>
                       )}
                       {unclassified && (

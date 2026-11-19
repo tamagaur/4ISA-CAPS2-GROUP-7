@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-13.
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-18 (close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -13,8 +13,311 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988. A re-plan rewrites the cycle's rows in place: lp_run 9's row values
    are in backups/full_backup_20261113T075729Z, its three products that left in reports/lp_runs/retired_2026-03-01_20261113T080859Z.csv
    (git-ignored).)
-  Next migration: 0081 (ledger ends at 0080, 81 rows, live 2026-11-13 after backup full_backup_20261113T112358Z). kelvin-be is the
+  Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+CLOSE-IT-OUT RUN (2026-11-18, Kelvin's master prompt; live read only in READ ONLY transactions: no database write; plan 115 / 330,212 unchanged).
+  THE BRIEF'S ERRORS. The tree was already clean and 7e75ed4 (with the 2959 pin) was already on team/kelvin-be, so item 1 had nothing to commit. "98 files a month load runs":
+  98 is the import closure of the load, rollback and run_month; it over-approximates what executes (the ETL loaders, fill_missing and the apply_/build_ scripts are
+  imported but not run by a load) and it OMITS the HTTP entry backend/routers/monthly_batch.py (not hashed). "27-minute re-rehearsal" is about 25 minutes.
+  FSN (backend/routers/fsn.py): a month whose every row has a NULL quantity (a blank capture) was read as a zero month. Live, read-only, Unilever, window 2025-03..2026-02:
+  34 product-months in 33 products. Before F/S/N 619 / 351 / 121, after 620 / 350 / 121; one product (key 736, Class A) moves Slow -> Fast, 33 products' ADI and months observed
+  change. Figure e (manuscript_figures.py): Class A F/S/N 164/20/5 -> 165/19/5, B and C unchanged; FIGURES.md regenerated. The chapter's sentence "Of 1,091 products, 619 (56.7%) were
+  Fast-moving" becomes 620 (56.8%): the chapter is out of scope and was NOT edited. A month with no row at all is still zero (Unilever gap rule); a blank in the last 6 months does not rescue
+  a product with no other sale (stays non-moving).
+  STAFF BADGE: the Reorder tab badge counts requests waiting on the plan the page shows (pendingByCycle); older-plan requests stay pending and listed, are counted apart in a note, nothing is closed.
+  CATEGORY TRENDS (preview): revenue column, Trend header and each row say "sample months" when the revenue window or the fit window reaches the generated months; nothing hidden.
+  CLOSURE (read in full by four reviewers; files edited => re-rehearsal): scripts/demo_session.py (resume now allowed once the next plan is written; a resume with a different file is refused),
+  analytics/month_file.py (impossible dates, decimal commas, nan/inf refused with a reason; no more 502), scripts/run_baseline_forecast.py (git absent no longer stops the step; month count in the log),
+  scripts/cycle_feedback.py (Philippine day), backend/marts.py (YoY blank_capture reason), backend/routers/recommendations.py (stock-count run label date compare), scripts/fill_missing.py and
+  scripts/build_unilever_demo.py (refuse while a generated month is loaded), backend/routers/monthly_batch.py (a read timeout answers 504; not in the closure).
+  REHEARSAL re-run on the final closure (restore of full_backup_20261117T083516Z into ssm_rehearsal on 127.0.0.1:55432; live not written): 11 of 11 steps EXACT (start 115 / 330,212;
+  March 131 / 1,016,754; April 138 / 985,960; every rollback back to 115 / 330,212; crash mid-run and the refused third month exact); docs/MONTH_LOAD_REHEARSAL.json rewritten, tests/test_demo_rehearsal 5 passed.
+  MEASURED on the final tree (2026-11-18): check.sh --full GREEN against live, 995 s, 13 of 13 steps (provenance, invariants 42 tests, suite 2902 passed / 18 opt-in not run / 0 failed, Chapter 4
+  totals 2944 passed + 18 skipped of 2962 collected: the pin is now confirmed by a run, re-pinned 2959 -> 2962 for 3 new tests: 2962 / 2956 / 2944 / 2935; manuscript 265 statements, 193 agree, the same 72
+  held; frontend 264 tests; build). Audit passes: 1 the four closure reads (about 30 findings, fixed or listed below), 2 my own diff (found two defects of my own: FSN read a no-row month as blank, and a
+  docstring's numbers failed the provenance check, so the rehearsal was restarted), 3 the final run (nothing new). Not exercised against a database with a loaded month: the fill_missing and build_unilever_demo refusals.
+  NOT FIXED, decisions (see the session report): expected_on from the decision date (April and May plans take every accepted order as arriving, cumulatively); Reorder page stock is the count while the
+  plan uses stock_opening_v; accuracy_mart mixes data_kind and source_tag (a migration); review flags are not produced for a loaded month; treatments.py reads blanks as 0 (moves forecasts);
+  no database lock between two writers; free storage unread.
+
+MASTER FIX-AND-AUDIT SWEEP (2026-11-18, Kelvin's brief; live read only, READ ONLY transactions: no database write; plan 115 / 330,212 unchanged;
+  no file of the month-load closure edited, so docs/MONTH_LOAD_REHEARSAL.json stays valid). The tree was committed first (5efd0dc, pushed to team/kelvin-be).
+  FIXED. (1) Sign-in lockout: per email 5 -> 10, per network 20 -> 100 failures in 15 minutes (backend/login_limiter.py; the 15-minute lock and the refusal of a
+  correct password during it are unchanged, by design: a correct password that got through would tell a guesser which attempt was right). The 429 now names its cause:
+  "Sign-in is paused on this network after too many failed attempts from it, which may not have been yours" / "Too many failed attempts on this account"
+  (LoginLimiter.locked() reports which limit holds). The forgot-password flood guard keeps its own 5 / 20 (MAX_RESET_REQUESTS_PER_*). The audit-log write budget stays
+  100 per window. Team-set (Kelvin, 2026-11-18), not measured. (2) Class A: the three counts answer three questions and now say so: SKU Management = who is in each
+  principal's latest monthly run (190 = 189 Unilever SKUs + 1 Del Monte category, split in its tooltip), the ABC page the same list, the Dashboard ring the range's own
+  ranking (177 under All principals, Mar 2025 - Feb 2026), now with a line on the ring card. (3) Rollback vs audit log: the Audit page says entries stay and describe
+  decisions a rollback undid; the "Month Rolled Back" entry says so too. (4) Server restart mid-load: the Data Management panel says the server stopped following the
+  job (or that the month's sales are in but its plan is not) and where the exit is, instead of showing nothing. (5) Sidebar light: GET /status?db=1 runs SELECT 1 (cached
+  15 s) and the light reads DATABASE OFFLINE when it fails; plain /status stays database-free for the login wake check. (6) Pinned: mean MASE and mean R2 beside the
+  medians, each also without SKU 68763994, all populations and windows (docs/EVALUATION_METRICS.*). Existing pinned figures did not move.
+  AUDITS (three passes, see the session report). Found and fixed outside the closure: "62 of 115 ... the other 53 get less" now says "the same or less" (5 zero-forecast
+  SKUs have target 0); Dashboard preview range Jan 2021 - Dec 2022 no longer reads "nothing to show" over labelled back-cast; Category Trends no longer says "all real"
+  for a fit that uses sample months; the ABC range page no longer blanks on a range or principal change; the comparison strip uses the preview floor; a UTC timestamp's
+  first ten characters (plan run day, forecast run day, closed-on day, preview built-on day) now name the Philippine day (formatDate.philippineDay); decision, approval and
+  request timestamps are aware UTC instead of naive. Timezone: nothing asks the clock what "this month" is (every month comes from the data); tests/test_clock_reads.py fails on a
+  new reader of the date clock and lists why each existing one is safe (live session time zone read: UTC; no timestamp-without-time-zone column in public).
+  MEASURED on the final tree (2026-11-18): check.sh --full against live, 961 s: 12 of 13 steps PASS (provenance, invariants 42 tests in 10 files, suite 2899 passed /
+  18 skipped (opt-in, not run) / 0 failed, manuscript 265 statements with 193 agreeing and the same 72 held, frontend 263 tests, build); the 13th, the Chapter 4 test totals,
+  FAILED only because the pin read 2945 collected and the run collected 2959 (14 new tests): re-pinned by hand to 2959 / 2953 / 2941 / 2932 in docs/CHAPTER4_CODE_FIGURES.json,
+  `pytest --collect-only` reads 2959 and chapter_figures --verify passes, but that one step was NOT re-run end to end. Pinned evaluation figures: 180 (144 before; the 36 new
+  are the means), all equal live. Three audit passes, a fourth was not run as a separate pass (its checks are the full run above).
+  NOT FIXED, with reasons: inside the closure (recommendations.py: accepted quantity 0 or any size, Accept not pinning the quantity seen, naive decided_at; expected_receipts.py:
+  expected_on from the UTC date); policy comparison "peak" uses T_i as the stock after a delivery, which flips the "rule read as a peak" sign on another reading (a decision);
+  FSN reads a blank capture as 0 and Del Monte FSN rests on 6 observed months (no page calls it; manuscript figure e reads it, so a change would move a verified figure);
+  staff requests are not closed when an LP re-run supersedes their cycle (a decision); abc.py counts every row carried forward under All principals (API only);
+  a failed ABC refetch keeps old rows under new labels (not reproduced); weeks-of-stock chart basis (pesos at purchase vs selling price) undisclosed in its tooltip;
+  verdict thresholds in kpiMath.js and the Dashboard have no named origin.
+
+SCENARIO AND LOGIC AUDIT (2026-11-18, Kelvin's brief; four read-only trace agents, findings re-read in code before use; no live write: live read only in the
+  invariants' READ ONLY transactions; plan 115 / 330,212 unchanged; no file of the month-load closure edited, tests/test_demo_rehearsal passes, so no re-rehearsal).
+  FIXED (outside the closure). (1) Dashboard quick range "2023" (any Unilever range starting before Jan 2024): /dashboard/class-changes compared with 2022, ranked
+  from nothing, and said every top seller "entered" from 0; it now answers blocked_reason "No comparison ..." when the compare window starts before the principal's
+  first real month (dashboard_range.py; live 2025 range unchanged, 167 / 161 / 44). (2) /dashboard/yoy: a prior window wholly before the data now carries
+  prior_pesos_reason "before_data_began" and the class list prints "No data a year earlier", not "new" (ClassProductsModal.jsx). (3) PeriodContextStrip no longer says
+  "compared with Jan 2022 - Dec 2022". (4) Reorder banner: a pending row that orders nothing is counted apart ("N order nothing, so need no decision"), not as "not decided"
+  (decisionCounts.js + test); the Total Suggested Order tooltip says decided rows stay in the total. (5) Login matches the e-mail without regard to case, like register and
+  forgot-password (auth.py + test); a non-JSON 5xx at sign-in no longer says "Check your email and password" (auth.js). (6) SKU Forecast's browser MA3 no longer averages a blank-capture month as 0.
+  NOT FIXED at the time, decisions in the session report (the lockout thresholds, /status and the Class A labels were fixed later the same day: see the sweep above): accepted quantity 0 or any size
+  (recommendations.py is in the closure); Accept does not pin the quantity the planner saw (closure);
+  (a load killed by a server restart now says so on the page; the admin rollback is still the exit). CHECKED, no defect: two planners on one row (row lock + guarded UPDATE), double submit, cache after a write,
+  staff reaching URLs (every route gated server-side), self-demotion and last admin, deep link when signed out, the rollback dialog (it does warn about accounts and permissions).
+  MEASURED: tests/backend test_dashboard_range 27 passed, test_auth + test_mfa + test_accounts 140 passed, frontend 261 tests, build OK, figure_provenance GREEN,
+  tests/invariants test_i every GET route on live (read only) passed. The full check.sh --full was NOT run.
+
+DEMO RUNS 10-12 (2026-11-17, Kelvin's brief; live read in READ ONLY transactions, nothing written or removed).
+  WHAT THEY ARE. Three demo.run rows labelled demonstration_unilever, the same generator digest (b7b5d938...). 10: written
+  2026-10-16 08:57 UTC by scripts/build_unilever_demo --write --replace; its order plan is 96 rows all 0 (the CBC false-Infeasible
+  of 136529e, scripts/run_lp.py refuse_empty_demo_plan docstring). 11: 2026-10-20 13:23 UTC, notes.cloned_from_run 10, by
+  `run_lp --source demo --principal unilever --write --new-run` (added in 4a8d389, committed the same minute): sales, back-cast
+  exclusions and forecast copied unchanged (EXCEPT ALL = 0 rows), a new plan of 106 rows, 300,556.74 pieces. 12: 14:00 UTC,
+  cloned from 11 the same way after the freeze package (090bba8), 106 rows, 301,979.21 pieces, 9 plan rows differ from 11.
+  NOT A LOAD OR A ROLLBACK. All three predate the month-load mechanism (2026-11-06); run_month calls run_lp without --source demo;
+  the rollback point copies schema demo and resets its sequences, and refuses unless every table fingerprints as before; live
+  holds no demo_revert_* schema; demo.run's id sequence stands at 12 (nothing inserted and removed since). A load and rollback
+  adds no fourth run. Only `run_lp ... --new-run` would; build_unilever_demo --replace deletes ONE row of its label (fetchone).
+  READERS. Every reader takes the newest Unilever run (backend/demo_data.py:60, data_mode.py:115, marts.py:115 and 226), so
+  10 and 11 are served by nothing. Removing them would cascade (ON DELETE CASCADE) to 12,740 sales, 360 forecast, 202 plan and
+  246 back-cast-exclusion rows; tests/invariants/test_g reads docs/DEMO_DATA.md's "10, 11, 12 (each)" row, which would have to
+  change with it. Not removed: a live write, not asked.
+
+FIGURE PROVENANCE (2026-11-17, Kelvin's brief; live read only, READ ONLY transactions: no database write; plan 115 / 330,212 unchanged).
+  THE CHECK. scripts/figure_provenance.py --verify (check.sh, both modes; no database) over docs/FIGURE_PROVENANCE.json: all 2,383
+  tracked files classed (current, code, record, generated, data, fixture, manuscript); every figure in a current file or a code comment
+  dated, read by a named test or constant, a definition, a ledger non-claim, or marked UNTRACEABLE (settle: ...). How to add a figure,
+  the limits, and the sweep: docs/FIGURE_PROVENANCE.md. Ledger: 40 rules, 34 checked, 74 not_claims, 33 ledger-side dates (files in the
+  month-load closure, not edited, so docs/MONTH_LOAD_REHEARSAL.json stays valid). tests/test_figure_provenance.py (12) tests the check.
+  scripts.manuscript_figures --verify now FAILS when the committed reports/figures/FIGURES.md or the tables file is not what the code
+  writes from live (it discarded them before; FIGURES.md had stayed at 2026-11-13). Six new live tests in test_g: the blank captures and
+  Unilever gap months (CLAUDE.md, DEMO_DATA), the governance inventory counts, DEMO_DATA's demo rows / stock / order plan, the runbooks'
+  51 pinned figures, chapter_figures' 326,491 before rounding, accuracy_as_served's run-5 38.72%.
+  THE BRIEF'S THREE. "about 40%": no stored Tier A run gives it: replaced by the computed 33.2% over 222 (run 21). "35.49%": stored
+  run 11's median product WAPE, replaced the same way. 32.00% / 36.43%: run 21's rows on Σ|f−a| ÷ Σ|a| (local/q9.py), now named in
+  place. MASE 0.871 vs 0.901: one forecast (run 16), two scales (fixed 2023-01..2025-08, 270 products, exact on live; the change before
+  the window, 188, 0.904 on live: 0.003 unresolved). The earlier sweep had listed all three as unresolved; it had not missed them.
+  FIXED. DEMO_DATA's Unilever demo row (run 8, 24,906 / 12,816: live holds runs 10-12, 4,786 / 1,584 each); MONTHLY_LOAD_PROCEDURE's
+  "51 pinned figures read frozen rows"; RENDER_SETUP's "21 files" (98); README's "about 10 min"; fig q's axis (PHP 38.2 M -> 43.8 M);
+  fig p's suggested sentence (749 of 4,370, PHP 38,187,551 -> 852, PHP 43,767,343); figure sources still naming frozen files; the basis
+  of four held checks (values and counts unchanged: 265 / 193 / 72). LABELLED: 106 records, LOCAL_DEMO_RUNBOOK, BASELINE_FORECAST_RUN
+  (it is 2026-10-21's forecast, not live's), 69 code comment lines. UNTRACEABLE: the 72-hour breach rule in DATA_GOVERNANCE.
+  Chapter 4 test totals re-pinned for the 18 new tests (2921 -> 2939 clean clone, 2927 -> 2945 with real data); nothing else moved.
+  MEASURED on the final tree: check.sh --full GREEN against live, 847 s, 13 of 13 steps (provenance 82 s inside the run, about 7 s
+  alone); suite 2927 passed, 18 opt-in not run, 0 failed of 2945; manuscript 265 / 193 / 72 held unchanged; frontend 260 tests from 24
+  files; build OK. Negative test: a tampered FIGURES.md fails manuscript_figures --verify. The four new files are untracked (no commit
+  asked at the time; committed with this sweep 2026-11-17); scanned directly, they have no residue. docs/MONTH_LOAD_REHEARSAL.json still valid (no closure file edited).
+
+THE SIX EVALUATION METRICS ARE PINNED AND CHECKED AGAINST LIVE (2026-11-17, Kelvin's brief; live read only, in READ ONLY
+  transactions: no database write; plan 115 / 330,212 unchanged).
+  THE SET. docs/EVALUATION_METRICS.json (+ .md, its rendering), written by `python -m scripts.evaluation_metrics --write`: MAE, RMSE,
+  WAPE, MAPE, MASE, R² x forecastable / order plan / all scored x Mar 2025-Feb 2026 / Jan 2024-Feb 2026, each with its products and
+  product-months and its definition; mart.accuracy_mart run 21 (DEFAULT_BACKTEST_LABEL), Unilever, actual = max(net, 0) for every
+  metric. Mar 2025-Feb 2026: forecastable 179 / 1,647: MAE 3,881.6, RMSE 11,855.5, WAPE 29.38%, MAPE 32.42%, MASE 0.722 (145),
+  R² 0.272 (161); order plan 100 / 1,010: 3,351.5, 9,019.6, 28.17%, 27.21%, 0.626 (83), 0.331 (96); all scored 233 / 2,052: 3,898.1,
+  11,551.3, 31.95%, 38.70% (218), 0.718 (190), 0.299 (203). Jan 2024-Feb 2026 in the .md. MASE here is the backtest's (scale = the
+  product's naive month-to-month change before the window), not the stored entry-test MASE (115 of 175, median 0.755). R² benchmarks
+  month t against the product's mean over the months BEFORE t. The recon's in-window R² (each product against the mean of the scored
+  months themselves, median -0.03) is a hindsight benchmark: computed nowhere in the repo (tests/test_evaluation_metrics.py fails if
+  the benchmark reads month t or later), labelled as such in the two git-ignored scratch folders that hold it.
+  THE CHECK. `--verify` recomputes from live and FAILS on any figure or count that differs, a changed definition, a different run or
+  plan (cycle, LP run), a hand-edited .md, the full-span all-scored WAPE not equal to the published headline (28.866153988%: same 4,370
+  rows), or live not read (exit 3). scripts/check.sh runs it in --fast and --full. tests/invariants/test_j_evaluation_metrics.py runs
+  it and holds the error card's served figures equal to the pinned cell of the same population (pooled WAPE / all scored 233; MAPE /
+  forecastable 179; every-product MAPE / all scored 218; planned line / order plan 100).
+  CARD AND LABELS. Near-zero MAE / RMSE now count a net-negative month as 0 sold like the WAPE beside them: 4,280 / 10,696 -> 4,241 /
+  10,676 (39 products, 368 months, 42 net-negative). The card line says "those 39 only", the pooled WAPE "near-zero ones included",
+  the entry test "forecast products with a MASE"; the pooled WAPE's label no longer shares "typical product" with the MAPE. Every
+  other place a metric is stated, yes or no per figure, and what was fixed: docs/EVALUATION_METRICS_INVENTORY_2026-11-17.md.
+  MONTH-LOAD GATE. backend/marts.py is in the load's hashed closure, so the rehearsal was re-run (restore of
+  full_backup_20261117T083516Z into ssm_rehearsal on 127.0.0.1:55432; live not written): 11 of 11 steps EXACT, March 131 / 1,016,754,
+  April 138 / 985,960, every rollback back to the start; docs/MONTH_LOAD_REHEARSAL.json rewritten.
+  MEASURED on the final tree: check.sh --full GREEN against live, 719 s, 12 of 12 steps (the new one: 144 pinned figures equal live);
+  invariants 36 passed (10 files); suite 2873 passed, 18 opt-in not run, 0 failed; Chapter 4 totals re-pinned 2915 -> 2927 collected
+  (12 new tests); manuscript 265 statements, 193 agree, the same 72 held; frontend 260 tests from 24 files; build OK.
+
+FINAL SWEEP (2026-11-17, Kelvin's brief; read side only on live: no live write, plan 115 / 330,212 unchanged; backup of live
+  backups/full_backup_20261117T083516Z, read-only, PASS, for the rehearsal below).
+  DEFECTS FIXED. Dashboard reorder preview read the decided quantity as NULL (select_one without `present`), so after an accept at
+  another quantity Dashboard and Reorder disagreed; its test passed because the fake returned decided_q_i whatever the SQL said
+  (fake now honours the SQL; the test fails on the old code). Dashboard's forecast counts and latest-forecast date took every
+  principal's latest (now the scope's / Unilever's). Decision, approval and request routes found "the current cycle" without the
+  plan-status rule. Not-planned rows read a missing sales window as 0. marts.flow_by_period: a NULL real row wiped the period's sum.
+  segment.py's "as of 2026-02" now read from sku_traits. Del Monte FSN window crossed the 2025 regrouping (now cut at 2025-01;
+  no page calls it). Del Monte category projection over uncollected months now refused (none was available: 6 months < 12).
+  Frontend: Category Trends pop-up drew an uncollected month as PHP 0; the order tooltip printed "- 0 in stock" for NO DATA rows;
+  Data Management hid every /batch/status failure as "not available"; the rollback-failure banner said "Nothing was changed" though
+  the restore commits before the plan/pins checks; the rollback dialog did not say accounts, passwords, MFA and permissions go back
+  too; live loads could choose calendar factor off (backend now refuses it live, 422). Live job logs and job state said "practice".
+  scripts/demo_session.py: the waiting-order accept query lacked the principal and lp_run_key filters of the count; its refusal
+  pointed at a stock-count upload the page cannot do. /health now names the Render commit (RENDER_GIT_COMMIT).
+  CHECKS THAT COULD NOT FAIL, FIXED. manuscript_figures h-k read the committed snapshot CSVs (now live_inputs: the stored as-served
+  runs, the demand view, the latest Unilever forecast, mart.error_decomposition_row; same 72 held, values unchanged);
+  snapshot_published_figures --verify returned 0 when live could not be read (now 3); manuscript api_get ran routes outside a
+  read-only transaction; demo_rehearsal.FILES hashed 21 of the 98 files a load runs (now the computed import closure) and nothing
+  failed when the attestation went stale (tests/test_demo_rehearsal now fails); no check ran most routes' SQL on Postgres
+  (tests/invariants/test_i: every GET route on live: 48 asked, 4 /batch excused, 52 in all; plus the six _Real views' definitions on live);
+  npm test exits 0 on "tests 0" (check.sh now passes every file by name and fails on 0); an invariant file collecting nothing passed
+  --fast (check_helpers every-file); check.sh never said which database it read (now in its first and last line); the gzip-order
+  test compared source positions; two data-driven loops passed on an empty list.
+  MONTH-LOAD REHEARSAL re-run on the widened hash (98 files): restore of full_backup_20261117T083516Z into ssm_rehearsal
+  (127.0.0.1:55432), all 11 steps EXACT (start 115 / 330,212; March 131 / 1,016,754; April 138 / 985,960; every rollback back to
+  115 / 330,212 with the 51 pins reproducing; crash mid-run and the refused third month exact); docs/MONTH_LOAD_REHEARSAL.json rewritten.
+  MEASURED on the final tree: check.sh --full GREEN against live, 745 s: invariants 34 of 34 (9 files, each ran), suite 2863 passed,
+  18 opt-in not run, 0 failed; Chapter 4 totals re-pinned 2901 -> 2915 collected (the 14 new tests; no other pinned figure moved);
+  manuscript 265 statements, 193 agree, the same 72 held with live's values unchanged; frontend 260 tests from 24 files; build OK.
+  STALE DOCS: dated-record banners on BACKEND_GUIDE, SUPABASE_SETUP, DATABASE_ARCHITECTURE, COVERAGE_MAP, ROADMAP,
+  Context-from-the-data-side; LIMITATIONS item 1 (0067 applied 2026-10-23); CLAUDE.md and the runbook said the oldest rollback point
+  is released before a third load (code: after it loads).
+
+ERROR CARD AFTER MARCH, MEASURED (2026-11-17, recon; read-only: ssm_rehearsal on 127.0.0.1:55432, the restored copy with March loaded
+  (cycle 2026-04, 131 / 1,016,754), every connection default_transaction_read_only, the whole app in-process on 7355b6f, no sign-in row written; no live access).
+  Range Mar 2025-Feb 2026 after March: WAPEs and MAPEs equal live's (8.5 / 32.0 / 32.4 (31.8) / 38.7, near-zero 39, MAE 4,280, RMSE 10,696). Order-plan line:
+  28.7% over 105 of 131 (Apr 2026 plan, the copy's LP run 11; 14 near-zero, 12 not scored). MASE: entry_test withheld (passed/scored/median null).
+  The defect this recon found (RangeCards.jsx:527 and :565 called entry.median_mase.toFixed on that withheld entry, so the SKU Forecast page fell to its
+  error boundary after a month load) is FIXED: entry below.
+
+ERROR CARD RENDERS A WITHHELD ANSWER; ACCURACY QUERIES FILTER THE PRINCIPAL (2026-11-17, Kelvin's brief; read side only: no database write; plan 115 / 330,212).
+  CARD. RangeCards.jsx ForecastErrorSummaryCard: every figure on both lines goes through a guard (onePct, formatCount, wholeCount, decimals), and the MASE
+  entry test has three states (entryTestState): figures; withheld (the line reads "MASE, plan entry test on the latest forecast, not this range: withheld",
+  the "?" gives the answer's own reason); empty (—). The order-plan line guards its counts and its "Of the other N" sentence. InfoTip renders in place when
+  there is no document (server render), so the card can be rendered in a test. frontend/src/components/ForecastErrorSummaryCard.test.js renders the card
+  (Vite SSR + react-dom/server) against a full, a withheld and an empty answer: fails on 7355b6f's card (toFixed of null), passes now. check.sh --full now
+  runs the frontend unit tests (npm test); no step ran them before.
+  PRINCIPAL. backend/marts.accuracy_rows_query (both branches, and the month and run choice inside it) filters product_dimension.principal =
+  ACCURACY_PRINCIPAL ('unilever'); accuracy_summary_query inherits it. coverage on GET /dashboard/accuracy and GET /dashboard forecast_accuracy comes from
+  the scored rows (marts.accuracy_coverage over the mart's principal column), no longer written in by the routes ([] for an empty range). The MASE entry test
+  (dashboard._forecast_counts_query) takes Unilever's own latest forecast date and rows; before, every principal's latest date. Live, read-only: all 88,809
+  mart.accuracy_mart rows and all 189 forecast_result rows are Unilever. Before/after on live, 5 ranges x (default + 22 runs) = 115 combinations: every
+  summary (both paths), category row, product row (hash) and the entry test identical; the only difference is the new coverage field.
+  Chapter 4 pins re-pinned for 6 new backend tests (2895 -> 2901 collected with real data; 2889 -> 2895 clean clone).
+
+CATEGORY WAPE ON THE CARD'S RULE, ONE DECIMAL ON THE CARD LINE (2026-11-17, second brief; read side only: no database write; plan 115 / 330,212).
+  backend/marts.accuracy_by_category: wape_pieces = wape_abs_miss_pieces / wape_actual_pieces (net-negative month = 0 sold, POOLED_WAPE_RULE,
+  wape_pieces_rule in each row); raw sums unchanged. Live, read-only, Mar 2025-Feb 2026, before -> after: COOKING AIDS 31.79 -> 31.61%,
+  FABRIC ENHANCERS 43.95 -> 43.70, HAIR CARE 36.19 -> 36.15, CONDIMENTS 26.67 -> 26.66, ORAL CARE 37.17 -> 37.15; the other four unchanged
+  (SCRATCH COOKING AIDS has no sales there: null). The frontend does not render this field (the category table shows pieces and pesos).
+  RangeCards.jsx: both WAPEs on the card line show one decimal like the MAPEs (8.5% and 32.0% on Mar 2025-Feb 2026; were 9% and 32%).
+  docs/DEPLOY_AND_TEST_2026-11-13.md row 6 rewritten to the card line as read from live; the other rows' code and data have not changed.
+  check.sh --optin run once after this (seed full_backup_20261102T170343Z on 127.0.0.1:55432): 18 of 18 passed, guard refused 0, torn down.
+
+ONE RULE FOR THE POOLED WAPE, AND THE SEED'S PLAN NAMED AS THE SEED'S (2026-11-17, Kelvin's brief; read side only: no database write, no
+  forecast, order or plan change; plan 115 / 330,212).
+  POOLED WAPE. The card's pooled product WAPE (typical_product_weighted, wape_pieces, and each month's wape_pieces) now counts a
+  net-negative month as 0 sold, the rule of scripts/accuracy_as_served.py and the manuscript (backend/marts.POOLED_WAPE_RULE; the two
+  sums it divides are in the answer, wape_abs_miss_pieces / wape_actual_pieces; the raw sums beside them are unchanged). Live, read-only,
+  before -> after: Mar 2025-Feb 2026 32.04% -> 31.95% (78 net-negative product-months of 2,052; the card shows 32% both ways);
+  Sep 2025-Feb 2026 36.53% -> 36.33% (59 of 1,078; 37% -> 36% on the card); 2024-01..2025-08 27.25% -> 27.24% (137 of 3,292; 27%).
+  Company total, median, MAPE, pesos and pieces totals did not move. accuracy_by_category's per-category wape_pieces (level=category)
+  is on the same rule since the entry above.
+  THE SEED'S PLAN. scripts/rollover_scratch_test.py pins no plan any more: check 6 reads the plan of the database it runs on before and
+  holds it equal after (it never runs on live; scripts/optin_guard.py). scripts/optin_run.py keeps (109, 435988.0), named as what it is:
+  the plan inside the seed backup full_backup_20261102T170343Z (lp_run 6), pinned on purpose to identify the seed, never the live plan;
+  it hands that figure to the rollover test. `check.sh --optin` was NOT re-run after this edit (see the session report). Other
+  current-tense "109 / 435,988" fixed: ARCHITECTURE.md DEC-42 and DEC-45 ("the plan invariant"), docs/MONTHLY_BATCH_REVIEW.md,
+  docs/MONTHLY_LOAD_PROCEDURE.md, a comment in ReorderRecommendations.jsx (51 of 115 order 0). Left as dated records: docs/TEST_PLAN.md
+  (the run at 4a80d41), docs/LOCAL_DEMO_RUNBOOK.md (it restores that same backup), KNOWN_ISSUES A12/A13, the CH4-5 edit files.
+
+BACKEND FINISH (2026-11-16, Kelvin's brief; read side and checks only: no database write, no forecast, order or plan change; plan 115 / 330,212).
+  THE PLANNED-PRODUCTS LINE. The error card's MAPE is over every scored Tier A product; the plan orders for 115. The card now carries the
+  plan's own line (backend/marts.planned_products_block, mape.planned_products; frontend RangeCards.jsx .fc-plan-line): the headline's
+  measure, near-zero treatment and window, on the products with a row in the current cycle's plan. Live, Mar 2025-Feb 2026: 27.2% over 100
+  of the 115 products of the March 2026 plan (lp_run 10), against 32.4% over all 179; mean 30.7%, 0 at 100%+; of the other 15, 14 have a
+  near-zero month and 1 has no scored month in the window. Sep 2025-Feb 2026: 27.2% over 100 (12 near-zero, 3 not scored); 2024-01..2025-08:
+  29.1% over 87 (8, 20). Backtest errors on past months, not the plan's quantities. No other card figure moved.
+  THE 233. The two WAPEs are over all 233 scored products, the MAPE figures over the 218 that sold in the window (179 + 39 near-zero); the 15
+  others sold nothing there. The card line did not say 233; it does now, and the tooltip says why 233 and 218 differ.
+  THE HEADLINE WAPE IS TIED TO LIVE. Its as-served backtest rows ARE stored: mart.accuracy_mart runs 20 and 21 (labels of
+  scripts.accuracy_as_served.AS_SERVED_RUNS), 4,370 rows each, the frozen file's product-months and forecasts to 6e-11. The one difference
+  is a scoring rule: as-served counts a net-negative month as 0 sold, the mart keeps the raw net quantity (196 rows of each run).
+  snapshot_published_figures.live_headline applies it and --verify now compares all 51 pinned figures to live (37 before) and fails on a
+  figure live cannot give.
+  CONSTANTS AGAINST LIVE. tests/invariants/test_g_constants_match_live.py (check.sh --fast): CLAUDE.md's numeric gate (rows, pieces, lp_run),
+  manuscript_figures.PLAN_TOTALS / TIER_B_URGENCY / TIER_B_CATEGORY (every cell of Tables 4.2.19 and 4.2.20), this file's plan note, next
+  migration and forecast figures, CLAUDE.md's Tier A count and calendar range. `python -m scripts.manuscript_figures --verify` (check.sh
+  --full; read-only, writes nothing in the repository): 265 manuscript statements against live, 193 agree, 72 disagree and are on record in
+  docs/MANUSCRIPT_HELD_CHECKS.json (figures h, i, j, k, l, o, p, q; NOT passed: the chapter text and live differ there). A new, moved or
+  settled disagreement fails.
+  THE PATH LIVE SERVES. tests/backend/test_recommendations.py ran only the per-request joins (a fake session is never asked for the mart).
+  Its response-level tests now run on both paths (`served`), A13's test is behavioural on both, and the fake applies the row query's cycle
+  clause. tests/invariants/test_f_reorder_served_path.py runs the real SQL on live: live serves the mart; mart = joins field by field for the
+  plan and for cycle=all over the plan's cycle; cycle=all flags exactly the rows the plan clauses leave out (row 4 and the 179 of earlier
+  cycles); /sku, /abc and /inventory/current show a target for the plan's 115 products and no others (was a source-text search,
+  test_every_plan_read_uses_the_plan_statuses). tests/invariants/test_h_error_card_populations.py recomputes the planned line by SQL.
+  SWEEP. Stale literals fixed: "MASE 109 of 175" in snapshot_published_figures --march-impact and in figure k's source line (the pin holds
+  115); the card's "included:38.7%" (missing space). The two items reported here on 2026-11-16 as not changed are closed below (ONE RULE).
+
+SMALL FIXES (2026-11-16): log lines no longer carry an e-mail address in full (backend/error_redaction.mask_email: 5 calls, 2 of them multi-line in routers/auth.py; the
+  secret-redaction test now reads whole calls with ast, so a split call is seen); tests/test_published_snapshot / scripts.snapshot_published_figures --verify now also compares the
+  pinned MASE and error-decomposition figures (37) and the actuals version to live and FAILS on divergence (the headline WAPE was left on frozen rows that day on the belief that its backtest rows are not in the
+  database; they are, and it is compared to live too: BACKEND FINISH below); CLAUDE.md route count corrected to 95. Plan unchanged 115 / 330,212.
+
+THE CALENDAR ADJUSTMENT UNDER AN OUT-OF-SAMPLE PROTOCOL (2026-11-16, recon only: no database write, nothing applied; plan still 115 / 330,212). Protocol
+  committed first (docs/CALENDAR_SELECTION_PROTOCOL_2026-11-16.md, sha256 27ae3eef...); report docs/CALENDAR_SELECTION_2026-11-16.md. NOTHING BEATS LIVE: choose-on-past,
+  test-on-next pooled WAPE 31.85% against 31.93% for the live settings in the panel (the panel applies the factor before succession and fading, so this is not the card's live 31.95%) and none 33.39% (2025-03..2026-02). Shrink 0.5 survives out of sample (flat 0.4-0.8). No grain is right
+  throughout; March is the open case (company 1.136 / 1.169, product median 0.906 / 1.033; live moves March 2025 -13.9% -> -15.6%). The December rule is 31.8% of
+  the factor's gain and cannot be tested out of sample (first honest test: December 2026). March 2026 has two usable earlier years, not three. Seasonal-naive blend fails.
+
+THE STOCK-LIMITED FLAG AND THE MAPE BASIS (APPLIED 2026-11-15 at read time, no database write; recon 2026-11-13). Label: backend/stock_signal
+  RULE = "absent_at_close": a product-month is possibly stock-limited when the product is missing from the month-end count (unknown with no
+  count or a possibly partial one). Was mart.accuracy_mart.possibly_stock_limited (0043/0050, 3226cc4 Part 0.1; opening or closing count 0,
+  or below 1 week of the 12-month average), which fired on 59.6% of Tier A product-months and whose "below 1 week" branch sold 0.93x vs
+  0.94-0.95x unflagged (no threshold 0.1-4 weeks separates them); the stored column is untouched and CURRENT_RULE stays selectable.
+  Card: 1,169 / 538 / 2,066 flagged product-months -> 257 / 149 / 559 (Mar 2025-Feb 2026 / Sep 2025-Feb 2026 / 2024-01..2025-08).
+  MAPE: the HEADLINE is Chapter 3's measure with no month set apart: 38.7% / 40.7% / 37.9%. Beside it, labelled as what it does, the same
+  leaving out the stock-limited months: 36.7% / 39.8% / 33.6% (mape.stock_limited_variant). Until 2026-11-15 the card's single MAPE
+  (34.0% / 35.2% / 32.8%) set apart a zero opening OR closing count and said "as Chapter 3 defines it" (from ae196dc via 163b42f, no
+  decision on record): that wording and figure are gone. PERFECT-AVERAGE FLOOR (scripts/mape_floor.py; each product forecast with its own
+  true mean over the window, scored with the card's own MAPE on the card's own rows; an oracle): Chapter 3 basis 37.4% / 36.5% / 36.9%
+  against the headline 38.7 / 40.7 / 37.9; stock-limited basis, level over all months 36.5 / 35.0 / 33.2, level over the months that
+  count 35.5 / 33.6 / 29.9, against the variant 36.7 / 39.8 / 33.6. A mean is not the MAPE-optimal constant, so it is the floor for a
+  perfect average only. WAPE, the plan, every breakdown and every pinned chapter figure: unchanged (read through the card's own route).
+  Old/new for each figure: docs/CHAPTER4_MOVED_FIGURES_2026-11-11.md section 9 and 9.1.
+
+THE NEAR-ZERO FLAG (2026-11-15, read side only: no forecast, order, plan or database row changed; plan still 115 / 330,212). The card's
+  mean MAPE was 1,057% (median 38.7%) on Mar 2025-Feb 2026 because 46 product-months where a product sold under 5% of its usual level carry
+  94% of the percentage errors (38 are the first month of a collapse). backend/marts.NEAR_ZERO_SHARE = 5%: such a product is labelled, counted
+  and scored on MAE / RMSE (pieces); the card's headline MAPE is the forecastable products', with the every-product MAPE in the tooltip.
+  Default range: 39 flagged products (368 months, MAE 4,280, RMSE 10,696 pieces on raw net pieces; 4,241 / 10,676 since 2026-11-17, a net-negative month counting as 0 sold); 179 forecastable: mean 51.7%, median 32.4%, 36 at 50%+,
+  15 at 100%+. Planned products: mean 30.7%, median 27.2%, 0 at 100%+. Variant leaving out stock-limited months: 31.8%. Windows, 2% / 10%
+  sensitivity, the worst-50 causes: docs/CHAPTER4_MOVED_FIGURES_2026-11-11.md 9.2 (names in git-ignored local/WORST_50_2026-11-15.md).
+  A launch-handover forecast fix was tested and does NOT hold (WAPE worse in all windows); not applied. scripts/mape_floor.py floors on the
+  forecastable set: 32.0 / 32.5 / 27.0.
+
+THE 2 MARCH 2026 COUNT (recon, 2026-11-13; read only, nothing changed). The count the live plan opens on (Unilever, period 2026-02,
+  PHP 46,576,778.51) is NOT shown to be wrong. Per product against 3 Feb (PHP 24.34M) and 6 Apr (PHP 22.70M): 0 duplicate rows, 1 file;
+  price effect PHP 0.07M of the +PHP 22.24M (23 products changed price); 4 products whose cases jump by about their pack size
+  (PHP 0.29M); 106 products new to the count (PHP 2.03M); the rest, PHP 20.43M, is more cases on unchanged prices, spread over 177
+  products above twice both neighbours (top 25 carry 51% of the excess: Surf 288x65g, Knorr Singles 48(12+2), Sunsilk (11+1)
+  sachets, mostly promo bundles near 0 -> hundreds of cases -> near 0). Those top 15 products reach the same peak every few
+  months (7,963 cases on 2 Mar vs 8,744 Dec 2024, 7,703 Jan 2025, 7,074-7,320 Jun-Jul 2025, 6,270 Dec 2025): a load-in, as the
+  2026-10-03 balance check found (two-month balance 0.98x sales, normal). 6 Apr is an ordinary trough, not the anomaly; 3 Feb is
+  itself low (0.59x its neighbours). Not provable without Unilever's Feb-Mar 2026 delivery invoices for the Ilocos warehouse (SSM).
+  The plan's 115 products open on 2,277,933 pcs (620,403 at 3 Feb, 772,433 at 6 Apr); were the count overstated, their requirement
+  would be 1.40-1.47M pcs (the pinned Chapter 4 dependence figures), capped by the 1,307,963-pc allocation. Other out-of-line counts:
+  2025-05 partial (404 products), 2026-01 low; no plan rests on them (every lp_run is cycle 2026-03) and no reported accuracy figure
+  reads a count (only the stock-limited flags, shown on the error card and product chart). Per-product evidence kept out of git.
 
 DEPLOY + FIXES (2026-11-13, Kelvin's brief "finish the fix and make it deployable"; LP unchanged by decision, its descriptions changed).
   The non-restore of the calendar-grain apply is confirmed: apply_calendar_grain.measure with the committed byte-ordered _md5, live vs
@@ -38,7 +341,7 @@ DEPLOY + FIXES (2026-11-13, Kelvin's brief "finish the fix and make it deployabl
   Loading March on live, measured on a restored copy with the same file: default range moves to Apr 2025 - Mar 2026 (by design:
   the loaded month counts), the banner appears, the plan becomes cycle 2026-04 131 / 1,016,754 (it opens on the real count of
   2026-04-06, PHP 22.7M, against the flagged PHP 46.6M count of 2026-03-02), the error card is withheld in the default range and
-  shows 8.52 / 32.04 / 34.0% on Mar 2025 - Feb 2026. Every figure: docs/DEPLOY_AND_TEST_2026-11-13.md section 3.
+  showed 8.52 / 32.04 / 34.0% on Mar 2025 - Feb 2026 on 2026-11-13 (dated: since the MAPE basis of 2026-11-15 and the WAPE rule of 2026-11-17 the card reads 8.5 / 32.0 / 32.4 / 38.7). Every figure as it is now: docs/DEPLOY_AND_TEST_2026-11-13.md row 6.
   Deployed backend (fourisa-caps2-group-7.onrender.com) still serves 84 routes (no /batch/*): it must be redeployed from kelvin-be
   before a month can be loaded there. Which branch Render watches is not in the repo (no render.yaml).
   Security: no secret value in any of 70 remote refs, the unpushed commits, the tracked tree or the deployed bundle (exact-value and
@@ -123,7 +426,7 @@ SPIKE CAP + DECEMBER DIP RULE REFUSED (2026-11-12, Kelvin's recon brief; scored,
   MAPE gate (read 2026-11-12, not changed): run_lp.py gated plan entry on Forecast_Result.mape < 20 from its first commit a28560c
   (2026-08-28) to bf8a3a3 (Maica, 2026-09-06, MASE < 1); the dashboard's portfolio gate stayed mape < 20 until c63b1d9 (2026-09-29).
   DEC-46 recorded the MASE gate on 2026-11-03. Chapter 3 (CP-1 manuscript, 3.4.2.2) still states the MAPE gate; the Ch4-5 drafts
-  say it was replaced. Live forecast on the Chapter 3 reading (own 80/20 holdout): 17 of 170 products under 20%, median 39.6%.
+  say it was replaced. The forecast live on 2026-11-12 (lp_run 9's, replaced 2026-11-13) on the Chapter 3 reading (own 80/20 holdout): 17 of 170 products under 20%, median 39.6% (dated; not re-measured on today's forecast; why 170 and not 175 is unresolved).
 
 FINAL BUNDLE (2026-11-11, Kelvin's brief "last bundle before the code freeze"; APPLIED to live 2026-11-11, see the plan line; do not
 re-run: its preflight now refuses, the ledger ends at 0078). Verifier defect, not fixed (script is spent): it compares definitions_md5
@@ -213,7 +516,7 @@ Chapter 4 code figures (2026-11-02): docs/CHAPTER4_CODE_FIGURES.json pins route 
 Connection route (2026-11-04): SUPABASE_DIRECT_URL now holds the session pooler (aws-0-ap-south-1.pooler.supabase.com:5432); the name is historical. db.<ref>.supabase.co has an AAAA record and no A record, and this network has no IPv6 route. The API server reads only SUPABASE_DB_URL (6543, unchanged). Compared through the new route: all 104 tables match the baseline, plan unchanged. Proves the route from this laptop, not from Render. Three stale worktree .env files still name the direct host (dsd-blank-capture, dsd-e2e-audit, dsd-fe-merge).
 Singapore move, preparation only (2026-11-04): baseline, dump (session pooler, 13.4 MB, 63 tables, 547,449 rows, counts equal the baseline) and gap list are in local/sg_migration_2026-11-04/. Nothing restored, no new project. Any restore must lock the Data API default privileges first (GAP_LIST.md step 4).
 Practice path on the pages (2026-11-04, on Main-BE): scripts.local_app serves the pages from ssm_practice, gated by backend/practice_copy.confirmed() (the forecast's own connection test), every answer labelled X-Practice-Copy, a banner on every page. Copy-only mart.data_kind (scripts/local_pg.py) makes the marts count the generated month. Live and every other database: same SQL, no connection made for it. Pages move at Run, not at Close. Reorder page shows "0 accepted, 0 dismissed, 109 not decided" from GET /recommendations?cycle=current. /batch/files checks a file before keeping it (scripts/check_upload.py, the loader's own rules; docs/RAW_FILE_REQUIREMENTS.md). Body label (backend/practice_copy.PracticeBodyLabel, copy only): every 2xx JSON answer carries practice_copy, and dated objects say generated_sales_month or rests_on_generated_sales. practice_artefacts now reads the body and calls the routes with real identifiers (it had counted nine 404/422 answers as clean). Stock count slot: the loader reads an SSIS --file (scripts/load_slices.py extract_soh, run_incremental, and since 2026-11-04 run_full: a 324-sheet --all-slices dry run on the throwaway database staged the given workbook in place of data/raw's, 162 slices, 0 refused; not run as a write). The data/raw manifest for 2026-02 + 2026-03 is unchanged, sha256:241d07e1..., measured 2026-11-04 on this tree.
-  Forecast error on the copy (2026-11-04, hard rule 2): withheld with its reason, never labelled. backend/practice_copy.withhold_accuracy, in the copy-only middleware, no query changed: a range reaching a generated or uploaded month (/dashboard forecast_accuracy, /dashboard/accuracy at every level, the four /dashboard/error-decomposition routes), stored mase/mape/holdout metrics/confidence band dated on or after it, the undated evaluated and unreliable counts, "(MASE x)" in text, and error lines in the panel's job log. A range ending Feb 2026 still shows 10.29% and 32.28% (run 16 since 2026-11-10; it was 10.07% and 35.22% on run 11). Uploaded sales count because nothing can tell a real file from a made-up one (found by walking one: 11% and 37% and "Error 36.1%" on February relabelled March); scripts/cycle_feedback counts those rows too (0 of 37,149 on live). Stays on the page: which products are planned or left out by the MASE test, and the threshold.
+  Forecast error on the copy (2026-11-04, hard rule 2): withheld with its reason, never labelled. backend/practice_copy.withhold_accuracy, in the copy-only middleware, no query changed: a range reaching a generated or uploaded month (/dashboard forecast_accuracy, /dashboard/accuracy at every level, the four /dashboard/error-decomposition routes), stored mase/mape/holdout metrics/confidence band dated on or after it, the undated evaluated and unreliable counts, "(MASE x)" in text, and error lines in the panel's job log. A range ending Feb 2026 showed 10.29% and 32.28% at the time of this entry (now 8.5% and 32.0%, run 21; run 16 since 2026-11-10; it was 10.07% and 35.22% on run 11). Uploaded sales count because nothing can tell a real file from a made-up one (found by walking one: 11% and 37% and "Error 36.1%" on February relabelled March); scripts/cycle_feedback counts those rows too (0 of 37,149 on live). Stays on the page: which products are planned or left out by the MASE test, and the threshold.
   Live unchanged, 12 GET answers byte-identical between f965489 and this tree in a READ ONLY transaction, label not mounted, plan 109 / 435,988.
   Sign-off on the copy: the system signs (scripts/practice_signed_load.SYSTEM_SIGNER), audit_log and etl_load_event carry that name, _signoff_practice_auto.json keeps the record and who pressed Run; --practice-auto-sign is refused on any other connection. The dry run is gone from this path, so workbooks are read once. Measured in Chrome: one count 466 s (763 s before), a sales file 189 s and 200 s, no file 165 s and 141 s (112 s measured earlier).
   plan_state on GET /recommendations (copy only, so live's answer is unchanged): the Reorder page says "This plan (2026-04) is run, not closed. 2026-03 is closed." The panel names the same two months: "Last month's plan" and "On the Reorder page now". The two months differ on purpose: the page moves at Run, the panel at Close.
@@ -244,7 +547,7 @@ Opt-in tests (2026-11-03): scripts/check.sh --optin runs the 18 (marked in scrip
 Deployed Render backend (logincred.onrender.com, probed 2026-11-03): NOT redeployed. No security headers, GET /notifications 404, GET /recommendations/dismissal-requests 405; so it predates cd8988e (2026-10-31). Its data routes were not read (no token used).
 
 Pinned (published) figures: docs/PUBLISHED_FIGURES_SNAPSHOT_2026-10-24.json, frozen rows in
-  docs/published_snapshot_2026-10-24/ (tracked, trimmed to the columns the check reads). Headline: MASE < 1 for 109 of 175; Tier A exceeds safety stock 749 months.
+  docs/published_snapshot_2026-10-24/ (tracked, trimmed to the columns the check reads). Headline as pinned now (the JSON, re-pinned 2026-11-12): MASE < 1 for 115 of 175, median 0.755 (the manuscript's 109 / 0.827 is a held disagreement); Tier A exceeds safety stock 852 of 4,370 months. Until 2026-11-17 this line said 109 of 175 and 749.
   Verify: python -m scripts.snapshot_published_figures --verify   (or scripts/check.sh --fast, which runs it)
   Loading March 2026 sales moves the live marts, never the pinned figures.
 

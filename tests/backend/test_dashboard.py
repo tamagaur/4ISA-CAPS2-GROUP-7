@@ -306,6 +306,11 @@ class FakeSession:
         params = params or {}
         self.calls.append((sql, dict(params)))
 
+        # marts.accuracy_summary_query: the database sums, a few hundred rows come back. First: since 2026-11-16 the
+        # statement also reads the plan's products (marts.plan_population_query), which the plan matchers below would take.
+        if "WITH scored AS" in sql:
+            return FakeResult(accuracy_summary_rows(self.accuracy_rows, getattr(self, "accuracy_plan", None)))
+
         # backend/marts.stock_detail_query (2026-10-19, kpis.above_policy): these
         # fixtures carry no per-product stock, so no product rows.
         if "WITH stock AS" in sql and "mart.inventory_mart_real" in sql:
@@ -322,6 +327,12 @@ class FakeSession:
             return FakeResult([{"present": self.lp_run is not None}])
         if "FROM lp_run r" in sql:
             return FakeResult([self.lp_run] if self.lp_run else [])
+        # recommendations._present: which migrations' tables and columns exist. The dashboard's reorder preview asks it
+        # since 2026-11-17 (so it reads the decided quantity); this fixture models a fully migrated database.
+        if "to_regclass('review_flag') IS NOT NULL AS review_flag" in sql:
+            return FakeResult([{"review_flag": True, "on_order": True, "decision_cols": True, "approval": True,
+                                "reversal": True, "receipts": True, "requests": True}])
+
         # LP cycle + freshness (backend/lp_cycle.py) — checked BEFORE the
         # _SELECT_ONE matcher below, which would otherwise claim these:
         # they read the same table with the same status predicate.
@@ -358,6 +369,11 @@ class FakeSession:
         # (reused verbatim by reorder_preview) embeds its own stock
         # subquery, which a stock matcher below would otherwise claim.
         if "FROM lp_recommendation lr" in sql and "WHERE (lr.status IN ('pending', 'accepted', 'dismissed')" in sql:
+            # Honour the SQL: when it selects the decision columns as NULL (select_one without `present`), the rows carry
+            # no decided quantity. Until 2026-11-17 the fixture returned it whatever the SQL said, so the test below that an
+            # accepted quantity moves both screens passed while the dashboard's real query never read it.
+            if "NULL::numeric AS decided_q_i" in sql:
+                return FakeResult([{**r, "decided_q_i": None} for r in self.reco_preview_rows])
             return FakeResult(self.reco_preview_rows)
 
         if "COUNT(*) AS product_count" in sql:
@@ -388,9 +404,6 @@ class FakeSession:
             return FakeResult([{"product_key": r["product_key"], "pieces": r["current_stock"]}
                                for r in self.abc_rows
                                if r["product_key"] in keys and r.get("current_stock") is not None])
-
-        if "WITH scored AS" in sql:  # marts.accuracy_summary_query: the database sums, a few hundred rows come back
-            return FakeResult(accuracy_summary_rows(self.accuracy_rows))
 
         if "FROM mart.accuracy_mart a" in sql:
             return FakeResult(self.accuracy_rows)
@@ -426,7 +439,8 @@ class FakeSession:
         if "fr.forecast_date = lr.planning_cycle_date" in sql:
             return FakeResult(self.policy_rows)
 
-        if sql.strip() == "SELECT MAX(forecast_date) AS d FROM Forecast_Result":
+        if sql.strip().startswith("SELECT MAX(f.forecast_date) AS d FROM Forecast_Result f"):
+            assert params.get("forecast_principal") == "unilever", "the latest forecast date is Unilever's"
             return FakeResult([{"d": self.latest_forecast_date}])
 
         if "fr.mase < :mase_gate" in sql:
@@ -2219,6 +2233,13 @@ def test_error_card_signed_miss_in_pieces_and_pesos_with_review_list():
     assert runs["items"][0]["possibly_stock_limited"] is True
     assert acc["possibly_stock_limited"] == 1
     assert acc["products_without_price"] == 0, "product 2 has a price in another month"
+    assert acc["mape"]["planned_products"] is None, "no plan in this fixture: no planned line"
+    # The route carries the plan's products to the card (GET /dashboard, one statement).
+    session = FakeSession(accuracy_rows=rows)
+    session.accuracy_plan = {"planning_cycle_date": "2026-03-01", "lp_run_key": 10, "plan_rows": 2, "product_keys": [2, 9]}
+    planned = _get(session, "principal=unilever")["forecast_accuracy"]["mape"]["planned_products"]
+    assert (planned["products"], planned["plan_products"], planned["not_scored_products"]) == (1, 2, 1)
+    assert planned["value"] == pytest.approx(0.15) and planned["planning_cycle_date"] == "2026-03-01"   # product 2: 20%, 10%
 
 
 def test_error_card_summed_by_the_database_equals_the_one_summed_from_rows():
@@ -2431,7 +2452,9 @@ def test_accepting_a_row_leaves_the_dashboard_and_the_reorder_page_in_agreement(
         with make_client(FakeSession(reco_preview_rows=dash_rows, recommendation_count=4)) as c:
             body = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"}).json()
         rec_rows = [{**r, "product_key": r["recommendation_key"], "tier": "A", "revenue_share": 0.03,
-                     "decided_at": None, "decided_by": None, "generated_at": None, "_abc_period": "2026-02"}
+                     "decided_at": None, "decided_by": None, "generated_at": None, "_abc_period": "2026-02",
+                     # rows of the cycle the reorder fake calls current, produced by a run: the fake applies the plan clauses
+                     "planning_cycle_date": "2026-03-01", "lp_run_key": 10}
                     for r in dash_rows]
         rec_session = rec_tests.FakeSession(
             rec_rows, stock_by_period={(k, "2026-02"): 0.0 for k in (1, 2, 3, 4)},
@@ -2469,7 +2492,9 @@ def test_changing_an_accepted_quantity_moves_the_dashboard_and_the_reorder_page_
         with make_client(FakeSession(reco_preview_rows=dash_rows, recommendation_count=4)) as c:
             body = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"}).json()
         rec_rows = [{**r, "product_key": r["recommendation_key"], "tier": "A", "revenue_share": 0.03,
-                     "decided_at": None, "decided_by": None, "generated_at": None, "_abc_period": "2026-02"}
+                     "decided_at": None, "decided_by": None, "generated_at": None, "_abc_period": "2026-02",
+                     # rows of the cycle the reorder fake calls current, produced by a run: the fake applies the plan clauses
+                     "planning_cycle_date": "2026-03-01", "lp_run_key": 10}
                     for r in dash_rows]
         rec_session = rec_tests.FakeSession(
             rec_rows, stock_by_period={(k, "2026-02"): 0.0 for k in (1, 2, 3, 4)},
@@ -2499,14 +2524,91 @@ def test_error_card_mape_follows_chapter_3_and_counts_what_it_sets_apart():
     rows = [
         _accuracy_row(1, "2024-01", 110, 100), _accuracy_row(1, "2024-02", 90, 100),            # product 1: 10%
         _accuracy_row(2, "2024-01", 150, 100), {**_accuracy_row(2, "2024-02", 900, 10), "method": "rule_order"},  # 50%; rule row apart
-        {**_accuracy_row(3, "2024-01", 500, 5), "opening_pieces": 0},                           # zero stock: apart
-        _accuracy_row(3, "2024-02", 130, 100),                                                    # product 3: 30%
+        {**_accuracy_row(3, "2024-01", 500, 5), "closing_pieces": 0},                           # stock-limited: apart in the variant only
+        _accuracy_row(3, "2024-02", 130, 100),                                                    # product 3: 30% (variant); headline (9900% + 30%) / 2
     ]
     acc = marts.accuracy_summary(rows, "2024-01", "2024-02", 3)
     m = acc["mape"]
-    assert m["value"] == pytest.approx(0.30) and m["products"] == 3
-    assert m["under_20_pct"] == 1 and m["at_or_above_100_pct"] == 0
-    assert m["rule_ordered_products"] == 1 and m["rule_ordered_product_months"] == 1 and m["zero_stock_months_apart"] == 1
+    v = m["stock_limited_variant"]
+    assert v["value"] == pytest.approx(0.30) and v["products"] == 3 and v["months_set_apart"] == 1
+    assert v["under_20_pct"] == 1 and v["at_or_above_100_pct"] == 0
+    # headline: nothing set apart but the rule row; product 3's mean is (99 + 0.3) / 2, so the median product is product 2 at 50%
+    assert m["products"] == 3 and m["value"] == pytest.approx(0.50) and m["at_or_above_100_pct"] == 1
+    assert m["rule_ordered_products"] == 1 and m["rule_ordered_product_months"] == 1
     agg = marts.accuracy_aggregates_from_query(accuracy_summary_rows(rows))
     assert marts.accuracy_summary_from(agg, "2024-01", "2024-02", 3) == acc
     assert marts.accuracy_summary([], "2024-01", "2024-02", 3)["mape"] is None   # no block at all when nothing is scored
+
+
+def test_error_card_flags_products_with_a_near_zero_month_and_scores_them_in_pieces():
+    """A product with a month under 5% of its usual level (avg_monthly_pieces) is left out of the MAPE, counted, and scored on
+    MAE and RMSE over all its scored months; the plain MAPE stays beside it. Forecasts are untouched."""
+    def row(k, m, f, a, avg):
+        return {**_accuracy_row(k, m, f, a), "avg_monthly_pieces": avg}
+    rows = [row(1, "2024-01", 110, 100, 100), row(1, "2024-02", 90, 100, 100),          # product 1: 10%, forecastable
+            row(2, "2024-01", 150, 100, 100), row(2, "2024-02", 150, 100, 100),          # product 2: 50%, forecastable
+            row(3, "2024-01", 5000, 2, 5000), row(3, "2024-02", 4000, 4000, 5000)]       # product 3: a near-zero month
+    m = marts.accuracy_summary(rows, "2024-01", "2024-02", 3)["mape"]
+    assert m["products"] == 2 and m["value"] == pytest.approx(0.30) and m["at_or_above_100_pct"] == 0
+    assert m["all_products"]["products"] == 3 and m["all_products"]["at_or_above_100_pct"] == 1
+    z = m["near_zero_flag"]
+    assert z["products"] == 1 and z["product_months"] == 2 and z["threshold_share"] == 0.05
+    assert z["mae_pieces"] == pytest.approx((4998 + 0) / 2) and z["rmse_pieces"] == pytest.approx((4998 ** 2 / 2) ** 0.5, rel=1e-6)
+    agg = marts.accuracy_aggregates_from_query(accuracy_summary_rows(rows))
+    assert marts.accuracy_summary_from(agg, "2024-01", "2024-02", 3)["mape"] == m
+
+
+def test_near_zero_mae_and_rmse_count_a_net_negative_month_as_zero_sold():
+    """The near-zero line's MAE and RMSE are on POOLED_WAPE_RULE, the WAPE's basis and the pinned set's
+    (docs/EVALUATION_METRICS.json), on both paths (2026-11-17: they were on the raw net quantity, 4,280 / 10,696 against
+    4,241 / 10,676 on the card's default range)."""
+    def row(k, m, f, a, avg):
+        return {**_accuracy_row(k, m, f, a), "avg_monthly_pieces": avg}
+    rows = [row(1, "2024-01", 110, 100, 100), row(1, "2024-02", 90, 100, 100),
+            row(3, "2024-01", 50, 2, 1000), row(3, "2024-02", 40, -30, 1000)]        # a near-zero month, then returns
+    z = marts.accuracy_summary(rows, "2024-01", "2024-02", 3)["mape"]["near_zero_flag"]
+    assert z["mae_pieces"] == pytest.approx((48 + 40) / 2), "the -30 month counts as 0 sold, not as -30"
+    assert z["rmse_pieces"] == pytest.approx(((48 ** 2 + 40 ** 2) / 2) ** 0.5, abs=0.005)   # served to 2 decimals
+    agg = marts.accuracy_aggregates_from_query(accuracy_summary_rows(rows))
+    assert marts.accuracy_summary_from(agg, "2024-01", "2024-02", 3)["mape"]["near_zero_flag"] == z
+
+
+def test_error_card_planned_line_is_the_headline_measure_on_the_plans_products():
+    """2026-11-16: the population the plan acts on, on the headline's own basis: the same MAPE, the same near-zero
+    treatment, the same rows, kept to the products with a row in the current cycle's plan. Every plan product is
+    accounted for (scored on a percentage, near-zero, sold nothing, or not scored in the window)."""
+    def row(k, m, f, a, avg=100):
+        return {**_accuracy_row(k, m, f, a), "avg_monthly_pieces": avg}
+    rows = [row(1, "2024-01", 110, 100), row(1, "2024-02", 90, 100),                    # 10%, planned
+            row(2, "2024-01", 150, 100), row(2, "2024-02", 150, 100),                    # 50%, NOT planned
+            row(3, "2024-01", 5000, 2, 5000), row(3, "2024-02", 4000, 4000, 5000),       # near-zero month, planned
+            row(4, "2024-01", 130, 100), row(4, "2024-02", 130, 100),                    # 30%, planned
+            row(5, "2024-01", 10, 0), row(5, "2024-02", 10, 0)]                          # sold nothing, planned
+    plan = {"planning_cycle_date": "2026-03-01", "lp_run_key": 10, "plan_rows": 5, "product_keys": [1, 3, 4, 5, 6]}
+    m = marts.accuracy_summary(rows, "2024-01", "2024-02", 3, plan=plan)["mape"]
+    p = m["planned_products"]
+    # the headline is over products 1, 2, 4 (30%); the planned line over 1 and 4 only (20%), by the same arithmetic
+    assert (m["value"], m["products"]) == (pytest.approx(0.30), 3)
+    assert (p["value"], p["products"], p["mean"]) == (pytest.approx(0.20), 2, pytest.approx(0.20))
+    assert (p["plan_rows"], p["plan_products"], p["planning_cycle_date"], p["lp_run_key"]) == (5, 5, "2026-03-01", 10)
+    assert (p["near_zero_products"], p["no_percentage_products"], p["not_scored_products"]) == (1, 1, 1)
+    assert p["products"] + p["near_zero_products"] + p["no_percentage_products"] + p["not_scored_products"] == p["plan_products"]
+    assert "not the plan's" in p["caveat"] and "backtest" in p["caveat"].lower()
+    assert m["scored_products"] == 5          # the two WAPEs' population, product 5 included
+    # the database-summed path carries the plan in the same statement and gives the same block
+    agg = marts.accuracy_aggregates_from_query(accuracy_summary_rows(rows, plan))
+    assert marts.accuracy_summary_from(agg, "2024-01", "2024-02", 3)["mape"] == m
+    # no plan: no line, and nothing else on the card changes
+    bare = marts.accuracy_summary(rows, "2024-01", "2024-02", 3)["mape"]
+    assert bare["planned_products"] is None and {**bare, "planned_products": p} == m
+
+
+def test_the_plan_population_is_the_current_cycles_plan_rows_read_in_the_cards_own_statement():
+    """The plan's products come from the plan clauses every other plan read uses (backend/lp_cycle.PLAN_STATUS_SQL),
+    for the principal the card scores, inside the summary statement (no extra round trip on the dashboard)."""
+    from backend import lp_cycle
+    sql, params = marts.plan_population_query()
+    assert sql.count(lp_cycle.PLAN_STATUS_SQL) == 2 and "MAX(lr.planning_cycle_date)" in sql
+    assert params == {"plan_principal": "unilever"} and "unilever" not in sql
+    summary_sql, summary_params = marts.accuracy_summary_query("2025-03", "2026-02")
+    assert " ".join(sql.split()) in " ".join(summary_sql.split()) and summary_params["plan_principal"] == "unilever"

@@ -1,3 +1,5 @@
+> **Dated record (2026-11-11; last edited 2026-11-17), not a maintained document.** Its figures are as of that date and have not been re-checked against live since; they are not current claims. Current state: STATE.md; the provenance rules: docs/FIGURE_PROVENANCE.json.
+
 # Chapter 4 figures that move with the final bundle (2026-11-11)
 
 For: whoever rebuilds Chapter 4 after `python -m scripts.apply_final_bundle --target-public` has run on live.
@@ -70,7 +72,7 @@ level (4,200 of 21,250 rows). Less safety stock is credited, so more of the unde
 | C: months beyond / rate | 1,705 / 14.59% | **1,782 / 15.25%** |
 | C: absorbed / beyond pieces | 167,047 / 154,277 | **153,426 / 167,898** |
 
-Did not move: headline pooled WAPE 30.12%, MASE below 1 for 110 of 175 (median 0.823), over-forecast pieces, the card's
+Did not move: pooled WAPE 30.12% of the run WITHOUT the calendar factor (run 20; the published headline is the calendar-adjusted run's, 28.87% since 2026-11-12), MASE below 1 for 110 of 175 (median 0.823; 115 / 0.755 since 2026-11-13), over-forecast pieces, the card's
 company-total and pooled WAPE (the forecasts are unchanged).
 
 ## 4. Charts 8, 9, 10 (`reports/evidence/ch08-10`, regenerated in this commit)
@@ -234,15 +236,18 @@ and 2025). Chosen on criteria fixed before the results (STATE.md).
 | Critical / Urgent / Planned: products, ordering, pieces | 14/14/62,604; 6/6/67,300; 90/47/248,796 | **15/15/58,832; 5/5/33,328; 95/44/238,052** |
 | Categories (products / ordering / pieces) | Hair 29/19/138,516; Fabric Cleaning 25/12/86,122; Deo 13/11/58,248; Fabric Enh 8/7/50,040; Cooking Aids 20/13/35,142; Condiments 7/3/9,288; Oral 4/1/912; Skin Cleansing 4/1/432 | **Hair 30/19/130,116; Fabric Cleaning 25/12/72,368; Deo 14/11/50,256; Fabric Enh 8/5/36,600; Cooking Aids 19/12/32,364; Condiments 11/3/7,296; Oral 4/1/876; Skin Cleansing 4/1/336** |
 | Error card Sep 2025-Feb 2026 (208 products, 1,078 product-months): company-total / pooled product WAPE | 13.30% / 38.27% | **7.22% / 36.53%** |
-| Error card Sep 2025-Feb 2026: MAPE (183 products scored both sides) / under 20% / at 100%+ | 41.0% / 24 / 39 | **35.2% / 31 / 34** |
+| Error card Sep 2025-Feb 2026: MAPE, **Chapter 3 basis, no month set apart** (192 products) | 41.0% (basis not recorded; the earlier 183-product set had zero-count months set apart) | **40.7%** |
+| Error card Sep 2025-Feb 2026: MAPE, **stock-limited months set apart** (months absent from the month-end count; 149 months, 189 products) | was printed 35.2% (183 products, under 20% 31, at 100%+ 34; set apart a zero OPENING or closing count, 2026-11-12 to 2026-11-15) | **39.8%** (the same months-apart set is now the closing count only) |
 | Error card Sep 2025-Feb 2026: surplus / shortage pesos | PHP 35.34M / 25.84M | **PHP 28.58M / 28.29M** |
 | Error card 2024-01..2025-08 (270 products, 3,292 product-months): company / pooled WAPE | 10.23% / 27.88% | **9.07% / 27.25%** |
-| Error card 2024-01..2025-08: MAPE (237 products both sides) / under 20% / at 100%+ | 34.6% / 27 / 45 | **32.8% / 38 / 42** |
+| Error card 2024-01..2025-08: MAPE, **Chapter 3 basis, no month set apart** (255 products) | 34.6% (basis not recorded) | **37.9%** |
+| Error card 2024-01..2025-08: MAPE, **stock-limited months set apart** (559 months, 242 products) | was printed 32.8% (237 products, under 20% 38, at 100%+ 42; zero opening or closing count set apart) | **33.6%** |
 | Error card 2024-01..2025-08: surplus / shortage pesos | PHP 100.84M / 76.70M | **PHP 93.69M / 79.54M** |
-| Error card Mar 2025-Feb 2026 (the card's default range; 233 products): company / pooled / MAPE (210) | 10.29% / 32.28% / 38.2% | **8.52% / 32.04% / 34.0%** |
+| Error card Mar 2025-Feb 2026 (the card's default range; 233 products): company / pooled / **MAPE, Chapter 3 basis (218 products)** | 10.29% / 32.28% / 38.2% | **8.52% / 32.04% / 38.7%** |
+| Error card Mar 2025-Feb 2026: MAPE, **stock-limited months set apart** (257 months, 217 products) | was printed 34.0% (210 products; zero opening or closing count set apart) | **36.7%** |
 | Products at 50%+ MAPE (as-served frame, 183 / 237 products) | 73 / 76 | **63 / 74** |
 | Backtest pooled WAPE (as-served frame), 95% interval of the change: Sep-Feb / earlier | 38.07% / 27.86% | **36.33% [-3.43, -0.19] / 27.24% [-0.91, -0.34]** |
-| Backtest median MASE, interval: Sep-Feb / earlier | 0.731 / 0.901 | **0.646 [-0.132, -0.019] / 0.869 [-0.080, +0.016]** |
+| Backtest median MASE, interval: Sep-Feb / earlier (scale: each product's month-to-month change before the window; 192 / 188 products) | 0.731 / 0.901 | **0.646 [-0.132, -0.019] / 0.869 [-0.080, +0.016]** |
 | Planned products (lp_run 9's 110): pooled WAPE Sep-Feb / earlier | 32.63% / 28.47% | **31.07% [-3.17, -0.10] / 27.82% [-0.91, -0.37]** |
 | Headline, calendar-adjusted (whole window): median product WAPE / pooled / pesos | 37.88% / 29.69% / 10.77% | **36.37% / 28.87% / 8.70%** |
 | Headline, no calendar factor | 38.55% / 30.12% / 10.02% | unchanged (that run has no calendar factor) |
@@ -258,7 +263,7 @@ and 2025). Chosen on criteria fixed before the results (STATE.md).
 | count 2 Mar over 3 Feb / over 6 Apr; requirement at 3 Feb / 6 Apr (M pcs) | 3.7 / 3.0; 1.53 / 1.47 | **3.7 / 2.9; 1.47 / 1.40** |
 | single delivery requirement (sensitivity) / before rounding | 240,236 / 237,360 | **213,062 / 210,825** |
 | Chart 10: measured monthly exceedance at Z = 1.28 (95% CI) | 9.1% (7.9-10.5) | **9.0% (7.7-10.3)** |
-| Tests collected / passed (with data/raw); clean clone | 2,828 / 2,810; 2,822 / 2,801 | **2,845 / 2,827; 2,839 / 2,818** (2026-11-13, +1 test for the month-load gate; passed counts derived by chapter_figures --write) |
+| Tests collected / passed (with data/raw); clean clone | 2,828 / 2,810; 2,822 / 2,801 | **2,854 / 2,836; 2,848 / 2,827** (2026-11-15 after the near-zero flag; 2,853 / 2,835; 2,847 / 2,826 before it; 2,845 / 2,827; 2,839 / 2,818 on 2026-11-13, +1 test for the month-load gate; passed counts derived by chapter_figures --write) |
 
 Manuscript figure checks: Tables 4.2.19 and 4.2.20 pass on the new plan; figures h-l and o-q stay "held" against older manuscript
 values (chapter work), but NOT exactly as before: drawn from live on 2026-11-13 (163b42f's re-pin had not redrawn figures h-k, p and
@@ -266,3 +271,56 @@ q, which still showed lp_run 9's data), seven manuscript statements that agreed 
 The served forecast's backtest moved with the method, so no code change reconciles them; the chapter text is the author's. This is
 the 2026-11-13 brief's second gate (STATE.md). DEC-41's text in ARCHITECTURE.md describes the per-product factor since
 2026-11-13. Stored run descriptions of runs 21-23 corrected by migration 0079 (they said "x the company calendar factor").
+
+### 9.1 The MAPE basis and the stock-limited label, applied 2026-11-15 (no database write)
+
+Only the basis of the MAPE and the definition of the stock-limited label changed; WAPE (company 8.52% / 7.22% / 9.07%, pooled 32.04% / 36.53% / 27.25%), every plan figure, every breakdown and every other row above are the same on live (read through the card's own route, `scripts/score_stock_limited_rule.py`, 2026-11-15). **Since 2026-11-17 the pooled WAPE counts a net-negative month as 0 sold: 31.95% / 36.33% / 27.24% on the same three ranges** (the company totals did not move; the pinned set is `docs/EVALUATION_METRICS.md`).
+
+| Figure (Tier A, Unilever; windows Mar 2025-Feb 2026 / Sep 2025-Feb 2026 / 2024-01..2025-08) | Before (card as deployed) | After |
+|---|---|---|
+| Card headline MAPE | 34.0% / 35.2% / 32.8% (set apart a zero opening OR closing count; labelled "as Chapter 3 defines it") | **38.7% / 40.7% / 37.9%** (Chapter 3's measure, nothing set apart) |
+| MAPE beside it, stock-limited months set apart | none | **36.7% / 39.8% / 33.6%** (257 / 149 / 559 product-months) |
+| Product-months labelled possibly stock-limited | 1,169 / 538 / 2,066 | **257 / 149 / 559** (absent from the month-end count) |
+| Perfect-average floor, MAPE, Chapter 3 basis | not computed on this basis (the error hunt's floor was WAPE: 34.53% / 26.79%, main / earlier) | **37.4% / 36.5% / 36.9%** |
+| Perfect-average floor, MAPE, stock-limited basis (level = all months / level = months that count) | n/a | **36.5% / 35.5%; 35.0% / 33.6%; 33.2% / 29.9%** |
+
+The floor is `scripts/mape_floor.py`: every month of a product forecast with the product's own true mean over the window (an oracle, not a forecast), scored with the card's own MAPE function on the card's own rows. A mean is not the MAPE-optimal constant (MAPE rewards a lower level), so it is the floor for "a perfect average", not for every constant.
+
+### 9.2 The near-zero flag and the worst 50 (2026-11-15; read-only on live, no forecast, order or plan changed)
+
+**What drives the mean.** On the card's default range (Mar 2025-Feb 2026, 218 products with a sale) the mean of the product MAPEs is 1,057% and the median 38.7%. 46 product-months (2.5% of the 1,839 months a product sold) carry 94% of the sum of the percentage errors: months where a product sold under 5% of its usual level (its 12-month mean), against a forecast near that usual level (forecast 5,000, sold 2). 38 of the 46 are the first low month of a collapse that nothing computed from the earlier months can see. Of the 25 highest-MAPE products and the next 25 by contribution to the product-month mean (50 in all), the cause by data, one each: 12 promo-bundle waves or short-lived promo packs (months of a few pieces between waves of thousands), 17 run-outs of a code that was re-coded or replaced (the successor launches 0-3 months earlier; the old code's collapse month is the miss), 13 one-month gaps or dips where demand resumes the next month and the forecast is right (many with a zero or near-zero month-end count), 2 one-off bulk orders (the month after is forecast on the bulk), 6 ordinary over-forecasts of a soft month. The named list is in the git-ignored `local/WORST_50_2026-11-15.md` (hard rule 9).
+
+**The flag** (`backend/marts.NEAR_ZERO_SHARE` = 5%): a product with any scored month where 0 < sold < 5% of its usual monthly level is labelled, counted, and scored on MAE and RMSE (pieces, over all its scored months) instead of a percentage. It is a measurement rule, not tuned: 2% and 10% are in the table. Forecasts, orders and stock-outs are untouched; the card shows the forecastable products' MAPE, the flagged count, and the flagged MAE and RMSE, and keeps the every-product MAPE in the tooltip.
+
+| Window | Population | State | Products | Mean | Median | at 50%+ | at 100%+ | Flagged |
+|---|---|---|---|---|---|---|---|---|
+| 2025-03..2026-02 | all | before | 218 | 1057.1% | 38.7% | 75 | 53 | - |
+| 2025-03..2026-02 | all | after, 2% | 190 | 94.7% | 34.1% | 47 | 26 | 28 flagged (264 months; MAE 4789, RMSE 12044 pieces) |
+| 2025-03..2026-02 | all | after, 5% | 179 | 51.7% | 32.4% | 36 | 15 | 39 flagged (368 months; MAE 4280, RMSE 10696 pieces) |
+| 2025-03..2026-02 | all | after, 10% | 173 | 42.3% | 31.7% | 30 | 10 | 45 flagged (427 months; MAE 4908, RMSE 13015 pieces) |
+| 2025-03..2026-02 | planned | before | 114 | 821.3% | 29.9% | 21 | 14 | - |
+| 2025-03..2026-02 | planned | after, 2% | 105 | 59.6% | 28.4% | 12 | 5 | 9 flagged (79 months; MAE 9514, RMSE 20147 pieces) |
+| 2025-03..2026-02 | planned | after, 5% | 100 | 30.7% | 27.2% | 7 | 0 | 14 flagged (128 months; MAE 6870, RMSE 15994 pieces) |
+| 2025-03..2026-02 | planned | after, 10% | 100 | 30.7% | 27.2% | 7 | 0 | 14 flagged (128 months; MAE 6870, RMSE 15994 pieces) |
+| 2025-09..2026-02 | all | before | 192 | 938.1% | 40.7% | 77 | 46 | - |
+| 2025-09..2026-02 | all | after, 2% | 175 | 108.7% | 35.6% | 60 | 29 | 17 flagged (85 months; MAE 4216, RMSE 8544 pieces) |
+| 2025-09..2026-02 | all | after, 5% | 164 | 66.5% | 33.7% | 49 | 18 | 28 flagged (145 months; MAE 3745, RMSE 7848 pieces) |
+| 2025-09..2026-02 | all | after, 10% | 158 | 51.0% | 32.7% | 43 | 12 | 34 flagged (177 months; MAE 4807, RMSE 13278 pieces) |
+| 2025-09..2026-02 | planned | before | 112 | 383.5% | 29.0% | 27 | 15 | - |
+| 2025-09..2026-02 | planned | after, 2% | 105 | 72.6% | 27.8% | 20 | 8 | 7 flagged (37 months; MAE 5995, RMSE 11307 pieces) |
+| 2025-09..2026-02 | planned | after, 5% | 100 | 35.1% | 27.2% | 15 | 3 | 12 flagged (67 months; MAE 4429, RMSE 8767 pieces) |
+| 2025-09..2026-02 | planned | after, 10% | 100 | 35.1% | 27.2% | 15 | 3 | 12 flagged (67 months; MAE 4429, RMSE 8767 pieces) |
+| 2024-01..2025-08 | all | before | 255 | 1610.3% | 37.9% | 109 | 75 | - |
+| 2024-01..2025-08 | all | after, 2% | 207 | 77.9% | 30.6% | 62 | 28 | 48 flagged (576 months; MAE 3345, RMSE 6278 pieces) |
+| 2024-01..2025-08 | all | after, 5% | 201 | 70.5% | 29.9% | 56 | 23 | 54 flagged (639 months; MAE 3132, RMSE 5982 pieces) |
+| 2024-01..2025-08 | all | after, 10% | 194 | 45.5% | 29.4% | 49 | 16 | 61 flagged (698 months; MAE 2916, RMSE 5733 pieces) |
+| 2024-01..2025-08 | planned | before | 95 | 2074.8% | 29.9% | 23 | 12 | - |
+| 2024-01..2025-08 | planned | after, 2% | 87 | 37.0% | 29.1% | 15 | 4 | 8 flagged (102 months; MAE 3489, RMSE 5215 pieces) |
+| 2024-01..2025-08 | planned | after, 5% | 87 | 37.0% | 29.1% | 15 | 4 | 8 flagged (102 months; MAE 3489, RMSE 5215 pieces) |
+| 2024-01..2025-08 | planned | after, 10% | 86 | 36.1% | 29.0% | 14 | 3 | 9 flagged (119 months; MAE 3019, RMSE 4829 pieces) |
+
+Population "planned" = the 116 products with a row in the live cycle (115 plan rows and legacy row 4), as scored by the card.
+
+**Tested and not holding (not applied; would move the plan):** a launch handover (halve a forecast for 3 months after a same brand x category, same-content or same-family code first sells, the existing succession context, `analytics/forecasting/treatments.build_contexts`), one rule fixed before scoring, on the card's rows: Mar 2025-Feb 2026 pooled WAPE 32.00% -> 32.26%, median MAPE 38.7% -> 40.6% (407 rows, 106 products moved); Sep-Feb 36.43% -> 38.17%; 2024-01..2025-08 27.25% -> 30.30%. It fires on far more products than die. *(Traced 2026-11-17: these four baselines are the card's rows, mart.accuracy_mart run 21, scored as Σ|forecast − actual| ÷ Σ|actual| by the git-ignored script that ran the test, `local/q9.py`; that rule gives 32.00% / 36.43% / 27.25% on live today. The card's rule then (÷ Σ net actual) gave 32.04% / 36.53% / 27.25%, and its rule since 2026-11-17 (a net-negative month = 0 sold) gives 31.95% / 36.33% / 27.24%. Three rules on one set of rows, not three sets of rows.)* The served succession and fading rules already act from the month after a collapse; only 2 product-months in the default range were scored after an already-low month with a forecast still above 20% of usual.
+
+**Still above 100% among the forecastable products (15 on the default range):** each is one or two months at 5-25% of usual (December and January dips, promo-bundle waves, a soft month after a delivery), where the level forecast is right on average and wrong in that month; they are real errors, not hidden.
