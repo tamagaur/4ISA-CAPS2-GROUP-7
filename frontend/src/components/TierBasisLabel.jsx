@@ -19,8 +19,8 @@ const TECHNICAL = {
   'Del Monte': 'Top sellers are ABC Class A in that month. Middle sellers are Class B, low sellers Class C.',
 };
 
-// A basis still waiting on the adviser (DEC-38): said behind the line's "?",
-// not in the visible line (2026-10-19), on every page that shows it.
+// A basis still waiting on the adviser (DEC-38): the full sentence behind the line's "?", and since
+// 2026-11-09 (F10) a short visible note on the line itself, on every page that shows it.
 const CAVEAT = {
   Unilever: 'This rule for Unilever\'s top sellers is a team decision; adviser sign-off is pending.',
 };
@@ -77,6 +77,7 @@ export default function TierBasisLabel({ periods, period, className = '', short 
   return (
     <p className={`tier-basis-label ${className}`.trim()} title={title}>
       {text}
+      {caveats.length > 0 && <span className="tier-basis-caveat"> · team rule, adviser sign-off pending</span>}
       {(caveats.length > 0 || technical.length > 0) && (
         <InfoTip label="About top sellers" size={12}>
           {[...(short && names.length === 1 ? [`${tierBasisText(periods, period)}.`] : []), ...technical, ...caveats.map((n) => CAVEAT[n])].join(' ')}

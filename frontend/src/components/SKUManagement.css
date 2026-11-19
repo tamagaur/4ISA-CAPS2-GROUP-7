@@ -598,3 +598,25 @@
 .sku-stock-note {
   margin-bottom: 0;
 }
+
+/* The "As of" line under the page header (F7a): stock count, plan and the
+   top sellers' month in one visible line. TierBasisLabel's own paragraph
+   runs on inside it, so its month and rule are not said twice. */
+.sku-asof {
+  margin: 0.25rem 0;
+  font-size: 0.89rem;
+  line-height: 1.5;
+  color: var(--color-text-muted, #64748b);
+}
+
+.sku-asof-label {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.sku-asof .tier-basis-label {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+}

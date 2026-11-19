@@ -175,7 +175,7 @@ export const AnnualSalesCard = ({
   const latestYearAgo = a.latest_month
     ? formatMonth(`${Number(a.latest_month.slice(0, 4)) - 1}-${a.latest_month.slice(5, 7)}`) : null;
 
-  // The SSM target buttons, under the figure and FY sales (or the reason when
+  // The allocation level buttons, under the figure and the year's sales (or the reason when
   // there is no figure).
   const levelButtons = levels.length > 0 ? (
     <div className="hero-alloc-levels" role="group" aria-label="Allocation level">
@@ -194,19 +194,20 @@ export const AnnualSalesCard = ({
   ) : null;
   const levelsBox = levelButtons ? (
     <div className="hero-alloc-levels-box">
-      <p className="hero-label">Target level</p>
+      <p className="hero-label">Allocation level</p>
       {levelButtons}
     </div>
   ) : null;
 
   const tips = [
     tooltip,
-    'SSM\'s targets (client meeting, Sep 2026): the principal sets the year\'s allocation from the previous year\'s '
-      + 'sales × 103% (minimum), 105% or 108% (maximum). Pick the one to compare against with the SSM target buttons.',
+    'SSM\'s allocation levels (client meeting, Sep 2026): the principal sets the year\'s allocation from the previous year\'s '
+      + 'sales × 103% (minimum), 105% or 108% (maximum). Pick the one to compare against with the level buttons. '
+      + 'The allocation is not the sales forecast: the forecast estimates what customers will buy.',
   ];
 
   return (
-    <KpiCard tone="blue" title={year ? `FY ${year} sales vs allocation` : 'Sales vs allocation'} tooltip={tips} basis={basis} className="hero-card-wide">
+    <KpiCard tone="blue" title={year ? `${year} sales vs allocation` : 'Sales vs allocation'} tooltip={tips} basis={basis} className="hero-card-wide">
       {/* What the card is for, on its face (2026-11-05): sales to date, the
           allocation, and how far behind or ahead. The rest is under Details. */}
       <div className="hero-annual-lead">
@@ -232,8 +233,8 @@ export const AnnualSalesCard = ({
               <HoverValue
                 label="How the allocation is worked out"
                 what={target
-                  ? `FY ${a.basis_year} sales × the SSM target you picked.`
-                  : `An average month of FY ${a.basis_year} sales × the SSM target you picked. FY ${a.basis_year} has `
+                  ? `${a.basis_year} sales × the allocation level you picked.`
+                  : `An average month of ${a.basis_year} sales × the allocation level you picked. ${a.basis_year} has `
                     + `${a.basis_months} of 12 months on record, so there is no yearly figure.`}
                 sums={[target
                   ? `${fp(a.basis_sales)} × ${level.pct}% = ${fp(target)}`
@@ -247,7 +248,7 @@ export const AnnualSalesCard = ({
           )}
           {/* Fewer than 12 months behind the figure is a gap in the data, so it stays on the face. */}
           {level && a.basis_months < 12 && (
-            <p className="hero-kpi-asof">FY {a.basis_year} sales: <strong>{fp(a.basis_sales)}</strong> ({a.basis_months} of 12 months on record)</p>
+            <p className="hero-kpi-asof">{a.basis_year} sales: <strong>{fp(a.basis_sales)}</strong> ({a.basis_months} of 12 months on record)</p>
           )}
         </div>
         {hasYtd && (
@@ -281,7 +282,7 @@ export const AnnualSalesCard = ({
       {allocSynthetic && <p className="hero-note hero-synthetic">{allocSynthetic}</p>}
       {hasYtd && ytdSynthetic && <p className="hero-note hero-synthetic">{ytdSynthetic}</p>}
       {!hasYtd && range?.synthetic && <p className="hero-note hero-synthetic">{range.synthetic}</p>}
-      {!hasYtd && year && <p className="hero-note">No FY {year} sales are on record yet.</p>}
+      {!hasYtd && year && <p className="hero-note">No {year} sales are on record yet.</p>}
       {hasYtd && yoy?.note && <p className="hero-note">{yoy.note}</p>}
       {latest?.blockedReason && latest.blockedReason !== a.blocked_reason && (
         <p className="hero-note">{latest.blockedReason}</p>
@@ -319,7 +320,7 @@ export const AnnualSalesCard = ({
         <div className="hero-annual-more">
           {level && a.basis_months === 12 && (
             <p className="hero-kpi-asof">
-              FY {a.basis_year} sales:{' '}
+              {a.basis_year} sales:{' '}
               <NumLink onClick={onOpenYearly} title="See sales per year"><strong>{fp(a.basis_sales)}</strong></NumLink>
             </p>
           )}
@@ -327,7 +328,7 @@ export const AnnualSalesCard = ({
             <p className="hero-figure-aside">
               <HoverValue
                 label="How the share is worked out"
-                what={`FY ${year} sales so far ÷ the ${level.pct}% allocation.`}
+                what={`${year} sales so far ÷ the ${level.pct}% allocation.`}
                 sums={[`${fp(a.ytd_sales)} ÷ ${fp(target)} = ${shareText}`]}
               >
                 {shareText}
@@ -338,7 +339,7 @@ export const AnnualSalesCard = ({
                   {' · '}should be{' '}
                   <HoverValue
                     label="How “should be by now” is worked out"
-                    what={`Last year's sales for the same months × the SSM target, so it follows last year's pattern `
+                    what={`Last year's sales for the same months × the allocation level, so it follows last year's pattern `
                       + `(a slow start in ${year - 1} lowers it too) rather than an even share of the year.`}
                     sums={[`${priorLabel} sales ${fp(a.prior_ytd_sales)} × ${level.pct}% = ${fp(expected)}`]}
                   >
@@ -367,11 +368,11 @@ export const AnnualSalesCard = ({
               </div>
               {a.basis_sales > 0 && a.basis_months === 12 && (
                 <div>
-                  <span>FY {a.basis_year} avg / month</span>
+                  <span>{a.basis_year} avg / month</span>
                   <strong>
                     <HoverValue
-                      label="Previous fiscal year's average monthly sales"
-                      what={`FY ${a.basis_year} sales ÷ 12 months.`}
+                      label="Previous year's average monthly sales"
+                      what={`${a.basis_year} sales ÷ 12 months.`}
                       sums={[`${fp(a.basis_sales)} ÷ 12 = ${fp(a.basis_sales / 12)}`]}
                     >
                       {fp(a.basis_sales / 12)}

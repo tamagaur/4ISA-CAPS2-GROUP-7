@@ -593,14 +593,16 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
                   <strong>Showing Del Monte&apos;s real data plus sample data, which is not SSM&apos;s.</strong>{' '}
                   The months SSM did not collect, the Jan 2025 change of categories and Jan 2021 – Dec 2022 are filled
                   with generated figures, drawn dotted and marked as sample data wherever they appear. The cards at the top
-                  stay real.
+                  stay real. Del Monte&apos;s forecasts and order plan exist only as sample data, and are marked as such.
                 </>
               ) : (
                 <>
                   <strong>Showing Unilever&apos;s real data plus sample data, which is not SSM&apos;s.</strong>{' '}
                   SSM&apos;s records start in January {FIRST_DATA_YEAR}, so Jan 2021 – Dec 2022 are generated: each
                   product held at its own average, with no trend. They are marked on every chart, and the sales totals
-                  that count them say so. Forecasts, reorder plans and safety stock use real data only.
+                  that count them say so. SKU Forecast and Reorder Recommendations also show a separate sample-data
+                  forecast and order plan, each marked as sample data; the real forecasts, reorder plan and safety stock
+                  still use real data only.
                 </>
               )}
             </p>

@@ -21,7 +21,8 @@ import ProductName from './ProductName';
 import { LoadingStatus, SkeletonLine, SkeletonStatCards, SkeletonTable } from './Skeleton';
 import LoadError, { describeLoadError } from './ui/LoadError';
 import SlowLoadNotice from './ui/SlowLoadNotice';
-import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod } from './TierBasisLabel';
+import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod, tierBasisText } from './TierBasisLabel';
+import TopSellersByPeriod from './TopSellersByPeriod';
 import { isPreRegroupDelMonte } from '../utils/abcMonth';
 import './SKUManagement.css';
 
@@ -43,6 +44,16 @@ const NOT_CLASSIFIED = '__NOT_CLASSIFIED__';
 // before the Jan 2025 regrouping (2026-10-22). They keep their old class in
 // the table but are left out of Class A/B/C, as the ABC page leaves them out.
 const PRE_REGROUP = '__PRE_REGROUP__';
+
+// ?category= from Category Trends: a product's category_path, matched exactly,
+// or Category Trends' own bucket for Unilever products with no category
+// (backend/routers/category_trends.py: COALESCE(category_path, 'UNCLASSIFIED')),
+// matched the same way so the link lists the products that row counts.
+const UNCLASSIFIED_CATEGORY = 'UNCLASSIFIED';
+const inProductCategory = (sku, category) => (category === UNCLASSIFIED_CATEGORY
+  ? sku.principal === 'unilever' && (!sku.categoryPath || sku.categoryPath === UNCLASSIFIED_CATEGORY)
+  : sku.categoryPath === category);
+const productCategoryLabel = (category) => (category === UNCLASSIFIED_CATEGORY ? 'none recorded (Unilever)' : category);
 
 // A case count, which can be fractional (loose pieces): "12.75 cases".
 const casesText = (n) => `${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })} cases`;
@@ -270,7 +281,7 @@ const SKUManagement = () => {
         (categoryFilter === NOT_CLASSIFIED ? !sku.cat
           : categoryFilter === PRE_REGROUP ? sku.preRegroup
             : sku.cat === categoryFilter && !sku.preRegroup);
-      const matchesProductCategory = !productCategory || sku.categoryPath === productCategory;
+      const matchesProductCategory = !productCategory || inProductCategory(sku, productCategory);
       return matchesSearch && matchesBrand && matchesCategory && matchesProductCategory;
     });
   }, [skus, searchQuery, brandFilter, categoryFilter, productCategory]);
@@ -367,6 +378,21 @@ const SKUManagement = () => {
   const latestCountText = countPrincipals.length === 1
     ? latestCountWhen(countPrincipals[0])
     : countPrincipals.map((p) => `${labelForPrincipal(p)} ${latestCountWhen(p)}`).join('; ');
+  // The "As of" line under the page header (adviser feedback F7a): when the
+  // stock was counted and which plan the target stock is from, each from GET
+  // /sku (stock_count_dates, else stock_count_periods: Del Monte has a count
+  // month but no day; planning_cycle_date). The top sellers' month follows
+  // in TierBasisLabel (tier_a_periods). A part whose field is missing is left out.
+  const asOfStockWhen = (p) => (stockCountDates[p]
+    ? `stock counted ${formatDate(stockCountDates[p])}`
+    : stockCountPeriods[p] ? `stock from the ${formatMonth(stockCountPeriods[p])} count` : null);
+  const asOfStock = countPrincipals.length === 1
+    ? [asOfStockWhen(countPrincipals[0])]
+    : countPrincipals.map((p) => `${labelForPrincipal(p)} ${asOfStockWhen(p)}`);
+  const asOfParts = [...asOfStock, planCycle ? `${formatMonth(planCycle)} plan` : null].filter(Boolean);
+  const hasTierBasis = tierBasisText(tierAPeriods) != null;
+  // Brand by product_key, for the top-sellers card (GET /abc has no brand).
+  const brandByKey = useMemo(() => new Map(skus.map((s) => [s.id, s.brand])), [skus]);
   // Rows with a count in cases but no pieces: no usable pack size to convert
   // with (all of Del Monte's counted item codes today).
   const casesOnlyCount = skus.filter(s => s.currentStock == null && s.currentStockCases != null).length;
@@ -528,7 +554,17 @@ const SKUManagement = () => {
             </button>
           )}
         />
-        <TierBasisLabel periods={tierAPeriods} />
+        {/* What the page's figures are as of, visible at the top (Technical
+            Adviser, F7a). Hidden while a list loads or fails, so the dates
+            of the previous principal are never shown beside the new one. */}
+        {!loading && !error && (asOfParts.length > 0 || hasTierBasis) && (
+          <div className="sku-asof">
+            <span className="sku-asof-label">As of:</span>{' '}
+            {asOfParts.join(' · ')}
+            {asOfParts.length > 0 && hasTierBasis && ' · '}
+            <TierBasisLabel periods={tierAPeriods} className="sku-asof-tiers" />
+          </div>
+        )}
 
         {/* Summary Cards — skeletons until the list lands: the counts are
             derived from it, so before then they would read 0, a number
@@ -772,7 +808,7 @@ const SKUManagement = () => {
 
                 {productCategory && (
                   <span className="sku-active-chip">
-                    <FolderTree size={12} aria-hidden="true" /> Category: {productCategory}
+                    <FolderTree size={12} aria-hidden="true" /> Category: {productCategoryLabel(productCategory)}
                     <button className="sku-chip-remove" onClick={clearProductCategory} aria-label="Remove the category filter">
                       <X size={12} />
                     </button>
@@ -832,14 +868,18 @@ const SKUManagement = () => {
                 </span>
               </p>
             )}
-            {productCategory && !skus.some((s) => s.categoryPath === productCategory) && (
+            {productCategory && !skus.some((s) => inProductCategory(s, productCategory)) && (
               <p className="ui-note is-warning">
                 <Info size={14} aria-hidden="true" />
-                <span>
-                  No product in this list is recorded under the category &ldquo;{productCategory}&rdquo;. Unilever products
-                  carry their category; Del Monte&apos;s item codes have none recorded (Del Monte has no product-level sales), so
-                  for Del Monte only its category rows match.
-                </span>
+                {productCategory === UNCLASSIFIED_CATEGORY ? (
+                  <span>No Unilever product in this list is missing its category.</span>
+                ) : (
+                  <span>
+                    No product in this list is recorded under the category &ldquo;{productCategory}&rdquo;. Unilever products
+                    carry their category; Del Monte&apos;s item codes have none recorded (Del Monte has no product-level sales), so
+                    for Del Monte only its category rows match.
+                  </span>
+                )}
               </p>
             )}
             </div>
@@ -955,6 +995,13 @@ const SKUManagement = () => {
               idPrefix="sku"
             />
           </div>
+        )}
+
+        {/* Top sellers at a month's end (adviser feedback F7c), from the ABC
+            ranking itself (GET /abc), so it needs the ABC page's permission.
+            Keyed on the principal: each has its own latest ranking month. */}
+        {hasPermission(P.ABC_VIEW) && (
+          <TopSellersByPeriod key={principal ?? ''} principal={principal} brandByKey={brandByKey} />
         )}
       </div>
 

@@ -173,6 +173,18 @@
   color: #6B4306;
 }
 
+/* Not in the opening stock count: the critical treatment, as the table's
+   "Not in stock count" chip and the Not in Stock Count card wear it. */
+.reorder-drawer-warning.is-critical {
+  border-color: var(--color-severity-critical-border);
+  background: var(--color-severity-critical-bg);
+  color: var(--color-danger-ink);
+}
+
+.reorder-drawer-warning.is-critical svg {
+  color: var(--color-severity-critical);
+}
+
 .reorder-drawer-warning.is-info {
   border-color: #D6D9F5;
   background: #F3F4FD;

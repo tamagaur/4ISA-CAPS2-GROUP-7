@@ -28,7 +28,7 @@ import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod } from './TierBasisLabel';
 import {
-  CANT_CHECK_YET, NOT_CHECKED, OUT_OF_STOCK, RELIABILITY_SHORT, STOCK_STATUS_LABEL, TO_BE_CONFIRMED,
+  CANT_CHECK_YET, NOT_CHECKED, OUT_OF_STOCK, RELIABILITY_SHORT, SAMPLE_DATA, STOCK_STATUS_LABEL, TO_BE_CONFIRMED,
   abcMonthViewLabel, tierLabel,
 } from '../labels';
 import { revenueShareBasis } from '../utils/reorderView';
@@ -506,6 +506,14 @@ const ABCClassification = () => {
     : isDelMonte ? periodLabel : 'latest ranking';
   const notSoldPhrase = isUnilever ? 'not sold in the last 12 months'
     : isDelMonte ? 'not sold this month' : 'not sold in the period ranked';
+  // The same, on the class cards' face with the month it ends (2026-11-09):
+  // "not sold in the 12 months to Feb 2026" / "not sold in Dec 2025". All
+  // principals has two ranked periods, so its card keeps the short phrase
+  // and names them in its ⓘ.
+  const notSoldOnCard = isUnilever
+    ? (periodLabel ? `not sold in the 12 months to ${periodLabel}` : notSoldPhrase)
+    : isDelMonte ? (periodLabel ? `not sold in ${periodLabel}` : notSoldPhrase)
+      : notSoldPhrase;
   // "the ranking of the 12 months to Mar 2026" / "the Mar 2026 ranking".
   const rankingText = isUnilever
     ? `the ranking of the 12 months to ${periodLabel}`
@@ -795,7 +803,7 @@ const ABCClassification = () => {
   const catTitle = (item) => {
     if (!item.catPeriod) return `Class ${item.cat}`;
     const when = isPlaceholderPeriod(item.catPeriod, placeholder)
-      ? `${formatMonth(item.catPeriod)} (placeholder data)`
+      ? `${formatMonth(item.catPeriod)} (${SAMPLE_DATA})`
       : formatMonth(item.catPeriod);
     if (item.isCurrent) return `Class ${item.cat} — current ranking (${rankedWhenOf(item, when)})`;
     // Per row, so a Del Monte row keeps its reason in the All view too.
@@ -833,7 +841,7 @@ const ABCClassification = () => {
   // while refetching removed the control the user had just changed. Same
   // fix as Dashboard.jsx's `header`.
   const periodPlaceholderNote = isPlaceholderPeriod(classificationPeriod, placeholder)
-    ? " — a placeholder month: these classes come from placeholder sales, not SSM's"
+    ? ` — a sample-data month: these classes come from ${SAMPLE_DATA}, not SSM's sales`
     : '';
   // How to read the table's faded rows and its boundary flag, now one item
   // of "About these numbers". The flag is the backend's boundary margin
@@ -1141,10 +1149,12 @@ const ABCClassification = () => {
                 ) : undefined}
                 note={carriedCountOf(cat) > 0 ? (
                   <span className="abc-card-line">
-                    +{carriedCountOf(cat).toLocaleString()} {notSoldPhrase}
-                    <InfoTip label={`About ${notSoldPhrase}`} size={12}>
-                      {`No sales in ${windowText}, so they keep the group from the last time they were ranked.`}
-                    </InfoTip>
+                    +{carriedCountOf(cat).toLocaleString()} {notSoldOnCard} · kept from their last ranking
+                    {!isUnilever && !isDelMonte && allRunsText && (
+                      <InfoTip label={`About ${notSoldPhrase}`} size={12}>
+                        {`Periods ranked: ${allRunsText}.`}
+                      </InfoTip>
+                    )}
                   </span>
                 ) : null}
                 accent={{ A: 'var(--color-abc-a)', B: 'var(--color-abc-b)', C: 'var(--color-abc-c)' }[cat]}
@@ -1629,6 +1639,11 @@ const ABCClassification = () => {
                           )}
                         </span>
                       </span>
+                      {/* Sample-data marking on the face, not only in the
+                          cell's hover (2026-11-09): same test as catTitle. */}
+                      {isPlaceholderPeriod(item.catPeriod, placeholder) && (
+                        <span className="abc-cat-sample">{SAMPLE_DATA}</span>
+                      )}
                     </td>
                     {item.isCurrent ? (
                       <td className="table-center cell-strong">{item.revPct.toFixed(1)}%</td>

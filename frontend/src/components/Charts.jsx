@@ -2015,8 +2015,16 @@ const AbcHoverTooltip = ({ hover, facts, ringRef }) => {
 // page's filter ("Unilever only", Dashboard.jsx's coverageNote). `units` is
 // what a row is: 'SKUs', or 'categories' for Del Monte, which is ranked by
 // product category.
-export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, coverage = null, units = 'SKUs', atRisk = null, onOpenClass = null, syntheticNote = null }) => {
-  const [selectedTier, setSelectedTier] = useState('A');
+// `onFilterTier` (the Dashboard, F5 2026-11-09): picking a class also filters the card beside the ring
+// ("Changes in the top sellers"); picking the class already filtered clears it. `filterTier` is that filter,
+// and the ring shows it (Class A while there is none), so the two cards never disagree.
+export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, coverage = null, units = 'SKUs', atRisk = null, onOpenClass = null, syntheticNote = null, filterTier = null, onFilterTier = null }) => {
+  const [ownTier, setOwnTier] = useState('A');
+  const selectedTier = onFilterTier ? (filterTier ?? 'A') : ownTier;
+  const pickTier = (tier) => {
+    if (onFilterTier) onFilterTier(tier === filterTier ? null : tier);
+    else setOwnTier(tier);
+  };
   const [hover, setHover] = useState(null);
   const ringRef = useRef(null);
 
@@ -2070,7 +2078,7 @@ export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, c
   const selectOnKey = (tier) => (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      setSelectedTier(tier);
+      pickTier(tier);
     }
   };
   const trackHover = (tier) => (e) => {
@@ -2150,7 +2158,7 @@ export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, c
                       tabIndex={0}
                       aria-pressed={s.tier === selected.tier}
                       aria-label={`Class ${s.tier}`}
-                      onClick={() => setSelectedTier(s.tier)}
+                      onClick={() => pickTier(s.tier)}
                       onKeyDown={selectOnKey(s.tier)}
                       onPointerEnter={trackHover(s.tier)}
                       onPointerMove={trackHover(s.tier)}
@@ -2203,7 +2211,7 @@ export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, c
                       className={`abc-legend-btn${d.tier === selected.tier ? ' is-selected' : ''}`}
                       aria-pressed={d.tier === selected.tier}
                       aria-label={`Class ${d.tier}${ABC_TIER_ROLE[d.tier] ? `, ${ABC_TIER_ROLE[d.tier].name}` : ''}: ${skuSharePct(d).toFixed(0)}% of ${units}`}
-                      onClick={() => setSelectedTier(d.tier)}
+                      onClick={() => pickTier(d.tier)}
                     >
                       <span className="legend-color" style={{ backgroundColor: abcTierColor(d.tier) }} aria-hidden="true" />
                       <span className="abc-legend-text">
@@ -2216,6 +2224,12 @@ export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, c
                     </button>
                   </li>
                 ))}
+                {/* Under the three classes, in the legend's own column (a sibling of the list sat beside it). */}
+                {onFilterTier && (
+                  <li className="abc-filter-hint" aria-live="polite">
+                    {filterTier ? `Class ${filterTier} filters the changes beside. Pick it again to clear.` : 'Pick a class to filter the changes beside.'}
+                  </li>
+                )}
               </ul>
             </div>
             <div className="abc-side">
@@ -2858,10 +2872,10 @@ export const PortfolioForecastWidget = ({
               </InfoTip>
             ) : null}
           </h4>
-          <p>
+          <p className="keep-visible">
             {seriesSpan ? `Pieces per month, ${seriesSpan}` : 'Pieces per month'}
             {gatedSkuCount != null && tierACount
-              ? ` · ${gatedSkuCount.toLocaleString()} of ${tierACount.toLocaleString()} ${tierAUnits} whose test error was below the average month-to-month change in their sales before the test months (a check the team adopted, not confirmed by SSM or the adviser)`
+              ? ` · ${gatedSkuCount.toLocaleString()} of ${tierACount.toLocaleString()} ${tierAUnits} whose forecasts passed the accuracy check (MASE below 1), a check the team adopted, not confirmed by SSM or the adviser`
               : ' · planned Class A SKUs'}
             {piecesShare && ` · ${piecesShare.pct.toFixed(0)}% of all pieces sold in ${piecesShare.period}`}
           </p>
@@ -2962,8 +2976,9 @@ export const PortfolioForecastWidget = ({
                     >
                       <span className="legend-color" style={{ backgroundColor: COLORS.forecastBg, borderRadius: '3px' }} />
                       {/* The band's design (z = 1.645), never measured against
-                          sales, so it says what it is meant to do (2026-10-22). */}
-                      Likely range: meant to cover about 9 in 10 months
+                          sales, so it says what it is meant to do (2026-10-22). Its
+                          assumption is on the face too (F10, 2026-11-09). */}
+                      Likely range: meant to cover about 9 in 10 months, if products miss independently
                     </li>
                   </>
                 )}
@@ -3221,8 +3236,10 @@ export const ReorderRecommendationWidget = ({
   }, [weights]);
 
   // GET /dashboard already orders the rows most-urgent first and, within an
-  // urgency, by the Reorder page's own priority (revenue share x units below
-  // the reorder point), so the card and the page agree on what comes first.
+  // urgency, by the Reorder page's own priority (revenue share x pieces short
+  // of target stock: backend/routers/dashboard.py sorts on urgency rank, then
+  // priority_score from backend/routers/recommendations.py), so the card and
+  // the page agree on what comes first. The card says so (F4b, 2026-11-09).
   // Re-sorting here by order quantity used to override that.
   const sortedRows = rows;
 
@@ -3269,6 +3286,11 @@ export const ReorderRecommendationWidget = ({
               {countLabel ? ` · ${countLabel}` : ''}
             </p>
           )}
+          {hasData && (
+            <p className="keep-visible">
+              Most urgent first (Critical, then Urgent), then by share of revenue × pieces short of target stock.
+            </p>
+          )}
         </div>
       </div>
 
@@ -3279,7 +3301,7 @@ export const ReorderRecommendationWidget = ({
           {(inputsArePlaceholders || calendarSummary) && (
             <p className="reorder-plan-status">
               {inputsArePlaceholders && (
-                <span>Cost/capacity placeholders · storage weight inactive</span>
+                <span>Cost and capacity figures are placeholders until SSM confirms them · storage weight inactive</span>
               )}
               {calendarSummary && (
                 <span>{inputsArePlaceholders ? ' · ' : ''}Forecast adjustment: {calendarSummary}</span>

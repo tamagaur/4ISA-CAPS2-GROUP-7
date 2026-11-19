@@ -2111,3 +2111,16 @@
     padding: 16px;
   }
 }
+
+/* Missing from the stock count, read as 0 on hand: critical red, as on the
+   Reorder page and the Dashboard (F6, 2026-11-09). */
+.forecast-nocount {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background-color: var(--color-severity-critical-bg);
+  color: var(--color-danger-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}

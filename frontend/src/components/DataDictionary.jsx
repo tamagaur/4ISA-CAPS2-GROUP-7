@@ -105,7 +105,7 @@ const entries = {
       // backend/routers/forecast.py (Unilever Tier A only).
       term: 'Forecast',
       caveat: 'Unilever top sellers only',
-      definition: 'The number of pieces a top seller is expected to sell in the planning month.',
+      definition: 'The number of pieces a top seller is expected to sell in the planning month. It is an estimate of what customers will buy, not a sales target.',
       plain: 'Each top seller’s own sales history is used to estimate next month. Products with a longer history use a more detailed method, and every forecast’s error in testing is checked against the average month-to-month change in the product’s sales before the test months.',
       technical: 'Made for Unilever’s top sellers (Class A) only; Del Monte’s sales have no product column, so it has no product forecasts. The model depends on how many months of sales the product has: under 3 months, a provisional trailing average; 3 to 11 months, a 3-month moving average (MA3); 12 to 23 months, TSB, a method for products that do not sell every month; 24 months or more, the average of a machine-learning model (XGBoost) and MA3. MA3 is the benchmark every model is scored against and the fallback when another cannot be used. On SSM’s data the other models tie with MA3; they are used because they draw on the product’s full history, not because they proved more accurate.',
     },
@@ -136,7 +136,7 @@ const entries = {
       term: 'Usually off by about X%',
       definition: 'How far a product’s past forecasts were from actual sales, as a percentage.',
       plain: 'Past forecasts are compared with what actually sold, month by month. The misses are added up and shown as a percentage: 0% is a perfect forecast, and lower is better.',
-      technical: 'WAPE (weighted absolute percentage error): the sum of the gaps between forecast and actual sales (each gap counted as positive). In a selected product’s view on SKU Forecast it is divided by the total forecast over the months scored in the date range; on the company-wide accuracy card (SKU Forecast with no product picked, since 2026-11-06; it was on the Dashboard before), by the total actual sales, per product (weighted by sales) and for the company total, which is lower because misses on different products partly cancel out. Uses the forecasts as they were made at the time.',
+      technical: 'WAPE (weighted absolute percentage error): the sum of the gaps between forecast and actual sales (each gap counted as positive). For one product on the SKU Forecast page it is divided by the total forecast over the months scored in the date range; on the same page’s “How close the forecasts were” card (shown while no product is picked), by the total actual sales, per product (weighted by sales) and for the company total, which is lower because misses on different products partly cancel out. Uses the forecasts as they were made at the time.',
     },
     {
       // SkuDemandPatternPanel.jsx CV_BAND_META; backend/routers/segment.py.
@@ -239,9 +239,9 @@ const entries = {
   summary: [
     {
       term: 'Annual sales and allocation',
-      definition: 'Sales for the financial year (FY, January to December) so far, next to the supplier-allocation level you picked.',
+      definition: 'Sales for the year (January to December) so far, next to the supplier-allocation level you picked.',
       plain: 'The allocation is last year’s sales times the level you choose (103%, 105% or 108%). The card shows whether this year’s sales are on pace to reach it.',
-      technical: 'The target is the prior year’s sales multiplied by the selected 103%, 105%, or 108% level. The pace compares average monthly sales so far with that level’s monthly amount. Year-to-date sales are compared with the same months in the prior year; if the months on record differ, the page marks the comparison as not like-for-like. FY is the calendar year.',
+      technical: 'The allocation is the prior year’s sales multiplied by the selected 103%, 105%, or 108% level. The pace compares average monthly sales so far with that level’s monthly amount. Year-to-date sales are compared with the same months in the prior year; if the months on record differ, the page marks the comparison as not like-for-like. Years are calendar years.',
     },
     {
       term: 'Inventory value',
@@ -297,9 +297,9 @@ const entries = {
     },
     {
       term: 'Annual sales',
-      definition: 'Sales for each financial year (FY), January to December.',
+      definition: 'Sales for each year, January to December.',
       plain: 'Each bar is one year’s total sales. A year with only some months on record is labelled with those months.',
-      technical: 'FY is the calendar year, the same as on the Annual sales and allocation card. With sample data on, sample-data months are hatched and are not presented as real results.',
+      technical: 'Years are calendar years, the same as on the Annual sales and allocation card. With sample data on, sample-data months are hatched and are not presented as real results.',
     },
     {
       term: 'Missing months and estimates',

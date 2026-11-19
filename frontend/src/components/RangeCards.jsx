@@ -449,6 +449,16 @@ export const ForecastErrorSummaryCard = ({
   // The ₱ axis starts just under the lowest value (utils/pesoTicks, the
   // Sales vs Inventory Value chart's rule): from ₱0 both lines sat in the
   // top third of the plot and a ₱10M swing read as a wobble.
+  // Which way the forecasts missed, on the card's face (F2, 2026-11-09): counted from the served months above
+  // (net_miss_pesos = forecast − actual), never a new accuracy figure. A month that matched exactly counts as neither.
+  const aboveMonths = months.filter((m) => m.variance > 0).length;
+  const belowMonths = months.filter((m) => m.variance < 0).length;
+  let aboveRun = 0;
+  for (let i = months.length - 1; i >= 0 && months[i].variance > 0; i -= 1) aboveRun += 1;
+  const directionText = months.length === 0 ? null
+    : `The forecast was above actual sales in ${aboveMonths} of the ${months.length} months shown`
+      + `${belowMonths > 0 ? ` and below in ${belowMonths}` : ''}`
+      + `${aboveRun >= 2 ? `, including the last ${aboveRun} in a row` : ''}.`;
   const ticks = pesoTicks(months.flatMap((m) => [m.actual, m.forecast]));
   const varianceTicks = months.length ? missTicks(months.map((m) => m.variance)) : null;
   const lastIndex = months.length - 1;
@@ -535,6 +545,13 @@ export const ForecastErrorSummaryCard = ({
             </span>
           )}
         </InfoTip>
+      </p>
+      {/* What the figure is and which way it leans, in plain words on the face (F2, 2026-11-09), so the miss is
+          not read as a missed sales target. */}
+      {directionText && <p className="fc-direction">{directionText}</p>}
+      <p className="fc-plain">
+        &ldquo;Miss&rdquo; is how far the forecasts were off, too high or too low, as a share of what actually sold (WAPE).
+        A forecast is an estimate of customer demand, not a sales target.
       </p>
 
       {served.calendar_adjusted && served.calendar_adjusted !== 'no' && (
@@ -930,18 +947,44 @@ const changeTotals = (p) => (
 // ABC page). The Dashboard leaves it off and keeps its compact rows.
 // `compact` (the Dashboard, 2026-11-05): one summary line and the top 3 rows a
 // side, with the totals under Details and "See all" for the rest of the rows.
-export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact = false }) => {
+// `classFilter` (the Dashboard's ABC ring, F5 2026-11-09): every row here joined or left Class A, so Class A
+// keeps them all; Class B or C keeps the rows that moved between the top sellers and that class (joined from
+// it, or left for it). Only the lists are filtered: the counts and totals stay the whole range's.
+const inClassFilter = (classFilter, side) => (item) => !classFilter || classFilter === 'A'
+  || (side === 'entered' ? item.compare_class === classFilter : item.class === classFilter);
+
+export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact = false, classFilter = null, onClearClassFilter = null }) => {
   if (!changes?.principals?.length) return null;
   const names = { unilever: 'Unilever', delmonte: 'Del Monte' };
   const multi = changes.principals.length > 1;
+  const narrowed = classFilter && classFilter !== 'A';
   return (
     <CardShell
-      title="Changes in the top sellers"
+      title={classFilter ? `Changes in the top sellers · Class ${classFilter}` : 'Changes in the top sellers'}
       lede={compact ? null : 'Where changes happened'}
-      lead={`${changes.label}, compared with ${changes.compare_label}.`
+      // The order each list is in, said on the card (F4b, 2026-11-09): byChange below.
+      lead={`${changes.label}, compared with ${changes.compare_label}. Each list starts with the biggest change in revenue.`
         + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')}
       leadVisible
     >
+      {classFilter && (
+        <div className="range-class-filter" role="status">
+          <span className="range-class-filter-chip">
+            Class {classFilter}
+            {onClearClassFilter && (
+              <>
+                {' · '}
+                <button type="button" className="range-class-filter-clear" onClick={onClearClassFilter}>Clear</button>
+              </>
+            )}
+          </span>
+          <span className="range-class-filter-note">
+            {narrowed
+              ? `Only the products that moved between the top sellers and Class ${classFilter}.`
+              : 'Class A is the top sellers, so every change below involves it.'}
+          </span>
+        </div>
+      )}
       {changes.principals.map((p) => {
         const noun = p.grain === 'sku' ? 'products' : 'categories';
         const one = p.grain === 'sku' ? 'product' : 'category';
@@ -999,8 +1042,8 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                   </details>
                 )}
                 <div className="pending-change-grid">
-                  <ChangeList title="Joined the top sellers" tone="up" items={byChange(p.entered || [])} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={compact ? COMPACT_PREVIEW : LIST_PREVIEW} />
-                  <ChangeList title="Left the top sellers" tone="down" items={byChange(p.left || [])} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={compact ? COMPACT_PREVIEW : LIST_PREVIEW} />
+                  <ChangeList title={narrowed ? `Joined the top sellers from Class ${classFilter}` : 'Joined the top sellers'} tone="up" items={byChange((p.entered || []).filter(inClassFilter(classFilter, 'entered')))} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={compact ? COMPACT_PREVIEW : LIST_PREVIEW} />
+                  <ChangeList title={narrowed ? `Left the top sellers for Class ${classFilter}` : 'Left the top sellers'} tone="down" items={byChange((p.left || []).filter(inClassFilter(classFilter, 'left')))} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={compact ? COMPACT_PREVIEW : LIST_PREVIEW} />
                 </div>
                 <p className="range-source">{p.revenue_rule}</p>
               </>

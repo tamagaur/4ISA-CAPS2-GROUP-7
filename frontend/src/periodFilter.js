@@ -105,7 +105,8 @@ export function quickRanges(firstYear = FIRST_DATA_YEAR, latest) {
   }));
   for (let y = Number(latest.year); y >= firstYear; y -= 1) {
     if (ordinal('Dec', y) <= last) {
-      ranges.push({ key: `y${y}`, label: String(y), range: { startMonth: 'Jan', startYear: String(y), endMonth: 'Dec', endYear: String(y) } });
+      // A year before SSM's records start exists only as sample data, and its label says so.
+      ranges.push({ key: `y${y}`, label: y < FIRST_DATA_YEAR ? `${y} (sample data)` : String(y), range: { startMonth: 'Jan', startYear: String(y), endMonth: 'Dec', endYear: String(y) } });
     }
   }
   return ranges;

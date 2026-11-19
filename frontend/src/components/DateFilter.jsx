@@ -97,6 +97,10 @@ const noop = () => {};
 // of a range entirely. Not supported in shared mode: writing a one-month
 // range into DashboardLayout would push every other page below its 6-month
 // trend minimum.
+// SSM's records start in FIRST_DATA_YEAR; an earlier year (offered only with sample data on) is
+// generated throughout, and its option says so (F3, 2026-11-09).
+const yearOptionLabel = (y) => (Number(y) < FIRST_DATA_YEAR ? `${y} (sample data)` : String(y));
+
 const DateFilter = ({
   onRefresh, localValue, onLocalChange, onReset, minMonths = DEFAULT_MIN_RANGE_MONTHS, singleMonth = false, realOnly = false,
   showToday = true, ceiling = null,
@@ -224,7 +228,7 @@ const DateFilter = ({
               onChange={(e) => handleSingleYearChange(e.target.value)}
             >
               {singleYears.map((y) => (
-                <option key={y} value={y}>{y}</option>
+                <option key={y} value={y}>{yearOptionLabel(y)}</option>
               ))}
             </select>
           </div>
@@ -272,7 +276,7 @@ const DateFilter = ({
           onChange={(e) => handleStartYearChange(e.target.value)}
         >
           {years.map((y) => (
-            <option key={y} value={y}>{y}</option>
+            <option key={y} value={y}>{yearOptionLabel(y)}</option>
           ))}
         </select>
       </div>
@@ -305,7 +309,7 @@ const DateFilter = ({
           onChange={(e) => handleEndYearChange(e.target.value)}
         >
           {years.map((y) => (
-            <option key={y} value={y}>{y}</option>
+            <option key={y} value={y}>{yearOptionLabel(y)}</option>
           ))}
         </select>
       </div>

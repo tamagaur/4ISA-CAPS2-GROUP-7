@@ -47,8 +47,9 @@ import { REVIEW_REASON_TEXT } from '../utils/reviewReasons';
 import { compareCycles, previousRunCycleDate, previousWindow, runCycles } from '../utils/cycleComparison';
 import { calendarSignoffText } from '../utils/calendarAdjustment';
 import {
-  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, awaitsDecision, bulkSummary, casesCell, casesNote, filterRows,
-  forecastsNoSales, formatUpdatedAgo, isBelowTarget, isProjectedOpening, noOrderReason, ordersNothing, paramsWithView, parseView,
+  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, actNowHeading, actNowNotInCountNote, actNowSummary, awaitsDecision,
+  bulkSummary, casesCell, casesNote, filterRows, forecastsNoSales, formatUpdatedAgo, isBelowTarget, isProjectedOpening,
+  noOrderReason, notInCountVsActNow, ordersNothing, paramsWithView, parseView,
   planOrderCounts, projectedLabel, projectedNote, provisionalDetail, revenueShareBasis, rowActions, splitBulkRows, tableTier,
   viewCounts,
 } from '../utils/reorderView';
@@ -813,7 +814,11 @@ const ReorderRecommendations = () => {
     // toast is useToast()'s memoised api (ToastProvider.jsx), stable across renders.
   }, [loading, error, data, searchParams, setSearchParams, toast]);
 
-  const actNowPending = topRows.filter(awaitsDecision).length;
+  // Act Now's card and the table's heading both read this one summary, so
+  // they can't disagree: open (still to decide) on the card, belowTarget in
+  // the heading. Over the whole cycle, like the other cards.
+  const actNow = actNowSummary(rankedRows);
+  const actNowPending = actNow.open;
   // Rows the backend could not rank (no stock figure or no revenue share)
   // have an UNKNOWN risk, not a lower one, so the card counts them apart.
   // Counted from the whole cycle, not the list on screen: until 2026-11-02 a
@@ -827,6 +832,9 @@ const ReorderRecommendations = () => {
   // apart from rows with no stock figure at all (NO DATA: a stock row the
   // API can't put in pieces), which stay unranked.
   const notInCountCount = cycleRows.filter((r) => r.stockNotInCount).length;
+  // How many of those Act Now already counts (each once), for the card's line.
+  const notInCountActNow = notInCountVsActNow(notInCountCount, actNow.notInCountOpen);
+  const actNowCountNote = actNowNotInCountNote(actNow.notInCountOpen);
   const noStockFigureCount = cycleRows.filter((r) => r.stock == null).length;
   // The LP plans Category A, but a cycle outlives the ABC run it was solved
   // against; GET /recommendations sends each row's tier in the latest run.
@@ -1450,8 +1458,9 @@ const ReorderRecommendations = () => {
           metricType={actNowPending > 0 ? 'danger' : undefined}
           accent="var(--reorder-kpi-act)"
           contextLine={`${planLabel} · Below target stock`}
+          note={actNowCountNote ? <span className="reorder-kpi-critical-note">{actNowCountNote}</span> : undefined}
           decoration={<Boxes size={38} strokeWidth={1.4} />}
-          tooltip="Every SKU below its target stock that still awaits a decision, ranked by revenue share × pieces below the target stock."
+          tooltip="Every SKU below its target stock that still awaits a decision, ranked by revenue share × pieces below the target stock. Each SKU is counted once, including those not in the stock count."
           icon={<AlertTriangle size={20} />}
         />
         <KPICard
@@ -1477,9 +1486,11 @@ const ReorderRecommendations = () => {
           value={notInCountCount.toLocaleString()}
           unit="SKUs"
           accent="var(--reorder-kpi-count)"
-          contextLine={`${countLabel.charAt(0).toUpperCase()}${countLabel.slice(1)} · Treated as 0 on hand`}
+          contextLine={`${countLabel.charAt(0).toUpperCase()}${countLabel.slice(1)} · Treated as 0 on hand${notInCountActNow.context
+            ? ` · ${notInCountActNow.context}` : ''}`}
           decoration={<PackageSearch size={38} strokeWidth={1.4} />}
-          tooltip={`Missing from the opening stock count, so the plan treats them as out of stock.${noStockFigureCount > 0
+          tooltip={`Missing from the opening stock count, so the plan treats them as out of stock.${notInCountActNow.tip
+            ? ` ${notInCountActNow.tip}` : ''}${noStockFigureCount > 0
             ? ` ${noStockFigureCount} more have no stock figure in pieces (NO DATA).` : ''}`}
           icon={<Package size={20} />}
         />
@@ -1753,9 +1764,7 @@ const ReorderRecommendations = () => {
                   <td colSpan={COLUMN_COUNT}>
                     {filtered
                       ? `${VIEW_LABEL[view]?.title ?? 'Search'} — ${listedText}, by revenue at risk`
-                      : actNowRows.length > 0
-                        ? `Act now — ${actNowRows.length} ${actNowRows.length === 1 ? 'SKU' : 'SKUs'} below target stock, by revenue at risk`
-                        : 'Act now — no SKU is below its target stock'}
+                      : actNowHeading(actNow)}
                   </td>
                 </tr>
               )}

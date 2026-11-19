@@ -671,8 +671,12 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
   const canOpenProducts = hasPermission(P.SKU_VIEW);
   const isUnilever = section.principal === 'unilever';
   const categories = section.categories || [];
-  const [selected, setSelected] = useState(() => categories.find((c) => c.available)?.category ?? categories[0]?.category);
-  const current = categories.find((c) => c.category === selected) ?? categories[0];
+  // The section is re-mounted for every new answer (its key, in CategoryTrends
+  // below, names the principal and period the answer is for), so a changed
+  // period starts again from the first category with a trend.
+  const defaultCategory = categories.find((c) => c.available) ?? categories[0];
+  const [selected, setSelected] = useState(() => defaultCategory?.category);
+  const current = categories.find((c) => c.category === selected) ?? defaultCategory;
   const observed = section.observed_months || [];
   const anyProjection = categories.some((c) => c.available);
   // The table's windows, from the payload: revenue sums the last
@@ -853,7 +857,13 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                             <button
                               type="button"
                               className="ct-link-btn"
-                              onClick={(e) => { e.stopPropagation(); navigate('/sku-management'); }}
+                              // ?category= is what SKU Management filters on: a product's
+                              // category_path, or this UNCLASSIFIED bucket, which it reads as
+                              // "Unilever products with no category" (the same COALESCE).
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/sku-management?${new URLSearchParams({ category: c.category })}`);
+                              }}
                             >
                               {PAGE_NAMES.products}
                             </button>
@@ -980,16 +990,24 @@ const CategoryTrends = () => {
   // a 6-month range would leave every category with too few points, and a
   // 12-month one would halve the history behind each trend.
   const period = periodToParam(endMonth, endYear) || undefined;
-  const [state, setState] = useState({ status: 'loading', data: null, error: null });
+  // `loadedFor` names the principal and period `data` answers, so each
+  // section is re-mounted (its selected category reset) only when a new
+  // answer lands, not while the old one is still on screen.
+  const [state, setState] = useState({ status: 'loading', data: null, error: null, loadedFor: null });
   // Try again on a failed load re-runs the request.
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    const requestKey = `${principal ?? ''}|${period ?? ''}`;
     setState((prev) => ({ ...prev, status: 'loading', error: null }));
     getCategoryTrends({ principal, period })
-      .then((data) => { if (!cancelled) setState({ status: 'loaded', data, error: null }); })
-      .catch((err) => { if (!cancelled) setState((prev) => ({ ...prev, status: 'error', error: describeLoadError(err) })); });
+      .then((data) => { if (!cancelled) setState({ status: 'loaded', data, error: null, loadedFor: requestKey }); })
+      // A failed load drops the previous answer: its tables belong to another
+      // principal or period, and showing them under the error read as current.
+      .catch((err) => {
+        if (!cancelled) setState({ status: 'error', data: null, error: describeLoadError(err), loadedFor: null });
+      });
     return () => { cancelled = true; };
   }, [principal, period, attempt]);
 
@@ -1031,7 +1049,7 @@ const CategoryTrends = () => {
 
         {data && (data.principals || []).map((section) => (
           <PrincipalSection
-            key={`${section.principal}|${principal ?? ''}`}
+            key={`${section.principal}|${state.loadedFor ?? ''}`}
             section={section}
             method={data.method}
             placeholder={data.data_mode?.placeholder ?? null}

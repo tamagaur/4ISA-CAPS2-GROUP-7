@@ -1607,7 +1607,7 @@ const SKUForecast = () => {
   // new figure: what isn't there reads "Not available" or "Not assessed".
   const summaryForecast = derivedForecast && (!servedModel || servedModel.kind === 'forecast') ? derivedForecast : null;
   const summaryLabel = isDemoForecast ? labels.statLabel
-    : summaryForecast?.source === 'recomputed' ? 'Preview forecast' : 'Next month forecast';
+    : summaryForecast?.source === 'recomputed' ? 'Recalculated forecast' : 'Next month forecast';
   const summaryHasRange = summaryForecast?.confidenceLower != null && summaryForecast?.confidenceUpper != null;
   const stockRisk = (() => {
     if (isDelMonte) return { value: 'Not assessed', note: 'The order plan does not cover Del Monte.', tone: 'neutral' };
@@ -2051,7 +2051,7 @@ const SKUForecast = () => {
                         <td><ProductName name={target.name} code={target.code} /></td>
                         <td className="num" title={item.forecast_units != null ? `${fmtPcs(item.forecast_units)} pcs (exact)` : undefined}>{formatApprox(item.forecast_units)}</td>
                         <td className="num" title={item.stock_not_in_count ? 'Missing from the stock count: the plan reads it as 0 on hand' : item.current_stock != null ? `${fmtPcs(item.current_stock)} pcs (exact)` : undefined}>
-                          {item.stock_not_in_count ? 'Not in count' : formatApprox(item.current_stock)}
+                          {item.stock_not_in_count ? <span className="forecast-nocount">Not in count</span> : formatApprox(item.current_stock)}
                         </td>
                         <td className="num">{item.stock_not_in_count ? '—' : coverText(item, weeks)}</td>
                         <td><span className={getUrgencyBadge(item.urgency)} title={URGENCY_HOVER[item.urgency]}>{item.urgency}</span></td>
@@ -2415,7 +2415,7 @@ const SKUForecast = () => {
                     <div className="forecast-next-main">
                     <div className="forecast-next-panel">
                       <p className="forecast-next-label">
-                        {isDemoForecast ? labels.statLabel : derivedForecast.source === 'recomputed' ? 'Preview' : 'Next month'} ({formatPeriod(derivedForecast.period)})
+                        {isDemoForecast ? labels.statLabel : derivedForecast.source === 'recomputed' ? 'Recalculated from real sales' : 'Next month'} ({formatPeriod(derivedForecast.period)})
                       </p>
                       <p className="forecast-headline-main forecast-next-value">
                         <span className="forecast-next-about">about</span>{' '}
@@ -2557,7 +2557,7 @@ const SKUForecast = () => {
                       scripts/run_baseline_forecast.py performs. */}
                   {derivedForecast?.source === 'recomputed' && (
                     <p className="forecast-range-note">
-                      <strong>A preview for {formatPeriod(derivedForecast.period)}.</strong>{' '}
+                      <strong>Recalculated from real sales for {formatPeriod(derivedForecast.period)}.</strong>{' '}
                       Your range ends before {formatPeriod(skuCoverage?.end)}, so this is the average of the 3 months up to{' '}
                       {formatPeriod(derivedForecast.basisPeriod)}, worked out the same way as the real forecast. It has no
                       &ldquo;most likely&rdquo; range and no reliability check: those exist only for the{' '}

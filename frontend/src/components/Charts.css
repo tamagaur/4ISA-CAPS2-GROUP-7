@@ -2619,19 +2619,20 @@
   color: var(--color-text-muted);
 }
 
-/* A product missing from the stock count: an amber note in the stock cell,
-   not a number, so it never reads as a counted zero. */
+/* A product missing from the stock count: a note in the stock cell, not a
+   number, so it never reads as a counted zero. Red since 2026-11-09 (F6): the
+   plan reads it as 0 on hand, so it is critical, as on the Reorder page. */
 .reorder-mini-nocount {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 2px 7px;
   border-radius: 5px;
-  background-color: var(--badge-warning-bg);
+  background-color: var(--color-severity-critical-bg);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
-  color: #93470D;
+  color: var(--color-danger-ink);
   white-space: nowrap;
 }
 
@@ -3467,4 +3468,15 @@
 .pf-takeaways-list strong {
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
+}
+
+/* Under the ABC legend on the Dashboard: picking a class filters the changes
+   card beside it (F5, 2026-11-09). */
+.abc-filter-hint {
+  max-width: 22ch;
+  margin: 4px 0 0;
+  padding-left: 2px;
+  font-size: var(--text-micro, 11.5px);
+  color: var(--color-text-muted);
+  line-height: 1.4;
 }

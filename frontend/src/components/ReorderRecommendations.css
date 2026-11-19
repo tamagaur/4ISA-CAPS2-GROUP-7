@@ -336,7 +336,9 @@
 .reorder-summary-grid {
   --reorder-kpi-act: #D92D20;
   --reorder-kpi-later: #2469C4;
-  --reorder-kpi-count: #C77A0A;
+  /* Red like Act Now (adviser feedback, 2026-11-09): a SKU the count doesn't
+     list is planned as 0 on hand, a critical reading, not a caution. */
+  --reorder-kpi-count: var(--color-severity-critical);
   --reorder-kpi-total: #6B46D6;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -417,6 +419,12 @@
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--color-text-body);
+}
+
+/* Act Now's red line: how many of its SKUs are not in the stock count. */
+.reorder-kpi-critical-note {
+  font-weight: 600;
+  color: var(--color-danger-ink);
 }
 
 /* The quiet picture beside the figure, only where the card has room for both. */
@@ -1335,24 +1343,26 @@
 }
 
 /* A SKU the stock count doesn't list: the plan reads it as 0, but this says what
-   is true of it, so it reads as unknown rather than as a counted zero. */
+   is true of it, so it reads as unknown rather than as a counted zero. The
+   critical treatment (was amber until 2026-11-09), here, in the not-planned
+   list (same class) and in the review drawer's note. */
 .reorder-count-flag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: #FEF3DC;
+  background: var(--color-severity-critical-bg);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.3;
-  color: #7A4A07;
+  color: var(--color-danger-ink);
   white-space: nowrap;
 }
 
 .reorder-count-flag svg {
   flex-shrink: 0;
-  color: #C77A0A;
+  color: var(--color-severity-critical);
 }
 
 .is-compact .reorder-count-flag,
@@ -1496,23 +1506,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The bulk dialog's only warning: rows not in the opening stock count. Red,
+   as the "Not in stock count" chip and the drawer's note are. */
 .reorder-bulk-warning {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: 0 0 10px;
   padding: 10px 12px;
-  border: 1px solid #F4DDB0;
+  border: 1px solid var(--color-severity-critical-border);
   border-radius: 10px;
-  background: #FEF8EC;
+  background: var(--color-severity-critical-bg);
   font-size: 13px;
   line-height: 1.45;
-  color: #6B4306;
+  color: var(--color-danger-ink);
 }
 
 .reorder-bulk-warning svg {
   flex-shrink: 0;
   margin-top: 2px;
+  color: var(--color-severity-critical);
 }
 
 .reorder-bulk-excluded {

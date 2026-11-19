@@ -370,7 +370,9 @@ const KIND_LABEL = { Descriptive: 'Looking back', Predictive: 'Looking ahead', P
 // then the period tag, the stock count's date and the kind.
 // `hideKind` leaves out the kind label ("Looking back") for one section.
 // `id` makes the slot a link target (#idle-stock, from the Reorder page).
-const Slot = ({ kind, question, hint, realOnly = false, basis = null, counted = null, hideKind = false, id, children }) => {
+// `finding` (F9, 2026-11-09): one plain sentence under the question, what the section's figures show and what
+// that means, so the section can be retold without reading the chart.
+const Slot = ({ kind, question, hint, realOnly = false, basis = null, counted = null, hideKind = false, finding = null, id, children }) => {
   const notes = [basis?.detail, hint?.more].filter(Boolean);
   return (
     <div className="dash-slot" data-kind={kind} id={id}>
@@ -396,6 +398,7 @@ const Slot = ({ kind, question, hint, realOnly = false, basis = null, counted = 
           </span>
         )}
       </span>
+      {finding && <p className="dash-finding">{finding}</p>}
       {children}
     </div>
   );
@@ -649,6 +652,10 @@ const Dashboard = () => {
   const [allocPct, setAllocPct] = useState(null);
   // The class whose products are listed for the range (ClassProductsModal), or null.
   const [listedClass, setListedClass] = useState(null);
+  // The class picked on the ABC ring, which filters "Changes in the top sellers" beside it (F5, 2026-11-09).
+  // Keyed to the request, so a new range or principal starts unfiltered without an effect.
+  const [abcFilter, setAbcFilter] = useState({ key: null, tier: null });
+  const activeAbcFilter = abcFilter.key === requestKey ? abcFilter.tier : null;
   // Class A changes for the same range and principal (GET /dashboard/
   // class-changes), keyed like `loaded` so a stale range never shows.
   const [classChanges, setClassChanges] = useState(null); // { key, data }
@@ -895,7 +902,7 @@ const Dashboard = () => {
   const portfolioRealOnly = preview && realOnly.has('portfolio_forecast');
   const placeholderNote = (period) => (
     isPlaceholderPeriod(period, placeholder)
-      ? `${periodLabel(period)} is a placeholder month — these classes come from placeholder sales, not SSM's.`
+      ? `${periodLabel(period)} is a sample-data month — these classes come from sample data, not SSM's sales.`
       : null
   );
 
@@ -1012,7 +1019,7 @@ const Dashboard = () => {
   const countChip = countLabel ? `${countLabel.charAt(0).toUpperCase()}${countLabel.slice(1)}` : null;
   const sohValue = kpiDisplay(
     kpis.soh_value, kpis.soh_value_blocked_reason, formatCompactPesos,
-    ['At last purchase price', countLabel, sohCoverage].filter(Boolean).join(' · '),
+    ['At last purchase price (an estimate, not SSM’s confirmed cost)', countLabel, sohCoverage].filter(Boolean).join(' · '),
   );
   // The same count in pieces (kpis.soh_snapshot.pieces: cases x pack size
   // + loose pieces), short on the card with the exact figure on hover.
@@ -1022,8 +1029,8 @@ const Dashboard = () => {
   const sohPieces = kpis.soh_snapshot?.pieces ?? null;
   const piecesNote = kpis.soh_snapshot?.pieces_note || null;
   const inventorySubtitle = sohValue.value === '—' ? sohValue.contextLine
-    : sohPieces != null ? `${formatCompactCount(sohPieces)} pieces · at last purchase price`
-      : piecesNote ? 'Pesos only (no pack size on file) · at last purchase price' : 'At last purchase price';
+    : sohPieces != null ? `${formatCompactCount(sohPieces)} pieces · at last purchase price, an estimate`
+      : piecesNote ? 'Pesos only (no pack size on file) · at last purchase price, an estimate' : 'At last purchase price, an estimate';
   const inventorySubtitleTitle = sohValue.value === '—' ? undefined
     : sohPieces != null ? `${Math.round(sohPieces).toLocaleString()} pieces (cases × pack size + loose pieces)`
       : piecesNote || undefined;
@@ -1416,10 +1423,10 @@ const Dashboard = () => {
       .filter((m) => syntheticSet.has(m))
     : [];
   const ytdSyntheticMark = ytdSynthetic.length > 0
-    ? `FY ${allocation.allocation_year} sales so far include sample-data months: ${monthsText(ytdSynthetic)}`
+    ? `${allocation.allocation_year} sales so far include sample-data months: ${monthsText(ytdSynthetic)}`
     : null;
   const allocSyntheticMark = basisSynthetic.length > 0
-    ? `FY ${allocation.basis_year} sales include sample-data months: ${monthsText(basisSynthetic)}`
+    ? `${allocation.basis_year} sales include sample-data months: ${monthsText(basisSynthetic)}`
     : null;
   // The chart's sentence quotes two months; say so when either is synthetic.
   const insightSynthetic = syntheticInRange.filter((m) => (data.sales_vs_stock_insight?.text || '').includes(periodLabel(m)));
@@ -1446,15 +1453,15 @@ const Dashboard = () => {
       synthetic: rangeSyntheticMark,
     },
     basis: {
-      // Without sales in the planned year the tag names the target's year,
+      // Without sales in the planned year the tag names the allocation's year,
       // rather than labelling the range's figures as that year's.
       label: !allocation.allocation_year ? 'Current year'
         : annualHasYtd
           ? `${allocLatestIndex === 1 ? allocMonthName : `Jan–${allocMonthName}`} ${allocation.allocation_year}`
-          : `FY ${allocation.allocation_year} target`,
+          : `${allocation.allocation_year} allocation`,
       follows: false,
-      detail: (annualHasYtd ? '' : `No FY ${allocation.allocation_year ?? ''} sales are on record yet, so the headline `
-        + 'shows the selected range\u2019s sales instead; the allocation target is for that year. ')
+      detail: (annualHasYtd ? '' : `No ${allocation.allocation_year ?? ''} sales are on record yet, so the headline `
+        + 'shows the selected range\u2019s sales instead; the allocation is for that year. ')
         + 'Does not change with the date filter: the year being planned, its sales so far against the same '
         + 'months a year earlier, and the latest month with sales. The allocation is the previous year\u2019s sales '
         + '\u00d7 103/105/108%, one year only, whatever the range.',
@@ -1537,6 +1544,39 @@ const Dashboard = () => {
     { key: 'noOrder', value: actions.no_order },
     ...(decidedCount > 0 ? [{ key: 'decided', value: decidedCount }] : []),
   ] : null;
+  // One finding per section (F9, 2026-11-09): what the served figures show, then what that means, in words a
+  // non-analyst can retell. Built only from values this page already shows; a part with no figure is left out,
+  // and no part is a new calculation. Top products and the idle-stock card already lead with their own finding.
+  const actNowCount = actions?.act_now ?? null;
+  const summaryFinding = (() => {
+    const parts = [];
+    if (actNowCount != null) {
+      parts.push(`${actNowCount.toLocaleString()} ${actNowCount === 1 ? 'product is' : 'products are'} below target stock and `
+        + `${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
+    }
+    if (inventoryCover?.weeks != null) {
+      parts.push(`stock covers ${inventoryCover.weeks.toFixed(1)} weeks of sales against SSM's ${policyWeeks}-week rule`);
+    }
+    if (!belowBlocked && exposure.comparable_count > 0 && exposure.below_count != null) {
+      parts.push(`${exposure.below_count.toLocaleString()} of the ${exposure.comparable_count.toLocaleString()} top sellers checked `
+        + 'are below safety stock');
+    }
+    if (parts.length === 0) return null;
+    const lead = parts.join('; ');
+    return `${lead.charAt(0).toUpperCase()}${lead.slice(1)}.${actNowCount > 0 ? ' Start with those orders, under What to order.' : ''}`;
+  })();
+  const salesFinding = annualHasYtd && yoy?.pct != null
+    ? `Sales so far in ${allocation.allocation_year} are ${formatCompactPesos(allocation.ytd_sales)}, `
+      + `${yoy.pct >= 0 ? 'up' : 'down'} ${Math.abs(yoy.pct).toFixed(1)}% on ${yoy.label}`
+      + `${ytdSynthetic?.length ? ' (counting sample-data months)' : ''}. `
+      + 'The charts below show which years and months moved it, and how stock followed.'
+    : null;
+  const orderingCount = actions ? reorderPreview.plan_count - actions.no_order : null;
+  const orderFinding = actions && reorderPreview.total_order_qty != null
+    ? `The plan orders ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across `
+      + `${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}; the `
+      + `${actNowCount.toLocaleString()} below target stock come first.`
+    : null;
   const openingCount = stockCountedLine(reorderPreview.stock_counts);
   const pendingTooltip = lpHidden ? null : [
     `Order recommendations in the ${planLabel || 'current plan'}: the whole plan, as the Reorder page counts it. `
@@ -1886,6 +1926,7 @@ const Dashboard = () => {
           </div>
           {/* Lead with sales and allocation beside inventory value, then
               move through stock cover, below-safety risk and pending orders. */}
+          {summaryFinding && <p className="dash-finding dash-finding-summary">{summaryFinding}</p>}
           <div className="hero-kpis dash-section-anchor" id="dash-summary">
             <AnnualSalesCard {...annualCard} pct={allocPct} onPctChange={setAllocPct} onOpenYearly={() => jumpTo('dash-sales')} />
             <InventoryCard
@@ -1955,7 +1996,7 @@ const Dashboard = () => {
           {/* Step 1 — what happened: yearly sales beside the monthly sales and
               stock chart, across the full row. */}
           <div className="dash-row dash-row-trend dash-section-anchor" id="dash-sales">
-            <Slot kind="Descriptive" hideKind question={<>How have sales and stock <span className="title-accent">changed</span> over time?</>} hint={STORY.sales} basis={BASIS.chart}>
+            <Slot kind="Descriptive" hideKind question={<>How have sales and stock <span className="title-accent">changed</span> over time?</>} hint={STORY.sales} basis={BASIS.chart} finding={salesFinding}>
               {/* Two cards in one row (layout pass, 2026-10-12): the Annual
                   View bars at about 40% and the Sales vs Inventory chart at
                   about 60%, stacked where the row is too narrow (.dash-split,
@@ -1989,11 +2030,19 @@ const Dashboard = () => {
                   ? { below: exposure.below_count, measurable: exposure.comparable_count, onOpen: openAtRisk, tierLabel: planTierPhrase }
                   : null}
                 onOpenClass={setListedClass}
+                filterTier={rangeChanges ? activeAbcFilter : null}
+                onFilterTier={rangeChanges ? (tier) => setAbcFilter({ key: requestKey, tier }) : null}
               />
             </Slot>
             {rangeChanges && (
               <Slot kind="Descriptive" question={<>Which products <span className="title-accent">joined or left</span> the top sellers?</>} hint={STORY.changes} basis={BASIS.classChanges}>
-                <ClassChanges changes={rangeChanges} onOpen={openForecast} compact />
+                <ClassChanges
+                  changes={rangeChanges}
+                  onOpen={openForecast}
+                  compact
+                  classFilter={activeAbcFilter}
+                  onClearClassFilter={() => setAbcFilter({ key: requestKey, tier: null })}
+                />
               </Slot>
             )}
           </div>
@@ -2050,7 +2099,7 @@ const Dashboard = () => {
           {(!lpHidden || data.idle_stock) && (
             <div className={`dash-row ${!lpHidden && data.idle_stock ? 'dash-row-even' : 'dash-row-trend'} dash-row-natural dash-section-anchor`} id="dash-order">
               {!lpHidden && (
-                <Slot kind="Prescriptive" question={<>What should we <span className="title-accent">order now</span>?</>} hint={STORY.order} realOnly={preview && realOnly.has('reorder_preview')} basis={BASIS.plan} counted={reorderRows.length > 0 ? (openingCount ? capitalise(openingCount) : countChip) : null}>
+                <Slot kind="Prescriptive" question={<>What should we <span className="title-accent">order now</span>?</>} hint={STORY.order} finding={orderFinding} realOnly={preview && realOnly.has('reorder_preview')} basis={BASIS.plan} counted={reorderRows.length > 0 ? (openingCount ? capitalise(openingCount) : countChip) : null}>
                   <ReorderRecommendationWidget
                     // The first three; the Reorder page has every row ("See all suggested orders").
                     rows={reorderRows.slice(0, 3)}

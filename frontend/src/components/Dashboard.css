@@ -1463,3 +1463,18 @@
 .dash-toolbar .range-picker-btn {
   flex: none;
 }
+
+/* One finding per section, under its question (F9, 2026-11-09): what the
+   figures show and what that means, in a sentence. */
+.dash-finding {
+  margin: 0 0 12px;
+  max-width: 96ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-body);
+}
+
+.dash-finding-summary {
+  margin: 0 0 14px;
+  font-weight: 500;
+}

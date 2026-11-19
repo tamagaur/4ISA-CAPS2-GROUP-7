@@ -34,7 +34,7 @@ const ReorderTableControls = ({ view, onViewChange, counts, query, onQueryChange
           <button
             key={chip}
             type="button"
-            className={`reorder-chip${view === chip ? ' is-active' : ''}${chip === 'critical' ? ' is-critical' : ''}`}
+            className={`reorder-chip${view === chip ? ' is-active' : ''}${chip === 'critical' || chip === 'not_in_count' ? ' is-critical' : ''}`}
             aria-pressed={view === chip}
             onClick={() => onViewChange(chip)}
           >

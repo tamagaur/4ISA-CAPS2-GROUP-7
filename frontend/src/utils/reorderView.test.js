@@ -5,9 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, awaitsDecision, bulkSummary, casesCell, casesNote, filterRows, formatUpdatedAgo,
-  forecastsNoSales, isBelowTarget, isProjectedOpening, matchesSearch, noOrderReason, notPlannedByCover, notPlannedLede, notPlannedWhy, ordersNothing,
-  paramsWithView, parseView, planOrderCounts, projectedLabel,
+  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, actNowHeading, actNowNotInCountNote, actNowSummary, awaitsDecision, bulkSummary,
+  casesCell, casesNote, filterRows, formatUpdatedAgo,
+  forecastsNoSales, isBelowTarget, isProjectedOpening, matchesSearch, noOrderReason, notInCountVsActNow, notPlannedByCover,
+  notPlannedLede, notPlannedWhy, ordersNothing, paramsWithView, parseView, planOrderCounts, projectedLabel,
   projectedNote, provisionalDetail, revenueShareBasis, rowActions, splitBulkRows, tableTier, viewCounts,
 } from './reorderView.js';
 
@@ -451,6 +452,117 @@ test('Act Now is every row below its target stock, however many that is', () => 
   assert.ok(page.includes('rankedRows.filter(isBelowTarget)'));
   assert.ok(!page.includes('ACT_NOW_COUNT'), 'no fixed length with no recorded basis');
   assert.ok(!source('Dashboard.jsx').includes('the 20 with'), 'the Dashboard describes the same rule');
+});
+
+// ── Act Now's figures (adviser feedback, 2026-11-09) ────────────────────────
+
+test('Act Now counts Critical and Urgent rows, and a row not in the stock count once', () => {
+  const list = [
+    row(1, { urgency: 'CRITICAL', stockNotInCount: true }),
+    row(2, { urgency: 'URGENT' }),
+    row(3, { urgency: 'CRITICAL' }),
+    row(4, { urgency: 'URGENT', stockNotInCount: true }),
+    row(5, { urgency: 'PLANNED', stockNotInCount: true }),
+    row(6, { urgency: 'NO DATA' }),
+  ];
+  const summary = actNowSummary(list);
+  assert.deepEqual(summary, { belowTarget: 4, open: 4, notInCountOpen: 2 });
+  // Not 4 + 3: a row both below target and missing from the count is one row.
+  const notInCount = list.filter((r) => r.stockNotInCount).length;
+  assert.notEqual(summary.open, summary.belowTarget + notInCount);
+});
+
+test('the adviser\'s case: 23 below target with 8 of them not in the count is 23, never 31', () => {
+  const list = [
+    ...Array.from({ length: 8 }, (_, i) => row(i + 1, { urgency: 'CRITICAL', stockNotInCount: true })),
+    ...Array.from({ length: 10 }, (_, i) => row(i + 9, { urgency: 'CRITICAL' })),
+    ...Array.from({ length: 5 }, (_, i) => row(i + 19, { urgency: 'URGENT' })),
+    ...Array.from({ length: 4 }, (_, i) => row(i + 24, { urgency: 'PLANNED' })),
+  ];
+  const summary = actNowSummary(list);
+  assert.deepEqual(summary, { belowTarget: 23, open: 23, notInCountOpen: 8 });
+  assert.equal(actNowNotInCountNote(summary.notInCountOpen), 'Of which 8 are not in the stock count (treated as 0).');
+  assert.equal(actNowHeading(summary), 'Act now — 23 SKUs below target stock, by revenue at risk');
+});
+
+test('a decided row leaves Act Now\'s open count but stays below target', () => {
+  const list = [
+    row(1, { urgency: 'CRITICAL', actionStatus: 'accepted' }),
+    row(2, { urgency: 'URGENT', actionStatus: 'dismissed', stockNotInCount: true }),
+    row(3, { urgency: 'CRITICAL' }),
+  ];
+  assert.deepEqual(actNowSummary(list), { belowTarget: 3, open: 1, notInCountOpen: 0 });
+});
+
+test('a row that orders nothing has no decision to make, so open leaves it out', () => {
+  const list = [
+    row(1, { urgency: 'CRITICAL', orderQty: 0 }),
+    row(2, { urgency: 'URGENT', orderQty: null }),
+    row(3, { urgency: 'CRITICAL', orderQty: 100, planQty: 0 }),
+    row(4, { urgency: 'CRITICAL', orderQty: 0, stockNotInCount: true }),
+  ];
+  assert.deepEqual(actNowSummary(list), { belowTarget: 4, open: 0, notInCountOpen: 0 });
+});
+
+test('open is never more than belowTarget, and notInCountOpen never more than open', () => {
+  const list = [];
+  ['CRITICAL', 'URGENT', 'PLANNED', 'NO DATA'].forEach((urgency) => {
+    [null, 'accepted', 'dismissed'].forEach((actionStatus) => {
+      [0, 96].forEach((orderQty) => {
+        [true, false].forEach((stockNotInCount) => {
+          list.push(row(list.length + 1, { urgency, actionStatus, orderQty, stockNotInCount }));
+        });
+      });
+    });
+  });
+  for (let n = 0; n <= list.length; n += 1) {
+    const { belowTarget, open, notInCountOpen } = actNowSummary(list.slice(0, n));
+    assert.ok(open <= belowTarget, `open ${open} > belowTarget ${belowTarget} over ${n} rows`);
+    assert.ok(notInCountOpen <= open, `notInCountOpen ${notInCountOpen} > open ${open} over ${n} rows`);
+  }
+  assert.deepEqual(actNowSummary(list), { belowTarget: 24, open: 4, notInCountOpen: 2 });
+});
+
+test('the card and the table heading are read from the one summary', () => {
+  assert.equal(actNowHeading({ belowTarget: 23, open: 23 }), 'Act now — 23 SKUs below target stock, by revenue at risk');
+  assert.equal(
+    actNowHeading({ belowTarget: 23, open: 18 }),
+    'Act now — 23 SKUs below target stock, by revenue at risk, 18 still to decide',
+  );
+  assert.equal(actNowHeading({ belowTarget: 1, open: 1 }), 'Act now — 1 SKU below target stock, by revenue at risk');
+  assert.equal(actNowHeading({ belowTarget: 0, open: 0 }), 'Act now — no SKU is below its target stock');
+  const page = source('ReorderRecommendations.jsx');
+  assert.ok(page.includes('const actNow = actNowSummary(rankedRows);'));
+  assert.ok(page.includes('const actNowPending = actNow.open;'));
+  assert.ok(page.includes(': actNowHeading(actNow)}'));
+  assert.ok(!page.includes('topRows.filter(awaitsDecision)'), 'the card no longer counts on its own');
+});
+
+test('the Act Now note names the SKUs not in the stock count, and says nothing when there are none', () => {
+  assert.equal(actNowNotInCountNote(0), null);
+  assert.equal(actNowNotInCountNote(1), 'Of which 1 is not in the stock count (treated as 0).');
+  assert.equal(actNowNotInCountNote(8), 'Of which 8 are not in the stock count (treated as 0).');
+});
+
+test('the Not in Stock Count card says how many Act Now already counts', () => {
+  assert.equal(notInCountVsActNow(8, 8).context, 'all in Act Now');
+  assert.equal(notInCountVsActNow(1, 1).context, 'in Act Now');
+  assert.equal(notInCountVsActNow(8, 6).context, '6 in Act Now');
+  assert.equal(notInCountVsActNow(3, 0).context, 'none in Act Now');
+  assert.deepEqual(notInCountVsActNow(0, 0), { context: null, tip: null });
+  assert.match(notInCountVsActNow(8, 6).tip, /^6 of the 8 are below target stock/);
+});
+
+test('every not-in-count marker wears the critical red, none the amber', () => {
+  const css = source('ReorderRecommendations.css');
+  const block = (text, selector) => text.slice(text.indexOf(`${selector} {`), text.indexOf('}', text.indexOf(`${selector} {`)));
+  assert.ok(block(css, '.reorder-count-flag').includes('var(--color-severity-critical-bg)'));
+  assert.ok(block(css, '.reorder-bulk-warning').includes('var(--color-severity-critical-bg)'));
+  assert.ok(css.includes('--reorder-kpi-count: var(--color-severity-critical);'));
+  assert.ok(!/#C77A0A/i.test(css), 'the old amber accent is gone');
+  assert.ok(block(source('ReorderReviewDrawer.css'), '.reorder-drawer-warning.is-critical').includes('var(--color-severity-critical-bg)'));
+  assert.ok(source('ReorderReviewDrawer.jsx').includes('<Warning tone="critical">'));
+  assert.ok(source('ReorderNotPlanned.jsx').includes('className="reorder-count-flag"'));
 });
 
 test('a row forecast to sell nothing stays out of Accept all, under its own reason', () => {

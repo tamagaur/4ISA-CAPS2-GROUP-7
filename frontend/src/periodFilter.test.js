@@ -53,6 +53,12 @@ test('quick ranges follow the latest month passed in, and offer only whole years
   assert.ok(delmonte.some((q) => q.key === 'y2025'), 'a year whose December has data is offered');
 });
 
+test('a whole year before SSM records start is offered only as sample data, and says so (F3)', () => {
+  const preview = quickRanges(2021, { month: 'Feb', year: '2026' });
+  assert.deepEqual(preview.filter((q) => q.key.startsWith('y')).map((q) => q.label),
+    ['2025', '2024', '2023', '2022 (sample data)', '2021 (sample data)']);
+});
+
 test('the stale notice fires only when the payload knows a newer month than the filters end on', () => {
   assert.equal(staleCoverageNotice('2026-02', { month: 'Feb', year: '2026' }), null);
   assert.deepEqual(staleCoverageNotice('2026-03', { month: 'Feb', year: '2026' }), { live: 'Mar 2026', pinned: 'Feb 2026' });

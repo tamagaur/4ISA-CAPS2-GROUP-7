@@ -71,6 +71,65 @@ export const awaitsDecision = (row) => !row.actionStatus && !ordersNothing(row);
 // (backend/stock_status.py), so the list follows the urgency rather than a number.
 export const isBelowTarget = (row) => row.urgency === 'CRITICAL' || row.urgency === 'URGENT';
 
+// Act Now's figures, worked out in one place so the card and the table's heading
+// can't drift apart (adviser feedback, 2026-11-09). Each row is counted once: a
+// row missing from the stock count is one of the below-target rows, never added
+// to them (8 not in the count + 23 below target is 23, not 31).
+//   belowTarget     every row below its target stock (Critical or Urgent)
+//   open            those still awaiting a decision: the card's figure, and the
+//                   rule backend/routers/dashboard.py _action_counts mirrors
+//   notInCountOpen  the open rows missing from the opening stock count
+export function actNowSummary(rows) {
+  const below = rows.filter(isBelowTarget);
+  const open = below.filter(awaitsDecision);
+  return {
+    belowTarget: below.length,
+    open: open.length,
+    notInCountOpen: open.filter((row) => row.stockNotInCount === true).length,
+  };
+}
+
+// The table's Act Now heading, from the same summary as the card.
+export function actNowHeading({ belowTarget, open }) {
+  if (belowTarget === 0) return 'Act now — no SKU is below its target stock';
+  const skus = `${belowTarget.toLocaleString()} ${belowTarget === 1 ? 'SKU' : 'SKUs'}`;
+  const toDecide = open !== belowTarget ? `, ${open.toLocaleString()} still to decide` : '';
+  return `Act now — ${skus} below target stock, by revenue at risk${toDecide}`;
+}
+
+// The Act Now card's red line: how many of its SKUs the plan reads as 0 on hand
+// because the stock count does not list them. Nothing when there are none.
+export function actNowNotInCountNote(notInCountOpen) {
+  if (!(notInCountOpen > 0)) return null;
+  return notInCountOpen === 1
+    ? 'Of which 1 is not in the stock count (treated as 0).'
+    : `Of which ${notInCountOpen.toLocaleString()} are not in the stock count (treated as 0).`;
+}
+
+// Where the Not in Stock Count card's SKUs sit against Act Now. The card counts
+// the whole plan, decided rows too, so some may be outside Act Now's figure.
+//   context  the card's short line after "Treated as 0 on hand"
+//   tip      a sentence for its tooltip
+export function notInCountVsActNow(total, inActNow) {
+  if (!(total > 0)) return { context: null, tip: null };
+  if (inActNow === total) {
+    return {
+      context: total === 1 ? 'in Act Now' : 'all in Act Now',
+      tip: `${total === 1 ? 'It is' : 'All are'} below target stock and still await${total === 1 ? 's' : ''} a decision, `
+        + `so Act Now counts ${total === 1 ? 'it too' : 'them too, once each'}.`,
+    };
+  }
+  if (inActNow === 0) {
+    return { context: 'none in Act Now', tip: 'None is below target stock and still awaiting a decision, so Act Now counts none of them.' };
+  }
+  return {
+    context: `${inActNow.toLocaleString()} in Act Now`,
+    tip: `${inActNow.toLocaleString()} of the ${total.toLocaleString()} ${inActNow === 1 ? 'is' : 'are'} below target stock and `
+      + `still await${inActNow === 1 ? 's' : ''} a decision, so Act Now counts ${inActNow === 1 ? 'it too' : 'them too, once each'}; `
+      + 'the rest are decided, order nothing, or are not below target.',
+  };
+}
+
 // A forecast under 1 piece is no sale expected, yet the row can still order: with
 // no forecast the target stock is the safety stock, so the order only buys that
 // buffer. Someone should look, so it stays out of Accept all. The review flag means

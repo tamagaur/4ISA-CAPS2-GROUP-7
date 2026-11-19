@@ -62,8 +62,9 @@ const Figure = ({ label, tip, value, sub }) => (
   </div>
 );
 
-const Warning = ({ icon = 'warn', children }) => (
-  <li className={`reorder-drawer-warning${icon === 'info' ? ' is-info' : ''}`}>
+// tone 'critical': the red treatment, for a SKU not in the opening stock count.
+const Warning = ({ icon = 'warn', tone, children }) => (
+  <li className={`reorder-drawer-warning${icon === 'info' ? ' is-info' : ''}${tone === 'critical' ? ' is-critical' : ''}`}>
     {icon === 'info' ? <Info size={15} aria-hidden="true" /> : <AlertTriangle size={15} aria-hidden="true" />}
     <span>{children}</span>
   </li>
@@ -152,7 +153,7 @@ const ReorderReviewDrawer = ({
             )}
             {forecastsNoSales(data) && <Warning>{NO_SALES_FORECAST_NOTE}</Warning>}
             {data.stockNotInCount && (
-              <Warning>
+              <Warning tone="critical">
                 This SKU is not in the opening stock count, so the plan treats it as 0 on hand. The 0 was never counted:
                 confirm the available stock before ordering.
               </Warning>

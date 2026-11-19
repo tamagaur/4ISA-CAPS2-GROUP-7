@@ -1125,6 +1125,15 @@
   color: var(--color-text-subtle);
 }
 
+/* "sample data" under a class badge set in a sample-data month
+   (2026-11-09): on the face, not only in the cell's hover. */
+.abc-cat-sample {
+  display: block;
+  font-size: 0.79rem;
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
 /* Arriving from the Dashboard's class link scrolls here: leave room for the
    sticky top bar so the filters stay in view above the table. */
 .abc-cat-toggle-group {

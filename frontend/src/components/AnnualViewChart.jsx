@@ -56,7 +56,9 @@ const AXIS_TITLE = { fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthNumber = (period) => Number(String(period).slice(5, 7));
-const fy = (year) => `FY${String(year).slice(-2)}`;
+// Calendar years, labelled as plain years (2026-11-09, team decision): the bars are January to December,
+// so "FY26" read as a fiscal year that this chart never computes.
+const yearKey = (year) => String(year);
 
 // "Jan–Feb" when the months on record run without a gap, "9 of 12 months"
 // when they do not: a span must never hide a missing month inside it.
@@ -77,7 +79,7 @@ const buildRows = (annual, allocation) => {
       ? 'base'
       : partial && y.year === latest ? 'ytd' : 'history';
     return {
-      key: fy(y.year),
+      key: yearKey(y.year),
       year: y.year,
       value: y.sales,
       months: y.months,
@@ -95,7 +97,10 @@ const buildRows = (annual, allocation) => {
     const yoy = full(r) && full(prev) && prev.year === r.year - 1 && prev.value > 0
       ? ((r.value - prev.value) / prev.value) * 100
       : null;
-    return { ...r, yoy, yoyAgainst: yoy != null ? prev.key : null };
+    // A change on or against a year with sample-data months is marked where it is
+    // shown (F3, 2026-11-09): it compares generated figures, not only SSM's own.
+    const yoySample = yoy != null && (r.synthetic > 0 || prev.synthetic > 0);
+    return { ...r, yoy, yoyAgainst: yoy != null ? prev.key : null, yoySample };
   });
 };
 
@@ -147,7 +152,7 @@ const syntheticText = (row) => {
 const AnnualTooltip = ({ active, payload, band }) => {
   const row = active && payload?.[0]?.payload;
   if (!row) return null;
-  const period = `FY ${row.year}${row.span ? ` · ${row.span}` : ''}`;
+  const period = `${row.year}${row.span ? ` · ${row.span}` : ''}`;
   if (row.value == null) {
     return (
       <Callouts>
@@ -169,12 +174,15 @@ const AnnualTooltip = ({ active, payload, band }) => {
       >
         <CalloutLine>{row.months} of 12 months on record{row.partial ? ', not a full year' : ''}</CalloutLine>
         {row.yoy != null && (
-          <CalloutLine><strong>{row.yoy >= 0 ? '+' : '−'}{Math.abs(row.yoy).toFixed(1)}%</strong> on {row.yoyAgainst}</CalloutLine>
+          <CalloutLine>
+            <strong>{row.yoy >= 0 ? '+' : '−'}{Math.abs(row.yoy).toFixed(1)}%</strong> on {row.yoyAgainst}
+            {row.yoySample ? ' (includes sample data)' : ''}
+          </CalloutLine>
         )}
         {row.toGo != null && band && (
-          <CalloutLine><strong>{formatCompactPesos(row.toGo)}</strong> to go to the {formatCompactPesos(band.line)} target</CalloutLine>
+          <CalloutLine><strong>{formatCompactPesos(row.toGo)}</strong> to go to the {formatCompactPesos(band.line)} allocation</CalloutLine>
         )}
-        {row.role === 'base' && band && <CalloutLine>Base year of the {fy(band.year)} allocation target</CalloutLine>}
+        {row.role === 'base' && band && <CalloutLine>Base year of the {yearKey(band.year)} allocation</CalloutLine>}
       </Callout>
       {row.synthetic > 0 && <CalloutNote>{syntheticText(row)}, not SSM&apos;s own figures.</CalloutNote>}
     </Callouts>
@@ -191,13 +199,15 @@ const YOY_STYLE = {
   up: { ink: 'var(--color-success-text)', fill: 'var(--color-success-bg-alt)', arrow: '▲' },
   down: { ink: 'var(--color-danger-ink)', fill: 'var(--color-severity-critical-bg)', arrow: '▼' },
 };
-const YoyPill = ({ yoy }) => {
+// The amber the card's own sample-data line uses (AnnualViewChart.css .annual-view-synthetic).
+const SAMPLE_INK = '#B54708';
+const YoyPill = ({ yoy, sample = false }) => {
   const s = yoy >= 0 ? YOY_STYLE.up : YOY_STYLE.down;
   const label = `${yoy >= 0 ? '+' : '−'}${Math.abs(yoy).toFixed(1)}%`;
   // About 6.3px a character at 11px bold, plus the arrow and padding.
   const width = Math.round(label.length * 6.3 + 22);
   return (
-    <g aria-label={`${label} on the year before`}>
+    <g aria-label={`${label} on the year before${sample ? ', includes sample data' : ''}`}>
       <rect x={-width / 2} y={15} width={width} height={16} rx={8} fill={s.fill} />
       {/* y on the text, only relative nudges on the spans: a dy on the first
           span replaces the text's own dy, and an absolute y on a span starts a
@@ -206,6 +216,9 @@ const YoyPill = ({ yoy }) => {
         <tspan fontSize={8} dy={-1}>{s.arrow}</tspan>
         <tspan dx={3} dy={1}>{label}</tspan>
       </text>
+      {sample && (
+        <text y={43} textAnchor="middle" fill={SAMPLE_INK} fontSize={9.5} fontWeight={600}>sample data</text>
+      )}
     </g>
   );
 };
@@ -220,7 +233,7 @@ const YearTick = ({ x, y, payload, rows }) => {
       {row && row.value == null && (
         <text dy={25} textAnchor="middle" fill={CHART_COLORS.axisLabel} fontSize={11}>no data</text>
       )}
-      {row?.yoy != null && <YoyPill yoy={row.yoy} />}
+      {row?.yoy != null && <YoyPill yoy={row.yoy} sample={row.yoySample} />}
     </g>
   );
 };
@@ -233,14 +246,19 @@ const YearTick = ({ x, y, payload, rows }) => {
 // and rounded to the whole million (₱385M, a size smaller), and the card's
 // width picks which one shows (AnnualViewChart.css). The tooltip always has
 // the decimal.
-const BarValue = ({ x, y, width, value }) => {
+// A year with sample-data months says so over its figure too, not only by its hatch.
+const BarValue = ({ x, y, width, value, index, rows }) => {
   if (value == null) return null;
+  const sample = rows?.[index]?.synthetic > 0;
   const text = { x: x + width / 2, y: y - 6, textAnchor: 'middle', fill: 'var(--color-text-label)', fontWeight: 600, stroke: 'var(--color-surface)', strokeWidth: 3, paintOrder: 'stroke' };
   const short = Math.abs(value) >= 1_000_000 ? `₱${Math.round(value / 1_000_000)}M` : formatCompactPesos(value);
   return (
     <g>
       <text {...text} fontSize={11} className="annual-view-value">{formatCompactPesos(value)}</text>
       <text {...text} fontSize={11} className="annual-view-value-short" aria-hidden="true">{short}</text>
+      {sample && (
+        <text {...text} y={y - 19} fontSize={9.5} fill={SAMPLE_INK}>sample data</text>
+      )}
     </g>
   );
 };
@@ -275,7 +293,7 @@ const BandLabel = ({ viewBox, band }) => {
       fontWeight={600}
       className="annual-view-band-label"
     >
-      {band.linePct}% target · {formatCompactPesos(band.line)} · band {band.pcts}
+      {band.linePct}% allocation · {formatCompactPesos(band.line)} · band {band.pcts}
     </text>
   );
 };
@@ -362,7 +380,7 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
           <h4>
             <InfoTip
               label="About Sales per year"
-              trigger={<span>Sales <span className="title-accent">per year</span>{band ? `, against the ${fy(band.year)} target` : ''}</span>}
+              trigger={<span>Sales <span className="title-accent">per year</span>{band ? `, against the ${yearKey(band.year)} allocation` : ''}</span>}
               triggerClassName="dash-tip-title"
               className="dash-tip-wrap"
             >
@@ -371,8 +389,8 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
                 recorded{ytd?.span ? `, so ${ytd.key} is ${ytd.span} only` : ''}.
                 {band && (
                   <>
-                    {' '}The band is FY {band.basisYear} sales × SSM&apos;s targets ({band.pcts}); the dashed line is the
-                    target selected on the Summary card{hasToGo ? ', and the dashed bar is what is still to go to it' : ''}.
+                    {' '}The band is {band.basisYear} sales × SSM&apos;s allocation levels ({band.pcts}); the dashed line is the
+                    level selected on the Summary card{hasToGo ? ', and the dashed bar is what is still to go to it' : ''}.
                   </>
                 )}
                 {' '}This chart shows all years and doesn&apos;t follow the date filter.
@@ -381,7 +399,7 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
                 SSM&apos;s records start {recordsStart}
                 {hidden.length > 0 ? `, so ${hidden.map((r) => r.key).join(' and ')} ${hidden.length === 1 ? 'has' : 'have'} no data and ${hidden.length === 1 ? 'shows' : 'show'} as an empty slot` : ''};
                 {' '}earlier years appear as hatched bars only with sample data on.
-                {earlier.length > 0 && <> Also on record, before these years: {earlier.map(fy).join(', ')}.</>}
+                {earlier.length > 0 && <> Also on record, before these years: {earlier.map(yearKey).join(', ')}.</>}
               </span>
               {note && <span className="chart-tip-line">{note}.</span>}
             </InfoTip>
@@ -408,11 +426,11 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
             {band && (
               <span>
                 <i className="annual-view-legend-band" />
-                {fy(band.year)} target band, {band.pcts} of {fy(band.basisYear)}
+                {yearKey(band.year)} allocation band, {band.pcts} of {yearKey(band.basisYear)} sales
               </span>
             )}
             {hasToGo && (
-              <span><i className="annual-view-legend-togo" />To go to the {band.linePct}% target</span>
+              <span><i className="annual-view-legend-togo" />To go to the {band.linePct}% allocation</span>
             )}
             {synthetic.length > 0 && (
               <span><i className="annual-view-legend-hatch" />Includes sample-data months</span>
@@ -448,7 +466,7 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
                   tickLine={false}
                   axisLine={{ stroke: CHART_COLORS.gridline }}
                   interval={0}
-                  height={52}
+                  height={rows.some((r) => r.yoySample) ? 62 : 52}
                   tick={<YearTick rows={rows} />}
                   label={{ value: 'Year', position: 'insideBottom', offset: 0, ...AXIS_TITLE }}
                 />
@@ -484,7 +502,7 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
                       stroke={r.synthetic > 0 ? BAR_COLOR[r.role] : 'none'}
                     />
                   ))}
-                  <LabelList dataKey="value" content={<BarValue />} />
+                  <LabelList dataKey="value" content={<BarValue rows={rows} />} />
                 </Bar>
                 {hidden.length > 0 && <EmptyYearLabels rows={rows} start={recordsStart} />}
                 {hasToGo && (
