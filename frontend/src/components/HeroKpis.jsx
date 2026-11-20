@@ -1002,7 +1002,7 @@ const ACTION_ROWS = {
 };
 
 export const PendingReordersCard = ({
-  count = null, reason = null, asOf = null, parts = null, orderQty = null, tooltip = null, to = '/reorder',
+  count = null, reason = null, asOf = null, parts = null, actNow = null, orderQty = null, tooltip = null, to = '/reorder',
   valueReason = 'Waiting for SSM cost data',
   // Why the plan holds these products of all the top sellers (2026-10-19):
   // { total, evaluated, passed, failed, gate } from GET /dashboard's forecast
@@ -1053,6 +1053,35 @@ export const PendingReordersCard = ({
           )}
         </span>
       </p>
+
+      {/* The one high-priority list (adviser feedback, 2026-11-17): out of
+          stock and below target together, each product once, counted by the
+          backend from the plan (backend/act_now.py); it opens the Reorder
+          page's Act Now card. */}
+      {actNow && actNow.total > 0 && (
+        <p className="hero-actnow">
+          <Link to={to} className="hero-actnow-link">
+            <strong>Act now: {n(actNow.total)} {actNow.total === 1 ? 'product' : 'products'}</strong>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+          <span className="hero-actnow-parts">
+            {[
+              actNow.out_of_stock > 0 && `${n(actNow.out_of_stock)} out of stock`,
+              actNow.below_target > 0 && `${n(actNow.below_target)} below target`,
+              actNow.check_manually > 0 && `${n(actNow.check_manually)} out of stock, not in the plan`,
+            ].filter(Boolean).join(' · ')}
+          </span>
+          {/* Stock-outs with no order to decide: outside the total, but never unmentioned. */}
+          {(actNow.out_of_stock_no_order > 0 || actNow.confirm > 0) && (
+            <span className="hero-actnow-confirm">
+              Also out of stock, nothing to order: {[
+                actNow.out_of_stock_no_order > 0 && `${n(actNow.out_of_stock_no_order)} with no demand forecast`,
+                actNow.confirm > 0 && `${n(actNow.confirm)} with no sale in 6 months`,
+              ].filter(Boolean).join(', ')}. Confirm with SSM.
+            </span>
+          )}
+        </p>
+      )}
 
       {parts ? (
         <div className="hero-block">
