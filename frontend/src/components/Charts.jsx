@@ -31,6 +31,7 @@ import {
 } from '../utils/periodComparison';
 import { pesoTicks } from '../utils/pesoTicks';
 import { demandHighlights, labelsThatFit } from '../utils/forecastHighlights';
+import { OUT_OF_STOCK_NOT_COUNTED } from '../labels';
 import { reviewReasonsSentence } from '../utils/reviewReasons';
 import MonthTick, { monthName } from './MonthTick';
 import { Callout, CalloutLine, CalloutNote, Callouts } from './ui/ChartParts';
@@ -3237,12 +3238,11 @@ export const ReorderRecommendationWidget = ({
     return { cost: read('cost'), service_level: read('service_level'), storage: read('storage') };
   }, [weights]);
 
-  // GET /dashboard already orders the rows most-urgent first and, within an
-  // urgency, by the Reorder page's own priority (revenue share x pieces short
-  // of target stock: backend/routers/dashboard.py sorts on urgency rank, then
-  // priority_score from backend/routers/recommendations.py), so the card and
-  // the page agree on what comes first. The card says so (F4b, 2026-11-09).
-  // Re-sorting here by order quantity used to override that.
+  // GET /dashboard already orders the rows out of stock first, then most
+  // urgent, then by the Reorder page's own priority (revenue share x units
+  // below the reorder point; backend/act_now.act_now_sort_key), so the card
+  // and the page agree on what comes first. Re-sorting here by order
+  // quantity used to override that.
   const sortedRows = rows;
 
   return (
@@ -3363,24 +3363,29 @@ export const ReorderRecommendationWidget = ({
                     <td role="cell">
                       {/* Why this urgency, on hover: the stock against the
                           safety stock it is judged by (2026-10-19). */}
+                      {/* Out of stock outranks every urgency (adviser feedback,
+                          2026-11-17): red "OUT OF STOCK", whatever the urgency
+                          its 0 on hand works out to (the hover still says it). */}
                       <span
-                        className={`urgency-badge-mini${URGENCY_CLASS[r.urgency] ? ` ${URGENCY_CLASS[r.urgency]}` : ''}`}
-                        title={r.safetyStock != null
-                          ? `${r.urgency === 'CRITICAL' ? 'Below' : r.urgency === 'URGENT' ? 'Above' : 'Well above'} its safety stock of ${formatUnits(r.safetyStock)} pieces`
-                            + `${r.notInCount ? '; not in the stock count, so read as 0 on hand' : ''}`
-                          : undefined}
+                        className={`urgency-badge-mini${r.notInCount ? ' urgency-critical'
+                          : URGENCY_CLASS[r.urgency] ? ` ${URGENCY_CLASS[r.urgency]}` : ''}`}
+                        title={r.notInCount
+                          ? `Out of stock (not counted): not in the stock count, so read as 0 on hand${r.urgency ? `; by stock alone it would be ${r.urgency.toLowerCase()}` : ''}`
+                          : r.safetyStock != null
+                            ? `${r.urgency === 'CRITICAL' ? 'Below' : r.urgency === 'URGENT' ? 'Above' : 'Well above'} its safety stock of ${formatUnits(r.safetyStock)} pieces`
+                            : undefined}
                       >
-                        {r.urgency === 'CRITICAL' && <AlertTriangle size={11} strokeWidth={2.5} aria-hidden="true" />}
-                        {r.urgency}
+                        {(r.notInCount || r.urgency === 'CRITICAL') && <AlertTriangle size={11} strokeWidth={2.5} aria-hidden="true" />}
+                        {r.notInCount ? 'OUT OF STOCK' : r.urgency}
                       </span>
                     </td>
                     {/* The stock the urgency was judged on. A product missing
                         from the opening count is read as 0 by the plan; the
-                        cell says "not in count" (amber), never a 0 that would
+                        cell says "Out of stock (not counted)" (amber), never a 0 that would
                         look like a counted, empty shelf. */}
                     <td role="cell" className="reorder-mini-qty" data-label="Stock (pieces)">
                       {r.notInCount
-                        ? <span className="reorder-mini-nocount" title="Not in the cycle's opening stock count; the plan reads it as 0 on hand">Not in count</span>
+                        ? <span className="reorder-mini-nocount" title="Not in the cycle's opening stock count; the plan reads it as 0 on hand. Check the shelf before ordering.">{OUT_OF_STOCK_NOT_COUNTED}</span>
                         : r.stock != null ? formatUnits(r.stock) : '—'}
                     </td>
                     <td role="cell" className="reorder-mini-qty" data-label="Order (pieces)">

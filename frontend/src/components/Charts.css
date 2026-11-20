@@ -2620,8 +2620,8 @@
 }
 
 /* A product missing from the stock count: a note in the stock cell, not a
-   number, so it never reads as a counted zero. Red since 2026-11-09 (F6): the
-   plan reads it as 0 on hand, so it is critical, as on the Reorder page. */
+   number, so it never reads as a counted zero. Red, the act-now colour
+   (adviser feedback, 2026-11-17: stock-outs outrank low stock; it was amber). */
 .reorder-mini-nocount {
   display: inline-flex;
   align-items: center;

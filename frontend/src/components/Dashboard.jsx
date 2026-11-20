@@ -1531,6 +1531,9 @@ const Dashboard = () => {
       + `${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}; the `
       + `${actNowCount.toLocaleString()} below target stock come first.`
     : null;
+  // The one high-priority list (backend/act_now.py, the Reorder page's Act Now
+  // card): out of stock, below target, and out of stock outside the plan.
+  const actNow = lpHidden || noPlan ? null : reorderPreview.act_now || null;
   const openingCount = stockCountedLine(reorderPreview.stock_counts);
   const pendingTooltip = lpHidden ? null : [
     `Order recommendations in the ${planLabel || 'current plan'}: the whole plan, as the Reorder page counts it. `
@@ -1887,6 +1890,7 @@ const Dashboard = () => {
               reason={noPlan ? (categoryOnly ? null : noPlanNote) : LP_HIDDEN_NOTE}
               asOf={planLabel}
               parts={pendingParts}
+              actNow={actNow}
               orderQty={pendingParts ? reorderPreview.total_order_qty : null}
               tooltip={pendingTooltip}
               to="/reorder"
