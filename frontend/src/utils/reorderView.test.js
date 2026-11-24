@@ -8,7 +8,7 @@ import {
   COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, awaitsDecision, bulkSummary, casesCell, casesNote, filterRows, formatUpdatedAgo,
   forecastsNoSales, isBelowTarget, isProjectedOpening, matchesSearch, noOrderReason, notPlannedByCover, notPlannedLede, notPlannedWhy, ordersNothing,
   paramsWithView, parseView, planOrderCounts, projectedLabel,
-  projectedNote, provisionalDetail, revenueShareBasis, rowActions, splitBulkRows, tableTier, viewCounts,
+  projectedNote, provisionalDetail, recommendationReasons, revenueShareBasis, rowActions, splitBulkRows, tableTier, viewCounts,
 } from './reorderView.js';
 
 const source = (name) => readFileSync(new URL(`../components/${name}`, import.meta.url), 'utf8');
@@ -315,6 +315,27 @@ test('the reason follows why the row reached 0 pieces', () => {
   assert.match(noOrderReason(row(1, { orderQty: 0, shortUnits: 480 })), /allocation left nothing/);
 });
 
+test('recommendation reasons distinguish a safety-stock breach and a missing count', () => {
+  const reasons = recommendationReasons(row(1, {
+    stock: 4, safetyStock: 8, rop: 14, stockNotInCount: true, forecast: 6,
+    needsReview: true, reviewReasons: ['collapse'], shortUnits: 3,
+  }));
+  assert.ok(reasons.some((reason) => /missing from the opening stock count/.test(reason)));
+  assert.ok(reasons.some((reason) => /below safety stock/.test(reason)));
+  assert.ok(reasons.some((reason) => /allocation cut 3 pieces/.test(reason)));
+  assert.ok(reasons.some((reason) => /sales over the last 3 months/.test(reason)));
+  assert.ok(reasons.some((reason) => /allocated or committed stock is not supplied/.test(reason)));
+});
+
+test('recommendation reasons report a below-target stock level and unavailable inputs', () => {
+  const belowTarget = recommendationReasons(row(1, { stock: 10, safetyStock: 8, rop: 14, forecast: 7 }));
+  assert.ok(belowTarget.some((reason) => /below target stock/.test(reason)));
+
+  const unavailable = recommendationReasons(row(2, { stock: null, safetyStock: 8, rop: 14, forecast: null }));
+  assert.ok(unavailable.some((reason) => /cannot be determined/.test(reason)));
+  assert.ok(unavailable.some((reason) => /forecast is unavailable/.test(reason)));
+});
+
 // ── A plan that started from a projection ───────────────────────────────────
 
 test('only a projected opening is worded as one, and it names the count it started from', () => {
@@ -442,7 +463,7 @@ test('the provisional detail states what the run recorded, and only that', () =>
 
 // ── What is below target, what forecasts nothing, what the plan leaves out ───
 
-test('Act Now is every row below its target stock, however many that is', () => {
+test('the below-target group contains every row below its target stock', () => {
   const list = [
     row(1, { urgency: 'CRITICAL' }), row(2, { urgency: 'URGENT' }), row(3, { urgency: 'PLANNED' }), row(4, { urgency: 'NO DATA' }),
   ];

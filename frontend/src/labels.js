@@ -134,6 +134,7 @@ export const GLOSSARY = [
   { plain: 'Order up to', technical: 'Target stock / order-up-to level (rop_i)', where: 'Reorder Recommendations, ABC Classification, Products' },
   { plain: "SSM's 3-week rule", technical: 'Policy cover target (POLICY_COVER_WEEKS = 3)', where: 'Dashboard, Reorder Recommendations' },
   { plain: 'CRITICAL / URGENT / PLANNED / NO DATA (hover: order now / order soon / can wait / stock can’t be read)', technical: 'Order-plan urgency: below safety stock / below target stock / at or above target stock / no usable pack size', where: 'Reorder Recommendations, Dashboard, Sales forecast' },
+  { plain: 'Below Target Stock / Other Planned Orders / Zero Suggested Quantity', technical: 'Current plan groups: below target / not flagged below target / suggested quantity is 0', where: 'Dashboard Reorder Recommendations card and Reorder page' },
   { plain: 'Sample data', technical: 'Synthetic / generated / placeholder / demonstration data (is_demo, demo schema, X-Data-Mode: preview)', where: 'Top bar switch, banner, every chart that draws it' },
   { plain: 'not yet confirmed by SSM', technical: 'Placeholder cost and capacity inputs to the LP', where: 'Dashboard order-plan card, Reorder Recommendations' },
   { plain: 'To be confirmed (badge)', technical: 'A team-adopted rule not confirmed by SSM or the adviser (e.g. MASE below 1, DEC-46)', where: 'Reference Guide, ABC Classification' },

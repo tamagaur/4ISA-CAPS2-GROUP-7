@@ -1,5 +1,5 @@
 // The dashboard's KPI area leads with the action and stock-risk cards:
-// pending reorders, below safety stock, and stock cover. The annual sales /
+// reorder recommendations, below safety stock, and stock cover. The annual sales /
 // allocation and inventory-value cards follow as context.
 //
 // Presentation only. Every figure is one GET /dashboard already serves and
@@ -704,16 +704,14 @@ export const StockCoverCard = ({
   const excess = cover && !inPieces ? excessAbovePolicy(cover.stockValue, cover.weeks, policyWeeks) : null;
   const perProduct = cover && abovePolicy?.pesos != null ? abovePolicy : null;
 
-  // One sentence: the total against the target, and the top sellers the total
-  // can hide (cover is an average over every product).
-  const low = runningLow > 0 ? (
+  const coverContext = cover && runningLow > 0 ? (
     <>
+      Overall stock cover is {ratio == null ? 'an aggregate measure' : ratio >= 1 ? 'within target' : 'below target'}, but{' '}
       <NumLink onClick={onOpenLow} title="See the products below safety stock">
-        <strong className="is-danger">{runningLow} below safety stock</strong>
+        <strong className="is-danger">{n(runningLow)} individual {runningLow === 1 ? 'item remains' : 'items remain'} below safety stock</strong>
       </NumLink>.
     </>
   ) : null;
-  const summary = low;
 
   return (
     <KpiCard
@@ -844,7 +842,7 @@ export const StockCoverCard = ({
         </div>
       )}
 
-      {summary && <p className="hero-callout">{summary}</p>}
+      {coverContext && <p className="hero-callout">{coverContext}</p>}
     </KpiCard>
   );
 };
@@ -864,7 +862,7 @@ const UNCHECKED_REASONS = [
 
 export const BelowSafetyCard = ({
   below = null, checked = 0, total = null, severity = null, asOf = null, reason = null, tooltip = null,
-  onOpen = null, abcTo = null, uncheckable = null,
+  onOpen = null, abcTo = null, reorderTo = null, uncheckable = null,
   // 'Tier A as of Feb 2026': the plan's Class A list, named apart from the
   // ABC ring's range ranking (2026-10-22). `methodNote`: the safety-stock
   // method awaiting the adviser's sign-off, said on the card's face.
@@ -973,6 +971,12 @@ export const BelowSafetyCard = ({
           )}
         </div>
       )}
+      {below > 0 && (
+        <p className="hero-note">
+          This indicates inventory risk, not the order quantity.
+          {reorderTo && <> <Link to={reorderTo} className="hero-link">See the current plan</Link></>}
+        </p>
+      )}
       {methodNote && (
         <p className="hero-note">
           <InfoTip
@@ -988,16 +992,16 @@ export const BelowSafetyCard = ({
   );
 };
 
-// ── Pending reorders ──────────────────────────────────────────────────────
+// ── Reorder recommendations ────────────────────────────────────────────────
 // `count` null is the card without LP access (`reason`). `parts` is the Reorder
 // page's three counts (GET /dashboard's reorder_preview.action_counts), or null
 // when there is nothing to split; `orderQty` the pieces those rows ask for (in
 // the count's pop-up). The orders' value needs SSM's cost data, so it is "—"
 // (`valueReason`, in its pop-up).
 const ACTION_ROWS = {
-  actNow: { name: 'Act Now', note: 'Below target stock', className: 'is-critical' },
-  reviewLater: { name: 'Review Later', note: 'At or above target stock', className: 'is-later' },
-  noOrder: { name: 'No order needed', note: 'Nothing to order', className: 'is-none' },
+  actNow: { name: 'Below Target Stock', note: 'Below target', className: 'is-critical' },
+  reviewLater: { name: 'Other Planned Orders', note: 'Not flagged below target', className: 'is-later' },
+  noOrder: { name: 'Zero Suggested Quantity', note: 'Quantity is 0', className: 'is-none' },
   decided: { name: 'Decided', note: 'Accepted or dismissed', className: 'is-none' },
 };
 
@@ -1013,8 +1017,8 @@ export const PendingReordersCard = ({
 }) => {
   if (count == null) {
     return (
-      <KpiCard tone="purple" title="Pending reorders" action>
-        <SectionHead>Waiting for decision</SectionHead>
+      <KpiCard tone="purple" title="Reorder Recommendations" action>
+        <SectionHead>Reorder status</SectionHead>
         <p className="hero-value">—</p>
         {reason && <p className="hero-kpi-sub">{reason}</p>}
       </KpiCard>
@@ -1023,13 +1027,13 @@ export const PendingReordersCard = ({
   return (
     <KpiCard
       tone="purple"
-      title="Pending reorders"
+      title="Reorder Recommendations"
       action
       tooltip={tooltip}
       footer={(
         <>
           {asOf && <span className="hero-foot-note">{asOf}</span>}
-          {count > 0 && <Link to={to} className="hero-link">Review plan <ArrowUpRight size={14} aria-hidden="true" /></Link>}
+          {count > 0 && <Link to={to} className="hero-link">See recommendations <ArrowUpRight size={14} aria-hidden="true" /></Link>}
         </>
       )}
     >
@@ -1056,7 +1060,7 @@ export const PendingReordersCard = ({
 
       {parts ? (
         <div className="hero-block">
-          <SectionHead>Priority</SectionHead>
+          <SectionHead>Plan status</SectionHead>
           <ul className="hero-urgency">
             {parts.map((p) => {
               const row = ACTION_ROWS[p.key];
@@ -1064,7 +1068,7 @@ export const PendingReordersCard = ({
               return (
                 <li key={p.key} className={row.className}>
                   <span aria-label={`${n(p.value)} ${row.name}: ${row.note}`}>
-                    {p.key === 'actNow' && p.value > 0 ? <NumLink to={to} title="See the orders to act on">{label}</NumLink> : label}
+                    {p.key === 'actNow' && p.value > 0 ? <NumLink to={to} title="See products below target stock">{label}</NumLink> : label}
                   </span>
                   <span className="hero-urgency-act">{row.note}</span>
                 </li>

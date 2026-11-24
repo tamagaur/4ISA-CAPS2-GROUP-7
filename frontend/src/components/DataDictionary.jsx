@@ -244,10 +244,10 @@ const entries = {
       technical: 'The plan’s safety stock against the latest stock count. A planned product missing from the count is left out here; the Reorder Recommendations page reads it as 0 on hand, so its CRITICAL count can be higher.',
     },
     {
-      term: 'Pending reorders',
-      definition: 'Reorder recommendations that are still waiting for a decision.',
-      plain: 'Suggested orders in the current plan that nobody has accepted or dismissed yet.',
-      technical: 'This reflects the current reorder-plan cycle, in the Reorder page’s three counts: Act Now (below target stock), Review Later (at or above target stock) and No order needed (a suggested order of 0 pieces). It is separate from the number of products below safety stock.',
+      term: 'Reorder Recommendations',
+      definition: 'Products in the current plan grouped by stock status and suggested quantity.',
+      plain: 'Below Target Stock means stock is below the plan target; Other Planned Orders are not flagged below target (some stock status may be unavailable); Zero Suggested Quantity means the plan quantity is 0.',
+      technical: 'The current reorder-plan cycle groups products as below target stock, other open plan orders not flagged below target, or zero suggested quantity. Other open rows can lack rankable stock data. These plan groupings are separate from the number of products below safety stock.',
     },
   ],
   'sales-stock': [

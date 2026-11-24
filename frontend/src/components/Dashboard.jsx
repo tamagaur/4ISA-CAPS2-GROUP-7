@@ -1222,7 +1222,7 @@ const Dashboard = () => {
   // is null only when the scope has no plan row in any status
   // (backend/lp_cycle.current_cycle), so a fully decided plan still counts
   // as covered. That is Del Monte today: it has no SKU-level sales to
-  // forecast. Its "Pending reorders" used to say "0 products, nothing
+  // forecast. Its Reorder Recommendations card used to say "0 products, nothing
   // awaiting a decision" and Suggested orders "No pending recommendations",
   // as if a plan existed and were done (audit FE-1, 2026-10-21). Both now
   // say there is no plan, in the Reorder page's own words
@@ -1467,9 +1467,9 @@ const Dashboard = () => {
     // the number (Technical Adviser, 2 Oct 2026; CLAUDE.md known open items).
     SAFETY_STOCK_METHOD_NOTE,
   ];
-  // Pending reorders: the Reorder page's own three counts, from
-  // reorder_preview.action_counts (2026-11-05), so "Act Now" is one number on
-  // both pages.
+  // Reorder recommendations: the Reorder page's own three counts, from
+  // reorder_preview.action_counts (2026-11-05), so the below-target count is
+  // the same on both pages.
   const actions = lpHidden || noPlan || !(reorderPreview.plan_count > 0) ? null : reorderPreview.action_counts ?? null;
   // What still waits for someone, as the Reorder page counts it: a row with
   // nothing to order has no decision to make.
@@ -1491,8 +1491,8 @@ const Dashboard = () => {
         ? `${awaitingCount.toLocaleString()} of them still wait for a decision `
           + `(${(reorderPreview.pending_order_qty ?? 0).toLocaleString()} pieces). ` : '')
       + 'Undecided rows from earlier plans are not counted.',
-    'Act Now: below the target stock (Critical: below safety stock; Urgent: above it). Review Later: at or above the '
-      + 'target stock. No order needed: a suggested order of 0 pieces, so there is no decision to make. '
+    'Below Target Stock: Critical is below safety stock; Urgent is above safety stock but below target. Other Planned Orders: '
+      + 'not classified below target; stock may be unverified. Zero Suggested Quantity: the plan quantity is 0 pieces. '
       + `Stock is the count that opens the plan${openingCount ? ` (${openingCount})` : ''}; a SKU missing from that `
       + 'count is read as 0 on hand.',
     'Pieces to order: each pending row\'s order quantity, rounded up to a whole piece, added together.',
@@ -1809,7 +1809,7 @@ const Dashboard = () => {
             <p className="dash-gap-note" role="note">
               <AlertTriangle size={14} aria-hidden="true" />
               <span>
-                {noPlanNote} Below safety stock, Pending reorders, Forecast demand, Suggested
+                {noPlanNote} Below safety stock, Reorder Recommendations, Forecast demand, Suggested
                 orders and Stock with no sale stay empty for that reason.
                 <InfoTip label="Why each of these cards is empty">
                   {categoryOnlyReasons.map((line) => <span key={line} className="chart-tip-line">{line}</span>)}
@@ -1855,6 +1855,7 @@ const Dashboard = () => {
               // The list is safety_stock_exposure.below_items, the rows the
               // count was taken from, so it opens the same SKUs.
               onOpen={canListAtRisk ? openAtRisk : null}
+              reorderTo={hasPermission(P.LP_VIEW) && !noPlan ? '/reorder' : null}
               abcTo={hasPermission(P.ABC_VIEW) ? '/abc' : null}
               // Why the rest can't be checked, by reason (safety_stock_exposure.uncheckable).
               uncheckable={exposure.uncheckable || null}
@@ -2049,8 +2050,8 @@ const Dashboard = () => {
           {!lpHidden && (
             <p className="dash-footnote">
               The Reorder page lists every suggested order and puts those below their target stock first,
-              under &ldquo;Act now&rdquo;, with the most sales at risk at the top.{' '}
-              <Link to="/reorder" className="band-link">Open the Reorder page <ArrowRight size={12} /></Link>
+              under &ldquo;Below target stock&rdquo;, with the most sales at risk at the top.{' '}
+              <Link to="/reorder" className="band-link">See Reorder Recommendations <ArrowRight size={12} /></Link>
             </p>
           )}
         </div>
