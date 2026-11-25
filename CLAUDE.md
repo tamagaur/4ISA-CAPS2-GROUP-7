@@ -43,7 +43,7 @@ REPORT. End with these, each under five lines, "none" when there is none:
 ## Project
 3ISA/4ISA Group 7, IS-BA Track, UST CICS. SSM Decision Support Dashboard for San San Marketing (SSM), FMCG distributor, Urdaneta, Pangasinan. Two principals only: Unilever Philippines, Del Monte Philippines. Magnolia is OUT OF SCOPE — ignore Magnolia refs in old files. Never call it "DSS" — it's DSD.
 
-Problem: SSM's blanket 3-week safety stock rule causes trapped capital + spoilage. DSD gives per-SKU data-driven replenishment recommendations.
+Problem: SSM's blanket "keep 3 weeks of sales in stock" rule (total stock, not a separate safety stock: Sir Abe, 2026-09-29) is said to cause trapped capital + spoilage; the audit of 2026-11-25 (STATE.md, LP AUDIT) found the plan holds about the same stock as that rule and serves better, not less stock. DSD gives per-SKU data-driven replenishment recommendations.
 
 Pipeline: ETL → ABC/Pareto classification → forecasting (deployed: `analytics/forecasting/router.py` serves short history MA3, the 3-month moving average, medium TSB, long the XGBoost+MA3 average, MA3 as fallback, DEC-25/26; SARIMA was bake-off'd against 16 other models (17 in `reports/model_bakeoff_unilever_tierA_allmetrics.csv`, 2026-09-01, two of them SARIMA variants) and retired, never deployed) → safety stock / target stock → an LP solved in stages (PuLP/CBC): fill each product's need in layers (this month's demand, then safety stock, then the rest of the target), then SSM's 3-week cover rule, then the weights w1=0.45 purchase cost, w2=0.35 the revenue-weighted share of need met, w3=0.20 storage, which only pick who gives way when a ceiling binds; no spoilage term (analytics/optimization/lp.py) → dashboard.
 

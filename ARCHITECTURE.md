@@ -8,7 +8,7 @@
 
 ## 1. Purpose & scope
 
-The **Decision Support Dashboard (DSD)** — always "DSD", never "DSS" — replaces San San Marketing's (SSM) blanket three-week safety-stock rule with data-driven replenishment recommendations for an FMCG distributor in Urdaneta, Pangasinan.
+The **Decision Support Dashboard (DSD)** — always "DSD", never "DSS" — replaces San San Marketing's (SSM) blanket "keep three weeks of sales in stock" rule (about total stock, not a separate safety stock: Sir Abe, 2026-09-29; reports/LP_CLIENT_ALIGNMENT_PLAN_2026-09-29.md section 1) with data-driven replenishment recommendations for an FMCG distributor in Urdaneta, Pangasinan.
 
 - **In scope:** Unilever Philippines and Del Monte Philippines only.
 - **Out of scope (permanent):** Magnolia. Any Magnolia record found in the raw data is quarantined and flagged, never loaded.

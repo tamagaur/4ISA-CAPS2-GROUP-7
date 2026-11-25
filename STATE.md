@@ -16,6 +16,48 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+LP AUDIT (2026-11-25, Kelvin's brief; live read only in READ ONLY transactions: no database write, plan 115 / 330,212 unchanged; the inputs of lp_run 10 were
+  rebuilt with scripts/run_lp's own functions and re-solved offline: 115 rows, 330,212 pieces after pack rounding, 64 rows above 0, equal to live). Scripts and logs: git-ignored local/lp_audit_2026-11-25/.
+  1 SOLVES: yes, to a proven optimum, but trivially. All variables are continuous (a plain LP, no gap or branching), CBC 2.10.3 with no time or iteration limit set, every stage Optimal;
+     the first stage presolves to an empty problem (0 iterations). The third fill stage returns Infeasible on its first attempt (the holds are tighter than round-off) and is Optimal only after
+     solve_lp's retry loosens the holds to 1e-7 of the value (0.02 piece); solver status, stage values and the retry are not recorded in lp_run (msg=False). The solution is unique: min and max of
+     four random linear objectives over the held set all return the plan to 0.01 piece.
+  2 BINDING: nothing binds but the per-product bounds. Supplier ceiling 1,307,963 pieces, plan 330,212 (25.2% used, slack 977,751); warehouse 3,816,842, used 2,608,145 (68.3%); soft cover rule
+     needs PHP 8,861,503 of month-end stock, plan holds 14,166,261 (slack 59.9%); all three duals 0. All 137 layer variables sit at their upper bound, so Q_i = max(0, F_i + T_i - S_i) exactly
+     (a closed-form order-up-to rule); the LP adds nothing a spreadsheet formula does not. The ceiling would bind only below 25.7% allocation (103% is the default), or with monthly review (R=21 days:
+     1,225,598 pieces, R=21 L=5: 1,307,960 = the ceiling). The warehouse figure is the whole warehouse's peak count (812 SKUs, 3,800,930 pieces at 2026-02) set against the stock of the 115 planned
+     SKUs alone (2,277,933, 60%): inert by construction.
+  3 WEIGHTS: at the live inputs 66 weight combinations (simplex grid step 0.1, corners included) and storage cost 0 to 500 change 0 products (max 0.015 piece). Where something binds (ceiling at 90%,
+     75%, 50%, 25% of need) the weights move up to 40 products, up to 22% of the pieces, up to PHP 1.1M at cost (small weight changes move almost none). The storage cost's LEVEL never matters (every product has the same 0.50, so the storage
+     term is the same per piece; only w2/w1 orders the cuts): the PHP 0.50 placeholder carries no weight. Test: tests/test_lp_audit_properties.py.
+  4 OBJECTIVE: each term is divided by its value at full fill, so all three read 1.0 there (no unit mixing); but per piece the cost rate runs 0.20x to 11.5x its average and the revenue-share rate 0.03x to
+     2.7x (variance 1.19 against 0.055), so when a ceiling binds the cost term decides the cuts and the 0.35 service weight is a minor voice; storage is a constant. The service weight is the SKU's
+     annual revenue SHARE per piece, not its price per piece.
+  5 INPUTS (T_i = F_i x 8/5/4.345 + SS_i, SS_i = 1.28 x sigma_d x sqrt(8)): plan moves most with the stock count (x0.9: +33.1% pieces; x0.8: +68.4%), the review/lead window (R5 L2 -12.7%, L5 +33.8%,
+     R10 +84.3%, R21 +271.2%), sigma (x0.5 -32.9%, x2 +108%), Z (80% -23.1%, 95% +29.6%, 99% +87.5%), forecast +/-10% (-21.9%, +32.2%). No effect: allocation 103/105/108%, warehouse 2.7M, storage cost,
+     weights, cover weeks. Confirmed by SSM: none of the numbers. Stated by SSM in the meeting of 2026-09-29: weekly orders, 2 to 3 days delivery, the 103/105/108% allocation, "3 weeks of sales in
+     stock". Z=1.28 is recorded as SSM's 90% (params.py cites the manuscript; no scribe note in the repo). Assumptions: weights (asserted, in no scribe note), storage 0.50, warehouse 3,816,842 (a floor),
+     allocation level 103%, cover rule aggregate, R5 L3, sigma scaled from monthly by independence, cost per piece (stock file, 115 of 115 products priced, last price), stock count (Ilocos Sur counts vs
+     La Union sales, unverified), the 8 planned SKUs missing from the count (counted as 0).
+  6 VALUE CLAIM (same-basis backtest, 115 planned products, Mar 2025-Feb 2026, same backtest forecasts, same demand, start stock 0 at Jan 2024, instant monthly delivery as the LP assumes, run 21):
+     the plan rule does NOT hold less stock than a literal 3-week rule: month-end stock PHP 10.25M against 9.89M (+3.7%, 95% by products -0.9% to +7.9%), average on hand +2.5%. It serves better: fill rate
+     99.25% against 98.62%, product-months with a stockout 3.95% against 4.83%, lost sales PHP 2.31M against 3.50M at cost (-34%, interval -48% to -23%). At equal stock (rule at 3.13 weeks) the
+     gain is lost sales -29% and the stockout share equal. The sign is set by the placeholder window: R5 L2 (7 days) holds 5.7% LESS month-end with fill 99.05%, R5 L3 holds 3.7% MORE, R5 L5 (10 days)
+     22% more. The card's two numbers reproduce on the 115 (cycle 2026-03, cost per piece): target against 3 weeks +12.0%; (safety stock + one week) against 3 weeks -8.0%. SSM's observed stock on
+     these products is higher than either policy: month-end PHP 11.71M, 3.89 weeks at cost (5.0 weeks pooled in pieces; median product-month 2.59; per product p10 1.3, p90 7.5), month-end count 0 in 10.8% of
+     product-months against 3.95% simulated: observed practice is not a uniform 3 weeks, and the plan rule would have held 12.4% less than observed (not a same-basis comparison). SSM's rule, in the
+     only record of it (reports/LP_CLIENT_ALIGNMENT_PLAN_2026-09-29.md section 1), is "keep 3 weeks of sales in stock" in the warehouse: total stock, not safety stock; CLAUDE.md, README and
+     ARCHITECTURE said "safety stock" and now say what the record says.
+  7 EDGES (synthetic mutations of the live inputs): zero need orders 0 and solves; infeasible (warehouse under stock on hand) returns None, run_lp writes nothing and exits 2, so the PREVIOUS plan stays
+     on screen with nothing marking the failed re-plan (UNVERIFIED how run_month shows that exit); no cost: placeholder 33.48 (none used live); cap binding hard: plan cut, the soft cover shortfall is
+     computed but no endpoint serves it (grep of backend/ finds no reader of cover_short or allocation_binds); one product with 1000x revenue weight: handled; one product forecast 50M: the plan orders
+     the ceiling, 11 rows, cover shortfall PHP 5.95 billion unseen. Case-pack rounding raises 62 of 115 orders above need by 3,720 pieces in all (1.14% of need), 0 rounded to 0. The app's weights chart
+     already says they only matter when supply is short.
+  FIXED (outside the closure, 2026-11-25): README, ARCHITECTURE and CLAUDE.md state SSM's rule as the record has it (total stock); tests/test_lp_audit_properties.py (3 tests); Chapter 4 test totals re-pinned
+     by hand for them (2962 / 2956 / 2944 / 2935 -> 2965 / 2959 / 2947 / 2938; pytest --collect-only reads 2965).
+  NOT FIXED (inside the 98-file closure, a 25-minute re-rehearsal each): record solver status, stage values and the retry in lp_run.model (needs a live write path change); make the warehouse capacity
+     the planned products' share; a robust hold tolerance. None would mislead at the defence if the answers above are the ones given.
+
 CLOSE-IT-OUT RUN (2026-11-18, Kelvin's master prompt; live read only in READ ONLY transactions: no database write; plan 115 / 330,212 unchanged).
   THE BRIEF'S ERRORS. The tree was already clean and 7e75ed4 (with the 2959 pin) was already on team/kelvin-be, so item 1 had nothing to commit. "98 files a month load runs":
   98 is the import closure of the load, rollback and run_month; it over-approximates what executes (the ETL loaders, fill_missing and the apply_/build_ scripts are

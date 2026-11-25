@@ -2,7 +2,7 @@
 
 ## What it does
 
-The DSD produces a distributor's monthly order plan from its own sales and stock records. The distributor is San San Marketing (SSM), an FMCG wholesaler in Urdaneta, Pangasinan, which holds about three weeks of safety stock on every product regardless of how fast it sells. The system ranks products by revenue, forecasts next month's demand for the ones that matter, works out each product's own safety stock and target stock, and solves for how much to order. A web dashboard shows the result, and a person accepts or dismisses each line. It covers two principals, and they differ: Unilever has sales per product and gets the whole pipeline; Del Monte has sales per category only, so it is ranked and charted but gets no real order plan.
+The DSD produces a distributor's monthly order plan from its own sales and stock records. The distributor is San San Marketing (SSM), an FMCG wholesaler in Urdaneta, Pangasinan, whose stated stock rule is to keep about three weeks of sales in stock (Sir Abe, meeting of 2026-09-29: the rule is about total stock, not a separate safety stock), the same for every product regardless of how fast it sells. The system ranks products by revenue, forecasts next month's demand for the ones that matter, works out each product's own safety stock and target stock, and solves for how much to order. A web dashboard shows the result, and a person accepts or dismisses each line. It covers two principals, and they differ: Unilever has sales per product and gets the whole pipeline; Del Monte has sales per category only, so it is ranked and charted but gets no real order plan.
 
 Before you run anything, read [What the data is](#what-the-data-is-and-is-not) below.
 
