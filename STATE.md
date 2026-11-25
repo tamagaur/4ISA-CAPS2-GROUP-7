@@ -16,6 +16,89 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+PRESCRIPTIVE SWEEP (2026-11-25, third brief; offline, git-ignored local/prescriptive_sweep_2026-11-25/; no database write except READ ONLY pulls, no closure file, plan 115 / 330,212
+  unchanged; appended family by family). Population on every figure below: Unilever, the 115 planned products of lp_run 10 (Tier A as of 2026-02), product-months with a backtest row
+  (run 21) and >= 6 earlier errors; TEST 2025-09..2026-02 (508 product-months), AUDIT 2025-03..2026-02 (985); 95% product bootstrap, 2,000 resamples; reference = the served plan's rule.
+  0 FROZEN: harness/simx.py + bar.py, sha256 e4d0c1e8... and 8319a1af... (HASHES.txt, written 2026-11-25 11:25 UTC before any family was scored); reproduces the follow-up sweep exactly
+     (repro.out). prereg.md lists every family, grid, window and primary measure. TRAIN starts 2024-07 because no product-month has 6 earlier backtest errors before then (0 of them;
+     the backtest begins 2024-01): widening to 2024-01 adds nothing. BLOCKED before scoring: greedy-by-margin and the newsvendor fractile (recorded price 1.07-1.12 x purchase price;
+     sales VAT-inclusive, purchase price GSV without VAT, so 99% of products show margin <= 0; settles: SSM's net purchase cost per SKU and both VAT bases; the holding cost is the 0.50 placeholder).
+  1 SUPPLY SHORTAGE (ceiling = production allocation rule at 10/15/20/25% of the active products' prior-year pieces / 12; review 5 and 21 days; 8 cells; reference = the production staged
+     LP; 1,040 LP stage solves all Optimal, 190 of them after lp.solve_lp's retry). TEST, challenger minus LP, lost sales at cost (PHP M over 6 months) / stock (M per month):
+     proportional rationing +21.2 to +27.4 (all intervals > 0) / -0.73 to -0.87; equal weeks of cover +21.2 to +26.4 / -0.84 to -0.94; greedy lost-at-cost per piece -4.0 to -4.8
+     (intervals < 0, AUDIT agrees -8.3 to -11.6) / +1.37 to +3.88 (intervals > 0). The LP beats both naive rations by about half the lost sales; greedy loses less at cost but holds more
+     stock, which the bar forbids: no challenger wins (24 tests). Review 5 vs 21 days changes nothing under this shortage (only the demand layer is filled). LP TEST lost sales at cost:
+     PHP 31.1M (10%) to 22.4M (25%) against 0.38M unconstrained.
+  2 POLICY FAMILIES (TEST, candidate minus served; stock M/mo, fill pp, lost sales at cost PHP M over 6 months; TRAIN-chosen setting):
+     2a per-product cover (k_i, theta 0.547): stock +0.08 [-1.79, +2.24], fill -3.05 [-5.24, -0.74], lost +0.90 [+0.10, +1.86]: LOSER (overfits 14 months per product).
+     2c empirical error quantile (alpha 0.98): stock -0.13 [-0.62, +0.46], fill -1.11 [-2.05, -0.02], lost +0.19 [-0.35, +0.66]: no win.
+     2d gamma / lognormal for intermittent products: INERT, 6 product-months of the 115 qualify (>= 30% zero months), the candidate equals the served plan.
+     2e (s,S) minimum order 0.1 x forecast: stock -0.005 [-0.011, -0.001] (-0.05%), fill -0.000 [-0.000, +0.000], lost +0.002 [+0.000, +0.007]; AUDIT stock -0.003: NOMINAL WIN under the
+        bar (p 0.005), worth about PHP 5,000 a month, and it does NOT survive Holm (see the end of this block).
+  3 BUDGETED ALLOCATION (A = F + z sigma, equal fractile = greedy marginal under normal errors; z 1.5 chosen on TRAIN for both): 3a sigma from forecast error: stock -1.18 [-1.81, -0.59],
+     fill -1.19 [-2.06, -0.25], lost +0.42 [+0.12, +0.80]: LOSER (a cheaper, worse point). 3b sigma from demand: stock -0.04 [-0.72, +0.70], fill +0.11 [-0.55, +0.94], lost -0.04
+     [-0.30, +0.19], AUDIT stock -0.54 [-0.97, -0.13] with lost +0.18: no win.
+  5 END OF LIFE (subagent, f5_eol/): of 12 signal x action settings the rule chose "no order after a zero-sale month" (fires on 4 TRAIN product-months); TEST stock -0.156 [-0.393, +0.000],
+     fill equal, lost +0.002: no win (p 0.095). The successor signal fires on 227 TRAIN product-months and costs 7.9M to 37.5M of lost sales on TRAIN. On TRAIN 7 product-months sold < 5% of
+     their 12-month mean, 6 of them the first month of their run, 1 caught by any signal; the brief's "38 of 46" is not in the repository (unverified).
+  6 ROBUSTNESS (degradation of the same policy, TEST then AUDIT, lost sales at cost PHP M): count error +-10%: served +0.058 / +0.045, 3-week rule +0.092 / +0.099; delivery lag U{0,2,3,5,10}
+     days: served +1.117 / +2.923 (least on AUDIT of 8 policies), rule +1.662 / +3.543; supplier fill U(0.8, 1.0): served +0.287 / +1.059 (least on AUDIT), rule +0.499 / +1.386. Every
+     policy loses stock under short fill (about -1.3M a month). The served plan is the most robust or within 0.06M of it in all six cells; nothing is markedly more robust.
+  7 REVIEW CADENCE: BLOCKED (monthly harness; Unilever SKU sales are monthly only, DEC-03; settles: weekly SKU sales or a sub-month simulation, which would be a new harness). The
+     scored substitute, a per-product target window of 5 or 10 days, picked 5 for all 115 on TRAIN: identical to the served plan.
+  10a SAFETY STOCK FOLLOWS THE LEVEL FOR EVERY PRODUCT (production option "all"): stock -1.02 [-1.69, -0.50], fill -1.09 [-2.29, -0.13], lost +0.38 [+0.09, +0.80]: LOSER (a cheaper, worse point).
+  8 FRONTIER (f8_frontier/frontier_table.md, frontier.png; TEST and AUDIT): the served rule's curve (x m) lies below the 3-week rule's curve (k weeks); at the rule's stock the served curve loses
+     about half as much. Each family's best against the served curve at the same stock (point estimates, post hoc, no interval): 3b -0.049M TEST / -0.120M AUDIT, 5 -0.024 / -0.043,
+     2e +0.001 / +0.001; all others above it (2a +0.91 / +0.21, 2c +0.17 / +0.38, 3a +0.18 / +0.14, 10a +0.19 / +0.07). 3b's position was not pre-registered as a test and is not a result.
+  9 COMBINATIONS: none (only 2e won, and only nominally).
+  4 INTEGER CASE PACKS (subagent, f4_milp/; MILP with integer packs, production layers then least overshoot at cost, vs the LP + production rounding, the 8 cells of 1): no win in any
+     cell with either solver. TEST lost sales at cost, MILP minus LP: HiGHS (scipy.optimize.milp, every one of 832 stage solves proven Optimal) +17.4 to +21.2 PHP M (all intervals > 0),
+     stock -0.39 to -0.70 M/mo; CBC +20.3 to +27.6, with 56 of 208 months left without a plan (time limit, preprocessing off). The MILP spends the ceiling on cheaper products (about PHP 15-26
+     per piece ordered against 24-47), and its shortage plan is not unique (CBC and HiGHS reach equal stage optima with 32-68 products ordered differently). Live inputs: the MILP gives
+     the served plan exactly (330,212 pieces, 64 rows, 0 products different). DEFECT FOUND: the CBC 2.10.3 bundled with PuLP 2.9.0, called as PULP_CBC_CMD(msg=False), returns a wrong
+     answer labelled Optimal on this MILP (live stage 3: -175,311.996 against the true -175,320.498, f4_milp/debug_cbc3.out); the production LP has no integer variables and is not
+     affected. CBC could not be confirmed against HiGHS on 5 instance-solver chains (3 failures each); settles: a newer CBC, a longer limit, or a third solver.
+  HOLM AND THE COUNT: 50 candidates scored on TEST with a win test (family 1: 24; 2: 5; 3: 2; 4: 16, both solvers counted; 5: 1; 7: 1; 10a: 1). Nominal wins under the bar: 1, 2e
+     (p 0.005), which does NOT survive Holm (it would need p <= 0.05/29 at its rank behind the 21 smaller p values). Bootstrap p values floor at 1/2,000 = 0.0005, so Holm over 50 can pass
+     only p values at that floor. VERDICT OF THE SWEEP: nothing beats the served plan under the bar. Under shortage the production LP beats proportional rationing, equal weeks of cover and the
+     integer MILP by PHP 17-27M of lost sales at cost (TEST); greedy lost-at-cost loses less (PHP 4.0-4.8M) but holds PHP 1.4-3.9M a month more stock. The harness's bar.paired returns
+     p = 2.0 when every draw is exactly 0 (capped at 1 in holm.py; the frozen file was not edited). Not proven: real deliveries, Del Monte, products outside the 115.
+
+LP VARIANTS AND THE VALUE CLAIM (2026-11-25, second brief; offline experiments on the pickled READ ONLY pulls of the audit: no database write, no closure file, plan 115 / 330,212 unchanged;
+  scripts and logs: git-ignored local/lp_variants_2026-11-25/; they need products.pkl and bt.pkl from local/lp_audit_2026-11-25/ beside them). Settings chosen on 2024-07..2025-08 (TRAIN) only, scored once on
+  2025-09..2026-02 (TEST, 508 product-months); 115 planned products, same backtest forecasts and demand, start stock 0 at 2024-01, case packs rounded up as served, 95% product bootstrap, 2,000 resamples.
+  0 COMMITTED c0ca983 (the audit's changes). check.sh --full GREEN against live, 732 s: suite 2,905 passed + 18 opt-in skipped = 2,923 collected (invariants excluded), invariants 42 passed: 2,947 passed,
+     18 skipped, 0 failed of 2,965. The handover's 2,902 is the suite before the 3 new tests (2,905), its 2,962 the whole run before them: the +3 re-pin is right, and chapter_totals confirmed it from the run.
+  1 SEVEN DAYS (plan rule vs 3-week rule, audit window 2025-03..2026-02, 1,138 product-months): R5 L2 = 7 days holds -5.7% stock [-10.1, -1.6], fill +0.43 pp [+0.03, +0.91], lost sales -18.6% [-32.7, -5.6]
+     (PHP 2.85M against 3.50M); stockout product-months 4.75% against 4.83% (not distinguishable). TEST: stock -2.0% [-9.0, +6.2], fill +0.89 pp [-0.14, +2.18], lost -41.0% [-70.0, -8.0]; TRAIN: stock -12.3%,
+     fill +0.04 pp, lost -9.2% [-20.6, +18.6]. At 8 days (as served): +3.7% stock [-0.7, +8.1], fill +0.63 pp [+0.22, +1.14], lost -34.0% [-47.6, -23.5]; TEST +7.5% stock [+0.1, +16.2], lost -55.9% [-83.8, -31.3].
+     The service advantage survives at 7 days on lost sales (audit, TEST), less on fill. The plan never loses to the rule on lost sales at 7 or 8 days.
+  2 EQUAL STOCK. LP variant: per month a scenario LP (PuLP/CBC, 2 stages: min lost sales at cost s.t. expected month-end stock <= kappa x what the 3-week rule would hold from the same state, then min stock)
+     on each product's last <=12 forecast errors; all 2,000 stage solves Optimal, none retried or non-optimal. kappa 1.022 chosen on TRAIN (of 4 variants: absolute or relative errors, 12 or 24 months; relative
+     much worse). It LOSES: against the plan rule at the same TRAIN stock, lost sales +43% [+11, +115] (TRAIN), fill -0.81 pp [-1.57, -0.03] (TEST); against the 3-week rule its lost sales are -47% [-82, +57]
+     on TEST (not distinguishable), stockout share +3.9 pp [+1.9, +5.8] on TRAIN. Calibrating stock on TRAIN does not give equal stock on TEST (plan rule +11%), so the same-window comparison is the plan rule
+     read along its own curve against the rule's point (nothing tuned): lost sales at the rule's stock -36.2% [-45.4, -22.2] TRAIN, -44.0% [-72.6, -19.1] TEST, -34.4% [-51.1, -20.9] audit window.
+  3 EQUAL SERVICE. Plan rule scaled to the rule's fill, stock at the rule's own fill rate: -14.1% = PHP -1.22M a month [-1.96, -0.56] TRAIN; -19.1% = -1.65M [-2.44, -0.60] audit window; TEST -18.4% = -1.59M
+     [-2.75, +0.07]. With the multiplier fixed on TRAIN (0.878): TEST stock -4.8% [-11.4, +2.9], fill +0.76 pp [-0.22, +1.93], lost -34.6% [-61.3, +0.4]. The LP cannot reach the rule's fill (kappa 1.8, the top of
+     its range, gives 99.02% against 99.37%). "Capital freed" is a same-basis claim on TRAIN and the audit window (intervals exclude 0) and NOT on the held-out 6 months by the bar (interval reaches zero); and
+     it is true of the plan rule turned down to about 0.88 (about R+L 7 days), not of the plan as served (+3.7% stock audit, +7.5% TEST).
+  4 REFINEMENTS vs the plan as served (TEST; stock, lost sales, leftover piece-months; 95% intervals): 4a sigma from forecast error: stock -0.58M/mo [-1.08, -0.19], fill -0.84 pp, lost +0.26M [+0.04, +0.54]
+     LOSER (raises lost sales). 4b case-pack threshold, theta 0.75 chosen on TRAIN of {0, .25, .5, .75, 1}: stock -0.107M/mo (-1.2%), lost +0.015M [+0.005, +0.026], leftover -0.047M [-0.059, -0.035]: raises lost
+     sales, no gain against the plan curve (-0.003M [-0.016, +0.009]): LOSER; always-up against always-down is worth about 1.5% of stock. 4c promo taper: recon 21 promo-named products of the 115, 11 closed waves in
+     9 products, median length 4, last month / previous median 0.091 and 5 of 11 at or under 0.06 (the "6%" is not in the repo, only partly supported, 11 waves); taper (wave month 6, 0.5 x forecast, chosen on TRAIN,
+     milder always better) lost sales +4.18M [+1.24, +7.92], fill -2.32 pp: LOSER. 4d ABC class: BLOCKED, every one of the 2,130 product-months with a backtest forecast is Tier A (B and C products have no
+     backtest row the month after); a split of Tier A by revenue share chose equal Z on TRAIN: no gain. Nothing in 4 passes the bar.
+  5 DELIVERY LAG (a share of the month's demand falls before the order lands: 0, 3, 5, 10 business days of 21.7; eligible population). Plan as served vs the rule, lost sales, audit window: -38.1%, -30.9%, -22.3%,
+     -13.3% (all intervals exclude 0). Plan rule at the rule's stock, lost sales: -34.4%, -27.6% [-36.5, -18.2], -19.4% [-26.9, -9.4], -11.9% [-17.3, -5.0]; at the rule's fill, stock: -19.1%, -11.8% [-17.8, -4.8],
+     -8.8% [-14.2, -1.7], -7.8% [-12.7, -2.0]. One ranking changes: the 7-day configuration against the rule on lost sales goes -19.1% [-39.2, +0.9] (no lag), -9.2%, -2.6%, then +1.7% at 10 days, and TRAIN +13.7%
+     [+2.4, +33.4] at 10 days: 7 days only works if delivery is 2 days or less. The as-served plan stays ahead at every lag; the edge shrinks with lag.
+  6 SHORTLIST: ship none. LP equal-stock variant, 4a-4d: fail the bar. The one setting that clears it against the 3-week rule on TEST (R5 L2: lost -41% [-70, -8], stock -2.0% n.s.) raises lost sales against the plan as
+     served (TEST PHP 0.509M against 0.377M), changes lead_days in analytics/params.py PLACEHOLDERS (INSIDE the 98-file closure: a 25-minute re-rehearsal, a re-plan that moves 115 / 330,212, so the NUMERIC GATE stops
+     it), would move manuscript figures m, n (Tables 4.2.19 / 4.2.20) and o (policy comparison) and every plan pin, and rests on SSM's "2 to 3 days" read as 2. The defensible claim today: at identical stock the plan rule
+     loses 34% to 44% fewer sales (intervals exclude 0 in all windows); stock freed is directional (-12% to -19% at equal service), not proven on the held-out months.
+  NOT PROVEN: real deliveries (the lag is a share of a month, orders are one monthly lump), a binding supplier ceiling (none binds), Del Monte (no product-level data), products outside the 115 (chosen with 2026-02
+     hindsight), months with no backtest row (their sales are not simulated), cost at last purchase price. Pickles in the local folder are this harness's own output, not external data.
+
 LP AUDIT (2026-11-25, Kelvin's brief; live read only in READ ONLY transactions: no database write, plan 115 / 330,212 unchanged; the inputs of lp_run 10 were
   rebuilt with scripts/run_lp's own functions and re-solved offline: 115 rows, 330,212 pieces after pack rounding, 64 rows above 0, equal to live). Scripts and logs: git-ignored local/lp_audit_2026-11-25/.
   1 SOLVES: yes, to a proven optimum, but trivially. All variables are continuous (a plain LP, no gap or branching), CBC 2.10.3 with no time or iteration limit set, every stage Optimal;
