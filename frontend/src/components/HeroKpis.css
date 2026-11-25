@@ -722,7 +722,7 @@
 
 
 
-/* ── Pending reorders ────────────────────────────────────────────────── */
+/* ── Reorder recommendations ──────────────────────────────────────────── */
 .hero-urgency {
   margin: 14px 0 0;
   padding: 0;
@@ -977,7 +977,7 @@
 /* The row is as tall as its tallest card, so the tall one is tightened
    (2026-10-18) rather than the short ones stretched: Inventory value (two
    comparison boxes and the not-sold bar) set the height, leaving room
-   above the footers of Below safety stock and Pending reorders. */
+   above the footers of Below safety stock and Reorder Recommendations. */
 .hero-kpis > .hero-card:not(.hero-card-wide) .hero-block {
   margin-top: 10px;
   padding-top: 8px;
@@ -1088,7 +1088,7 @@
   gap: 4px 14px;
 }
 
-/* "How critical is counted" on Pending reorders: a quiet link that opens the
+/* "How critical is counted" on Reorder Recommendations: a quiet link that opens the
    sentence (InfoTip with a text trigger, 2026-10-21). */
 .hero-note-trigger {
   padding: 0;

@@ -2313,7 +2313,7 @@ const tierStockDetail = (row) => {
 // products into Active / Inactive / no stock record, which never overlap and
 // add up to the tier — a composition view ("what's this tier made of"), not
 // an absolute-count comparison across tiers, so a small tier's bar isn't
-// visually dwarfed by a large one. Pending reorders are NOT a segment: until
+// visually dwarfed by a large one. Reorder recommendations are NOT a segment: until
 // 2026-09-29 they were stacked beside Active although they overlap it (every
 // Class A SKU was both), so Class A read half "pending" while the note said
 // all of it was Active. They are listed under the bars instead. No
@@ -3192,7 +3192,7 @@ const LP_WEIGHTS_SOURCE_NOTE = 'a team setting; source not yet confirmed';
 // — the list, in GET /dashboard's order. weights: { cost, service_level,
 // storage } fractions (0-1), from GET /dashboard's reorder_preview
 // .lp_weights, said in one line (they only matter when supply is short).
-// The urgency counts and the pieces to order are the Pending reorders
+// The urgency counts and the pieces to order are the Reorder Recommendations
 // summary card's (2026-10-19); this card no longer repeats them.
 
 export const ReorderRecommendationWidget = ({
@@ -3297,7 +3297,7 @@ export const ReorderRecommendationWidget = ({
       </div>
 
       {!hasData ? (
-        <p className="dashboard-empty-note">{emptyReason || 'No pending recommendations'}</p>
+        <p className="dashboard-empty-note">{emptyReason || 'No reorder recommendations for this plan.'}</p>
       ) : (
         <>
           {(inputsArePlaceholders || calendarSummary) && (

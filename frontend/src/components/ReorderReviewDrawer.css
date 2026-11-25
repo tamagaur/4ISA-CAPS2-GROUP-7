@@ -160,6 +160,30 @@
   list-style: none;
 }
 
+.reorder-drawer-reason {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-sunken);
+}
+
+.reorder-drawer-reason h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.reorder-drawer-reason ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--color-text-body);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .reorder-drawer-warning {
   display: flex;
   align-items: flex-start;

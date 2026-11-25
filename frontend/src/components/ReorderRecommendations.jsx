@@ -75,8 +75,8 @@ const formatSKU = (sku) => {
 // ordered by business impact: GET /recommendations' priority_score
 // (revenue share x pieces below the target stock, rop_i — a ranking index,
 // not pesos; see backend/routers/recommendations.py).
-// Every row below its target stock is "Act now" (utils/reorderView.js
-// isBelowTarget); everything else is collapsed under "Review later". Until
+// Every row below its target stock is grouped first (utils/reorderView.js
+// isBelowTarget); other plan rows are collapsed under their stock status. Until
 // 2026-11-03 Act now was a fixed top 20 with no recorded basis, which left a
 // Critical product collapsed at rank 21. Rows the backend could not rank (no
 // revenue share, or no stock figure in pieces) sort to the bottom and are marked unranked — never
@@ -103,7 +103,7 @@ const VIEW_LABEL = {
   review: { title: 'Needs review', what: 'flagged to review before ordering' },
   not_in_count: { title: OUT_OF_STOCK_NOT_COUNTED, what: 'out of stock (not counted): not in the opening stock count' },
   below_target: { title: BELOW_TARGET, what: 'below target stock and in the stock count' },
-  review_later: { title: 'Review later', what: 'at or above target stock, with an order to decide' },
+  review_later: { title: 'Other planned orders', what: 'at or above target stock, with an order to decide' },
   no_order: { title: 'No order needed', what: 'at or above target stock, with nothing to order' },
 };
 
@@ -560,7 +560,7 @@ const ReorderRecommendations = () => {
     setError(null);
     // The whole plan, decided rows too: a decision doesn't take a row out of the
     // plan (backend/lp_cycle.PLAN_STATUSES). Asking for pending rows only dropped
-    // decided rows on a reload, so the total fell below the Dashboard's, Act Now
+    // decided rows on a reload, so the total fell below the Dashboard's below-target
     // refilled from lower ranks and nothing showed what had been decided.
     getRecommendations({ principal })
       .then((res) => {
@@ -813,7 +813,7 @@ const ReorderRecommendations = () => {
     deepLinkHandled.current = true;
     if (match) {
       setSelectedCycle(match.planningCycleDate);
-      setShowReviewLater(true); // the linked SKU may sit under Review later
+      setShowReviewLater(true); // the linked SKU may sit under Review before ordering
       // handleOpenDetails' two setters, inline so the effect doesn't depend
       // on a function re-created every render. No trigger to hand focus back to.
       drawerTrigger.current = null;
@@ -839,8 +839,8 @@ const ReorderRecommendations = () => {
   // Rows the backend could not rank (no stock figure or no revenue share)
   // have an UNKNOWN risk, not a lower one, so the card counts them apart.
   // Counted from the whole cycle, not the list on screen: until 2026-11-02 a
-  // ?urgency= link emptied reviewLaterRows and the Review Later card read 0. Those
-  // still awaiting a decision, as Act Now counts; a row that orders nothing has none to make.
+  // ?urgency= link emptied reviewLaterRows and the other-plan count read 0. Those
+  // still awaiting a decision, as the below-target count does; a row that orders nothing has none to make.
   const reviewLaterTotal = laterRows.filter(awaitsDecision);
   const reviewLaterNoOrder = laterRows.filter(ordersNothing).length;
   const reviewLaterUnranked = reviewLaterTotal.filter((r) => r.priorityScore == null).length;
@@ -1202,7 +1202,7 @@ const ReorderRecommendations = () => {
   const openHistory = (row) => setHistoryFor({ id: row.id, product: row.product, sku: formatSKU(row.sku), packSize: row.packSize });
 
   // Bulk accept — every pending row currently in view (the Act-now list,
-  // or the whole cycle once Review later is expanded). Runs in small
+  // or the whole cycle once the remaining plan rows are expanded). Runs in small
   // batches; each row is its own PATCH, carrying the same reason, so the
   // decision log and audit log read the same as if the rows had been
   // accepted one by one. The dialog stays open with a count while it runs,
@@ -1300,7 +1300,7 @@ const ReorderRecommendations = () => {
               What-if
             </span>
           )}
-          {state === 'no_order' && <span className="reorder-pending-label" title={noOrderReason(item, { countLabel, countFlag: openingCountFlag })}>No order</span>}
+          {state === 'no_order' && <span className="reorder-pending-label" title={noOrderReason(item, { countLabel, countFlag: openingCountFlag })}>Suggested quantity: 0</span>}
           {menu}
         </div>
       );
@@ -1511,15 +1511,15 @@ const ReorderRecommendations = () => {
         <ul className="reorder-strip" aria-label="The rest of the plan">
           <li className="reorder-strip-item">
             <button type="button" className="reorder-strip-btn" onClick={() => filterFromActNow('review_later')}>
-              <span className="reorder-strip-name">Review later</span>
+              <span className="reorder-strip-name">Other planned orders</span>
               <strong className="reorder-strip-value">{reviewLaterTotal.length.toLocaleString()}</strong>
-              <span className="reorder-strip-what">at or above target</span>
+              <span className="reorder-strip-what">not flagged below target</span>
             </button>
-            <InfoTip label="About Review later">
+            <InfoTip label="About Other planned orders">
               {`${reviewLaterUnranked > 0
                 ? `${reviewLaterTotal.length - reviewLaterUnranked} at or above the target stock; ${reviewLaterUnranked} not ranked (no stock figure or revenue share).`
-                : 'Every SKU at or above its target stock with something to order, still awaiting a decision.'}${reviewLaterNoOrder > 0
-                ? ` Leaves out the ${reviewLaterNoOrder} with nothing to order, which have no decision to make.` : ''}`}
+                : 'Other open plan orders that are not flagged below target; some may have unavailable stock status.'}${reviewLaterNoOrder > 0
+                ? ` Leaves out the ${reviewLaterNoOrder} with a suggested quantity of 0, which have no decision to make.` : ''}`}
             </InfoTip>
           </li>
           <li className="reorder-strip-item">
@@ -1821,7 +1821,7 @@ const ReorderRecommendations = () => {
                       aria-expanded={showReviewLater}
                     >
                       {showReviewLater ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      Review later — {reviewLaterRows.length} more SKUs
+                      Other planned orders — {reviewLaterRows.length} more SKUs
                       {reviewLaterNoOrder > 0 ? `, ${reviewLaterNoOrder} with no order` : ''}
                       {showReviewLater ? '' : ' (collapsed)'}
                     </button>
@@ -2294,7 +2294,7 @@ const ReorderRecommendations = () => {
               <h3 className="reorder-accept-title" id="reorder-bulk-title">Confirm Bulk Acceptance</h3>
               <p className="reorder-accept-body">
                 This accepts these recommendations at the order plan&apos;s quantities
-                {pendingBulk.listed ? ` (showing ${pendingBulk.listed})` : showReviewLater ? ' (Act now and Review later)' : ' (the Act-now list)'}.
+                {pendingBulk.listed ? ` (showing ${pendingBulk.listed})` : showReviewLater ? ' (below-target and remaining plan rows)' : ' (below-target rows)'}.
                 Each one is logged individually.
               </p>
               <dl className="reorder-bulk-facts">

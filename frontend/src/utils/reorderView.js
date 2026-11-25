@@ -8,6 +8,7 @@
 // server still checks every action.
 import { formatDate, formatMonth } from './formatDate.js';
 import { wholeUnits } from './formatNumber.js';
+import { REVIEW_REASON_TEXT } from './reviewReasons.js';
 
 // ── How old the page's figures are ──────────────────────────────────────────
 // The planning panel's Last Update, worded like the top bar's DataFreshness.
@@ -67,7 +68,7 @@ export function planOrderCounts(rows) {
 // What still waits for someone: a row with something to order and no decision.
 export const awaitsDecision = (row) => !row.actionStatus && !ordersNothing(row);
 
-// Act Now: every row below its target stock, Critical and Urgent by the one rule
+// Below-target group: every row below its target stock, Critical and Urgent by the one rule
 // (backend/stock_status.py), so the list follows the urgency rather than a number.
 export const isBelowTarget = (row) => row.urgency === 'CRITICAL' || row.urgency === 'URGENT';
 
@@ -147,6 +148,38 @@ export const likelyOutFirst = (rows) => [...rows].sort((a, b) => isLikelyOutOfSt
 export const forecastsNoSales = (row) => !ordersNothing(row) && row.forecast != null && Number(row.forecast) < 1;
 export const NO_SALES_FORECAST_NOTE = 'The forecast for this month is under 1 piece, so this order only buys safety stock. '
   + 'Check that the product is still selling before ordering.';
+
+export function recommendationReasons(row) {
+  const reasons = [];
+  const hasLevels = row.stock != null && row.safetyStock != null && row.rop != null;
+
+  if (row.stockNotInCount) {
+    reasons.push('This product is missing from the opening stock count; the plan treats stock as 0, which is an assumption rather than a counted quantity.');
+  }
+  if (!hasLevels) {
+    reasons.push('A stock-level trigger cannot be determined because opening stock, safety stock, or target stock is unavailable.');
+  } else if (row.stock < row.safetyStock) {
+    reasons.push('Opening stock is below safety stock, the plan’s required buffer.');
+  } else if (row.stock < row.rop) {
+    reasons.push('Opening stock is below target stock. The target covers expected demand over the review and delivery period plus safety stock.');
+  } else {
+    reasons.push('Opening stock meets target stock; the plan has no below-target stock trigger for this cycle.');
+  }
+
+  reasons.push(row.forecast == null
+    ? 'The cycle forecast is unavailable, so the displayed quantity cannot be checked against forecast demand.'
+    : 'The plan quantity uses cycle forecast demand plus target stock, net of opening stock; supplier allocation may reduce it.');
+  reasons.push('Incoming PO Qty is informational and is not subtracted because its meaning is unconfirmed; allocated or committed stock is not supplied to this response.');
+  if (row.shortUnits > 0) {
+    reasons.push(`The supplier allocation cut ${wholeUnits(row.shortUnits).toLocaleString()} pieces from the amount needed to reach target stock.`);
+  }
+  if (row.needsReview) {
+    const flags = (row.reviewReasons || []).map((code) => REVIEW_REASON_TEXT[code] || code);
+    reasons.push(`Forecast review flag: ${flags.length ? flags.join('; ') : 'forecast requires review'}.`);
+  }
+
+  return reasons;
+}
 
 // Why a row with nothing to order has nothing to decide. A row reaches 0 pieces
 // either because its stock covers the month, or because the ceilings left it none.

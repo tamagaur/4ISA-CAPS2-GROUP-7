@@ -1386,7 +1386,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Group header rows: "Act now" and the collapsible "Review later". */
+/* Group header rows: below-target rows and the collapsible remaining plan rows. */
 .data-table.reorder-table .reorder-group-row td {
   padding: 8px 14px;
   font-size: 11.5px;
