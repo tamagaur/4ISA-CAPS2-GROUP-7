@@ -16,6 +16,36 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+SWEEP FOLLOW-UPS (2026-11-25, fourth brief; offline in local/prescriptive_sweep_2026-11-25/ f11_highs, f12_vat, f13_shortobj, recon_5_6; no database write, no closure file, plan 115 / 330,212
+  unchanged; prereg.md addendum hashed 12:33 UTC before items 3 and 4 were scored; same frozen harness).
+  1 COMMITTED a17b669 (the sweep block).
+  2 HIGHS (scipy.optimize.linprog, method highs) on lp_run 10's rebuilt inputs, stage by stage with production's holds: all 5 stages Optimal, no retry (CBC needed its retry at stage 3).
+     All 115 products within 0.01 piece of CBC before rounding (largest 0.0095, sku 64985759); after production rounding both give 330,212 pieces, 64 rows, 0 products different.
+  3 VAT AND UNITS. On one basis: the LP (forecast, stock, need, allocation in pieces; cost c_i = GSV per case without VAT / pack; the cover rule pesos at that cost on both sides; the revenue
+     weight a share of VAT-inclusive pesos, so the basis cancels), the policy card (pieces; pesos at last purchase price on both sides), the dashboard policy_comparison block (pieces),
+     kpis.weeks_of_cover for Unilever (pieces since freeze package 1a), and every backtest of the audit and the sweeps (pieces; pesos at cost on both sides). MIXED: the Dashboard's "Weeks
+     of stock" view (frontend/src/utils/periodComparison.js:131 via Charts.jsx weeksOfStock) divides month-end stock at last purchase price (GSV, no VAT) by the month's sales at selling
+     price (VAT-inclusive for Unilever) and draws SSM's 3-week line beside it; on the 115 planned products in 2025 that ratio reads 9.2% fewer weeks than the same ratio in pieces (sales
+     pesos / the same pieces at cost = 1.101). Del Monte's weeks of cover stays in pesos (stock at cost / ex-VAT sales), labelled. Not fixed (frontend, outside this brief's scope).
+     SSM's own rule is stated in pesos (PHP 48M x 3 / 4 = 36M), basis unknown. Rescored (TEST / AUDIT bar population as served; audit basis): read in pieces, served vs rule lost sales
+     -56.4% / -38.1% / -34.0%, stock +7.4% / +1.8% / +3.7%; read as stock at cost covering VAT-inclusive sales (k = 3 p/c, median 3.33 weeks) -46.5% [-76.4, -17.4] / -22.0% [-43.4, +0.3] /
+     -21.5%, stock -2.1% / -7.6% [-12.0, -3.4] / -5.6%; read ex-VAT (median 2.97 weeks) -57.3% / -39.9% / -35.7%, stock +8.9% / +3.2% / +5.1%. The direction holds under every reading;
+     the 34% is the pieces reading, 21.5% under the mixed one, where the plan also holds less stock.
+  4 SHORTAGE-MODE OBJECTIVE (8 cells of family 1, reference the production LP): 4a service weight 0.35-0.95: the five give identical pooled TRAIN results (lost 761.656M, stock 5.717M/mo),
+     so 0.35 was chosen and the candidate is the LP itself (inert). One month (2025-10, 20%, R 5, stock 0): without the cover stage the shortage plan orders 7 products at PHP 5.44 a piece,
+     with it 69 at PHP 29.51. 4b lost sales at cost as the whole objective (scenario LP): TEST lost -3.9 to -4.4M against the LP (intervals < 0) but stock +1.4 to +3.6M/mo (intervals > 0):
+     no win; against greedy, lost -0.07 to +0.83, stock -0.24 to +0.05: it reproduces greedy, extra stock included. 4c the LP with greedy's cut order as tie-break: equal to the LP
+     (lost -0.04 to +0.03M, p 0.78-0.99). No variant matches greedy's lost sales without its extra stock (0 of 16): in this model the lower lost sales at cost and the extra stock come together.
+     HOLM over 74 candidates: still one nominal win (2e, p 0.005), not surviving.
+  5 SHORTAGE EVIDENCE (subagent, recon_5_6/): no file shows ordered against served between a principal and SSM, or an allocation cut. Del Monte purchase files are invoice pesos without
+     quantity; Unilever SOH "PO Qty" is unverified (DEC-34; 1,644,300 pieces on the 2026-03-02 count); the SSIS RAW DATA return codes show "Stock not available" on 318 outlet lines in 27
+     of 36 months (GSV -PHP 338,260, about 0.02% of PHP 1.719B), SSM-to-outlet, cause not stated. Settles: principal delivery records (ordered vs delivered per line) or Unilever's case-fill
+     report. Supply shortage remains a scenario, not an observation.
+  6 "38 OF 46" TRACED (correcting the line below that calls it unverified): docs/CHAPTER4_MOVED_FIGURES_2026-11-11.md:291, backend/marts.py:1197 and this file (commit d623b9b, 2026-11-15),
+     computed by the git-ignored local/q5.py from local/q2.pkl (marts.accuracy_rows_query, Mar 2025-Feb 2026, read 2026-11-15); recomputed without a database: 46 low months (actual > 0 and
+     < 5% of the 12-month mean) in 39 products, 93.6% of the sum of percentage errors; 38 not preceded by a low month in the window. Definition, not collapse: 4 of the 38 are the product's
+     first row in the window, and 11 are back at 5% or more the next month. "That nothing computed from the earlier months can see" is computed by nothing.
+
 PRESCRIPTIVE SWEEP (2026-11-25, third brief; offline, git-ignored local/prescriptive_sweep_2026-11-25/; no database write except READ ONLY pulls, no closure file, plan 115 / 330,212
   unchanged; appended family by family). Population on every figure below: Unilever, the 115 planned products of lp_run 10 (Tier A as of 2026-02), product-months with a backtest row
   (run 21) and >= 6 earlier errors; TEST 2025-09..2026-02 (508 product-months), AUDIT 2025-03..2026-02 (985); 95% product bootstrap, 2,000 resamples; reference = the served plan's rule.
@@ -40,7 +70,7 @@ PRESCRIPTIVE SWEEP (2026-11-25, third brief; offline, git-ignored local/prescrip
      [-0.30, +0.19], AUDIT stock -0.54 [-0.97, -0.13] with lost +0.18: no win.
   5 END OF LIFE (subagent, f5_eol/): of 12 signal x action settings the rule chose "no order after a zero-sale month" (fires on 4 TRAIN product-months); TEST stock -0.156 [-0.393, +0.000],
      fill equal, lost +0.002: no win (p 0.095). The successor signal fires on 227 TRAIN product-months and costs 7.9M to 37.5M of lost sales on TRAIN. On TRAIN 7 product-months sold < 5% of
-     their 12-month mean, 6 of them the first month of their run, 1 caught by any signal; the brief's "38 of 46" is not in the repository (unverified).
+     their 12-month mean, 6 of them the first month of their run, 1 caught by any signal; the brief's "38 of 46" was called untraced here; it is traced in SWEEP FOLLOW-UPS item 6 above (a different population: the card's 1,839 months).
   6 ROBUSTNESS (degradation of the same policy, TEST then AUDIT, lost sales at cost PHP M): count error +-10%: served +0.058 / +0.045, 3-week rule +0.092 / +0.099; delivery lag U{0,2,3,5,10}
      days: served +1.117 / +2.923 (least on AUDIT of 8 policies), rule +1.662 / +3.543; supplier fill U(0.8, 1.0): served +0.287 / +1.059 (least on AUDIT), rule +0.499 / +1.386. Every
      policy loses stock under short fill (about -1.3M a month). The served plan is the most robust or within 0.06M of it in all six cells; nothing is markedly more robust.
