@@ -10,7 +10,7 @@ import {
   usePlotArea,
 } from 'recharts';
 import {
-  AlertTriangle, ArrowRight, Box, CalendarDays, ChartColumn, CheckCircle2, ChevronLeft, ChevronRight, Clock, Info, Layers, RotateCcw, ShoppingCart,
+  AlertTriangle, ArrowRight, Box, ChartColumn, CheckCircle2, ChevronLeft, ChevronRight, Clock, Info, Layers, RotateCcw, ShoppingCart,
 } from 'lucide-react';
 import { CHART_COLORS, STATUS_TIERS, COLORS, SEMANTIC } from '../theme/colors';
 import { formatMonth } from '../utils/formatDate';
@@ -18,7 +18,7 @@ import { formatUnits } from '../utils/formatNumber';
 import { formatCompactPesos, formatExactPesos, formatCompactQty } from '../utils/formatters';
 import { chartAnim } from '../theme/motion';
 import { useChartZoom, seriesDot, GRID_PROPS, EDGE_LABEL_MARGIN } from './ChartZoom';
-import { ChartTable, ChartViewToggle } from './ChartTable';
+import { ChartTable } from './ChartTable';
 import { isPlaceholderPeriod } from '../dataMode';
 import { LoadingStatus, SkeletonChart } from './Skeleton';
 import InfoTip from './InfoTip';
@@ -35,6 +35,7 @@ import { OUT_OF_STOCK_NOT_COUNTED } from '../labels';
 import { reviewReasonsSentence } from '../utils/reviewReasons';
 import MonthTick, { monthName } from './MonthTick';
 import { Callout, CalloutLine, CalloutNote, Callouts } from './ui/ChartParts';
+import { CardLede, HowMeasured } from './ui/cardParts';
 import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import {
   CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarFactorText, calendarSignoffText, calendarYearsText,
@@ -355,11 +356,9 @@ const useElementWidth = (ref) => {
 // reader never acts on.
 
 // Which metrics the chart shows. The table always holds both.
-const METRIC_VIEWS = [['both', 'Both'], ['sales', 'Sales'], ['inventory', 'Inventory']];
-// Purchases get their own view (sales beside what was bought) once there is
-// a purchases figure to draw, recorded or estimated.
-const PURCHASES_VIEW = ['purchases', 'Purchases'];
-const WEEKS_VIEW = ['weeks', 'Weeks of stock'];
+const WEEKS_VIEW = ['weeks', 'Weeks of cover'];
+// The Dashboard's switch (2026-11-25): this view and WEEKS_VIEW only.
+const SALES_STOCK_VIEW = ['both', 'Sales & stock'];
 // An ESTIMATE is drawn apart from a recorded figure (3 Oct 2026 analysis):
 // dotted and lighter, with its own legend entry, in the chart only — never
 // in a KPI. GET /dashboard's received_estimated is purchases worked out from
@@ -380,7 +379,6 @@ const ESTIMATE_KIND_TEXT = {
 };
 // Returns get a view of their own: they run at a few percent of sales, so on
 // the sales axis they would lie flat along zero.
-const RETURNS_VIEW = ['returns', 'Returns'];
 
 // "Nov 2025": a month as the tooltip and the Purchases bars say it.
 const plainPeriod = (period) => formatAxisPeriod(period).replace(' · ', ' ');
@@ -769,7 +767,14 @@ const TIP_TOP = 2;
 const TIP_ARROW = 11;
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const COMPARE_TEXT = { year: 'Compared with same months last year', previous: 'Compared with previous period' };
-const CHANGE_TEXT = { year: 'Change vs same months last year', previous: 'Change vs previous period' };
+// The change row under the chart (2026-11-25): "Change in sales" + this.
+const CHANGE_VS_TEXT = { year: 'vs the same month last year', previous: 'vs the previous period' };
+// A signed percentage: one decimal place below ten per cent, whole numbers from ten up.
+const signedPctText = (pct) => {
+  const abs = Math.abs(pct);
+  const digits = abs >= 10 ? Math.round(abs) : abs.toFixed(1);
+  return `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${digits}%`;
+};
 // What each view draws of the comparison, for "is any of it there?".
 const COMPARED_KEYS = {
   both: ['salesC', 'salesestC', 'stockC', 'stockestC'],
@@ -791,11 +796,16 @@ export const SalesVsStockWidget = ({
   // SSM's rule in weeks (GET /dashboard's inventory.policy_weeks), the dashed
   // line on the "Weeks of stock" view.
   policyWeeks = 3,
+  // The card's answer under its title (ui/cardParts CardLede): { num, text },
+  // built by the Dashboard from these same served months. Null: no headline.
+  lede = null,
 }) => {
   const hasData = data.length > 0;
   const comparing = Boolean(compare);
   const shadeId = useLineShadeId();
-  const [view, setView] = useState('chart');
+  // The chart only for now (2026-11-25: the mockup's card has no table
+  // switch); the table view below stays for when it comes back.
+  const view = 'chart';
   const [metricChoice, setMetricChoice] = useState('both');
   const widgetRef = useRef(null);
   const widgetWidth = useElementWidth(widgetRef);
@@ -832,14 +842,13 @@ export const SalesVsStockWidget = ({
 
   const has = (key) => rows.some((r) => r[key] != null);
   const hasReceived = data.some((pt) => pt.received != null);
-  const hasEstimated = data.some((pt) => pt.receivedEstimated != null);
-  const hasReturns = has('returns') || has('retest');
   const hasWeeks = has('weeks');
+  // Two views for now (Audrey, 2026-11-25, as in the mockup): sales with
+  // inventory value, and weeks of cover. The Sales, Inventory, Purchases and
+  // Returns views are off the switch; their code is kept.
   const metricViews = [
-    ...METRIC_VIEWS,
-    ...(hasReceived || hasEstimated ? [PURCHASES_VIEW] : []),
+    SALES_STOCK_VIEW,
     ...(hasWeeks ? [WEEKS_VIEW] : []),
-    ...(hasReturns ? [RETURNS_VIEW] : []),
   ];
   // A view the new range has nothing for falls back to "Both".
   const metricView = metricViews.some(([key]) => key === metricChoice) ? metricChoice : 'both';
@@ -939,6 +948,8 @@ export const SalesVsStockWidget = ({
     // The scale reads every selected month, so it holds still between windows.
     return list.map((strip) => ({ ...strip, scale: stripScale(rows.map((r) => r.change?.[strip.key]?.pct)) }));
   }, [comparing, metricView, rows]);
+  // The change row reads the view's own measure: sales, or weeks of cover.
+  const changeKey = weeksView ? 'weeks' : 'sales';
   const comparedKeys = COMPARED_KEYS[metricView] || [];
   const anyChange = comparing && rows.some((r) => strips.some((strip) => r.change?.[strip.key]?.pct != null));
   const missingCompared = comparing ? comparedMonthsMissing(rows, comparedKeys) : [];
@@ -1031,11 +1042,13 @@ export const SalesVsStockWidget = ({
         ],
       });
     } else if (comparedOn) {
-      metrics.forEach(([label, kind, color, comparedKind, comparedColor, comparedDrawn]) => {
-        out.push({
-          label,
-          items: [entry(kind, color, shownLabel), ...(comparedDrawn ? [entry(comparedKind, comparedColor, comparedShown)] : [])],
-        });
+      // One line, as in the mockup (2026-11-25): each metric with its period.
+      out.push({
+        label: null,
+        items: metrics.flatMap(([label, kind, color, comparedKind, comparedColor, comparedDrawn]) => [
+          entry(kind, color, `${label}, ${shownLabel}`),
+          ...(comparedDrawn ? [entry(comparedKind, comparedColor, `${label}, ${comparedShown}`)] : []),
+        ]),
       });
     } else {
       out.push({ label: null, items: metrics.map(([label, kind, color]) => entry(kind, color, label)) });
@@ -1330,8 +1343,7 @@ export const SalesVsStockWidget = ({
                 )}
                 {comparing && (
                   <span className="chart-tip-line">
-                    The panel below shows each month&apos;s percentage change against its comparison month: above the zero
-                    line is a rise, below is a fall. A bar with an arrow runs past the scale, with its figure beside it.
+                    The row under the chart gives each month&apos;s percentage change against its comparison month.
                   </span>
                 )}
                 <span className="chart-tip-line">
@@ -1348,6 +1360,7 @@ export const SalesVsStockWidget = ({
                 only, no written-out readings). The synthetic-data label
                 stays: it says what the data is. */}
             {syntheticNote && <p className="chart-insight chart-insight-synthetic">{syntheticNote}</p>}
+            {lede && <CardLede num={lede.num}>{lede.text}</CardLede>}
           </div>
         </div>
         {hasData && (
@@ -1365,25 +1378,9 @@ export const SalesVsStockWidget = ({
                 </button>
               ))}
             </div>
-            <ChartViewToggle view={view} onChange={setView} label="Sales vs inventory value: chart or table" />
           </div>
         )}
       </div>
-
-      {selectedLabel && (
-        <div className="svs-period-row">
-          <CalendarDays size={16} aria-hidden="true" />
-          <div>
-            <div className="svs-period">{selectedLabel}</div>
-            {comparing && (
-              <div className="svs-compared">
-                {COMPARE_TEXT[compare.mode] || 'Compared with an earlier period'}
-                {comparedLabel && ` · ${comparedLabel}`}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {!hasData || !filledMonths.length ? (
         <p className="dashboard-empty-note">{emptyReason || 'No data available for this range'}</p>
@@ -1397,23 +1394,6 @@ export const SalesVsStockWidget = ({
         </div>
       ) : (
         <div className="yoy-body">
-          <div className="svs-legend">
-            {metricViews.map(([key]) => (
-              <div key={key} className={`svs-legend-flow${key === metricView ? '' : ' svs-spacer'}`}>
-                {legendFor(key).map((group, i) => (
-                  <ul key={group.label || i} className="custom-legend svs-legend-group">
-                    {group.label && <li className="svs-legend-label">{group.label}</li>}
-                    {group.items.map((item) => (
-                      <li key={item.text} className="legend-item">
-                        <SvsSwatch kind={item.kind} color={item.color} />
-                        {item.text}
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-              </div>
-            ))}
-          </div>
           <div
             className="svs-plot-frame"
             ref={setFrame}
@@ -1622,33 +1602,28 @@ export const SalesVsStockWidget = ({
             {showStrips && (
               <div className="svs-strips">
                 <div className="svs-strips-head">
-                  <span className="svs-strips-title">{CHANGE_TEXT[compare.mode] || 'Change vs comparison period'}</span>
+                  <span className="svs-strips-title">
+                    {weeksView ? 'Change in weeks of cover' : 'Change in sales'} {CHANGE_VS_TEXT[compare.mode] || 'vs the comparison period'}
+                  </span>
                   {comparePending && <span className="svs-strips-note">Loading {comparedLabel}…</span>}
                   {!comparePending && missingCompared.length > 0 && (
                     <span className="svs-strips-note">No earlier data for {monthRuns(missingCompared)}</span>
                   )}
                 </div>
+                {/* One figure per month under its column, as in the mockup
+                    (2026-11-25, Audrey: no second graph here). Each is the
+                    same served change the tooltip gives; a month with no
+                    comparison reads "—". */}
                 {plot && (
-                  <div className="svs-strips-body">
-                    {/* The same month, through the strips. */}
-                    {activeRow && (
-                      <span className="svs-month-highlight" style={{ left: plot.x + monthBand * activeIndex, width: monthBand, top: 0, bottom: 0 }} aria-hidden="true" />
-                    )}
-                    {strips.map((strip) => (
-                      <SvsChangeStrip
-                        key={strip.label}
-                        strip={strip}
-                        rows={visibleRows}
-                        scale={strip.scale}
-                        left={plot.x}
-                        width={plot.width}
-                        activeIndex={activeIndex}
-                        solo={strips.length === 1}
-                      />
-                    ))}
-                    <div className="svs-strip-months" style={{ marginLeft: plot.x, width: plot.width }} aria-hidden="true">
-                      {visibleRows.map((r, i) => <span key={r.period} className={i === activeIndex ? 'is-active' : undefined}>{monthName(r.period)}</span>)}
-                    </div>
+                  <div className="svs-change-row" style={{ marginLeft: plot.x, width: plot.width }}>
+                    {visibleRows.map((r, i) => {
+                      const pct = r.change?.[changeKey]?.pct;
+                      return (
+                        <span key={r.period} className={`svs-change-cell${i === activeIndex ? ' is-active' : ''}`}>
+                          {pct == null ? '—' : signedPctText(pct)}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1667,6 +1642,23 @@ export const SalesVsStockWidget = ({
                 arrowTop={tipArrowTop}
               />
             )}
+          </div>
+          <div className="svs-legend">
+            {metricViews.map(([key]) => (
+              <div key={key} className={`svs-legend-flow${key === metricView ? '' : ' svs-spacer'}`}>
+                {legendFor(key).map((group, i) => (
+                  <ul key={group.label || i} className="custom-legend svs-legend-group">
+                    {group.label && <li className="svs-legend-label">{group.label}</li>}
+                    {group.items.map((item) => (
+                      <li key={item.text} className="legend-item">
+                        <SvsSwatch kind={item.kind} color={item.color} />
+                        {item.text}
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+              </div>
+            ))}
           </div>
           {windows.length > 1 && (
             <div className="svs-window-nav" role="group" aria-label="Months shown">
@@ -1707,6 +1699,20 @@ export const SalesVsStockWidget = ({
           {/* What the empty months mean (GET /dashboard's gap_note). */}
           <GapNote note={gapNote} />
         </div>
+      )}
+      {hasData && (
+        <HowMeasured>
+          <p>
+            Sales are SSM&apos;s invoiced sales in pesos for each month of the range{basis?.sales ? ` (${basis.sales})` : ''};
+            {comparing ? ' the lighter bar beside each is its comparison month.' : ' each bar is one month.'}
+          </p>
+          <p>
+            Inventory value is the month&apos;s stock count valued at {basis?.stock_on_hand || 'the last purchase price'}: an
+            estimate, not SSM&apos;s true cost. A month without a stock count has no point. Weeks of stock is that
+            month&apos;s stock value over its own weekly sales, against SSM&apos;s {policyWeeks}-week rule.
+          </p>
+          <p>Sales and inventory use different price bases, so compare their patterns, not their amounts.</p>
+        </HowMeasured>
       )}
     </div>
   );
@@ -2588,10 +2594,20 @@ const dotsAt = (color, indices) => ({ cx, cy, index }) => (
 // between two months.
 // Softer bands (UI pass): the past barely tinted, the present a faint
 // coral, the future the forecast's lavender — read as regions, not blocks.
+// The share of each product's history held out for its test, read from the
+// served entry-test wording ("the last 20% of the product's history"); null
+// when the wording does not say.
+const holdoutShare = (measure) => {
+  const m = typeof measure === 'string' ? measure.match(/last (\d+)% of the product/) : null;
+  return m ? Number(m[1]) : null;
+};
 const FORECAST_SECTION_STYLE = {
   past: { label: 'Past', fill: CHART_COLORS.stockSeries, fillOpacity: 0.025 },
-  present: { label: 'Present', narrowLabel: 'Now', fill: 'var(--color-brand-primary, #c53030)', fillOpacity: 0.05 },
-  future: { label: 'Future', fill: COLORS.forecast, fillOpacity: 0.06 },
+  // "Latest" and "Next" as in the mockup (2026-11-25). The mockup's "Tested"
+  // band is not drawn: each product is tested on its own last months, so no
+  // single span of months is "the test months".
+  present: { label: 'Latest', narrowLabel: 'Now', fill: 'var(--color-brand-primary, #c53030)', fillOpacity: 0.05 },
+  future: { label: 'Next', fill: COLORS.forecast, fillOpacity: 0.08 },
 };
 // Every month is labelled while a month name fits its slot at a readable
 // size; only below this width per month (a phone) are labels thinned, to
@@ -2682,12 +2698,17 @@ export const PortfolioForecastWidget = ({
   calendar = null,
   // A line at the foot of the card (the Dashboard's link to the accuracy card on SKU Forecast, 2026-11-06).
   footer = null,
+  // The plan's entry test as served (GET /dashboard forecast_accuracy.entry_test:
+  // mase_scored, mase_passed, mase_gate, median_mase, measure), for the
+  // mockup's evidence boxes (2026-11-25). Null: the boxes are not drawn.
+  entryTest = null,
 }) => {
   const hasData = series.length > 0;
   const tierACount = reliability?.total_count ?? null;
   const tierAUnits = tierLabel || 'Class A SKUs';
   const shadeId = useLineShadeId();
-  const [view, setView] = useState('chart');
+  // The chart only for now (2026-11-25: the mockup's card has no table switch).
+  const view = 'chart';
 
   // Same base/excess stacking trick as CoverTrendWidget's policy shading:
   // an invisible area up to confidenceLower, then a visible band on top
@@ -2778,13 +2799,6 @@ export const PortfolioForecastWidget = ({
   // Every month labelled, unless the names would run into each other.
   const tickStep = Math.max(1, Math.ceil(MONTH_LABEL_MIN_PX / slotPx));
   const narrowSlots = slotPx < SECTION_LABEL_MIN_SLOT_PX;
-  // The sections in words, so the reader knows which months each one is.
-  const sectionNote = { present: ' (latest month with sales)', future: ' (forecast)' };
-  const sectionsLine = sections.length > 1
-    ? sections.map((sec) => `${sec.label}: ${sec.from === sec.to
-      ? formatMonth(sec.from)
-      : `${formatMonth(sec.from)} – ${formatMonth(sec.to)}`}${sectionNote[sec.key] ?? ''}`).join(' · ')
-    : null;
 
   // The highest and lowest month of actual demand and the next forecast
   // (utils/forecastHighlights.js), for the marked points and the Key
@@ -2875,50 +2889,28 @@ export const PortfolioForecastWidget = ({
               </InfoTip>
             ) : null}
           </h4>
-          <p className="keep-visible">
-            {seriesSpan ? `Pieces per month, ${seriesSpan}` : 'Pieces per month'}
-            {gatedSkuCount != null && tierACount
-              ? ` · ${gatedSkuCount.toLocaleString()} of ${tierACount.toLocaleString()} ${tierAUnits} whose forecasts passed the accuracy check (MASE below 1), a check the team adopted, not confirmed by SSM or the adviser`
-              : ' · planned Class A SKUs'}
-            {piecesShare && ` · ${piecesShare.pct.toFixed(0)}% of all pieces sold in ${piecesShare.period}`}
-          </p>
-          {/* The calendar adjustment inside the forecast, on the card's face:
-              it is a method change awaiting the adviser's sign-off, so it is
-              said, not left in a "?" (2026-10-19). */}
-          {hasData && calendar && (
-            <p className="chart-insight chart-calendar-note keep-visible">
-              <InfoTip
-                label="About the calendar adjustment"
-                trigger={`The ${formatMonth(calendar.forecast_period)} forecast includes a calendar adjustment of `
-                + `${calendarFactorText(calendar)}, learned from ${calendarYearsText(calendar) || 'earlier years'}.`}
-                triggerClassName="dash-tip-title"
-                className="dash-tip-wrap"
-              >
-                <span className="chart-tip-line">{calendar.method || CALENDAR_METHOD_FALLBACK}</span>
-                <span className="chart-tip-line">
-                  {`${formatMonth(calendar.forecast_period)}: ${Math.round(calendar.before_pieces).toLocaleString()} pieces from the `
-                    + `models × ${calendar.factor != null ? calendar.factor.toFixed(4) : 'each product’s factor'} = `
-                    + `${Math.round(calendar.forecast_pieces).toLocaleString()} pieces, over ${calendar.products.toLocaleString()} `
-                    + `of the ${calendar.of_products.toLocaleString()} products summed here.`}
-                </span>
-                <span className="chart-tip-line">{CALENDAR_HISTORY_NOTE}</span>
-              </InfoTip>
-              {/* Pending sign-off as a pill, on the card's face (not behind
-                  the "?"), only while the API says signed_off is false. */}
-              {calendarSignoffText(calendar.signed_off) && (
-                <span className="badge badge-warning chart-calendar-pending">
-                  {calendarSignoffText(calendar.signed_off).replace(/^./, (c) => c.toUpperCase())}
-                </span>
-              )}
+          {/* The evidence boxes say how many passed (2026-11-25, as in the
+              mockup); the line stays only when they are not drawn. */}
+          {!entryTest && (
+            <p className="keep-visible">
+              {seriesSpan ? `Pieces per month, ${seriesSpan}` : 'Pieces per month'}
+              {gatedSkuCount != null && tierACount
+                ? ` · ${gatedSkuCount.toLocaleString()} of ${tierACount.toLocaleString()} ${tierAUnits} passed the accuracy check`
+                : ' · planned Class A SKUs'}
             </p>
           )}
-          {hasData && sectionsLine && view === 'chart' && <p className="chart-insight">{sectionsLine}</p>}
+          {/* The card's answer (2026-11-25 redesign): the next month's
+              forecast, the same figure as the takeaways' "Next forecast". */}
+          {hasData && highlights.next && (
+            <CardLede num={`${formatCompactQty(highlights.next.value, 2)} pcs`}>
+              forecast for <strong>{formatMonth(highlights.next.period)}</strong>
+              {highlights.next.low != null && highlights.next.high != null
+                ? ` · likely ${formatCompactQty(highlights.next.low, 2)} – ${formatCompactQty(highlights.next.high, 2)} pcs`
+                : ''}
+            </CardLede>
+          )}
           {hasData && forecastNote && <p className="chart-insight keep-visible">{forecastNote}</p>}
         </div>
-        {/* The card follows the Topbar's principal filter like the rest of
-            the page (2026-09-30). Its own All / Del Monte / Unilever + Reset
-            filter is on branch parked/all-principals-filter. */}
-        {hasData && <ChartViewToggle view={view} onChange={setView} label="Portfolio forecast: chart or table" />}
       </div>
 
       {!hasData && isUpdating ? (
@@ -2957,35 +2949,6 @@ export const PortfolioForecastWidget = ({
             </div>
           ) : (
             <>
-              <ul className="custom-legend custom-legend-top">
-                <li className="legend-item">
-                  <span className="legend-line" style={{ borderTopColor: CHART_COLORS.salesSeries }} />
-                  Actual sales
-                </li>
-                {/* Only when a forecast is drawn: a range ending before the
-                    latest month shows history alone (forecastNote). */}
-                {!forecastNote && (
-                  <>
-                    <li className="legend-item">
-                      <span className="legend-line legend-line-dashed" style={{ borderTopColor: COLORS.forecast }} />
-                      Forecast (future)
-                    </li>
-                    {/* The band assumes each product's miss is independent of the
-                        others' (GET /dashboard's combined half-widths); said on
-                        hover, the legend stays plain. */}
-                    <li
-                      className="legend-item"
-                      title="Assumes each product's forecast misses on its own; if products move together, the real range is wider."
-                    >
-                      <span className="legend-color" style={{ backgroundColor: COLORS.forecastBg, borderRadius: '3px' }} />
-                      {/* The band's design (z = 1.645), never measured against
-                          sales, so it says what it is meant to do (2026-10-22). Its
-                          assumption is on the face too (F10, 2026-11-09). */}
-                      Likely range: meant to cover about 9 in 10 months, if products miss independently
-                    </li>
-                  </>
-                )}
-              </ul>
               <div className="chart-container" ref={plotRef}>
                 <ResponsiveContainer width="99%" height="100%">
                   <ComposedChart data={plotRows} margin={{ top: 10, right: EDGE_LABEL_MARGIN, left: 0, bottom: 10 }}>
@@ -3084,46 +3047,108 @@ export const PortfolioForecastWidget = ({
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
+              {/* Under the chart, as in the mockup (2026-11-25). */}
+              <ul className="custom-legend pf-legend">
+                <li className="legend-item">
+                  <span className="legend-line" style={{ borderTopColor: CHART_COLORS.salesSeries }} />
+                  Actual sales
+                </li>
+                {/* Only when a forecast is drawn: a range ending before the
+                    latest month shows history alone (forecastNote). */}
+                {!forecastNote && (
+                  <>
+                    <li className="legend-item">
+                      <span className="legend-line legend-line-dashed" style={{ borderTopColor: COLORS.forecast }} />
+                      Forecast
+                    </li>
+                    {/* The band (z = 1.645) is its design, never measured
+                        against sales; its assumption is said on hover and in
+                        How this is measured. */}
+                    <li
+                      className="legend-item"
+                      title="Meant to cover about 9 in 10 months, assuming each product's forecast misses on its own; if products move together, the real range is wider."
+                    >
+                      <span className="legend-color" style={{ backgroundColor: COLORS.forecastBg, borderRadius: '3px' }} />
+                      Next month, with its likely range
+                    </li>
+                  </>
+                )}
+              </ul>
             </>
           )}
         </div>
-      )}
-      {/* Key takeaways (2026-10-21, mockup pass): the highest and lowest
-          month and the next forecast, from the same series the chart draws
-          (highlights above). One that has no figure is left out. Shown even
-          with SHOW_CHART_DESCRIPTIONS off: asked for by name. */}
-      {hasData && (highlights.peak || highlights.low || highlights.next) && (
-        <section className="pf-takeaways" aria-label="Key takeaways">
-          <p className="pf-takeaways-title">Key takeaways</p>
-          {/* role="list": the list's markers are off (list-style: none), and
-              Safari then drops the list semantics (2026-10-22). */}
-          <ol className="pf-takeaways-list" role="list">
-            {highlights.peak && (
-              <li>
-                Highest month: <strong>{formatCompactQty(highlights.peak.value, 2)} pcs</strong> in {formatMonth(highlights.peak.period)}.
-              </li>
-            )}
-            {highlights.low && (
-              <li>
-                Lowest month: <strong>{formatCompactQty(highlights.low.value, 2)} pcs</strong> in {formatMonth(highlights.low.period)}.
-              </li>
-            )}
-            {highlights.next && (
-              <li>
-                Next forecast: <strong>{formatCompactQty(highlights.next.value, 2)} pcs</strong> for {formatMonth(highlights.next.period)}
-                {highlights.next.low != null && highlights.next.high != null
-                  ? `, likely ${formatCompactQty(highlights.next.low, 2)} – ${formatCompactQty(highlights.next.high, 2)} pcs.`
-                  : '.'}
-              </li>
-            )}
-          </ol>
-        </section>
       )}
       {/* The backend's summary sentence (portfolio_forecast.insight) and the
           year-earlier and before-adjustment asides that followed it are no
           longer shown (2026-10-28, Audrey: figures only, no written-out
           readings); the figures are on the chart and in its tooltip. */}
-      {footer && <div className="pf-footer">{footer}</div>}
+      {/* The mockup's evidence boxes (2026-11-25). Every figure is served:
+          GET /dashboard forecast_accuracy.entry_test, the plan's own entry
+          test. The per-model counts the mockup showed are not served, so the
+          models are named without them. */}
+      {hasData && entryTest?.mase_scored > 0 && (
+        <div className="pf-evidence">
+          <div className="pf-evidence-box">
+            <span className="pf-evidence-label">Models used</span>
+            <span className="pf-evidence-value">MA3, TSB or XGBoost + MA3</span>
+            <span className="pf-evidence-sub">picked per product by how much history it has</span>
+          </div>
+          <div className="pf-evidence-box">
+            <span className="pf-evidence-label">Tested on</span>
+            <span className="pf-evidence-value">
+              {holdoutShare(entryTest.measure) ? `Each product's last ${holdoutShare(entryTest.measure)}% of months` : "Each product's most recent months"}
+            </span>
+            <span className="pf-evidence-sub">held back while fitting, then checked against real sales</span>
+          </div>
+          {entryTest.median_mase != null && (
+            <div className="pf-evidence-box">
+              <span className="pf-evidence-label">Accuracy</span>
+              <span className="pf-evidence-value">Median MASE {Number(entryTest.median_mase).toFixed(2)}</span>
+              <span className="pf-evidence-sub">under 1: the test error is smaller than the product&apos;s usual month-to-month change</span>
+            </div>
+          )}
+          {entryTest.mase_passed != null && (
+            <div className="pf-evidence-box">
+              <span className="pf-evidence-label">Passed the check</span>
+              <span className="pf-evidence-value">
+                {entryTest.mase_passed.toLocaleString()} of {entryTest.mase_scored.toLocaleString()} top sellers scored
+              </span>
+              <span className="pf-evidence-sub">
+                MASE under {Number(entryTest.mase_gate ?? 1)}
+                {tierACount ? ` · ${tierACount.toLocaleString()} top sellers in all` : ''} · the rest get no order
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+      {hasData && (footer || entryTest) && (
+        <div className="pf-foot-row">
+          {footer}
+          <span className="pf-foot-note">A forecast estimates customer demand. It is not a sales target.</span>
+        </div>
+      )}
+      {hasData && (
+        <HowMeasured>
+          <p>
+            Each product&apos;s model is picked by how much sales history it has: short history uses MA3 (the 3-month
+            average), medium uses TSB, long uses the average of XGBoost and MA3.
+          </p>
+          <p>
+            The line sums the top sellers whose forecasts beat simply repeating last month in the test months (MASE below
+            1). That check was adopted by the team; SSM and the adviser have not confirmed it. The others are left out
+            rather than summed on forecasts that failed it, and the plan gives them no order.
+          </p>
+          {entryTest?.measure && <p>{entryTest.measure}</p>}
+          <p>The shaded range assumes products miss independently.</p>
+          {calendar && (
+            <p>
+              The {formatMonth(calendar.forecast_period)} forecast includes a calendar adjustment of {calendarFactorText(calendar)},
+              learned from {calendarYearsText(calendar) || 'earlier years'}
+              {calendarSignoffText(calendar.signed_off) ? ` (${calendarSignoffText(calendar.signed_off)})` : ''}.
+            </p>
+          )}
+        </HowMeasured>
+      )}
     </div>
   );
 };
@@ -3194,6 +3219,28 @@ const LP_WEIGHTS_SOURCE_NOTE = 'a team setting; source not yet confirmed';
 // .lp_weights, said in one line (they only matter when supply is short).
 // The urgency counts and the pieces to order are the Reorder Recommendations
 // summary card's (2026-10-19); this card no longer repeats them.
+
+// One row's stock, its suggested order stacked on it, and the safety stock
+// tick, on that row's own scale (2026-11-25 redesign). Null figures draw
+// nothing: a bar is never built on a guessed stock or safety stock.
+const StockBar = ({ stock, order, safetyStock }) => {
+  if (stock == null || safetyStock == null) return <span className="reorder-mini-bar-none">—</span>;
+  const ord = Math.max(0, Number(order) || 0);
+  const scale = Math.max(stock + ord, safetyStock, 1) * 1.08;
+  const pct = (v) => `${Math.min(100, (v / scale) * 100)}%`;
+  return (
+    <span
+      className="reorder-mini-bar"
+      role="img"
+      aria-label={`${formatUnits(stock)} on hand, ${formatUnits(ord)} to order, safety stock ${formatUnits(safetyStock)}`}
+      title={`On hand ${formatUnits(stock)} · order ${formatUnits(ord)} · safety stock ${formatUnits(safetyStock)}`}
+    >
+      <span className="reorder-mini-bar-stock" style={{ width: pct(stock) }} />
+      <span className="reorder-mini-bar-order" style={{ left: pct(stock), width: pct(ord) }} />
+      <span className="reorder-mini-bar-ss" style={{ left: pct(safetyStock) }} />
+    </span>
+  );
+};
 
 export const ReorderRecommendationWidget = ({
   rows = [],
@@ -3283,13 +3330,6 @@ export const ReorderRecommendationWidget = ({
               rows Reorder Recs lists by default. */}
           {hasData && (
             <p className="keep-visible">
-              Order quantities in pieces from the order plan · {cycleLabel ? `${cycleLabel} plan` : 'current plan'}
-              {runLabel ? ` · ${runLabel}` : ''}
-              {countLabel ? ` · ${countLabel}` : ''}
-            </p>
-          )}
-          {hasData && (
-            <p className="keep-visible">
               Most urgent first (Critical, then Urgent), then by share of revenue × pieces short of target stock.
             </p>
           )}
@@ -3300,17 +3340,6 @@ export const ReorderRecommendationWidget = ({
         <p className="dashboard-empty-note">{emptyReason || 'No reorder recommendations for this plan.'}</p>
       ) : (
         <>
-          {(inputsArePlaceholders || calendarSummary) && (
-            <p className="reorder-plan-status">
-              {inputsArePlaceholders && (
-                <span>Cost and capacity figures are placeholders until SSM confirms them · storage weight inactive</span>
-              )}
-              {calendarSummary && (
-                <span>{inputsArePlaceholders ? ' · ' : ''}Forecast adjustment: {calendarSummary}</span>
-              )}
-            </p>
-          )}
-
           <div className="reorder-mini-list">
             {/* Own class name, not "reorder-table": that one is the full
                 Reorder Recs page table and carries min-width: 1180px, which
@@ -3323,13 +3352,18 @@ export const ReorderRecommendationWidget = ({
                 <tr role="row">
                   <th role="columnheader">Product</th>
                   <th role="columnheader">Urgency</th>
+                  <th role="columnheader">Stock vs safety stock</th>
                   <th role="columnheader" className="reorder-mini-num">Stock (pieces)</th>
                   <th role="columnheader" className="reorder-mini-num">Order (pieces)</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
                 {sortedRows.map((r) => (
-                  <tr key={r.sku} role="row">
+                  <tr
+                    key={r.sku}
+                    role="row"
+                    className={r.notInCount || r.urgency === 'CRITICAL' ? 'is-critical' : r.urgency === 'URGENT' ? 'is-urgent' : undefined}
+                  >
                     {/* Name first, SKU code under it (Sir Catubag, 2 Oct
                         2026) — the table used to lead with the code. The name
                         opens that SKU's own recommendation, which the Reorder
@@ -3379,6 +3413,13 @@ export const ReorderRecommendationWidget = ({
                         {r.notInCount ? 'OUT OF STOCK' : r.urgency}
                       </span>
                     </td>
+                    {/* The row's stock, its order on top, and the safety stock
+                        it is judged by, on one scale (2026-11-25 redesign).
+                        Drawn only from the row's served figures; a row
+                        without a safety stock has no bar. */}
+                    <td role="cell" data-label="Stock vs safety stock">
+                      <StockBar stock={r.notInCount ? 0 : r.stock} order={r.orderQty} safetyStock={r.safetyStock} />
+                    </td>
                     {/* The stock the urgency was judged on. A product missing
                         from the opening count is read as 0 by the plan; the
                         cell says "Out of stock (not counted)" (amber), never a 0 that would
@@ -3395,7 +3436,29 @@ export const ReorderRecommendationWidget = ({
                 ))}
               </tbody>
             </table>
+            <div className="reorder-mini-legend" aria-hidden="true">
+              <span><i style={{ background: '#334155' }} />Stock on hand</span>
+              <span><i style={{ background: 'repeating-linear-gradient(135deg,#A5B4FC 0 4px,#C7D2FE 4px 8px)' }} />Suggested order</span>
+              <span><i style={{ background: '#D92D20', width: 3 }} />Safety stock</span>
+            </div>
           </div>
+
+          <HowMeasured>
+            <p>
+              Critical: stock below safety stock. Urgent: above safety stock but below target stock. A product missing from
+              the cycle&apos;s opening stock count is read as 0 on hand and shown as out of stock.
+            </p>
+            <p>
+              Each product is ordered up to its target stock in layers: this month&apos;s demand, then safety stock, then the
+              rest of the target (SSM&apos;s 3-week rule). The priorities only decide who comes up short when the supplier
+              allocation can&apos;t cover every order.
+              {inputsArePlaceholders ? ' Cost and capacity figures are placeholders until SSM confirms them.' : ''}
+            </p>
+            {(cycleLabel || runLabel) && (
+              <p>Quantities in pieces from the {cycleLabel ? `${cycleLabel} plan` : 'current plan'}{runLabel ? `, ${runLabel}` : ''}{countLabel ? `; stock ${countLabel}` : ''}.</p>
+            )}
+            {calendarSummary && <p>Forecast adjustment: {calendarSummary}</p>}
+          </HowMeasured>
 
           {/* This widget only ever shows a few rows (Dashboard is an
               overview, not the working list) — this is its one connection

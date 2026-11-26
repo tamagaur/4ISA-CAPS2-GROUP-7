@@ -1,0 +1,170 @@
+/* App-wide motion, every page (2026-11-25, Audrey: "animations like the
+   reference video", in the DSD's own style). Loaded once by main.jsx.
+
+   Rules: 150–520ms, ease-out, each entrance plays once when its element
+   mounts, nothing loops, data is never held back more than about 0.4s, and
+   all of it switches off under the system's reduce-motion setting (bottom).
+   Keyframes end at transform: none, so a pop-up positioned inside a card is
+   not trapped by a leftover transform. The chart cards keep their own
+   entrance (index.css chart-card-enter); this file adds the rest. */
+
+:root {
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 150ms;
+  --motion-enter: 520ms;
+}
+
+@keyframes motion-rise-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes motion-row-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes motion-title-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+/* The page title's accent word draws in left to right after the title. */
+@keyframes motion-accent-draw {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+/* A danger icon asks for attention twice on arrival, then rests. */
+@keyframes motion-attention {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(217, 45, 32, 0.38); }
+  45% { transform: scale(1.12); box-shadow: 0 0 0 8px rgba(217, 45, 32, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(217, 45, 32, 0); }
+}
+
+/* 1. Page titles: the title rises in, its accent word draws in, then the
+      subtitle. Every page's header goes through PageHeader. */
+.page-header-title,
+.page-header-text > h1,
+.page-header > h1 {
+  animation: motion-title-in 520ms var(--motion-ease-out) both;
+}
+.page-title-accent {
+  display: inline-block;
+  animation: motion-accent-draw 620ms var(--motion-ease-out) 180ms both;
+}
+.page-header-subtitle {
+  animation: motion-fade-in 420ms ease-out 220ms both;
+}
+
+/* 2. Summary tiles and the redesign's cards arrive one after another. */
+.kpi-tiles > .kpi-tile,
+.kpi-strip > .kpi-card,
+.reorder-actions > .action-card,
+.dash-slot-body > .action-card,
+.reorder-alert,
+.forecast-list-card,
+.forecast-bias-card,
+.ui-card {
+  animation: motion-rise-in var(--motion-enter) var(--motion-ease-out) both;
+}
+.kpi-tiles > .kpi-tile:nth-child(2), .kpi-strip > .kpi-card:nth-child(2) { animation-delay: 70ms; }
+.kpi-tiles > .kpi-tile:nth-child(3), .kpi-strip > .kpi-card:nth-child(3) { animation-delay: 140ms; }
+.kpi-tiles > .kpi-tile:nth-child(4), .kpi-strip > .kpi-card:nth-child(4) { animation-delay: 210ms; }
+.kpi-tiles > .kpi-tile:nth-child(5), .kpi-strip > .kpi-card:nth-child(5) { animation-delay: 280ms; }
+.kpi-tiles > .kpi-tile:nth-child(n + 6), .kpi-strip > .kpi-card:nth-child(n + 6) { animation-delay: 320ms; }
+.reorder-actions > .action-card:nth-child(2) { animation-delay: 90ms; }
+
+/* 3. List rows slide in, a few at a time (the first eight stagger, the rest
+      arrive together so a long list never waits). */
+.forecast-list > li,
+.diverging-row,
+.idle-bar-row,
+.idle-bars > li {
+  animation: motion-row-in 360ms var(--motion-ease-out) both;
+}
+.forecast-list > li:nth-child(2), .diverging-row:nth-child(2), .idle-bars > li:nth-child(2) { animation-delay: 30ms; }
+.forecast-list > li:nth-child(3), .diverging-row:nth-child(3), .idle-bars > li:nth-child(3) { animation-delay: 60ms; }
+.forecast-list > li:nth-child(4), .diverging-row:nth-child(4), .idle-bars > li:nth-child(4) { animation-delay: 90ms; }
+.forecast-list > li:nth-child(5), .diverging-row:nth-child(5), .idle-bars > li:nth-child(5) { animation-delay: 120ms; }
+.forecast-list > li:nth-child(6), .diverging-row:nth-child(6), .idle-bars > li:nth-child(6) { animation-delay: 150ms; }
+.forecast-list > li:nth-child(7), .diverging-row:nth-child(7), .idle-bars > li:nth-child(7) { animation-delay: 180ms; }
+.forecast-list > li:nth-child(n + 8), .diverging-row:nth-child(n + 8), .idle-bars > li:nth-child(n + 8) { animation-delay: 210ms; }
+
+/* 4. Switching a card's view (chart / table, sales / weeks of cover, a sort,
+      a fold-out opening) crossfades the new content in instead of snapping. */
+.yoy-body,
+.portfolio-forecast-body,
+.chart-table-wrap,
+.ct-table-view,
+.diverging-rows,
+.forecast-evidence,
+.card-lede,
+.how-measured[open] > .how-measured-body,
+.dash-more[open] > :not(summary) {
+  animation: motion-fade-in 240ms ease-out both;
+}
+
+/* 5. Buttons, pills and toggles change state smoothly and give a small
+      press. Only controls, never cards (a card transform would move the
+      pop-ups inside it). */
+.pill,
+.diverging-sort,
+.chart-view-toggle button,
+.hero-level,
+.share-seg,
+.share-link,
+.forecast-list-row,
+.kpi-tile-open,
+.how-measured > summary,
+.range-card-action,
+.band-link,
+.forecast-plan-link,
+.reorder-strip-btn,
+.btn,
+.mini {
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    opacity var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
+}
+.pill:active:not(:disabled),
+.diverging-sort:active,
+.chart-view-toggle button:active,
+.hero-level:active,
+.share-link:active,
+.forecast-list-row:active,
+.range-card-action:active,
+.forecast-plan-link:active,
+.reorder-strip-btn:active {
+  transform: scale(0.97);
+}
+
+/* 6. What needs action asks for attention once: the danger icon on a red
+      tile and on the Reorder page's alert pulse twice, then rest. */
+.kpi-tile.is-danger .kpi-tile-icon,
+.reorder-alert > svg {
+  animation: motion-attention 1.3s ease-out 0.7s 2 both;
+  border-radius: 10px;
+}
+.reorder-alert > svg { border-radius: 50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-header-title, .page-header-text > h1, .page-header > h1, .page-title-accent, .page-header-subtitle,
+  .kpi-tiles > .kpi-tile, .kpi-strip > .kpi-card, .reorder-actions > .action-card, .dash-slot-body > .action-card,
+  .reorder-alert, .forecast-list-card, .forecast-bias-card, .ui-card,
+  .forecast-list > li, .diverging-row, .idle-bar-row, .idle-bars > li,
+  .yoy-body, .portfolio-forecast-body, .chart-table-wrap, .ct-table-view, .diverging-rows, .forecast-evidence, .card-lede,
+  .how-measured[open] > .how-measured-body, .dash-more[open] > :not(summary),
+  .kpi-tile.is-danger .kpi-tile-icon, .reorder-alert > svg {
+    animation: none !important;
+  }
+  .pill, .diverging-sort, .chart-view-toggle button, .hero-level, .share-seg, .share-link, .forecast-list-row,
+  .kpi-tile-open, .how-measured > summary, .range-card-action, .band-link, .forecast-plan-link, .reorder-strip-btn, .btn, .mini {
+    transition: none !important;
+    transform: none !important;
+  }
+}

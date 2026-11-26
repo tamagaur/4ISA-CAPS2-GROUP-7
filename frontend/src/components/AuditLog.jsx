@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { History, LogIn } from 'lucide-react';
+import { History, LogIn, Users } from 'lucide-react';
 import SectionLede from './ui/SectionLede';
 import { getAuditLog, getAuditUserSummary } from '../api/auditLog';
 import { formatDate, formatDateTime } from '../utils/formatDate';
@@ -7,6 +7,8 @@ import { LoadingStatus, SkeletonTable } from './Skeleton';
 import LoadError, { describeLoadError } from './ui/LoadError';
 import SlowLoadNotice from './ui/SlowLoadNotice';
 import PageHeader from './ui/PageHeader';
+import { KpiTile } from './KpiTiles';
+import { NeedsDataCard } from './ui/cardParts';
 import './AuditLog.css';
 
 // Events out of the ordinary get the one badge on the page; the rest are
@@ -218,7 +220,33 @@ const AuditLog = () => {
   return (
     <div className="audit-page">
       <div className="audit-content">
-        <PageHeader title="Audit" accent="log" subtitle={'Who signs in, and what they change. Visible to people with Audit Log access. Entries are never removed: after a “Month Rolled Back” entry, earlier entries such as “Reorder accepted” describe decisions that rollback undid, so the Reorder page shows those rows as waiting again.'} />
+        <PageHeader title="Audit" accent="log" subtitle="Who signs in, and what they change." />
+        {/* The mockup's tiles (2026-11-25 redesign), from GET /audit-log's user
+            summary. Entries are never removed, also after a rollback. */}
+        <div className="kpi-tiles audit-tiles">
+          <KpiTile
+            label="Users who signed in"
+            Icon={Users}
+            value={users.loading || users.error ? null : users.items.length.toLocaleString()}
+            unit="users"
+            context="from the sign-in record"
+            reason={users.error ? 'The sign-in summary could not be loaded.' : 'Loading…'}
+          />
+          <KpiTile
+            label="Sign-ins"
+            Icon={LogIn}
+            value={users.loading || users.error ? null : totalLogins.toLocaleString()}
+            context={signInSpan || 'all on record'}
+            reason={users.error ? 'The sign-in summary could not be loaded.' : 'Loading…'}
+            tooltip="Entries are never removed: after a Month Rolled Back entry, earlier entries such as Reorder accepted describe decisions that rollback undid."
+          />
+        </div>
+        <NeedsDataCard
+          title="Activity per day"
+          shows="One bar per day for the last 30 days: how many actions were logged, with the busiest day named."
+          reason="This page loads only the most recent entries (GET /audit-log has a limit and no date filter), so a per-day count from them would undercount older days."
+          settle="A per-day count of audit entries served by the API."
+        />
 
         <section className="audit-section ui-card is-flush" aria-labelledby="audit-users-heading">
           <div className="ui-card-intro">

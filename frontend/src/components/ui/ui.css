@@ -34,14 +34,16 @@
   --radius-nested: 12px;
   --radius-card: 16px;
   --radius-pill: 999px;
-  --shadow-card: 0 1px 2px rgba(17, 26, 53, 0.06), 0 8px 18px -6px rgba(17, 26, 53, 0.10), 0 24px 44px -18px rgba(17, 26, 53, 0.22);
-  --shadow-card-hover: 0 2px 4px rgba(17, 26, 53, 0.07), 0 12px 24px -8px rgba(17, 26, 53, 0.14), 0 30px 52px -18px rgba(17, 26, 53, 0.28);
+  /* Lifted (2026-11-25, Audrey: "3D, not flat"): a light top edge, a tight contact shadow, then two soft drop shadows. */
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 1px rgba(17, 26, 53, 0.08), 0 3px 6px -1px rgba(17, 26, 53, 0.08), 0 12px 24px -8px rgba(17, 26, 53, 0.18), 0 30px 54px -22px rgba(17, 26, 53, 0.34);
+  --shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 3px rgba(17, 26, 53, 0.09), 0 6px 12px -2px rgba(17, 26, 53, 0.10), 0 18px 32px -10px rgba(17, 26, 53, 0.22), 0 40px 64px -24px rgba(17, 26, 53, 0.40);
   --shadow-nested: 0 1px 2px rgba(17, 26, 53, 0.05), 0 4px 10px -4px rgba(17, 26, 53, 0.10);
   --shadow-control: 0 1px 2px rgba(17, 26, 53, 0.08), 0 3px 8px -2px rgba(17, 26, 53, 0.10);
   --shadow-control-hover: 0 2px 4px rgba(17, 26, 53, 0.08), 0 10px 18px -6px rgba(17, 26, 53, 0.20);
   --shadow-pressed: inset 0 1px 2px rgba(17, 26, 53, 0.18);
   --shadow-raised: 0 6px 16px rgba(16, 24, 40, 0.10);
-  --card-border: 1px solid rgba(17, 26, 53, 0.08);
+  --card-border: 1px solid rgba(17, 26, 53, 0.09);
+  --card-surface: linear-gradient(180deg, #FFFFFF 0%, #FCFDFE 60%, #F7F9FC 100%);
 
   /* The page behind every screen (2026-10-28, Audrey: match the sign-in
      page): the sign-in screen's golden-hour cream (AuthHandoff.css), a warm
@@ -1098,4 +1100,54 @@
   .section-card-title {
     font-size: 16px;
   }
+}
+
+/* One lifted look for every card on every page (2026-11-25): the shared
+   shadow and border, a faint top-to-bottom shade, a darker bottom edge and a
+   deeper shadow on hover. Panels nested inside a card keep their own smaller
+   shadow (--shadow-nested). No transform on hover: a transform would move the
+   pop-ups positioned inside a card. */
+.ui-card,
+.chart-widget,
+.kpi-tile,
+.kpi-card,
+.hero-card,
+.ct-card,
+.action-card,
+.needs-data-card,
+.forecast-list-card,
+.forecast-bias-card,
+.forecast-chart-container,
+.forecast-order-card,
+.forecast-plan-card {
+  background-image: var(--card-surface);
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.ui-card:hover,
+.chart-widget:hover,
+.kpi-tile:hover,
+.kpi-card:hover,
+.hero-card:hover,
+.ct-card:hover,
+.action-card:hover,
+.needs-data-card:hover,
+.forecast-list-card:hover,
+.forecast-bias-card:hover,
+.forecast-chart-container:hover,
+.forecast-order-card:hover {
+  box-shadow: var(--shadow-card-hover);
+}
+/* A card inside a card is a panel, not a second lifted card. */
+.ui-card .chart-widget,
+.ui-card .kpi-card,
+.chart-widget .chart-widget,
+.chart-widget .kpi-card {
+  background-image: none;
+  box-shadow: var(--shadow-nested);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-card, .chart-widget, .kpi-tile, .kpi-card, .hero-card, .ct-card, .action-card { transition: none; }
 }

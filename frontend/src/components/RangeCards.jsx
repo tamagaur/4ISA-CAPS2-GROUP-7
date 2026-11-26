@@ -6,6 +6,7 @@
 // range route's) as served; nothing here recomputes one.
 import React, { useEffect, useState } from 'react';
 import SectionLede from './ui/SectionLede';
+import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, X } from 'lucide-react';
 import {
   Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -129,8 +130,8 @@ const CardShell = ({ title, lede, lead, leadVisible = false, scope, children, bl
 // Idle stock (GET /dashboard idle_stock): products in the range-end count
 // that sold nothing in the window before it. Del Monte sells by category, so
 // the backend says why no product can be shown unsold.
-// How many idle products the card names before the full list.
-const IDLE_PREVIEW = 3;
+// How many idle products the card draws as bars before "Others" and the full list.
+const IDLE_BARS = 5;
 
 export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNote = null }) => {
   if (!idle) return null;
@@ -169,62 +170,70 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
     <CardShell
       title={title}
       scope={scope}
-      lead={`Products on hand that sold nothing in ${window}.`}
-      leadVisible
       className="dash-action-card idle-card"
     >
       {/* The finding first (2026-10-19): most of these products have never
           sold at all, which is the question for SSM (why were they bought?).
           One line since 2026-11-05. A product without a price is a gap in
           the sum, so it stays on the line. */}
-      <p className="range-note idle-summary">
-        <strong>{idle.never_sold.toLocaleString()} of {idle.products.toLocaleString()}</strong> never sold ·{' '}
-        <strong>{formatCompactPesos(idle.pesos)}</strong> {idle.pesos_basis}
-        {idle.products_with_value < idle.products
-          ? ` · ${idle.products - idle.products_with_value} without a price, not in the sum` : ''}
-      </p>
-      <details className="dash-more">
-        <summary>Details</summary>
-        <div className="idle-more">
-          <p className="range-note">
-            {idle.never_sold.toLocaleString()} products with no sale in the window; the other{' '}
-            {(idle.products - idle.never_sold).toLocaleString()} stopped selling.
-          </p>
-          {priorLead && (
-            <p className="idle-prior"><strong>{priorLead}</strong> {priorRest}</p>
-          )}
-        </div>
-      </details>
+      <CardLede num={idle.pesos != null ? formatCompactPesos(idle.pesos) : null}>
+        sits in <strong>{idle.products.toLocaleString()} products</strong> that sold nothing in {window}
+      </CardLede>
       {/* What to do with it (Technical Adviser, 2 Oct 2026: what to order,
           and what to do with stock that stopped selling). 2026-10-22. */}
       {/* The largest few by value (the payload's items, already sorted
           largest first): which products the money is in, before the list.
           Ranked from 01; the name first, then its SKU code and when it last
           sold on one muted line, the value at the right. */}
-      {idle.items?.length > 0 && (
-        <>
-          <p className="range-list-title">Largest by stock value</p>
-          <ol className="idle-rank-list">
-            {idle.items.slice(0, IDLE_PREVIEW).map((r, i) => (
-              <li key={r.product_key ?? r.sku_id}>
-                <span className="idle-rank-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-                <span className="idle-rank-body">
-                  <ProductName name={r.product_name || r.sku_id} className="idle-rank-name" />
-                  <span className="idle-rank-meta">
-                    {r.product_name && r.sku_id != null && <span className="idle-rank-code">{r.sku_id}</span>}
-                    <span className={`idle-rank-status${r.never_sold ? ' is-never' : ''}`}>
-                      {r.never_sold ? 'Never sold' : r.last_sale_period ? `Last sold ${formatMonth(r.last_sale_period)}` : 'No sale in the window'}
-                    </span>
+      {/* Ranked bars (2026-11-25 redesign): the largest few by value, the
+          top three darker, then the rest of the served total as one "Others"
+          line. Others is the served total less the named rows, shown only
+          when every named row has a price (otherwise the sum would not hold). */}
+      {idle.items?.length > 0 && (() => {
+        const named = idle.items.slice(0, IDLE_BARS);
+        const priced = named.filter((r) => r.pesos != null);
+        const maxPesos = Math.max(...priced.map((r) => r.pesos), 1);
+        const namedSum = priced.reduce((s, r) => s + r.pesos, 0);
+        const othersCount = idle.products - named.length;
+        const othersPesos = idle.pesos != null && priced.length === named.length ? idle.pesos - namedSum : null;
+        return (
+          <>
+            <p className="range-list-title">Largest by stock value</p>
+            <ol className="idle-bars">
+              {named.map((r, i) => (
+                <li key={r.product_key ?? r.sku_id} className="idle-bar-row">
+                  <span className="idle-bar-name" title={`${r.product_name || r.sku_id}${r.never_sold ? ' · never sold' : r.last_sale_period ? ` · last sold ${formatMonth(r.last_sale_period)}` : ''}`}>
+                    {r.product_name || r.sku_id}
                   </span>
-                </span>
-                <span className={`idle-rank-value${r.pesos == null ? ' is-missing' : ''}`}>
-                  {r.pesos == null ? 'No price' : formatCompactPesos(r.pesos)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
+                  <span className="idle-bar-track" aria-hidden="true">
+                    {r.pesos != null && <span className={`idle-bar-fill${i < 3 ? ' is-top' : ''}`} style={{ display: 'block', width: `${(r.pesos / maxPesos) * 100}%` }} />}
+                  </span>
+                  <span className={`idle-bar-value${r.pesos == null ? ' is-missing' : ''}`}>
+                    {r.pesos == null ? 'No price' : formatCompactPesos(r.pesos)}
+                  </span>
+                </li>
+              ))}
+              {othersCount > 0 && (
+                <li className="idle-bar-row">
+                  <span className="idle-bar-name">Others ({othersCount.toLocaleString()})</span>
+                  <span className="range-note" style={{ margin: 0 }}>the rest of the list</span>
+                  <span className="idle-bar-value">{othersPesos != null ? formatCompactPesos(othersPesos) : '—'}</span>
+                </li>
+              )}
+            </ol>
+          </>
+        );
+      })()}
+      <HowMeasured>
+        <p>
+          Products in the stock count at the range&apos;s end that have no sales row in {window}
+          {idle.window_rule_months ? ` (the ${idle.window_rule_months}-month rule)` : ''}, valued {idle.pesos_basis || 'at the last purchase price'}.
+        </p>
+        <p>
+          The five largest are drawn; Others is the rest of the list. A product without a price is listed but left out of
+          the sum.
+        </p>
+      </HowMeasured>
       {idle.products > 0 && (
         <div className="dash-card-footer">
           <button type="button" className="range-card-action" onClick={onOpenList}>
@@ -922,7 +931,7 @@ export const OVER_RUN_COLUMNS = [
 // range against the same months a year before, ranked on one revenue rule.
 // How many each side names before "See all" opens the rest, in place.
 const LIST_PREVIEW = 5;
-const COMPACT_PREVIEW = 3;
+const COMPACT_BARS = 8;
 
 // One product's class in the comparison period and now, from the payload's
 // own compare_class / class (null = not ranked in that range; the item's
@@ -1003,6 +1012,60 @@ const crossesRegroup = (changes, p) => p.principal === 'delmonte'
 
 const byChange = (items) => [...items].sort((a, b) => Math.abs(b.change_pesos ?? 0) - Math.abs(a.change_pesos ?? 0));
 
+// Both sides of a change list as one set of diverging bars, with the biggest
+// drop and rise as the headline. Only rows with a served change_pesos are
+// drawn (DivergingBars drops the rest); their count is said under the bars.
+const ChangeBars = ({ entered, left, onOpen }) => {
+  const row = (side) => (item) => ({
+    key: `${side}-${item.sku_id || item.product_key || item.product_name || item.category_path}`,
+    name: item.sku_id ? (item.product_name || item.category_path) : categoryLabel(item.product_name || item.category_path),
+    value: item.change_pesos,
+    tag: side === 'entered' ? 'Joined' : 'Left',
+    onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
+  });
+  const items = [...entered.map(row('entered')), ...left.map(row('left'))];
+  const valued = items.filter((it) => typeof it.value === 'number');
+  // The headline follows the sort switch (2026-11-25, Audrey: it showed the
+  // biggest drop whatever was picked, so every switch read negative).
+  const [sort, setSort] = useState('size');
+  if (items.length === 0) return <p className="pending-change-empty">None joined or left.</p>;
+  const drop = valued.reduce((m, it) => (it.value < (m?.value ?? 0) ? it : m), null);
+  const rise = valued.reduce((m, it) => (it.value > (m?.value ?? 0) ? it : m), null);
+  const biggest = valued.reduce((m, it) => (Math.abs(it.value) > Math.abs(m?.value ?? 0) ? it : m), null);
+  const lead = { size: biggest, up: rise, down: drop }[sort];
+  const leadWords = {
+    size: lead && lead.value < 0 ? 'the biggest change, a drop' : 'the biggest change, a rise',
+    up: 'the biggest rise',
+    down: 'the biggest drop',
+  }[sort];
+  return (
+    <>
+      {lead ? (
+        <CardLede num={signedPesos(lead.value)}>
+          <strong>{lead.name}</strong>, {leadWords} ({lead.tag === 'Joined' ? 'joined' : 'left'} the top sellers)
+        </CardLede>
+      ) : valued.length > 0 && (
+        <CardLede num="—">
+          {sort === 'up' ? 'None of these products sold more than a year earlier.' : 'None of these products sold less than a year earlier.'}
+        </CardLede>
+      )}
+      <DivergingBars
+        items={items}
+        format={signedPesos}
+        sort={sort}
+        onSortChange={setSort}
+        preview={COMPACT_BARS}
+        upLabel="Sold more than a year earlier"
+        downLabel="Sold less"
+        ariaLabel="Changes in revenue of the products that joined or left the top sellers"
+      />
+      {valued.length < items.length && (
+        <p className="range-note">{(items.length - valued.length).toLocaleString()} without a revenue change on both sides are not drawn.</p>
+      )}
+    </>
+  );
+};
+
 // One side's totals: both figures when the backend has them. A figure it
 // withholds (null, with its *_revenue_reason — a Del Monte range with
 // nothing collected, since 2026-10-16) is named for what it is, never a ₱0
@@ -1052,7 +1115,7 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
       title={classFilter ? `Changes in the top sellers · Class ${classFilter}` : 'Changes in the top sellers'}
       lede={compact ? null : 'Where changes happened'}
       // The order each list is in, said on the card (F4b, 2026-11-09): byChange below.
-      lead={`${changes.label}, compared with ${changes.compare_label}. Each list starts with the biggest change in revenue.`
+      lead={compact ? `${changes.label} vs ${changes.compare_label}` : `${changes.label}, compared with ${changes.compare_label}. Each list starts with the biggest change in revenue.`
         + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')}
       leadVisible
     >
@@ -1114,27 +1177,35 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                     were renamed, not because their sales changed.
                   </p>
                 )}
-                {/* The counts and totals in bold, so the sentence scans. */}
-                <p className="range-note range-change-summary">
-                  Top sellers: <strong>{p.compare_class_a_count.toLocaleString()}</strong> {noun} a year
-                  earlier, <strong>{p.class_a_count.toLocaleString()}</strong> now
-                  (<strong>{p.stayed_count.toLocaleString()}</strong> stayed).{' '}
-                  {!compact && changeTotals(p)}
-                </p>
-                {compact && (
-                  <details className="dash-more">
-                    <summary>Details</summary>
-                    <p className="range-note idle-more">
-                      {changeTotals(p)}
-                      {' '}The amount beside each product is the change in its revenue between the two periods.
-                    </p>
-                  </details>
+                {!compact && (
+                  <p className="range-note range-change-summary">
+                    Top sellers: <strong>{p.compare_class_a_count.toLocaleString()}</strong> {noun} a year
+                    earlier, <strong>{p.class_a_count.toLocaleString()}</strong> now
+                    (<strong>{p.stayed_count.toLocaleString()}</strong> stayed).{' '}
+                    {changeTotals(p)}
+                  </p>
                 )}
-                <div className="pending-change-grid">
-                  <ChangeList title={narrowed ? `Joined the top sellers from Class ${classFilter}` : 'Joined the top sellers'} tone="up" items={byChange((p.entered || []).filter(inClassFilter(classFilter, 'entered')))} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={compact ? COMPACT_PREVIEW : LIST_PREVIEW} />
-                  <ChangeList title={narrowed ? `Left the top sellers for Class ${classFilter}` : 'Left the top sellers'} tone="down" items={byChange((p.left || []).filter(inClassFilter(classFilter, 'left')))} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={compact ? COMPACT_PREVIEW : LIST_PREVIEW} />
-                </div>
-                <p className="range-source">{p.revenue_rule}</p>
+                {compact ? (
+                  // The Dashboard (2026-11-25 redesign): both sides as one set
+                  // of bars from a zero line, each the product's served change
+                  // in revenue, tagged Joined or Left, with a sort switch.
+                  <ChangeBars
+                    entered={(p.entered || []).filter(inClassFilter(classFilter, 'entered'))}
+                    left={(p.left || []).filter(inClassFilter(classFilter, 'left'))}
+                    onOpen={openRow}
+                  />
+                ) : (
+                  <div className="pending-change-grid">
+                    <ChangeList title={narrowed ? `Joined the top sellers from Class ${classFilter}` : 'Joined the top sellers'} tone="up" items={byChange((p.entered || []).filter(inClassFilter(classFilter, 'entered')))} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={LIST_PREVIEW} />
+                    <ChangeList title={narrowed ? `Left the top sellers for Class ${classFilter}` : 'Left the top sellers'} tone="down" items={byChange((p.left || []).filter(inClassFilter(classFilter, 'left')))} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={LIST_PREVIEW} />
+                  </div>
+                )}
+                {compact ? (
+                  <HowMeasured>
+                    <p>{p.revenue_rule}</p>
+                    <p>Each bar is a product&apos;s change in revenue between {changes.compare_label} and {changes.label}, pesos at {p.pesos_basis}. Joined: entered the top sellers; Left: dropped out of them.</p>
+                  </HowMeasured>
+                ) : <p className="range-source">{p.revenue_rule}</p>}
               </>
             )}
           </div>

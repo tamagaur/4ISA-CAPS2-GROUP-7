@@ -548,7 +548,7 @@ table td.table-center {
   --chart-draw-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --chart-draw-delay: 150ms;
   --chart-draw-stagger: 90ms;
-  --chart-card-duration: 460ms;
+  --chart-card-duration: 560ms;
 
   /* Data Visualization Color Tokens */
   --color-critical: #D9534F;
@@ -797,14 +797,17 @@ html, body, #root, .App {
    with lazy-loaded routes, a direct visit to /abc would reference a
    keyframe that is not in the document and silently skip the animation.
    index.css is imported by main.jsx, so it is present on every route. */
+/* 2026-11-26 (Audrey: cards should visibly build in, not just appear): a
+   16px rise with a slight scale, ending at transform: none so a pop-up inside
+   a card is not trapped by a leftover transform. */
 @keyframes chart-card-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(16px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -916,11 +919,11 @@ html, body, #root, .App {
 @keyframes chart-card-enter-b {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(16px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 

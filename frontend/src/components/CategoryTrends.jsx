@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import SectionLede from './ui/SectionLede';
+import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { ArrowUpRight, ArrowDownRight, ArrowRight, Minus, X } from 'lucide-react';
 import {
@@ -740,11 +741,8 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
     <section className="ct-card">
       <div className="ct-card-header">
         <h3 className="ct-card-title">{labelForPrincipal(section.principal)}</h3>
-        <SectionLede>Every category's direction at a glance</SectionLede>
         <p className="ct-card-subtitle">
-          {observed.length
-            ? `${observed.length} month${observed.length === 1 ? '' : 's'} with data, ${formatMonth(observed[0])} – ${formatMonth(observed[observed.length - 1])}.`
-            : 'No revenue data loaded.'}
+          {observed.length ? null : 'No revenue data loaded.'}
           {section.series_start &&
             ` Only months since ${labelForPrincipal(section.principal)} regrouped its categories in ${formatMonth(section.series_start)} count — the older sub-categories are different categories.`}
           {method && section.principal === placeholder?.principal && observed.some((m) => isPlaceholderPeriod(m, placeholder)) &&
@@ -758,10 +756,38 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
           {/* The page sends only the range's end (CategoryTrends below), and
               the fit takes the last window_months observed months up to it
               (category_trend.py), so the range's start never moves a trend. */}
-          {method?.window_months && section.end_period &&
-            ` Trends use up to ${method.window_months} months with data ending ${formatMonth(section.end_period)}; the date range's start month is not used.`}
+
         </p>
       </div>
+      {/* The mockup's "Growing or slowing" bars (2026-11-25 redesign): each
+          category with a clear direction, its served change_pct (next months
+          vs the last ones). Clicking a bar picks the category below. */}
+      {(() => {
+        const moving = categories.filter((c) => c.available && c.direction !== 'flat' && c.change_pct != null);
+        if (moving.length === 0) return null;
+        const up = moving.reduce((m, c) => (c.change_pct > (m?.change_pct ?? -Infinity) ? c : m), null);
+        const down = moving.reduce((m, c) => (c.change_pct < (m?.change_pct ?? Infinity) ? c : m), null);
+        return (
+          <div className="chart-widget ct-diverging">
+            <div className="chart-header"><div className="chart-title-area"><h4>Growing or slowing</h4></div></div>
+            <CardLede num={signed(up.change_pct)}>
+              <strong>{titleCase(up.category)}</strong> grows fastest
+              {down && down !== up && down.change_pct < 0 ? <> · <strong>{titleCase(down.category)}</strong> slows most, {signed(down.change_pct)}</> : null}
+            </CardLede>
+            <DivergingBars
+              items={moving.map((c) => ({ key: c.category, name: titleCase(c.category), value: c.change_pct, onOpen: () => setSelected(c.category) }))}
+              format={signed}
+              preview={10}
+              upLabel="Expected to grow"
+              downLabel="Expected to slow"
+              ariaLabel="Each category's projected change"
+            />
+            <HowMeasured>
+              <p>{shortWindows}: each category's trend line extended over the coming months, against its revenue in the last months. Only categories whose direction is clear (a Mann–Kendall test) are drawn. A trend line follows the past; it does not know about promotions or price changes.</p>
+            </HowMeasured>
+          </div>
+        );
+      })()}
       {!anyProjection && categories.length > 0 && method && (
         <p className="ct-note">
           No category has the {method.min_points} months with data a projection needs yet, so this shows history only.

@@ -4,9 +4,11 @@ import NextTabLink from './NextTabLink';
 import { OUT_OF_STOCK_NOT_COUNTED } from '../labels';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
-  Search, Pin, ArrowRight, Clock, Filter, X, AlertTriangle, CheckCircle2, BarChart3, MoveVertical,
-  Package, ShieldCheck, ShoppingCart, ArrowUpRight, ArrowDownRight, Minus, ChevronDown,
+  Search, ArrowRight, Clock, AlertTriangle, CheckCircle2, BarChart3, MoveVertical,
+  Package, ShieldCheck, ShoppingCart, TrendingUp, ArrowUpRight, ArrowDownRight, Minus, ChevronDown,
 } from 'lucide-react';
+import { KpiTile } from './KpiTiles';
+import { CardLede, HowMeasured, NeedsDataCard } from './ui/cardParts';
 import {
   ComposedChart,
   Line,
@@ -47,7 +49,6 @@ import { placeholderSpan, renderPlaceholderBand } from '../utils/placeholderBand
 import InfoTip from './InfoTip';
 import MonthTick, { MONTH_TICK_EXTRA_HEIGHT, monthName } from './MonthTick';
 import PageHeader from './ui/PageHeader';
-import ProductName from './ProductName';
 import './SKUForecast.css';
 import GapNote from './GapNote';
 import { DemoCategoryForecast, SyntheticForecastBanner, SyntheticTag } from './DemoForecasts';
@@ -56,13 +57,12 @@ import { forecastLabels, SYNTHETIC_FORECAST_LABELS } from '../utils/syntheticFor
 import { isMissing, NOT_COLLECTED } from '../utils/formatters';
 import { calendarFactorText, calendarSignoffText } from '../utils/calendarAdjustment';
 import { AccuracyLevels, ForecastErrorCard, StockLimitedNote, STOCK_LIMITED_TEXT } from './PendingCards';
-import { CATEGORY_MISS_COLUMNS, ForecastErrorSummaryCard, OVER_RUN_COLUMNS, ProductListModal } from './RangeCards';
-import { accuracyScopeLine } from '../utils/forecastAccuracyScope';
+import { CATEGORY_MISS_COLUMNS, OVER_RUN_COLUMNS, ProductListModal } from './RangeCards';
 import ExactValue from './ExactValue';
 import { formatApprox } from '../utils/formatNumber';
 import { philippineDay } from '../utils/formatDate';
 import {
-  PAGE_NAMES, RELIABILITY_SHORT, TIER_LABEL, tierBadge, tierSingular, tierTechnical,
+  PAGE_NAMES, RELIABILITY_SHORT, tierBadge, tierSingular, tierTechnical,
 } from '../labels';
 import { URGENCY_HOVER, getUrgencyBadge } from '../utils/urgency';
 
@@ -572,6 +572,8 @@ const SKUForecast = () => {
   const shadeId = useLineShadeId();
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedSkuRef = useRef(searchParams.get('sku'));
+  // The Dashboard's overview link asks for no product: no automatic pick then.
+  const noAutoPickRef = useRef(searchParams.get('view') === 'overview');
   // /forecast?view=overview — the Dashboard's "How close past forecasts
   // were" link (2026-11-06) asks for the overview: no product, even one
   // picked earlier in this tab, and the accuracy card brought into view once
@@ -895,7 +897,7 @@ const SKUForecast = () => {
   // page's range, the call the card already makes for its unadjusted twin.
   // Shown, and fetched, only while no product is picked; Del Monte has no
   // product forecasts to check. `attempt` is the error's Retry.
-  const showOverviewAccuracy = canSeeAccuracy && !isDelMonte && !selectedSKU;
+  const showOverviewAccuracy = canSeeAccuracy && !isDelMonte;
   const rangeIsOrdered = !rangeStartPeriod || !rangeEndPeriod || rangeStartPeriod <= rangeEndPeriod;
   const [overviewAttempt, setOverviewAttempt] = useState(0);
   const overviewKey = `${principal ?? ''}|${rangeStartPeriod ?? ''}|${rangeEndPeriod ?? ''}|${overviewAttempt}`;
@@ -973,6 +975,25 @@ const SKUForecast = () => {
         || (URGENCY_RANK[a.item.urgency] ?? 9) - (URGENCY_RANK[b.item.urgency] ?? 9)
         || (a.weeks ?? Infinity) - (b.weeks ?? Infinity));
   }, [plan.items, sourceSKUs, pinnedSKUs, selectedCategory]);
+
+  // Open the plan's first product on arrival (2026-11-25, after the mockup:
+  // the chart is never an empty prompt). Only when nothing else decides the
+  // pick: no ?sku= link, no remembered product still in the list, not the
+  // Dashboard's overview link, and once per principal.
+  const autoPickedFor = useRef(null);
+  useEffect(() => {
+    if (isDelMonte || !planLoaded || selectedSKU || sourceSKUs.length === 0 || planRows.length === 0) return;
+    if (noAutoPickRef.current || linkedSkuRef.current) return;
+    if (rememberedSKUCode && sourceSKUs.some((x) => String(x.code) === String(rememberedSKUCode))) return;
+    if (autoPickedFor.current === principal) return;
+    autoPickedFor.current = principal;
+    const { item, sku } = planRows[0];
+    const target = sku ?? {
+      code: String(item.sku_id), name: item.product_name || 'Unknown Product', brand: '', cat: item.tier, principal: item.principal,
+    };
+    setSelectedSKU(target);
+    rememberedSKUCode = target.code;
+  }, [isDelMonte, planLoaded, selectedSKU, sourceSKUs, planRows, principal]);
 
   // How many Class A products the plan leaves out, and why: the run's own
   // counts (failed the check; no tested forecast), the rest being products
@@ -1758,6 +1779,64 @@ const SKUForecast = () => {
             )}
         </PageHeader>
 
+        {/* The mockup's summary tiles (2026-11-25 redesign), on the overview
+            only: the plan's own forecasts and the served company-wide error,
+            nothing computed beyond sums and counts of served rows. */}
+        {!isDelMonte && (() => {
+          const items = planLoaded ? plan.items : [];
+          const fcTotal = items.length && items.every((i) => i.forecast_units != null)
+            ? items.reduce((s, i) => s + i.forecast_units, 0) : null;
+          const below = items.filter((i) => i.urgency === 'CRITICAL' || i.urgency === 'URGENT').length;
+          const ordering = items.filter((i) => (i.q_i ?? 0) > 0).length;
+          const wape = overviewData?.company_total?.value ?? null;
+          const months = (overviewData?.by_month || []).filter((m) => m.net_miss_pesos != null && m.actual_pesos != null);
+          const above = months.filter((m) => m.net_miss_pesos > 0).length;
+          return (
+            <div className="kpi-tiles forecast-tiles">
+              <KpiTile
+                label={plan.cycle ? `Forecast, ${formatPeriod(plan.cycle)}` : 'Forecast, next month'}
+                Icon={TrendingUp}
+                value={fcTotal != null ? Math.round(fcTotal).toLocaleString() : null}
+                unit="pieces"
+                context={`${items.length.toLocaleString()} products in the plan`}
+                reason={planLoaded ? 'No forecast for the plan’s products.' : 'Loading the plan…'}
+                tooltip="The sum of each planned product's forecast for the plan's month, in pieces."
+              />
+              <KpiTile
+                label="Company-wide miss"
+                value={wape != null ? `${(wape * 100).toFixed(1)}%` : null}
+                pill={months.length ? { text: `above sales in ${above} of ${months.length} months`, tone: above > months.length / 2 ? 'down' : 'neutral' } : null}
+                context={overviewData?.label ? `WAPE · ${overviewData.label}` : 'WAPE'}
+                reason={overviewError || overviewData?.blocked_reason || (canSeeAccuracy ? 'Loading…' : 'Needs the forecast accuracy permission')}
+                tooltip="Company-total WAPE: the forecasts' total miss as a share of total sales, in pesos, over the months shown. A forecast estimates demand; it is not a sales target."
+              />
+              <KpiTile
+                label="Below target in the plan"
+                Icon={AlertTriangle}
+                iconTone="danger"
+                accent={below > 0 ? 'danger' : null}
+                value={planLoaded ? below.toLocaleString() : null}
+                valueTone={below > 0 ? 'danger' : null}
+                unit="products"
+                context="Critical or Urgent: need an order decision"
+                reason="Loading the plan…"
+                tooltip="Planned products whose stock is below target stock (Urgent) or below safety stock (Critical)."
+              />
+              <KpiTile
+                label="Products in the plan"
+                Icon={ShoppingCart}
+                iconTone="plan"
+                value={planLoaded ? items.length.toLocaleString() : null}
+                unit="products"
+                pill={planLoaded ? { text: `${ordering.toLocaleString()} to order`, tone: 'plan' } : null}
+                context={plan.cycle ? `${formatPeriod(plan.cycle)} plan` : 'current plan'}
+                reason="Loading the plan…"
+                tooltip="Products in the current order plan, and how many of them order more than 0 pieces."
+              />
+            </div>
+          );
+        })()}
+
         {/* Del Monte: the message REPLACES the picker and everything under
             it. Its ABC rows are product categories, and listing them here
             as if they were SKUs led to a request that could only 404. */}
@@ -1778,208 +1857,6 @@ const SKUForecast = () => {
               </button>
             )}
           </div>
-        )}
-
-        {/* Selection Area with Filter Controls */}
-        {!isDelMonte && (
-        <div className="forecast-selection">
-          <div className="selection-top-bar">
-            <label className="selection-label">CHOOSE A PRODUCT</label>
-            {/* The "Unilever only" scope badge that used to sit here was
-                removed 2026-09-17: the app is no longer Unilever-only, and
-                scope is now the Topbar's principal filter, which this page
-                already follows. A fixed badge would have contradicted the
-                control the user just set. */}
-          </div>
-
-          {/* Controls Bar: Filters & Search Combobox */}
-          <div className="combobox-controls-bar">
-            {/* Filter Chips / Dropdowns */}
-            <div className="forecast-filter-group">
-              <div className="filter-dropdown-wrapper">
-                <span className="filter-icon-label"><Filter size={12} /> Show:</span>
-                <select
-                  className="filter-select"
-                  value={selectedCategory}
-                  onChange={(e) => {
-                    setSelectedCategory(e.target.value);
-                    setIsDropdownOpen(true);
-                  }}
-                >
-                  <option value="ALL">All products</option>
-                  <option value={PINNED_FILTER}>Pinned</option>
-                  <option value="A">{TIER_LABEL.A}</option>
-                  <option value="B">{TIER_LABEL.B}</option>
-                  <option value="C">{TIER_LABEL.C}</option>
-                </select>
-              </div>
-
-              {(selectedCategory !== 'ALL' || searchQuery !== '' || selectedSKU) && (
-                <button
-                  className="clear-filters-btn"
-                  onClick={handleClearSelection}
-                  title="Clear the selected product and all filters"
-                >
-                  <X size={12} />
-                  <span>Clear</span>
-                </button>
-              )}
-            </div>
-
-            {/* Searchable Combobox */}
-            <div className="search-combobox-wrapper" ref={dropdownRef}>
-              <div className="search-input-inner">
-                <Search className="search-icon" size={18} />
-                <input
-                  type="text"
-                  placeholder="Search by product name, code or brand…"
-                  value={searchQuery}
-                  onFocus={() => setIsDropdownOpen(true)}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setIsDropdownOpen(true);
-                  }}
-                  className="search-input"
-                />
-                {searchQuery && (
-                  <button className="input-clear-btn" onClick={() => setSearchQuery('')}>
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-
-              {/* Combobox Results Dropdown Panel */}
-              {isDropdownOpen && (
-                <div className="combobox-results-panel">
-                  {hasActiveFilterOrSearch ? (
-                    /* Filtered Search Results List */
-                    <div className="combobox-section">
-                      <div className="section-header-title">
-                        <span>SEARCH RESULTS ({filteredSKUs.length})</span>
-                      </div>
-                      {filteredSKUs.length > 0 ? (
-                        filteredSKUs.map(sku => (
-                          <div
-                            key={sku.code}
-                            className={`result-row ${selectedSKU?.code === sku.code ? 'selected' : ''}`}
-                            onClick={() => handleSelectSKU(sku)}
-                          >
-                            <button
-                              className={`star-pin-btn ${pinnedSKUs.includes(sku.code) ? 'pinned' : ''}`}
-                              onClick={(e) => togglePinSKU(sku.code, e)}
-                              title={pinnedSKUs.includes(sku.code) ? "Unpin product" : "Pin product"}
-                              aria-label={`${pinnedSKUs.includes(sku.code) ? 'Unpin' : 'Pin'} ${sku.name} (${sku.code})`}
-                              aria-pressed={pinnedSKUs.includes(sku.code)}
-                            >
-                              <Pin size={15} fill={pinnedSKUs.includes(sku.code) ? PIN_COLOR : 'none'} />
-                            </button>
-                            <ProductName name={sku.name} code={sku.code} className="result-product" />
-                            {sku.brand && <span className="result-brand">{sku.brand}</span>}
-                            <span className={`forecast-cat-badge cat-${sku.cat}`} title={tierTechnical(sku.cat)}>{tierBadge(sku.cat)}</span>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="no-results-msg">No data for this selection.</div>
-                      )}
-                    </div>
-                  ) : (
-                    /* Default Panel (Empty Search & No Filters) */
-                    <div className="combobox-default-view">
-                      {/* Section 1: Pinned / Favorited SKUs */}
-                      {pinnedSKUObjects.length > 0 && (
-                        <div className="combobox-section">
-                          <div className="section-header-title">
-                            <Pin size={12} fill={PIN_COLOR} color={PIN_COLOR} />
-                            <span>PINNED PRODUCTS</span>
-                          </div>
-                          {pinnedSKUObjects.map(sku => (
-                            <div
-                              key={sku.code}
-                              className={`result-row ${selectedSKU?.code === sku.code ? 'selected' : ''}`}
-                              onClick={() => handleSelectSKU(sku)}
-                            >
-                              <button
-                                className="star-pin-btn pinned"
-                                onClick={(e) => togglePinSKU(sku.code, e)}
-                                title="Unpin product"
-                                aria-label={`Unpin ${sku.name} (${sku.code})`}
-                                aria-pressed={true}
-                              >
-                                <Pin size={15} fill={PIN_COLOR} />
-                              </button>
-                              <ProductName name={sku.name} code={sku.code} className="result-product" />
-                              {sku.brand && <span className="result-brand">{sku.brand}</span>}
-                              <span className={`forecast-cat-badge cat-${sku.cat}`} title={tierTechnical(sku.cat)}>{tierBadge(sku.cat)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Section 2: Recently Forecasted SKUs */}
-                      {recentSKUObjects.length > 0 && (
-                        <div className="combobox-section">
-                          <div className="section-header-title">
-                            <Clock size={12} />
-                            <span>RECENTLY VIEWED</span>
-                          </div>
-                          {recentSKUObjects.map(sku => (
-                            <div
-                              key={sku.code}
-                              className={`result-row ${selectedSKU?.code === sku.code ? 'selected' : ''}`}
-                              onClick={() => handleSelectSKU(sku)}
-                            >
-                              <button
-                                className={`star-pin-btn ${pinnedSKUs.includes(sku.code) ? 'pinned' : ''}`}
-                                onClick={(e) => togglePinSKU(sku.code, e)}
-                                title="Pin product"
-                                aria-label={`Pin ${sku.name} (${sku.code})`}
-                                aria-pressed={pinnedSKUs.includes(sku.code)}
-                              >
-                                <Pin size={15} fill={pinnedSKUs.includes(sku.code) ? PIN_COLOR : 'none'} />
-                              </button>
-                              <ProductName name={sku.name} code={sku.code} className="result-product" />
-                              {sku.brand && <span className="result-brand">{sku.brand}</span>}
-                              <span className={`forecast-cat-badge cat-${sku.cat}`} title={tierTechnical(sku.cat)}>{tierBadge(sku.cat)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Section 3: Category A SKUs */}
-                      {catASKUObjects.length > 0 && (
-                        <div className="combobox-section">
-                          <div className="section-header-title">
-                            <span>TOP SELLERS</span>
-                          </div>
-                          {catASKUObjects.map(sku => (
-                            <div
-                              key={sku.code}
-                              className={`result-row ${selectedSKU?.code === sku.code ? 'selected' : ''}`}
-                              onClick={() => handleSelectSKU(sku)}
-                            >
-                              <button
-                                className={`star-pin-btn ${pinnedSKUs.includes(sku.code) ? 'pinned' : ''}`}
-                                onClick={(e) => togglePinSKU(sku.code, e)}
-                                title="Pin product"
-                                aria-label={`Pin ${sku.name} (${sku.code})`}
-                                aria-pressed={pinnedSKUs.includes(sku.code)}
-                              >
-                                <Pin size={15} fill={pinnedSKUs.includes(sku.code) ? PIN_COLOR : 'none'} />
-                              </button>
-                              <ProductName name={sku.name} code={sku.code} className="result-product" />
-                              {sku.brand && <span className="result-brand">{sku.brand}</span>}
-                              <span className={`forecast-cat-badge cat-${sku.cat}`} title={tierTechnical(sku.cat)}>{tierBadge(sku.cat)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
         )}
 
         {/* In the shape of the "pick a SKU" panel the page rests on once
@@ -2007,218 +1884,437 @@ const SKUForecast = () => {
             old prompt only when there is no plan to list. Since 2026-11-06
             it is the page's first section, "Forecast by SKU", with the
             company-wide accuracy card under it. */}
-        {!isDelMonte && !selectedSKU && !listLoading && !listError && sourceSKUs.length > 0 && planLoaded && plan.items.length > 0 && (
-          <section className="forecast-plan-card" aria-labelledby="forecast-by-sku-title">
-            <h3 id="forecast-by-sku-title" className="forecast-card-title ui-card-title forecast-section-title">Forecast by SKU</h3>
-            <SectionLede>
-              {selectedCategory === PINNED_FILTER
-                ? `${planRows.length.toLocaleString()} pinned of ${plan.items.length.toLocaleString()} products`
-                : `${plan.items.length.toLocaleString()} products`} in the current order plan
-              {plan.cycle ? ` for ${formatPeriod(plan.cycle)}` : ''}, pinned first, then most urgent. Pick one to see its
-              forecast, or search above.
-            </SectionLede>
-            {notInPlanLine && <p className="forecast-plan-missing">{notInPlanLine}</p>}
-            <TierBasisLabel periods={tierAPeriods} />
-            <div className="forecast-plan-scroll">
-              <table className="forecast-plan-table">
-                <thead>
-                  <tr>
-                    <th scope="col" className="forecast-plan-pin-col"><span className="visually-hidden">Pin</span></th>
-                    <th scope="col">Product</th>
-                    <th scope="col" className="num">Next month (pcs)</th>
-                    <th scope="col" className="num">In stock (pcs)</th>
-                    <th scope="col" className="num">
-                      Lasts about
-                      <InfoTip label="About how long stock lasts" size={12}>
-                        How long the stock on hand lasts at the forecast, in weeks: the plan&apos;s own cover (days of
-                        cover ÷ 7).
-                      </InfoTip>
-                    </th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {planRows.map(({ item, sku, weeks, pinned }) => {
-                    const target = sku ?? {
-                      code: String(item.sku_id), name: item.product_name || 'Unknown Product', brand: '', cat: item.tier, principal: item.principal,
+        {/* The mockup's layout (2026-11-25 redesign): the plan's products on
+            the left, with search; the picked product's chart on the right. */}
+        {!isDelMonte && !listLoading && !listError && sourceSKUs.length > 0 && (
+          <div className="forecast-mock-layout">
+            <aside className="forecast-list-card" aria-labelledby="forecast-by-sku-title">
+              <h3 id="forecast-by-sku-title" className="forecast-list-title">Forecast by SKU</h3>
+              <p className="forecast-list-sub">
+                {planLoaded
+                  ? `${plan.items.length.toLocaleString()} products in the${plan.cycle ? ` ${formatPeriod(plan.cycle)}` : ''} plan, most urgent first`
+                  : 'Loading the order plan…'}
+              </p>
+              <label className="forecast-list-search">
+                <Search size={14} aria-hidden="true" />
+                <input
+                  type="search"
+                  placeholder="Search every product"
+                  aria-label="Search every product by name, code or brand"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </label>
+              <ul className="forecast-list">
+                {(searchQuery.trim()
+                  ? filteredSKUs.slice(0, 60).map((sku) => ({ key: sku.code, sku, name: sku.name, sub: sku.code, badge: tierBadge(sku.cat), badgeClass: `forecast-cat-badge cat-${sku.cat}` }))
+                  : planRows.map(({ item, sku }) => {
+                    const target = sku ?? { code: String(item.sku_id), name: item.product_name || 'Unknown Product', brand: '', cat: item.tier, principal: item.principal };
+                    return {
+                      key: target.code,
+                      sku: target,
+                      name: target.name,
+                      sub: item.forecast_units != null ? `${formatApprox(item.forecast_units)} pcs next month` : 'No forecast',
+                      badge: item.urgency,
+                      badgeClass: getUrgencyBadge(item.urgency),
                     };
-                    return (
-                      <tr
-                        key={item.sku_id}
-                        tabIndex={0}
-                        onClick={() => handleSelectSKU(target)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectSKU(target); } }}
-                      >
-                        <td className="forecast-plan-pin-col">
-                          {/* Pins or unpins without opening the product. */}
-                          <button
-                            type="button"
-                            className={`star-pin-btn ${pinned ? 'pinned' : ''}`}
-                            onClick={(e) => togglePinSKU(target.code, e)}
-                            onKeyDown={(e) => e.stopPropagation()}
-                            title={pinned ? 'Unpin product' : 'Pin product'}
-                            aria-label={`${pinned ? 'Unpin' : 'Pin'} ${target.name} (${target.code})`}
-                            aria-pressed={pinned}
-                          >
-                            <Pin size={15} fill={pinned ? PIN_COLOR : 'none'} />
-                          </button>
-                        </td>
-                        <td><ProductName name={target.name} code={target.code} /></td>
-                        <td className="num" title={item.forecast_units != null ? `${fmtPcs(item.forecast_units)} pcs (exact)` : undefined}>{formatApprox(item.forecast_units)}</td>
-                        <td className="num" title={item.stock_not_in_count ? 'Missing from the stock count: the plan reads it as 0 on hand. Check the shelf before ordering.' : item.current_stock != null ? `${fmtPcs(item.current_stock)} pcs (exact)` : undefined}>
-                          {item.stock_not_in_count ? <span className="forecast-nocount">{OUT_OF_STOCK_NOT_COUNTED}</span> : formatApprox(item.current_stock)}
-                        </td>
-                        <td className="num">{item.stock_not_in_count ? '—' : coverText(item, weeks)}</td>
-                        <td><span className={getUrgencyBadge(item.urgency)} title={URGENCY_HOVER[item.urgency]}>{item.urgency}</span></td>
-                      </tr>
-                    );
-                  })}
-                  {planRows.length === 0 && (
-                    <tr className="table-empty-row">
-                      <td colSpan={6}>No pinned products in this plan yet. Use the pin at the start of a row to pin one.</td>
-                    </tr>
+                  })).map((row) => (
+                  <li key={row.key}>
+                    <button
+                      type="button"
+                      className={`forecast-list-row${selectedSKU?.code === row.key ? ' is-on' : ''}`}
+                      aria-pressed={selectedSKU?.code === row.key}
+                      onClick={() => handleSelectSKU(row.sku)}
+                    >
+                      <span className="forecast-list-name" title={row.name}>{row.name}</span>
+                      <span className="forecast-list-meta-row">
+                        <span className="forecast-list-meta">{row.sub}</span>
+                        {row.badge && <span className={`${row.badgeClass} forecast-list-badge`}>{row.badge}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {searchQuery.trim() && filteredSKUs.length === 0 && <p className="forecast-list-sub">No product matches.</p>}
+              {searchQuery.trim() && filteredSKUs.length > 60 && <p className="forecast-list-sub">Showing 60 of {filteredSKUs.length.toLocaleString()}; type more to narrow it.</p>}
+            </aside>
+            <div className="forecast-mock-main">
+              {!selectedSKU && (
+                <div className="forecast-empty-state">
+                  <div className="forecast-empty-icon"><Search size={28} strokeWidth={1.6} /></div>
+                  <h3 className="forecast-empty-title">Pick a product</h3>
+                  <p className="forecast-empty-body">Choose a product on the left to see its past sales and forecast.</p>
+                </div>
+              )}
+              {selectedSKU && (
+                <>
+            {/* The chart, in its own card under What to order (2026-10-20). */}
+            {!isForecastColdLoad && !forecastError && forecastResult && (rangeStatus === 'ok' || rangeStatus === 'partial') && (
+              <div className="forecast-chart-container forecast-chart-card" key={`chartcard-${selectedSKU.code}`}>
+                {/* Title, subtitle and the chart/table toggle on one row
+                    (redesign 2026-10-26); the toggle wraps under the title
+                    on a narrow screen. */}
+                <div className="forecast-chart-head">
+                  <div className="forecast-chart-heading">
+                    <h3 className="forecast-card-title ui-card-title">
+                      Past sales and the forecast{' '}
+                      <span className={`forecast-cat-badge cat-${selectedSKU.cat}`} title={tierTechnical(selectedSKU.cat)}>{tierBadge(selectedSKU.cat)}</span>
+                    </h3>
+                  </div>
+                  <div className="forecast-chart-tools">
+                    {canOpenReorder && planItem && (
+                      <button type="button" className="forecast-plan-link" onClick={() => navigate(`/reorder?sku=${encodeURIComponent(selectedSKU.code)}`)}>
+                        What to order <ArrowRight size={13} aria-hidden="true" />
+                      </button>
+                    )}
+                    <ChartViewToggle view={chartView} onChange={setChartView} label="Forecast: chart or table" />
+                  </div>
+                </div>
+                {/* The card's answer (2026-11-25 redesign): the served forecast
+                    for the next month, the same figure as the headline below. */}
+                {derivedForecast?.value != null && (
+                  <CardLede num={formatApprox(derivedForecast.value)}>
+                    pieces of <strong>{selectedSKU.name}</strong> forecast for <strong>{formatPeriod(derivedForecast.period)}</strong>
+                    {derivedForecast.confidenceLower != null && derivedForecast.confidenceUpper != null
+                      ? ` · likely ${formatApprox(derivedForecast.confidenceLower)} – ${formatApprox(derivedForecast.confidenceUpper)}` : ''}
+                  </CardLede>
+                )}
+                  {/* Chart, or its table twin. The legend sits ABOVE the
+                      plot (under the stat rows), so the key is met before
+                      the marks — same order as the dashboard's charts. */}
+                  {isDemoForecast && (
+                    <SyntheticForecastBanner />
                   )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-        {!isDelMonte && !selectedSKU && !listLoading && !listError && sourceSKUs.length > 0 && !planLoaded && (
-          <LoadingStatus>Loading the order plan…</LoadingStatus>
-        )}
-        {!isDelMonte && !selectedSKU && !listLoading && !listError && (sourceSKUs.length === 0 || (planLoaded && plan.items.length === 0)) && (
-          <div className="forecast-empty-state">
-            <div className="forecast-empty-icon">
-              <Search size={28} strokeWidth={1.6} />
-            </div>
-            <h3 className="forecast-empty-title">
-              {sourceSKUs.length === 0
-                ? 'No ranked products for this principal'
-                : 'Choose a product to see its forecast'}
-            </h3>
-            <p className="forecast-empty-body">
-              {sourceSKUs.length === 0
-                ? 'There are no ranked products for this principal yet, so there is nothing to forecast.'
-                : 'Search by product name, code or brand above, or pick one from your pinned and recently viewed products.'}
-            </p>
-          </div>
-        )}
+                  {chartView === 'table' ? (
+                    <>
+                    <ChartTable
+                      caption="Actual sales and forecast by month, in pcs"
+                      columns={[
+                        {
+                          key: 'period',
+                          label: 'Month',
+                          format: (v) => `${formatAxisPeriod(v)}${isPlaceholderPeriod(v, placeholder) ? ' (sample data)' : ''}`,
+                          align: 'left',
+                        },
+                        { key: 'actualV', label: 'Actual (pcs)', format: (v) => Math.round(v).toLocaleString() },
+                        { key: 'forecastV', label: `${forecastName} (pcs)`, format: (v) => Math.round(v).toLocaleString() },
+                        { key: 'lastYearV', label: 'Same month last year (pcs)', format: (v) => Math.round(v).toLocaleString() },
+                        { key: 'ciLow', label: 'Most likely, low (pcs)', format: (v) => Math.round(v).toLocaleString() },
+                        { key: 'ciHigh', label: 'Most likely, high (pcs)', format: (v) => Math.round(v).toLocaleString() },
+                      ]}
+                      rows={chartData.map((pt) => ({
+                        period: pt.label,
+                        actualV: pt.actual ?? null,
+                        lastYearV: pt.lastYear ?? null,
+                        // The bridge point borrows the last actual purely so
+                        // the lines join — the table stays honest and shows
+                        // the forecast only for its own month.
+                        forecastV: pt.actual == null ? pt.forecast ?? null : null,
+                        ciLow: pt.actual == null && Array.isArray(pt.ci) ? pt.ci[0] : null,
+                        ciHigh: pt.actual == null && Array.isArray(pt.ci) ? pt.ci[1] : null,
+                      }))}
+                    />
+                    {forecastSummaryRow}
+                    </>
+                  ) : (
+                  <>
+                  <div className="chart-legend">
+                    {chartData.some((pt) => pt.actual != null) && (
+                      <div className="legend-item">
+                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                          <line x1="1" y1="6" x2="27" y2="6" stroke={SKU_ACTUAL} strokeWidth={SOLID_LINE.strokeWidth} strokeLinecap="round" />
+                        </svg>
+                        <span className="legend-label">Actual Sales</span>
+                      </div>
+                    )}
+                    {chartData.some((pt) => pt.lastYear != null) && (
+                      <div className="legend-item">
+                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                          <line x1="1" y1="6" x2="27" y2="6" stroke={SKU_LAST_YEAR} strokeWidth={COMPARISON_LINE.strokeWidth} strokeLinecap="round" strokeDasharray={COMPARISON_LINE.strokeDasharray} />
+                        </svg>
+                        <span className="legend-label">Same month last year</span>
+                      </div>
+                    )}
+                    {/* Forecast and band entries follow what is actually
+                        plotted: no forecast point goes on the chart for a SKU
+                        outside Category A, a provisional / no-order row, or
+                        an earlier cutoff showing the stored value unplotted. */}
+                    {chartData.some((pt) => pt.forecast != null) && (
+                      <div className="legend-item">
+                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                          <line x1="1" y1="6" x2="27" y2="6" stroke={forecastColor} strokeWidth={FORECAST_LINE.strokeWidth} strokeLinecap="round" strokeDasharray={isDemoForecast ? '2 5' : FORECAST_LINE.strokeDasharray} />
+                        </svg>
+                        <span className="legend-label">{labels.legend}</span>
+                      </div>
+                    )}
+                    {chartData.some((pt) => Array.isArray(pt.ci) && pt.ci[0] !== pt.ci[1]) && (
+                      <div className="legend-item">
+                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                          <rect
+                            x="1" y="1.5" width="26" height="9" rx="2.5"
+                            fill={SKU_FORECAST} fillOpacity="0.15"
+                            stroke={SKU_FORECAST} strokeOpacity="0.3" strokeWidth="1"
+                          />
+                        </svg>
+                        <span className="legend-label">{bandLabel}</span>
+                      </div>
+                    )}
+                    {chartData.some((pt) => pt.stockLimited) && (
+                      <div className="legend-item">
+                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                          <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={STOCK_LIMITED_FILL} fillOpacity="0.22" />
+                        </svg>
+                        <span className="legend-label">Stock may have run out</span>
+                      </div>
+                    )}
+                    {chartData.some((pt) => GENERATED_REASONS.has(pt.reason)) && (
+                      <div className="legend-item">
+                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                          <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={CHART_COLORS.placeholder} fillOpacity="0.3" />
+                        </svg>
+                        <span className="legend-label">Sample data, not SSM&apos;s</span>
+                      </div>
+                    )}
+                    {chartData.some((pt) => isPlaceholderPeriod(pt.label, placeholder)) && (
+                      <div className="legend-item">
+                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                          <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={CHART_COLORS.placeholder} fillOpacity="0.3" />
+                        </svg>
+                        <span className="legend-label">Sample data, not SSM&apos;s</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className={`chart-wrapper${zoom.canPan ? ' chart-pannable' : ''}${isDemoForecast ? ' chart-synthetic' : ''}`} ref={zoom.containerRef} {...zoom.panHandlers}>
+                    {isDemoForecast && (
+                      <div className="chart-watermark" aria-hidden="true">{labels.watermark}</div>
+                    )}
+                    {/* The X axis is 44px tall so its "Month" title sits
+                        under the tick row instead of on it; the bottom
+                        margin keeps the title off the SVG's edge (with
+                        bottom:0 the month labels were once clipped). */}
+                    <ResponsiveContainer width="100%" height={420}>
+                      <ComposedChart data={zoom.view} margin={{ top: ANNOTATION_BAND, right: EDGE_LABEL_MARGIN, left: 8, bottom: 12 }}>
+                        {/* The shade under actual sales (ui/lineDesign.jsx). */}
+                        <defs>
+                          <LineShade id={shadeId} color={SKU_ACTUAL} />
+                        </defs>
+                        <CartesianGrid {...GRID_PROPS} stroke={CHART_COLORS.gridline} />
+                        {renderPlaceholderBand(placeholderSpan(zoom.view.map((pt) => ({ period: pt.label })), placeholder))}
+                        {/* Generated months, then the months where stock may
+                            have run out (the reason is in the hover). */}
+                        {generatedRuns.map(([x1, x2]) => (
+                          <ReferenceArea
+                            key={`gen-${x1}`}
+                            x1={x1}
+                            x2={x2}
+                            fill={CHART_COLORS.placeholder}
+                            fillOpacity={0.18}
+                            stroke="none"
+                            label={{ value: 'Sample data', position: 'insideTop', fontSize: 10, fill: CHART_COLORS.axisLabel }}
+                          />
+                        ))}
+                        {stockLimitedRuns.map(([x1, x2]) => (
+                          <ReferenceArea
+                            key={`sl-${x1}`}
+                            x1={x1}
+                            x2={x2}
+                            fill={STOCK_LIMITED_FILL}
+                            fillOpacity={0.12}
+                            stroke="none"
+                            label={<StockRunLabel cx={chartAnnotations.stockX[x1]} text={formatPeriodSpan(x1, x2)} />}
+                          />
+                        ))}
+                        {/* The forecast side of the divider, faintly tinted. */}
+                        {derivedForecast?.plotted && lastPlottedActualPeriod && zoom.view.length > 1
+                          && zoom.view.some((pt) => pt.label === lastPlottedActualPeriod)
+                          && zoom.view[zoom.view.length - 1].label !== lastPlottedActualPeriod && (
+                          <ReferenceArea
+                            x1={lastPlottedActualPeriod}
+                            x2={zoom.view[zoom.view.length - 1].label}
+                            fill={SKU_FORECAST}
+                            fillOpacity={0.05}
+                            stroke="none"
+                          />
+                        )}
+                        <XAxis
+                          dataKey="label"
+                          axisLine={{ stroke: '#D5DBE3' }}
+                          tickLine={false}
+                          tick={<MonthTick fill="#556070" fontSize={11} />}
+                          tickFormatter={monthName}
+                          tickMargin={10}
+                          minTickGap={12}
+                          height={44 + MONTH_TICK_EXTRA_HEIGHT}
+                          label={{ value: 'Month', position: 'insideBottom', offset: 0, fontSize: 11, fill: CHART_COLORS.axisLabel }}
+                          // Recharts' default tick-skip anchors from the END
+                          // of the axis (interval="preserveEnd") — harmless
+                          // at the old fixed ~12-point series, but with a
+                          // range picker now able to span ~39 months
+                          // (Jan 2023 - Mar 2026), that default silently
+                          // dropped the label at the true first month,
+                          // reading as "the chart starts later than I
+                          // picked" even though the plotted line itself
+                          // was always correct (verified: chartData's
+                          // first point is genuinely the picked start
+                          // month). preserveStart guarantees the first
+                          // tick is always shown; equidistant keeps the
+                          // rest evenly spaced instead of clumping.
+                          // Superseded by the zoom window: a numeric
+                          // interval counts forward from index 0, so it
+                          // keeps that first tick by construction, and
+                          // drops to 0 — every month labelled — as soon as
+                          // the window is narrow enough to fit them.
+                          interval={zoom.labelInterval}
+                        />
+                        <YAxis
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fill: '#556070', fontSize: 11 }}
+                          tickFormatter={formatAxisQty}
+                          width={60}
+                          tickMargin={8}
+                          // From 0, never below (2026-10-20): sales can't be
+                          // negative, so a range's low end under 0 is cut at 0.
+                          domain={[0, 'auto']}
+                          allowDataOverflow
+                          label={{ value: 'Units (pcs)', angle: -90, position: 'insideLeft', offset: 2, fontSize: 11, fill: CHART_COLORS.axisLabel, style: { textAnchor: 'middle' } }}
+                        />
+                        <Tooltip content={<CustomTooltip bandLevel={bandLevel} />} cursor={{ stroke: '#CBD2DC', strokeDasharray: '3 3' }} />
 
-        {/* How close past forecasts were, company-wide (from the Dashboard,
-            2026-11-06), under the product table and only while no product is
-            picked: a product's own miss is in its "Show details". Drawn once
-            the table has settled, so it never shows above it first. */}
-        {showOverviewAccuracy && rangeIsOrdered && !listLoading && !listError && (planLoaded || sourceSKUs.length === 0) && (
-          <section ref={accuracySectionRef} className="forecast-accuracy-overview" aria-label="How close the forecasts were">
-            {overviewLoading && (
-              <>
-                <LoadingStatus>Loading how close past forecasts were…</LoadingStatus>
-                <div className="chart-widget fc-card" aria-hidden="true">
-                  <SkeletonLine width="16rem" height="1.1rem" />
-                  <SkeletonLine width="22rem" height="0.8rem" />
-                  <SkeletonChart variant="line" height={300} />
-                </div>
-              </>
-            )}
-            {overviewError && !overviewLoading && (
-              <LoadError what="how close past forecasts were" message={overviewError} onRetry={() => setOverviewAttempt((n) => n + 1)} />
-            )}
-            {overviewData && !overviewLoading && (
-              <ForecastErrorSummaryCard
-                accuracy={overviewData}
-                subtitle={accuracyScopeLine(overviewData.coverage)}
-                onOpenList={(runId) => openMissList('over', runId)}
-                onOpenCategories={(runId) => openMissList('category', runId)}
-                principal={principal}
-                calendar={calendarAdjustment}
-              />
-            )}
-          </section>
-        )}
-        <ProductListModal
-          isOpen={Boolean(missList)}
-          onClose={() => setMissList(null)}
-          loading={missList?.loading}
-          error={missList?.error}
-          rows={missList?.rows || []}
-          {...(missList?.kind === 'category' ? {
-            title: 'Forecast misses by category',
-            lede: 'Which categories the forecast misses most',
-            subtitle: [overviewData?.label, 'Unilever products with a scored forecast',
-              overviewData?.pesos_basis ? `pesos at ${String(overviewData.pesos_basis).split(' (')[0]}` : null]
-              .filter(Boolean).join(' · '),
-            columns: CATEGORY_MISS_COLUMNS,
-            firstColumnLabel: 'Category',
-            footnote: 'Largest misses in pesos first. A category can be too high in some months and too low in others; '
-              + 'the net miss in pieces says which way it leaned overall.',
-          } : {
-            title: 'Products over-forecast several months in a row',
-            lede: 'Where the forecast keeps overshooting',
-            subtitle: [overviewData?.label, overRunRule].filter(Boolean).join(' · '),
-            columns: OVER_RUN_COLUMNS,
-            footnote: 'Largest surplus first. Click a product to open its forecast.',
-            onOpenProduct: openFromMissList,
-            openLabel: 'Open its forecast',
-          })}
-        />
+                        {/* Where actuals hand over to the forecast — the
+                            divider the dashed style is read against. Only
+                            while the bridge month is inside the window. */}
+                        {derivedForecast?.plotted && lastPlottedActualPeriod &&
+                          zoom.view.some((pt) => pt.label === lastPlottedActualPeriod) && (
+                          <ReferenceLine
+                            x={lastPlottedActualPeriod}
+                            stroke="#9AA4B2"
+                            strokeDasharray="4 4"
+                            label={<ForecastStartLabel cx={chartAnnotations.dividerX} period={lastPlottedActualPeriod} />}
+                          />
+                        )}
 
-        {!isDelMonte && selectedSKU && (
-          <>
-            {/* Selected SKU Card */}
-            <div className="selected-sku-card">
-              <div className="sku-info-left">
-                <div className="sku-code-header-row">
-                  <span className="sku-code-label">SELECTED PRODUCT</span>
-                  <button
-                    className={`card-star-btn ${isSelectedPinned ? 'pinned' : ''}`}
-                    onClick={(e) => togglePinSKU(selectedSKU.code, e)}
-                    title={isSelectedPinned ? "Unpin product" : "Pin product"}
-                    aria-label={`${isSelectedPinned ? 'Unpin' : 'Pin'} ${selectedSKU.name} (${selectedSKU.code})`}
-                    aria-pressed={isSelectedPinned}
-                  >
-                    <Pin size={15} fill={isSelectedPinned ? PIN_COLOR : 'none'} color={isSelectedPinned ? PIN_COLOR : PIN_IDLE_COLOR} />
-                    <span className="pin-text">{isSelectedPinned ? 'Unpin product' : 'Pin product'}</span>
-                  </button>
+                        {/* Drawn before the lines so the band sits behind
+                            them. A faint stroke gives the cone a readable
+                            edge — the pale fill alone washed out against the
+                            white card at this opacity. */}
+                        <Area
+                          type="linear"
+                          dataKey="ci"
+                          stroke={SKU_FORECAST}
+                          strokeOpacity={0.3}
+                          strokeWidth={1}
+                          fill={SKU_FORECAST}
+                          fillOpacity={0.15}
+                          name={bandLabel}
+                          {...zoom.zoomAnim(0)}
+                          connectNulls={false}
+                        />
+
+                        {/* The dashed lines wear no shade (ui/lineDesign.jsx). */}
+
+                        {/* Teal, not the old indigo: indigo sat too close to
+                            the forecast's violet to tell apart in a small
+                            legend swatch. Teal-vs-violet is also exactly how
+                            the Dashboard's portfolio forecast already
+                            separates actual from forecast, so the two pages
+                            now agree. */}
+                        {/* Last year: the actual line's colour, thinner,
+                            dotted and faded (the dashboard hero chart's rule:
+                            colour = metric, line style = year). */}
+                        <Line
+                          {...COMPARISON_LINE}
+                          dataKey="lastYear"
+                          stroke={SKU_LAST_YEAR}
+                          dot={false}
+                          activeDot={lineHoverDot}
+                          name="Same month last year"
+                          {...zoom.zoomAnim(1)}
+                        />
+                        <Area
+                          {...SOLID_LINE}
+                          dataKey="actual"
+                          stroke={SKU_ACTUAL}
+                          fill={`url(#${shadeId})`}
+                          dot={latestActualDot}
+                          activeDot={lineHoverDot}
+                          name="Actual Sales"
+                          {...zoom.zoomAnim(1)}
+                          connectNulls
+                        />
+
+                        <Line
+                          {...FORECAST_LINE}
+                          dataKey="forecast"
+                          stroke={forecastColor}
+                          strokeDasharray={isDemoForecast ? '2 5' : FORECAST_LINE.strokeDasharray}
+                          dot={seriesDot({ color: forecastColor, r: 4.5, skip: (p) => p?.actual != null })}
+                          activeDot={lineHoverDot}
+                          name={forecastName}
+                          label={forecastEndLabels}
+                          {...zoom.zoomAnim(2)}
+                          connectNulls
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  {/* Chart legend — bottom-center, matching the
+                      .custom-legend convention every other page's charts
+                      use (Dashboard's Charts.jsx), so the legend
+                      sits in the same spot on every graph app-wide instead
+                      of this page being the one exception up at top-right.
+                      Swatches are inline SVG so each one is an exact
+                      miniature of the mark it stands for (solid stroke,
+                      dashed stroke, filled band) — a CSS-only swatch faking
+                      the dash via a background gradient rendered as a lumpy
+                      bowtie at this size. */}
+                  {forecastSummaryRow}
+                  {/* What the chart's zero and empty months mean, in the
+                      backend's words: only the reasons still on the chart. */}
+                  <GapNote note={forecastResult?.gap_note} codes={drawnReasons} />
+                  </>
+                  )}
+                {/* The mockup's evidence strip (2026-11-25 redesign): the served
+                    model, its test months, its MASE verdict and its typical miss. */}
+                <div className="forecast-evidence">
+                  <div className="forecast-evidence-cell">
+                    <span className="forecast-evidence-label">Model</span>
+                    <span className="forecast-evidence-value">{servedModel?.label || '—'}</span>
+                    {typeof whyModel === 'string' && <span className="forecast-evidence-sub">{whyModel}</span>}
+                  </div>
+                  <div className="forecast-evidence-cell">
+                    <span className="forecast-evidence-label">Tested on</span>
+                    <span className="forecast-evidence-value">{holdoutSplitMonths ? `${holdoutSplitMonths} unseen months` : '—'}</span>
+                    {holdoutWindow && <span className="forecast-evidence-sub">{holdoutWindow}</span>}
+                  </div>
+                  <div className="forecast-evidence-cell">
+                    <span className="forecast-evidence-label">Accuracy</span>
+                    <span className="forecast-evidence-value">{maseText ? `MASE ${maseText}` : 'Not checked'}</span>
+                    {storedForecast?.mase != null && (
+                      <span className={`forecast-evidence-sub ${storedForecast.mase < 1 ? 'is-good' : 'is-bad'}`}>
+                        {storedForecast.mase < 1 ? 'better than repeating last month' : 'no better than repeating last month: no order'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="forecast-evidence-cell">
+                    <span className="forecast-evidence-label">Typical miss</span>
+                    <span className="forecast-evidence-value">
+                      {productAccuracy?.checked ? `±${formatApprox(productAccuracy.error.pieces_per_month)} pcs a month` : '—'}
+                    </span>
+                    {productAccuracy?.checked && (
+                      <span className="forecast-evidence-sub">
+                        above sales in {productAccuracy.error.over_months} of {productAccuracy.error.months_scored} months
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {/* Name first, SKU code under it (Sir Catubag, 2 Oct 2026). */}
-                <div className="sku-meta-row">
-                  <ProductName name={selectedSKU.name} code={selectedSKU.code} className="sku-selected-name" />
-                  {selectedSKU.brand && <span className="sku-brand-name">{selectedSKU.brand}</span>}
-                </div>
+                <HowMeasured>
+                  <p>The model was fitted on the earlier months only, then asked to forecast each tested month without seeing it. MASE compares its miss with simply repeating last month&apos;s sales: below 1 means the forecast did better, and only then does the plan order it.</p>
+                  <p>A forecast estimates customer demand; it is not a sales target. Full details are under &ldquo;Show details&rdquo; below.</p>
+                </HowMeasured>
               </div>
-              <div className="sku-info-right">
-                <span className={`forecast-cat-badge cat-${selectedSKU.cat}`} title={tierTechnical(selectedSKU.cat)}>{tierBadge(selectedSKU.cat)}</span>
-                {/* From the forecast to what was ordered on it. The plan
-                    covers Class A products whose forecast passed the
-                    last-month-guess check (the same test Reliability
-                    states below), so the link shows for those; the Reorder
-                    page says so if the plan has no row for it after all. */}
-                {canOpenReorder && planItem && (
-                  <button
-                    type="button"
-                    className="forecast-plan-link"
-                    onClick={() => navigate(`/reorder?sku=${encodeURIComponent(selectedSKU.code)}`)}
-                  >
-                    See its order recommendation
-                    <ArrowRight size={13} aria-hidden="true" />
-                  </button>
-                )}
-                {/* Why there is no link (Technical Adviser, 2 Oct 2026: the
-                    next step, or why there isn't one; 2026-10-22). The test
-                    is analytics/params.py MASE_GATE, still an open question
-                    to the adviser (reports/ADVISER_QUESTIONS_SIRCG.md §3). */}
-                {/* Shown only when the plan has no row for it (planItem, the
-                    link's own test), so the link and the reason never disagree.
-                    Del Monte has no order plan at all (category-level sales). */}
-                {!planItem && planLoaded && (isDelMonte || !inOrderPlan) && showingThisSKU && !forecastLoading && (
-                  <p style={{ margin: 0, maxWidth: '22rem', textAlign: 'right', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                    {isDelMonte
-                      ? 'Not in the order plan: the plan does not cover Del Monte, which has no product-level sales to forecast.'
-                      : 'Not in the order plan: only Class A products whose forecast test error is below the average month-to-month change in their sales before the test months (a check the team adopted, not confirmed by SSM or the adviser) get an order.'}
-                  </p>
-                )}
-              </div>
-            </div>
+            )}
 
             {/* Chart Section */}
             {/* Keyed on the selected SKU so switching products replays the
@@ -2734,319 +2830,6 @@ const SKUForecast = () => {
               principal={principal}
             />
 
-            {/* The chart, in its own card under What to order (2026-10-20). */}
-            {!isForecastColdLoad && !forecastError && forecastResult && (rangeStatus === 'ok' || rangeStatus === 'partial') && (
-              <div className="forecast-chart-container forecast-chart-card" key={`chartcard-${selectedSKU.code}`}>
-                {/* Title, subtitle and the chart/table toggle on one row
-                    (redesign 2026-10-26); the toggle wraps under the title
-                    on a narrow screen. */}
-                <div className="forecast-chart-head">
-                  <div className="forecast-chart-heading">
-                    <h3 className="forecast-card-title ui-card-title">Past sales and the forecast</h3>
-                    <p className="forecast-chart-subtitle">Monthly units sold and projected demand</p>
-                  </div>
-                  <div className="forecast-chart-tools">
-                    <ChartViewToggle view={chartView} onChange={setChartView} label="Forecast: chart or table" />
-                  </div>
-                </div>
-                  {/* Chart, or its table twin. The legend sits ABOVE the
-                      plot (under the stat rows), so the key is met before
-                      the marks — same order as the dashboard's charts. */}
-                  {isDemoForecast && (
-                    <SyntheticForecastBanner />
-                  )}
-                  {chartView === 'table' ? (
-                    <>
-                    <ChartTable
-                      caption="Actual sales and forecast by month, in pcs"
-                      columns={[
-                        {
-                          key: 'period',
-                          label: 'Month',
-                          format: (v) => `${formatAxisPeriod(v)}${isPlaceholderPeriod(v, placeholder) ? ' (sample data)' : ''}`,
-                          align: 'left',
-                        },
-                        { key: 'actualV', label: 'Actual (pcs)', format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'forecastV', label: `${forecastName} (pcs)`, format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'lastYearV', label: 'Same month last year (pcs)', format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'ciLow', label: 'Most likely, low (pcs)', format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'ciHigh', label: 'Most likely, high (pcs)', format: (v) => Math.round(v).toLocaleString() },
-                      ]}
-                      rows={chartData.map((pt) => ({
-                        period: pt.label,
-                        actualV: pt.actual ?? null,
-                        lastYearV: pt.lastYear ?? null,
-                        // The bridge point borrows the last actual purely so
-                        // the lines join — the table stays honest and shows
-                        // the forecast only for its own month.
-                        forecastV: pt.actual == null ? pt.forecast ?? null : null,
-                        ciLow: pt.actual == null && Array.isArray(pt.ci) ? pt.ci[0] : null,
-                        ciHigh: pt.actual == null && Array.isArray(pt.ci) ? pt.ci[1] : null,
-                      }))}
-                    />
-                    {forecastSummaryRow}
-                    </>
-                  ) : (
-                  <>
-                  <div className="chart-legend">
-                    {chartData.some((pt) => pt.actual != null) && (
-                      <div className="legend-item">
-                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
-                          <line x1="1" y1="6" x2="27" y2="6" stroke={SKU_ACTUAL} strokeWidth={SOLID_LINE.strokeWidth} strokeLinecap="round" />
-                        </svg>
-                        <span className="legend-label">Actual Sales</span>
-                      </div>
-                    )}
-                    {chartData.some((pt) => pt.lastYear != null) && (
-                      <div className="legend-item">
-                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
-                          <line x1="1" y1="6" x2="27" y2="6" stroke={SKU_LAST_YEAR} strokeWidth={COMPARISON_LINE.strokeWidth} strokeLinecap="round" strokeDasharray={COMPARISON_LINE.strokeDasharray} />
-                        </svg>
-                        <span className="legend-label">Same month last year</span>
-                      </div>
-                    )}
-                    {/* Forecast and band entries follow what is actually
-                        plotted: no forecast point goes on the chart for a SKU
-                        outside Category A, a provisional / no-order row, or
-                        an earlier cutoff showing the stored value unplotted. */}
-                    {chartData.some((pt) => pt.forecast != null) && (
-                      <div className="legend-item">
-                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
-                          <line x1="1" y1="6" x2="27" y2="6" stroke={forecastColor} strokeWidth={FORECAST_LINE.strokeWidth} strokeLinecap="round" strokeDasharray={isDemoForecast ? '2 5' : FORECAST_LINE.strokeDasharray} />
-                        </svg>
-                        <span className="legend-label">{labels.legend}</span>
-                      </div>
-                    )}
-                    {chartData.some((pt) => Array.isArray(pt.ci) && pt.ci[0] !== pt.ci[1]) && (
-                      <div className="legend-item">
-                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
-                          <rect
-                            x="1" y="1.5" width="26" height="9" rx="2.5"
-                            fill={SKU_FORECAST} fillOpacity="0.15"
-                            stroke={SKU_FORECAST} strokeOpacity="0.3" strokeWidth="1"
-                          />
-                        </svg>
-                        <span className="legend-label">{bandLabel}</span>
-                      </div>
-                    )}
-                    {chartData.some((pt) => pt.stockLimited) && (
-                      <div className="legend-item">
-                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
-                          <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={STOCK_LIMITED_FILL} fillOpacity="0.22" />
-                        </svg>
-                        <span className="legend-label">Stock may have run out</span>
-                      </div>
-                    )}
-                    {chartData.some((pt) => GENERATED_REASONS.has(pt.reason)) && (
-                      <div className="legend-item">
-                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
-                          <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={CHART_COLORS.placeholder} fillOpacity="0.3" />
-                        </svg>
-                        <span className="legend-label">Sample data, not SSM&apos;s</span>
-                      </div>
-                    )}
-                    {chartData.some((pt) => isPlaceholderPeriod(pt.label, placeholder)) && (
-                      <div className="legend-item">
-                        <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
-                          <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={CHART_COLORS.placeholder} fillOpacity="0.3" />
-                        </svg>
-                        <span className="legend-label">Sample data, not SSM&apos;s</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className={`chart-wrapper${zoom.canPan ? ' chart-pannable' : ''}${isDemoForecast ? ' chart-synthetic' : ''}`} ref={zoom.containerRef} {...zoom.panHandlers}>
-                    {isDemoForecast && (
-                      <div className="chart-watermark" aria-hidden="true">{labels.watermark}</div>
-                    )}
-                    {/* The X axis is 44px tall so its "Month" title sits
-                        under the tick row instead of on it; the bottom
-                        margin keeps the title off the SVG's edge (with
-                        bottom:0 the month labels were once clipped). */}
-                    <ResponsiveContainer width="100%" height={420}>
-                      <ComposedChart data={zoom.view} margin={{ top: ANNOTATION_BAND, right: EDGE_LABEL_MARGIN, left: 8, bottom: 12 }}>
-                        {/* The shade under actual sales (ui/lineDesign.jsx). */}
-                        <defs>
-                          <LineShade id={shadeId} color={SKU_ACTUAL} />
-                        </defs>
-                        <CartesianGrid {...GRID_PROPS} stroke={CHART_COLORS.gridline} />
-                        {renderPlaceholderBand(placeholderSpan(zoom.view.map((pt) => ({ period: pt.label })), placeholder))}
-                        {/* Generated months, then the months where stock may
-                            have run out (the reason is in the hover). */}
-                        {generatedRuns.map(([x1, x2]) => (
-                          <ReferenceArea
-                            key={`gen-${x1}`}
-                            x1={x1}
-                            x2={x2}
-                            fill={CHART_COLORS.placeholder}
-                            fillOpacity={0.18}
-                            stroke="none"
-                            label={{ value: 'Sample data', position: 'insideTop', fontSize: 10, fill: CHART_COLORS.axisLabel }}
-                          />
-                        ))}
-                        {stockLimitedRuns.map(([x1, x2]) => (
-                          <ReferenceArea
-                            key={`sl-${x1}`}
-                            x1={x1}
-                            x2={x2}
-                            fill={STOCK_LIMITED_FILL}
-                            fillOpacity={0.12}
-                            stroke="none"
-                            label={<StockRunLabel cx={chartAnnotations.stockX[x1]} text={formatPeriodSpan(x1, x2)} />}
-                          />
-                        ))}
-                        {/* The forecast side of the divider, faintly tinted. */}
-                        {derivedForecast?.plotted && lastPlottedActualPeriod && zoom.view.length > 1
-                          && zoom.view.some((pt) => pt.label === lastPlottedActualPeriod)
-                          && zoom.view[zoom.view.length - 1].label !== lastPlottedActualPeriod && (
-                          <ReferenceArea
-                            x1={lastPlottedActualPeriod}
-                            x2={zoom.view[zoom.view.length - 1].label}
-                            fill={SKU_FORECAST}
-                            fillOpacity={0.05}
-                            stroke="none"
-                          />
-                        )}
-                        <XAxis
-                          dataKey="label"
-                          axisLine={{ stroke: '#D5DBE3' }}
-                          tickLine={false}
-                          tick={<MonthTick fill="#556070" fontSize={11} />}
-                          tickFormatter={monthName}
-                          tickMargin={10}
-                          minTickGap={12}
-                          height={44 + MONTH_TICK_EXTRA_HEIGHT}
-                          label={{ value: 'Month', position: 'insideBottom', offset: 0, fontSize: 11, fill: CHART_COLORS.axisLabel }}
-                          // Recharts' default tick-skip anchors from the END
-                          // of the axis (interval="preserveEnd") — harmless
-                          // at the old fixed ~12-point series, but with a
-                          // range picker now able to span ~39 months
-                          // (Jan 2023 - Mar 2026), that default silently
-                          // dropped the label at the true first month,
-                          // reading as "the chart starts later than I
-                          // picked" even though the plotted line itself
-                          // was always correct (verified: chartData's
-                          // first point is genuinely the picked start
-                          // month). preserveStart guarantees the first
-                          // tick is always shown; equidistant keeps the
-                          // rest evenly spaced instead of clumping.
-                          // Superseded by the zoom window: a numeric
-                          // interval counts forward from index 0, so it
-                          // keeps that first tick by construction, and
-                          // drops to 0 — every month labelled — as soon as
-                          // the window is narrow enough to fit them.
-                          interval={zoom.labelInterval}
-                        />
-                        <YAxis
-                          axisLine={false}
-                          tickLine={false}
-                          tick={{ fill: '#556070', fontSize: 11 }}
-                          tickFormatter={formatAxisQty}
-                          width={60}
-                          tickMargin={8}
-                          // From 0, never below (2026-10-20): sales can't be
-                          // negative, so a range's low end under 0 is cut at 0.
-                          domain={[0, 'auto']}
-                          allowDataOverflow
-                          label={{ value: 'Units (pcs)', angle: -90, position: 'insideLeft', offset: 2, fontSize: 11, fill: CHART_COLORS.axisLabel, style: { textAnchor: 'middle' } }}
-                        />
-                        <Tooltip content={<CustomTooltip bandLevel={bandLevel} />} cursor={{ stroke: '#CBD2DC', strokeDasharray: '3 3' }} />
-
-                        {/* Where actuals hand over to the forecast — the
-                            divider the dashed style is read against. Only
-                            while the bridge month is inside the window. */}
-                        {derivedForecast?.plotted && lastPlottedActualPeriod &&
-                          zoom.view.some((pt) => pt.label === lastPlottedActualPeriod) && (
-                          <ReferenceLine
-                            x={lastPlottedActualPeriod}
-                            stroke="#9AA4B2"
-                            strokeDasharray="4 4"
-                            label={<ForecastStartLabel cx={chartAnnotations.dividerX} period={lastPlottedActualPeriod} />}
-                          />
-                        )}
-
-                        {/* Drawn before the lines so the band sits behind
-                            them. A faint stroke gives the cone a readable
-                            edge — the pale fill alone washed out against the
-                            white card at this opacity. */}
-                        <Area
-                          type="linear"
-                          dataKey="ci"
-                          stroke={SKU_FORECAST}
-                          strokeOpacity={0.3}
-                          strokeWidth={1}
-                          fill={SKU_FORECAST}
-                          fillOpacity={0.15}
-                          name={bandLabel}
-                          {...zoom.zoomAnim(0)}
-                          connectNulls={false}
-                        />
-
-                        {/* The dashed lines wear no shade (ui/lineDesign.jsx). */}
-
-                        {/* Teal, not the old indigo: indigo sat too close to
-                            the forecast's violet to tell apart in a small
-                            legend swatch. Teal-vs-violet is also exactly how
-                            the Dashboard's portfolio forecast already
-                            separates actual from forecast, so the two pages
-                            now agree. */}
-                        {/* Last year: the actual line's colour, thinner,
-                            dotted and faded (the dashboard hero chart's rule:
-                            colour = metric, line style = year). */}
-                        <Line
-                          {...COMPARISON_LINE}
-                          dataKey="lastYear"
-                          stroke={SKU_LAST_YEAR}
-                          dot={false}
-                          activeDot={lineHoverDot}
-                          name="Same month last year"
-                          {...zoom.zoomAnim(1)}
-                        />
-                        <Area
-                          {...SOLID_LINE}
-                          dataKey="actual"
-                          stroke={SKU_ACTUAL}
-                          fill={`url(#${shadeId})`}
-                          dot={latestActualDot}
-                          activeDot={lineHoverDot}
-                          name="Actual Sales"
-                          {...zoom.zoomAnim(1)}
-                          connectNulls
-                        />
-
-                        <Line
-                          {...FORECAST_LINE}
-                          dataKey="forecast"
-                          stroke={forecastColor}
-                          strokeDasharray={isDemoForecast ? '2 5' : FORECAST_LINE.strokeDasharray}
-                          dot={seriesDot({ color: forecastColor, r: 4.5, skip: (p) => p?.actual != null })}
-                          activeDot={lineHoverDot}
-                          name={forecastName}
-                          label={forecastEndLabels}
-                          {...zoom.zoomAnim(2)}
-                          connectNulls
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  {/* Chart legend — bottom-center, matching the
-                      .custom-legend convention every other page's charts
-                      use (Dashboard's Charts.jsx), so the legend
-                      sits in the same spot on every graph app-wide instead
-                      of this page being the one exception up at top-right.
-                      Swatches are inline SVG so each one is an exact
-                      miniature of the mark it stands for (solid stroke,
-                      dashed stroke, filled band) — a CSS-only swatch faking
-                      the dash via a background gradient rendered as a lumpy
-                      bowtie at this size. */}
-                  {forecastSummaryRow}
-                  {/* What the chart's zero and empty months mean, in the
-                      backend's words: only the reasons still on the chart. */}
-                  <GapNote note={forecastResult?.gap_note} codes={drawnReasons} />
-                  </>
-                  )}
-              </div>
-            )}
 
             {/* Everything technical, closed by default (2026-10-20): the model
                 and why, bin, MASE, the range's method, the past misses with
@@ -3234,8 +3017,140 @@ const SKUForecast = () => {
                 </div>
               </details>
             )}
-          </>
+                </>
+              )}
+            </div>
+          </div>
         )}
+        {!isDelMonte && !selectedSKU && !listLoading && !listError && sourceSKUs.length === 0 && (
+          <div className="forecast-empty-state">
+            <div className="forecast-empty-icon">
+              <Search size={28} strokeWidth={1.6} />
+            </div>
+            <h3 className="forecast-empty-title">
+              {sourceSKUs.length === 0
+                ? 'No ranked products for this principal'
+                : 'Choose a product to see its forecast'}
+            </h3>
+            <p className="forecast-empty-body">
+              {sourceSKUs.length === 0
+                ? 'There are no ranked products for this principal yet, so there is nothing to forecast.'
+                : 'Search by product name, code or brand above, or pick one from your pinned and recently viewed products.'}
+            </p>
+          </div>
+        )}
+
+        {/* How close past forecasts were, company-wide (from the Dashboard,
+            2026-11-06), under the product table and only while no product is
+            picked: a product's own miss is in its "Show details". Drawn once
+            the table has settled, so it never shows above it first. */}
+        {showOverviewAccuracy && rangeIsOrdered && !listLoading && !listError && (planLoaded || sourceSKUs.length === 0) && (
+          <section ref={accuracySectionRef} className="forecast-accuracy-overview" aria-label="How close the forecasts were">
+            {overviewLoading && (
+              <>
+                <LoadingStatus>Loading how close past forecasts were…</LoadingStatus>
+                <div className="chart-widget fc-card" aria-hidden="true">
+                  <SkeletonLine width="16rem" height="1.1rem" />
+                  <SkeletonLine width="22rem" height="0.8rem" />
+                  <SkeletonChart variant="line" height={300} />
+                </div>
+              </>
+            )}
+            {overviewError && !overviewLoading && (
+              <LoadError what="how close past forecasts were" message={overviewError} onRetry={() => setOverviewAttempt((n) => n + 1)} />
+            )}
+            {/* "Which way the forecast missed" (2026-11-25 redesign, after the
+                mockup): each month's net miss as a share of that month's sales,
+                from the served by_month rows (net_miss_pesos = forecast − actual). */}
+            {overviewData && !overviewLoading && (() => {
+              const months = (overviewData.by_month || [])
+                .filter((m) => m.net_miss_pesos != null && m.actual_pesos > 0)
+                .sort((a, b) => (a.period < b.period ? -1 : 1))
+                .map((m) => ({ period: m.period, pct: (m.net_miss_pesos / m.actual_pesos) * 100 }));
+              if (months.length === 0) {
+                return <p className="forecast-list-sub">{overviewData.blocked_reason || 'No scored months in this range.'}</p>;
+              }
+              const above = months.filter((m) => m.pct > 0).length;
+              const scale = Math.max(5, ...months.map((m) => Math.abs(m.pct)));
+              return (
+                <div className="forecast-bias-card">
+                  <h3 className="forecast-list-title">Which way the forecast missed</h3>
+                  <CardLede num={`${above} of ${months.length}`}>
+                    months had the forecast above sales · {months.length - above} below{overviewData.label ? ` · ${overviewData.label}` : ''}
+                  </CardLede>
+                  <div className="forecast-bias-plot" role="img" aria-label={months.map((m) => `${formatPeriod(m.period)} ${m.pct >= 0 ? '+' : '−'}${Math.abs(m.pct).toFixed(0)}%`).join(', ')}>
+                    {months.map((m) => {
+                      const h = (Math.abs(m.pct) / scale) * 50;
+                      return (
+                        <div key={m.period} className="forecast-bias-col">
+                          <span className={`forecast-bias-bar ${m.pct >= 0 ? 'is-over' : 'is-under'}`} style={{ top: `${m.pct >= 0 ? 50 - h : 50}%`, height: `${h}%` }} />
+                          <span className={`forecast-bias-val ${m.pct >= 0 ? 'is-over' : 'is-under'}`} style={{ top: `${m.pct >= 0 ? Math.max(0, 50 - h - 9) : Math.min(91, 50 + h + 1)}%` }}>
+                            {`${m.pct >= 0 ? '+' : '−'}${Math.abs(m.pct).toFixed(0)}%`}
+                          </span>
+                          <span className="forecast-bias-month">{formatPeriod(m.period).split(' ')[0]}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="forecast-bias-legend">
+                    <span><i className="is-over" />Forecast above sales</span>
+                    <span><i className="is-under" />Forecast below sales</span>
+                    <button type="button" className="forecast-plan-link" onClick={() => openMissList('over')}>Products over-forecast several months in a row <ArrowRight size={13} aria-hidden="true" /></button>
+                    <button type="button" className="forecast-plan-link" onClick={() => openMissList('category')}>Misses by category <ArrowRight size={13} aria-hidden="true" /></button>
+                  </div>
+                  <HowMeasured>
+                    <p>Each bar is the month&apos;s forecast minus its actual sales, as a share of those sales, in pesos ({overviewData.company_total?.value != null ? `company-wide WAPE ${(overviewData.company_total.value * 100).toFixed(1)}%` : 'company-wide'}). A forecast above sales means stock was planned that did not sell.</p>
+                  </HowMeasured>
+                </div>
+              );
+            })()}
+            {/* The mockup's two forecast-checking charts (2026-11-25 redesign):
+                their places, with what would settle them. */}
+            {overviewData && !overviewLoading && (
+              <div className="forecast-needs-data">
+                <NeedsDataCard
+                  title="Forecast vs actual, every product-month"
+                  shows="One dot per product and month, forecast against what sold, with a dashed line for a perfect forecast."
+                  reason="This page receives the accuracy summary and the misses by month, not each product-month's forecast and sales."
+                  settle="An API list of scored product-months (forecast and actual pieces) for the months shown."
+                />
+                <NeedsDataCard
+                  title="Error by class, forecast vs a simple guess"
+                  shows="Each ABC class's WAPE beside the WAPE of simply repeating last month's sales."
+                  reason="The simple guess's error is not served beside the forecast's, by class or overall."
+                  settle="The baseline's scores served with the forecast's, matching docs/EVALUATION_METRICS.md."
+                />
+              </div>
+            )}
+          </section>
+        )}
+        <ProductListModal
+          isOpen={Boolean(missList)}
+          onClose={() => setMissList(null)}
+          loading={missList?.loading}
+          error={missList?.error}
+          rows={missList?.rows || []}
+          {...(missList?.kind === 'category' ? {
+            title: 'Forecast misses by category',
+            lede: 'Which categories the forecast misses most',
+            subtitle: [overviewData?.label, 'Unilever products with a scored forecast',
+              overviewData?.pesos_basis ? `pesos at ${String(overviewData.pesos_basis).split(' (')[0]}` : null]
+              .filter(Boolean).join(' · '),
+            columns: CATEGORY_MISS_COLUMNS,
+            firstColumnLabel: 'Category',
+            footnote: 'Largest misses in pesos first. A category can be too high in some months and too low in others; '
+              + 'the net miss in pieces says which way it leaned overall.',
+          } : {
+            title: 'Products over-forecast several months in a row',
+            lede: 'Where the forecast keeps overshooting',
+            subtitle: [overviewData?.label, overRunRule].filter(Boolean).join(' · '),
+            columns: OVER_RUN_COLUMNS,
+            footnote: 'Largest surplus first. Click a product to open its forecast.',
+            onOpenProduct: openFromMissList,
+            openLabel: 'Open its forecast',
+          })}
+        />
+
         <NextTabLink />
       </div>
     </div>

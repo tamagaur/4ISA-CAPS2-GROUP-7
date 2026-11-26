@@ -55,6 +55,10 @@ const Topbar = ({
   // it reads the principal.
   const PAGES_WITH_PRINCIPAL = ['/', '/forecast', '/category-trends', '/abc', '/sku-management', '/reorder'];
   const showPrincipalFilter = PAGES_WITH_PRINCIPAL.includes(location.pathname);
+  // The Dashboard has the principal in its own controls row, beside the date
+  // range (2026-11-25, where the mockup has it), so the bar leaves it out
+  // there. The sample-data switch stays on every one of these pages.
+  const principalInBar = showPrincipalFilter && location.pathname !== '/';
 
   return (
     <header className="topbar" ref={barRef}>
@@ -77,7 +81,7 @@ const Topbar = ({
 
         {/* Date Filter removed and placed in page headers */}
 
-        {showPrincipalFilter && (
+        {principalInBar && (
           <div className="principal-filter">
             <div className="principal-segmented" role="tablist" aria-label="Principal filter">
               {SELECTABLE_PRINCIPALS.map((p) => (

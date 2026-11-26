@@ -4,8 +4,10 @@ import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom
 import { isPreviewMode } from '../dataMode';
 import {
   Loader2, ClipboardList, ListChecks, CheckCircle2, Calendar, CalendarClock, ChevronDown, ChevronRight, CheckCheck, AlertTriangle, Clock, Layers,
-  MoreHorizontal, Target, Users,
+  MoreHorizontal, ShoppingCart, Target, Users,
 } from 'lucide-react';
+import { KpiTile } from './KpiTiles';
+import { ActionCard } from './ui/cardParts';
 import ReorderActionMenu from './ReorderActionMenu';
 import ReorderNotPlanned from './ReorderNotPlanned';
 import ReorderReviewDrawer from './ReorderReviewDrawer';
@@ -30,7 +32,7 @@ import { useStaffRequests } from '../utils/useStaffRequests';
 import { sameQuantity } from '../utils/reorderRequests';
 import { formatDate, formatDateTime, formatMonth } from '../utils/formatDate';
 import { labelForPrincipal } from '../principals';
-import { decisionCounts, decisionLine, planStateLine } from '../decisionCounts';
+import { decisionCounts } from '../decisionCounts';
 import { DemoOrderPlanCard } from './DemoOrderPlan';
 import { formatCoverDays, formatUnits, wholeUnits } from '../utils/formatNumber';
 import { useBrandLookup } from '../utils/useBrandLookup';
@@ -50,11 +52,10 @@ import {
   COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, actNowGroups, awaitsDecision, bulkSummary,
   casesCell, casesNote, filterRows, forecastsNoSales, formatUpdatedAgo, isActNow, isBelowTarget, isLikelyOutOfStock, isProjectedOpening,
   likelyOutFirst, noOrderReason, ordersNothing, paramsWithView, parseView,
-  planOrderCounts, projectedLabel, projectedNote, provisionalDetail, revenueShareBasis, rowActions, splitBulkRows, tableTier,
+  planOrderCounts, projectedLabel, projectedNote, revenueShareBasis, rowActions, splitBulkRows, tableTier,
   viewCounts,
 } from '../utils/reorderView';
 import { BELOW_TARGET, OUT_OF_STOCK_NOT_COUNTED, MANUAL_ORDER } from '../labels';
-import ReorderActNowCard from './ReorderActNowCard';
 import { prefersReducedMotion } from '../theme/motion';
 import './ReorderRecommendations.css';
 import { URGENCY_HOVER, getUrgencyBadge, urgencyWord } from '../utils/urgency';
@@ -1369,7 +1370,7 @@ const ReorderRecommendations = () => {
       </>
     );
     return (
-      <tr key={item.id} className="reorder-row">
+      <tr key={item.id} className={`reorder-row${item.stockNotInCount || item.urgency === 'CRITICAL' ? ' is-critical' : item.urgency === 'URGENT' ? ' is-urgent' : ''}`}>
         {tier !== 'tablet' && (
           <td className="table-center reorder-rank">
             {item.rank != null ? (
@@ -1465,92 +1466,104 @@ const ReorderRecommendations = () => {
 
   const renderRecommendationsTab = () => (
     <>
-      {decisions?.status === 'ok' && !decisions.whatIf && decisions.cycle && (
-        <p className={`ui-note ${decisions.counts.pending > 0 ? 'is-warning' : 'is-info'}`} role="status" data-testid="reorder-decision-state">
-          <ClipboardList size={16} aria-hidden="true" />
-          <span><strong>{formatMonth(String(decisions.cycle).slice(0, 10))} plan:</strong> {decisionLine(decisions.counts)}.{planStateLine(decisions.planState) && ` ${planStateLine(decisions.planState)}`}</span>
-        </p>
-      )}
-      {decisions?.status === 'error' && (
-        <p className="ui-note is-warning" role="status" data-testid="reorder-decision-state">
-          <AlertTriangle size={16} aria-hidden="true" />
-          <span>How many of this plan's rows are decided could not be read.</span>
-        </p>
-      )}
-      {/* Provisional until SSM confirms the run's inputs (lp_model.inputs_are_placeholders):
-          the quantities show how the model behaves on real demand and stock, and the
-          buttons below shouldn't read as if they were final. Not called a "demonstration":
-          that word is the labelled synthetic data's, and these rows are real. */}
-      {meta?.lpModel?.inputs_are_placeholders && !meta?.whatIf && cycleRows.length > 0 && (
-        <div className="dash-stale-note reorder-provisional-note" role="note">
-          <AlertTriangle size={14} aria-hidden="true" />
-          <span>
-            <strong>Provisional plan, not a final purchasing figure.</strong>{' '}
-            SSM has not yet confirmed the procurement and storage costs, the warehouse capacity
-            {openingCountFlag ? `, the supplier allocation or the stock ${countLabel}` : ' or the supplier allocation'}. Check
-            each quantity before ordering.
-            <InfoTip label="What SSM has not confirmed">
-              {provisionalDetail({ inputs: lpInputs, countLabel, countFlag: openingCountFlag, notes: planNotes })}
-            </InfoTip>
-          </span>
-        </div>
-      )}
-
       {/* The figures for the whole cycle: the search and filters below never
           change them. Act Now on top, full width, then the rest of the plan in one
           slim strip (adviser feedback, 2026-11-09). */}
-      <div className="reorder-top">
-        <ReorderActNowCard
-          groups={actNow}
-          planLabel={planLabel.charAt(0).toUpperCase() + planLabel.slice(1)}
-          countHeader={countHeader}
-          noStockFigureCount={noStockFigureCount}
-          onFilterTable={filterFromActNow}
-          onOpenNotPlanned={openNotPlannedGroup}
+      {/* The mockup's top of page (2026-11-25 redesign): the alert, four
+          summary tiles and the two numbered actions, from the same rows the
+          Act Now card and strip read (kept below, under "Act now, group by
+          group"). Each tile filters the table, as the strip does. */}
+      {actNow.total > 0 && (
+        <div className="reorder-alert" role="alert">
+          <AlertTriangle size={18} aria-hidden="true" />
+          <span>
+            <strong>Act now:</strong> {actNow.total.toLocaleString()} {actNow.total === 1 ? 'product needs' : 'products need'} someone
+            in the {planLabel}
+            {actNow.orderFirst.length > 0 && <>: <strong>{actNow.orderFirst.length.toLocaleString()} {OUT_OF_STOCK_NOT_COUNTED.toLowerCase()}</strong>, read as 0 on hand</>}
+            {actNow.orderNow.length > 0 && <>{actNow.orderFirst.length > 0 ? ',' : ':'} {actNow.orderNow.length.toLocaleString()} below target stock</>}
+            {actNow.checkManually.length > 0 && <>, {actNow.checkManually.length.toLocaleString()} outside the plan to check by hand</>}.
+          </span>
+        </div>
+      )}
+      <div className="kpi-tiles reorder-tiles">
+        <KpiTile
+          label="Act now"
+          Icon={AlertTriangle}
+          iconTone="danger"
+          accent={actNow.total > 0 ? 'danger' : null}
+          value={actNow.total.toLocaleString()}
+          valueTone={actNow.total > 0 ? 'danger' : null}
+          unit={actNow.total === 1 ? 'product' : 'products'}
+          pill={actNow.orderFirst.length > 0 ? { text: `${actNow.orderFirst.length.toLocaleString()} not in the count`, tone: 'danger' } : null}
+          context={`${actNow.orderNow.length.toLocaleString()} below target · ${actNow.checkManually.length.toLocaleString()} outside the plan`}
+          tooltip="Below target stock or out of stock (not counted) and still waiting for a decision, plus the top sellers outside the plan to check by hand. Rows drop out as they are decided."
+          onOpen={() => filterFromActNow('below_target')}
         />
-        <ul className="reorder-strip" aria-label="The rest of the plan">
-          <li className="reorder-strip-item">
-            <button type="button" className="reorder-strip-btn" onClick={() => filterFromActNow('review_later')}>
-              <span className="reorder-strip-name">Other planned orders</span>
-              <strong className="reorder-strip-value">{reviewLaterTotal.length.toLocaleString()}</strong>
-              <span className="reorder-strip-what">not flagged below target</span>
-            </button>
-            <InfoTip label="About Other planned orders">
-              {`${reviewLaterUnranked > 0
-                ? `${reviewLaterTotal.length - reviewLaterUnranked} at or above the target stock; ${reviewLaterUnranked} not ranked (no stock figure or revenue share).`
-                : 'Other open plan orders that are not flagged below target; some may have unavailable stock status.'}${reviewLaterNoOrder > 0
-                ? ` Leaves out the ${reviewLaterNoOrder} with a suggested quantity of 0, which have no decision to make.` : ''}`}
-            </InfoTip>
-          </li>
-          <li className="reorder-strip-item">
-            <button type="button" className="reorder-strip-btn" onClick={() => filterFromActNow('no_order')}>
-              <span className="reorder-strip-name">No order needed</span>
-              <strong className="reorder-strip-value">{reviewLaterNoOrder.toLocaleString()}</strong>
-              <span className="reorder-strip-what">enough stock</span>
-            </button>
-            <InfoTip label="About No order needed">
-              {`SKUs in the ${planLabel} whose suggested order is 0 pieces: stock already covers the month’s forecast and the `
-                + 'target stock, so there is nothing to accept or dismiss.'
-                + `${laterNoOrderCut > 0 ? ` ${laterNoOrderCut} of them got 0 because the allocation left nothing for them, not because stock covers them.` : ''}`}
-            </InfoTip>
-          </li>
-          <li className="reorder-strip-item">
-            <button type="button" className="reorder-strip-btn" onClick={showWholePlan}>
-              <span className="reorder-strip-name">Total to order</span>
-              <strong className="reorder-strip-value">{totalOrderQty.toLocaleString()}</strong>
-              <span className="reorder-strip-what">pieces</span>
-            </button>
-            <InfoTip label="About Total to order">
-              {`${allocationPct != null
-                ? `Suggested by the optimizer within the ${allocationPct}% supplier allocation.`
-                : 'Suggested by the optimizer.'}${cutCount > 0
-                ? ` ${cutCount} of ${cycleRows.length} SKUs were cut to fit the allocation.` : ''}${noOrderCount > 0
-                ? ` ${orderingCount} of the ${cycleRows.length} SKUs in the plan order something; ${noOrderCount} order 0 pieces.`
-                : ''} ${MONTH_TOTAL_NOTE}`}
-            </InfoTip>
-          </li>
-        </ul>
+        <KpiTile
+          label="Other planned orders"
+          value={reviewLaterTotal.length.toLocaleString()}
+          unit="products"
+          context="not flagged below target; review later"
+          tooltip="Open plan orders at or above target stock, with an order still to decide."
+          onOpen={() => filterFromActNow('review_later')}
+        />
+        <KpiTile
+          label="Not in the stock count"
+          Icon={AlertTriangle}
+          iconTone="danger"
+          accent={actNow.orderFirst.length > 0 ? 'danger' : null}
+          value={actNow.orderFirst.length.toLocaleString()}
+          valueTone={actNow.orderFirst.length > 0 ? 'danger' : null}
+          unit="products"
+          context="read as 0 on hand · counted in Act now"
+          tooltip="Products missing from the opening stock count. The plan reads them as 0 on hand, so check the shelf before ordering."
+          onOpen={() => filterFromActNow('not_in_count')}
+        />
+        <KpiTile
+          label="Total to order"
+          Icon={ShoppingCart}
+          iconTone="plan"
+          value={totalOrderQty.toLocaleString()}
+          unit="pieces"
+          pill={{ text: `${orderingCount.toLocaleString()} of ${cycleRows.length.toLocaleString()} SKUs`, tone: 'plan' }}
+          context={`order something · ${planLabel}`}
+          tooltip={`Suggested by the optimizer${allocationPct != null ? ` within the ${allocationPct}% supplier allocation` : ''}. ${MONTH_TOTAL_NOTE}`}
+          onOpen={showWholePlan}
+        />
       </div>
+      {(actNow.orderFirst.length + actNow.orderNow.length > 0 || reviewLaterTotal.length > 0) && (() => {
+        const actRows = [...actNow.orderFirst, ...actNow.orderNow];
+        const pieces = (rows) => rows.reduce((s, r) => s + (wholeUnits(r.planQty) || 0), 0);
+        const largest = reviewLaterTotal.reduce((m, r) => ((wholeUnits(r.planQty) || 0) > (wholeUnits(m?.planQty) || 0) ? r : m), null);
+        const first = actRows[0];
+        return (
+          <div className="reorder-actions">
+            {actRows.length > 0 && (
+              <ActionCard
+                number={1}
+                tone="danger"
+                eyebrow="Act now"
+                title={`Order for the ${actRows.length.toLocaleString()} ${actRows.length === 1 ? 'product' : 'products'} below target or out of stock first`}
+                cells={[
+                  { label: 'Pieces', value: `${pieces(actRows).toLocaleString()} of ${totalOrderQty.toLocaleString()}` },
+                  { label: 'First in line', value: first ? `${first.product} · ${first.stockNotInCount ? 'not in the count' : first.stock != null ? `${formatUnits(first.stock)} on hand` : 'no stock figure'}` : null, tone: 'danger' },
+                ]}
+              />
+            )}
+            {reviewLaterTotal.length > 0 && (
+              <ActionCard
+                number={actRows.length > 0 ? 2 : 1}
+                eyebrow="Review later"
+                title={`${reviewLaterTotal.length.toLocaleString()} other planned ${reviewLaterTotal.length === 1 ? 'order' : 'orders'} at or above target stock`}
+                cells={[
+                  { label: 'Pieces', value: `${pieces(reviewLaterTotal).toLocaleString()} of ${totalOrderQty.toLocaleString()}` },
+                  { label: 'Largest', value: largest ? `${largest.product} · ${formatUnits(wholeUnits(largest.planQty) || 0)} pcs` : null },
+                ]}
+              />
+            )}
+          </div>
+        );
+      })()}
 
       {/* How the quantities were arrived at: one line until it is opened, with
           every paragraph, note, flag and weight inside. Quieter than the table

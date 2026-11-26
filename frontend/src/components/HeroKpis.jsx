@@ -15,7 +15,8 @@
 import React from 'react';
 import { COULD_RUN_OUT } from '../labels';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check, Clock, Package, ShoppingCart, TrendingUp } from 'lucide-react';
+import './ui/cardParts.css';
 import InfoTip from './InfoTip';
 import BasisTag from './BasisTag';
 import { formatCompactPesos } from '../utils/formatters';
@@ -91,10 +92,23 @@ const tipLines = (lines) => lines.filter(Boolean).map((line) => <span key={line}
 // The card header keeps only the title and supporting controls; the metric's
 // value and status carry the visual emphasis. `action` cards get a tinted
 // surface, and the footer sits at the card's bottom.
+// The icon chip in each card's corner (2026-11-25 redesign), picked from the
+// card's own title so every summary card gets one without a new prop.
+const cardIcon = (title) => {
+  const t = String(title || '').toLowerCase();
+  if (t.includes('below safety')) return { Icon: AlertTriangle, tone: 'danger' };
+  if (t.includes('reorder')) return { Icon: ShoppingCart, tone: 'plan' };
+  if (t.includes('stock cover')) return { Icon: Clock, tone: null };
+  if (t.includes('inventory')) return { Icon: Package, tone: null };
+  if (t.includes('sales')) return { Icon: TrendingUp, tone: null };
+  return null;
+};
+
 export const KpiCard = ({
   tone, title, tooltip = null, basis = null, action = false, className = '', children, footer = null,
 }) => {
   const lines = [...(tooltip || []), basis?.detail ? `Period: ${basis.detail}` : null].filter(Boolean);
+  const icon = cardIcon(title);
   return (
     <section className={`hero-card is-${tone}${action ? ' is-action' : ''} ${className}`} aria-label={title}>
       <header className="hero-card-head">
@@ -109,6 +123,11 @@ export const KpiCard = ({
         </span>
         <span className="hero-card-side">
           {basis && <BasisTag label={basis.label} follows={basis.follows} />}
+          {icon && (
+            <span className={`hero-card-icon${icon.tone ? ` is-${icon.tone}` : ''}`} aria-hidden="true">
+              <icon.Icon size={15} strokeWidth={2.2} />
+            </span>
+          )}
         </span>
       </header>
       <div className="hero-card-body">{children}</div>

@@ -4,7 +4,7 @@ import AbcRangeView from './AbcRangeView';
 import { Search, Clock, X, RotateCcw, Tag, Filter, AlertTriangle, Info, Layers, ListOrdered } from 'lucide-react';
 import { getABCClassification } from '../api/abc';
 import { ParetoCard } from './AbcBreakdowns';
-import KPICard from './KPICard';
+import { KpiTile } from './KpiTiles';
 import PageHeader from './ui/PageHeader';
 import SectionHeading from './ui/SectionHeading';
 import NextTabLink from './NextTabLink';
@@ -1130,52 +1130,28 @@ const ABCClassification = () => {
               name as the title (labels.js; upper-cased by KPICard.css), the
               count and its share of sales on the card, and the rest behind
               a hover. */}
-          <div className="kpi-strip abc-summary-grid" role="group" aria-label={`How the ${rowNoun.many} split by sales`}>
+          {/* The mockup's tiles (2026-11-25 redesign): one per class, then the
+              ranked total; the same served counts and shares as before. */}
+          <div className="kpi-tiles abc-tiles" role="group" aria-label={`How the ${rowNoun.many} split by sales`}>
             {['A', 'B', 'C'].map((cat) => (
-              <KPICard
+              <KpiTile
                 key={cat}
-                title={tierLabel(cat)}
-                // The ⓘ pop-up (InfoTip), not a native title, so the detail
-                // opens on tap and from the keyboard too (2026-11-06).
+                label={tierLabel(cat)}
+                Icon={() => <span className={`abc-kpi-letter abc-kpi-letter-${cat.toLowerCase()}`}>{cat}</span>}
                 value={rankedCountOf(cat).toLocaleString()}
                 unit={rowNoun.unit}
-                contextLine={salesShareOf(cat) ? (
-                  <span className="abc-card-line">
-                    {salesShareOf(cat)}
-                    {productShareOf(cat) && (
-                      <InfoTip label={`About the ${tierLabel(cat).toLowerCase()} count`} size={12}>
-                        {productShareOf(cat)}.
-                      </InfoTip>
-                    )}
-                  </span>
-                ) : undefined}
-                note={carriedCountOf(cat) > 0 ? (
-                  <span className="abc-card-line">
-                    +{carriedCountOf(cat).toLocaleString()} {notSoldOnCard} · kept from their last ranking
-                    {!isUnilever && !isDelMonte && allRunsText && (
-                      <InfoTip label={`About ${notSoldPhrase}`} size={12}>
-                        {`Periods ranked: ${allRunsText}.`}
-                      </InfoTip>
-                    )}
-                  </span>
-                ) : null}
-                accent={{ A: 'var(--color-abc-a)', B: 'var(--color-abc-b)', C: 'var(--color-abc-c)' }[cat]}
-                icon={<span className={`abc-kpi-letter abc-kpi-letter-${cat.toLowerCase()}`} aria-hidden="true">{cat}</span>}
+                pill={salesShareOf(cat) ? { text: salesShareOf(cat), tone: 'neutral' } : null}
+                context={[productShareOf(cat), carriedCountOf(cat) > 0 ? `+${carriedCountOf(cat).toLocaleString()} ${notSoldOnCard}` : null].filter(Boolean).join(' · ')}
               />
             ))}
-            <KPICard
-              title={`${rowNoun.count} sold`}
+            <KpiTile
+              label={`${rowNoun.count} sold`}
+              Icon={Layers}
               value={currentRunCount.toLocaleString()}
               unit={rowNoun.unit}
-              contextLine={`in ${windowText}`}
-              flag={boundaryCount > 0
-                ? {
-                    label: `${boundaryCount.toLocaleString()} may move to another group next month`,
-                    detail: `${boundaryCount.toLocaleString()} ${boundaryCount === 1 ? `${rowNoun.one} is` : `${rowNoun.many} are`} close to a group cutoff, so ${boundaryCount === 1 ? 'it' : 'they'} may move to another group next month.`,
-                  }
-                : null}
-              icon={<Layers size={20} />}
-              accent="var(--color-nav-bg)"
+              pill={boundaryCount > 0 ? { text: `${boundaryCount.toLocaleString()} near a cutoff`, tone: 'neutral' } : null}
+              context={`in ${windowText}`}
+              tooltip={boundaryCount > 0 ? `${boundaryCount.toLocaleString()} close to a group cutoff may move to another group next month.` : null}
             />
           </div>
 

@@ -1,0 +1,47 @@
+/* The Dashboard's controls row under the section chips (DashboardSteps.jsx):
+   principal and date range, the same 36px height as the date range picker.
+   The chips themselves are the repo's original (ui.css .segmented). */
+
+/* The controls row: principal and date range, each with a quiet label. */
+.dctls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  padding-top: 10px;
+  border-top: 1px solid #EEF1F5;
+}
+.dctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dctl-label { font-size: 12.5px; font-weight: 600; color: #64748B; }
+
+.dswitch {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  box-sizing: border-box;
+}
+.dswitch-btn {
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.dswitch-btn:hover:not(.is-on) { background: #F1F5F9; color: #0F172A; }
+.dswitch-btn.is-on { background: #111D32; color: #fff; }
+.dswitch-btn:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dswitch-btn { transition: none; }
+}

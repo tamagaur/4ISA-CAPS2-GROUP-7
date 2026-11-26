@@ -805,12 +805,19 @@
    every sibling DIV — the hero strip is one, so nth-of-type(1) matched
    the SECOND row and the last two cards fell through to 0ms, entering
    before the rows above them. Row classes are stable and explicit. */
-.dash-row-trend .dash-slot:nth-child(1)       { --enter-delay: 240ms; }
-.dash-row-abc .dash-slot:nth-child(1)         { --enter-delay: 340ms; }
-.dash-row-abc .dash-slot:nth-child(2)         { --enter-delay: 400ms; }
-.dash-row-even .dash-slot:nth-child(1)        { --enter-delay: 440ms; }
-.dash-row-even .dash-slot:nth-child(2)        { --enter-delay: 500ms; }
-.dash-row-single .dash-slot:nth-child(1)      { --enter-delay: 540ms; }
+/* Shorter since the page shows one step at a time (2026-11-26): a step's
+   first card starts at once, the next ones follow, row by row. */
+.dash-row-trend .dash-slot:nth-child(1)       { --enter-delay: 80ms; }
+.dash-row-abc .dash-slot:nth-child(1)         { --enter-delay: 80ms; }
+.dash-row-abc .dash-slot:nth-child(2)         { --enter-delay: 170ms; }
+.dash-row-even .dash-slot:nth-child(1)        { --enter-delay: 260ms; }
+.dash-row-even .dash-slot:nth-child(2)        { --enter-delay: 340ms; }
+.dash-row-single .dash-slot:nth-child(1)      { --enter-delay: 340ms; }
+/* A second or third card inside one slot trails the first: the heatmap under
+   Sales vs Inventory, the suggested orders under the order's action card. */
+.dash-heat-row > .chart-widget { animation-delay: calc(var(--enter-delay, 0ms) + 140ms); }
+.dash-slot-body > :nth-child(2) { animation-delay: calc(var(--enter-delay, 0ms) + 120ms); }
+.dash-slot-body > :nth-child(3) { animation-delay: calc(var(--enter-delay, 0ms) + 220ms); }
 
 /* The type tag rides in with its card rather than sitting there first. */
 .dash-slot .dash-kind-row {
@@ -1477,4 +1484,21 @@
 .dash-finding-summary {
   margin: 0 0 14px;
   font-weight: 500;
+}
+
+/* ── The section chips and the controls row (2026-11-25/26; DashboardSteps) ──
+   The toolbar holds two rows now: the original chips, then the controls. */
+.dash-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+}
+/* The chips keep their own width, as they did beside the date range. */
+.dash-toolbar .dash-section-nav { align-self: flex-start; }
+/* The toolbar is two rows now, so a jump to a card leaves room for both. */
+.dash-section-anchor,
+#idle-stock {
+  scroll-margin-top: calc(var(--topbar-h, 0px) + 8.5rem);
 }

@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import SectionLede from './ui/SectionLede';
+import { KpiTile } from './KpiTiles';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Clock, X, RotateCcw, Tag, Layers, Filter, List, ListChecks, Info, FolderTree, Package } from 'lucide-react';
-import KPICard from './KPICard';
+import { Plus, Search, Clock, X, RotateCcw, Tag, Layers, Filter, List, Info, FolderTree, Package } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { ClassBadge } from './ui/StatusBadge';
 import AddSKUModal from './AddSKUModal';
@@ -579,59 +579,47 @@ const SKUManagement = () => {
         {/* The shared KPI card (UI pass): one short line each, the longer
             notes behind the "?". A master-list count has no month: its
             period is "now", said in the first card's line. */}
-        <div className="ui-card ui-card-stack">
-            <div className="ui-card-head is-centered">
-              <span className="icon-tile" aria-hidden="true"><ListChecks size={20} /></span>
-              <div className="ui-card-head-text"><SectionLede className="ui-card-label">Gaps in the product list</SectionLede></div>
-            </div>
-        <div className="kpi-strip sku-summary-grid">
+        {/* The mockup's tiles (2026-11-25 redesign): the same four counts. */}
+        <div className="kpi-tiles sku-tiles">
           {loading ? <SkeletonStatCards count={4} cardClassName="kpi-card" /> : (<>
-          <KPICard
-            title={categoryRows > 0 ? 'Total products' : 'Total SKUs'}
+          <KpiTile
+            label={categoryRows > 0 ? 'Total products' : 'Total SKUs'}
+            Icon={List}
             value={totalSKUs.toLocaleString()}
             unit={countUnit}
-            contextLine={categoryRows > 0
-              ? `${(totalSKUs - categoryRows).toLocaleString()} item codes · ${categoryRows.toLocaleString()} Del Monte categories · now`
-              : 'in the current product master, now'}
-            icon={<List size={20} />}
+            context={categoryRows > 0
+              ? `${(totalSKUs - categoryRows).toLocaleString()} item codes · ${categoryRows.toLocaleString()} Del Monte categories`
+              : 'in the current product master'}
           />
-          <KPICard
-            title="Class A"
+          <KpiTile
+            label="Class A"
+            Icon={Layers}
             value={categoryASKUs.toLocaleString()}
             unit={countUnit}
-            contextLine={`latest ABC run per SKU${runMonthsText ? ` · ${runMonthsText}` : ''}`}
+            context={`latest ABC run per SKU${runMonthsText ? ` · ${runMonthsText}` : ''}`}
             tooltip={`${categoryAParts && Object.keys(categoryAByPrincipal).length > 1 ? `Made up of ${categoryAParts}. ` : ''}`
-              + 'The Dashboard ring ranks only the sales in its selected range, so it can show fewer. '
               + `Each SKU's class is from the most recent run that ranked it.${categoryACarried > 0
-              ? ` ${categoryACarried.toLocaleString()} of these are carried forward from earlier runs.` : ''}${preRegroupA > 0
-              ? ` Left out: ${preRegroupA.toLocaleString()} old Del Monte sub-categories ranked A before the Jan 2025 regrouping, which no longer exist (the ABC page leaves them out too).` : ''}`}
-            icon={<Layers size={20} />}
+              ? ` ${categoryACarried.toLocaleString()} of these are carried forward from earlier runs.` : ''}`}
           />
-          <KPICard
-            title="Not classified"
+          <KpiTile
+            label="Not classified"
+            Icon={Filter}
             value={notClassifiedSKUs.toLocaleString()}
             unit={countUnit}
-            contextLine={unrankedDelMonteItems === 0
-              ? 'no sales in any ABC run'
-              : unrankedDelMonteItems === notClassifiedSKUs
-                ? 'Del Monte item codes · ranked by category'
+            context={unrankedDelMonteItems === 0 ? 'no sales in any ABC run'
+              : unrankedDelMonteItems === notClassifiedSKUs ? 'Del Monte item codes · ranked by category'
                 : `${unrankedDelMonteItems.toLocaleString()} Del Monte item codes · the rest never sold`}
-            tooltip={unrankedDelMonteItems > 0
-              ? 'Del Monte is ranked by product category, not by item code, so its item codes carry no class of their own. The rest had no sales in any ABC run, so they were never ranked.'
-              : 'These SKUs had no sales in any ABC run, so they were never ranked. Not a data defect.'}
-            icon={<Filter size={20} />}
           />
-          <KPICard
-            title="No brand recorded"
+          <KpiTile
+            label="No brand recorded"
+            Icon={Tag}
+            iconTone={noBrandSKUs > 0 ? 'danger' : null}
             value={noBrandSKUs.toLocaleString()}
+            valueTone={noBrandSKUs > 0 ? 'watch' : null}
             unit={countUnit}
-            metricType={noBrandSKUs > 0 ? 'watch' : undefined}
-            contextLine="brand missing in the product master"
-            tooltip={categoryRows > 0 ? `Includes ${categoryRows.toLocaleString()} Del Monte categories, which carry no brand.` : undefined}
-            icon={<Tag size={20} />}
+            context="fill in from the product's Edit button"
           />
           </>)}
-        </div>
         </div>
 
         {loading && (
