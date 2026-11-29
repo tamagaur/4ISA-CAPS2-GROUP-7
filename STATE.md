@@ -16,6 +16,35 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+FIFTH BRIEF (2026-11-29, forecast + intervals + LP formulation; offline only, no database read or write (Yuan running the month-load test), local/prescriptive_sweep_2026-11-25/ g1_forecast,
+  g2_intervals, g3_lp, g4_carried; prereg.md addenda 2 and 3 hashed 07:19 and 07:22 UTC before scoring, fork addenda hashed in their folders; frozen harness unchanged; plan 115 / 330,212 unchanged).
+  ANSWER: weights move a plan only when a ceiling binds AND the cover rule is met (live inputs at 90-25% of need: up to 42 products); in every shortage cell-month (208) the cover rule is
+     short and its stage fixes the mix, so no weight moves anything; no forecast or scoring candidate passed; the one existing band (forecast +- 1.645 x holdout RMSE, one month ahead,
+     no cone, stored for 2026-03 only) rebuilt from run 21's errors covers 86.7% at "90%" on the 115 and 82.5% [80.7, 84.2] on the 218 (Mar 2025-Feb 2026): too narrow on the 218.
+  CACHE CHECK: run 21 rows in local/q2.pkl reproduce the card exactly (WAPE 31.95%, median MAPE 38.70% over 218 / 1,839, MASE 0.718 over 190). BLOCKED read: run 21 before 2025-03 for
+     products outside the 115 (query in prereg addendum 2), so forecast settings were chosen on the 115's TRAIN and scored on TEST on the 115 and the 218.
+  1-2 ERROR MAP (218, Mar 2025-Feb 2026): steady months 77.7% of rows, 80.7% of pooled abs error, WAPE ceiling 25.8 pp; collapse 3.3% of rows but 61.1% of summed APE (MAPE ceiling 4.2 pp);
+     launch 33.0% of summed APE (6.5 pp); after last sale 2.3% of pooled error (0.7 pp); bonus packs 19.3% of rows, 71.4% of summed APE (10.7 pp). Pooled WAPE is a steady, regular-product
+     problem; MAPE is collapse, launch and bonus months. Handover claims: perfect-average 37.4% vs 38.7% and near-zero flag 38.7 -> 32.4% REPRODUCE; December "7.5% of error from 7.7% of
+     months" and "55% of after-last-sale error in the first month" do NOT (6.84% from 9.06%; 61.6%); the seasonal rule's "0.003 near-miss" has no file.
+  3-4 CANDIDATES (6 win tests): own-product seasonal (two bases), pooled month index, conditional month rule, retirement, decline: none wins; seasonal and conditional rules raise TEST WAPE on
+     the 218 by 0.8-1.6 pp (intervals > 0). The 115 cannot select a retirement rule (chosen live with hindsight: rules with k >= 3 fire on 0 TRAIN rows). Descriptive on the 218: k = 3/4/5
+     recover 0.01-0.09 pp WAPE ("at most 0.2" holds); k = 1 no-sale stop 0.23 (AUDIT) / 0.49 (TEST), untestable until the blocked read. Lower forecasts always gave lower or equal orders.
+  5 SCORING RULES (reporting, not candidates): anything knowable before the month moves median MAPE 38.70% -> 38.19% at most; the card's 32.42% needs the window's own actuals; hindsight 36.29%.
+  6-10 INTERVALS: Z = 1.28 / 90% traces to a manuscript sentence ("confirmed by SSM procurement mgmt", params.py:254, LP_READINESS.md:103); the SSM meeting record has no service level
+     (settles: a scribe note or SSM in writing). No band method is within 3 points at 50/80/90% on both populations; feeding a band into safety stock (2 tests) raises lost sales.
+     Proposed defence figure: "the stated 90% range held the actual in 82.5% of 1,762 product-months (200 of the 218, Mar 2025-Feb 2026)", beside MAPE/WAPE, never as accuracy.
+  11-14 LP: lexicographic (preemptive) goal programming, five stages, the weighted sum a last tie-break. Cost and service conflict only with a ceiling binding and cover slack (16 efficient
+     plans at 90% of need; default weights near the cheap end); storage never trades (flat cost). On the plan's own stock path the 103% allocation binds in 3 of 14 months (2025-04, 2025-06,
+     2026-02). Wrong-way orders: 0 of 345 (live), 0 of 6,390 per shortage cell, 1 of 6,390 on the served path (product 495, 2025-04: a lower forecast cleared the cover shortfall, the
+     weights took over, its order rose 5 packs).
+  15 a: PHP 48M matches Unilever monthly GSV without VAT net of returns (47.75M, 2023-01..2025-12, SSIS workbooks); 36M is 48 x 3/4, not a held stock (SSM held 1.9-2.7 weeks on every
+     basis); Del Monte not summed. b: stock intervals now on all three readings (g4_carried/results15b.out). c: cover-stage variants (32 tests) none win; removing the stage doubles lost
+     sales under shortage. d: bonus "29.6% WAPE" and "22% stock-out" not in any file; bonus WAPE 29.8% TEST on the 115, month-end count 0 in 20.6%; bonus-only Z inert.
+  HOLM: 115 candidates to date; one nominal win (2e), not surviving. At B = 2,000 the bootstrap floor 0.0005 now exceeds 0.05 / 115: no candidate can pass Holm without more resamples.
+  FIXED (outside the closure, no figure moved): Charts.jsx LP tooltip (said costlier SKUs are always cut first, and called the 8-day layer SSM's 3-week rule); CLAUDE.md, ARCHITECTURE.md,
+     BACKEND_GUIDE.md say the weights act only when the cover rule is met. NOT FIXED (closure): lp.py docstring lines 61-68 omit the cover stage's precedence; params.py:254 says SSM confirmed 90%.
+
 SWEEP FOLLOW-UPS (2026-11-25, fourth brief; offline in local/prescriptive_sweep_2026-11-25/ f11_highs, f12_vat, f13_shortobj, recon_5_6; no database write, no closure file, plan 115 / 330,212
   unchanged; prereg.md addendum hashed 12:33 UTC before items 3 and 4 were scored; same frozen harness).
   1 COMMITTED a17b669 (the sweep block).

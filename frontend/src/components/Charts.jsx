@@ -3153,12 +3153,12 @@ const LP_PRIORITY_ROWS = [
   {
     key: 'cost',
     label: 'Purchase cost',
-    blurb: 'Only matters when the supplier allocation can’t cover every order. Then SKUs that cost more per piece are cut first. With enough allocation it changes nothing.',
+    blurb: 'Only matters when the supplier allocation can’t cover every order and the plan still meets SSM’s 3-week rule. Then SKUs that cost more per piece are cut first. When the rule can’t be met, the rule decides instead and keeps the costlier SKUs. With enough allocation it changes nothing.',
   },
   {
     key: 'service_level',
     label: 'Need met (by sales value)',
-    blurb: 'Only matters when the supplier allocation can’t cover every order. Then SKUs that bring in more revenue keep their orders longest, so the best sellers are the last to come up short.',
+    blurb: 'Only matters when the supplier allocation can’t cover every order and the plan still meets SSM’s 3-week rule. Then SKUs that bring in more revenue keep their orders longest, so the best sellers are the last to come up short.',
   },
   {
     key: 'storage',
@@ -3242,8 +3242,10 @@ export const ReorderRecommendationWidget = ({
               >
               <span className="chart-tip-line">
                 Each product is ordered up to its target stock, in layers: this month&apos;s demand, then safety stock,
-                then the rest of the target (SSM&apos;s 3-week rule). The priorities only matter when the supplier
-                allocation can&apos;t cover every order; then they decide which products come up short.
+                then the rest of the target (the sales expected before the next order arrives). When the supplier
+                allocation can&apos;t cover every order, SSM&apos;s 3-week rule decides next: if the planned stock, valued at
+                cost, would fall short of it, the plan keeps the products that hold the most value. Only when the rule
+                is met do the priorities below decide which products come up short.
               </span>
               {LP_PRIORITY_ROWS.map((p) => (
                 <span key={p.key} className="chart-tip-line">
