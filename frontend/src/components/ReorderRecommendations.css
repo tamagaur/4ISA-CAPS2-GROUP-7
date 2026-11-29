@@ -2203,3 +2203,189 @@
 .reorder-notplanned.is-cards .data-table.reorder-notplanned-table td.reorder-notplanned-why {
   grid-column: 1 / -1;
 }
+
+/* ── The mockup pass (2026-11-28, Audrey: match the mockup's Reorder page and
+   its table's columns). Last in the file, so these win where they meet. ──── */
+
+/* The three views as the mockup's pills: one each, a small gap, the open one
+   lavender; no bar around them. */
+.reorder-page .segmented.reorder-tabs {
+  gap: 6px;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.reorder-page .reorder-tabs .segmented-item {
+  height: auto;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: none;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.reorder-page .reorder-tabs .segmented-item > svg { display: none; }
+.reorder-page .reorder-tabs .segmented-item:hover { border-color: #94A3B8; background: #fff; color: #0F172A; }
+.reorder-page .reorder-tabs .segmented-item.is-active,
+.reorder-page .reorder-tabs .segmented-item[aria-selected='true'] {
+  border-color: #5B5FEF;
+  background: #EEF0FF;
+  color: #3730A3;
+  box-shadow: none;
+}
+
+/* Cards: the mockup's frame (white, hairline border, 16px corners, soft shadow). */
+.reorder-page .ui-card {
+  border: 1px solid #E7EBF0;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+.reorder-page .ui-card::before { content: none; display: none; }
+
+/* The table card's head: the title and how many rows show, then one row of
+   Status and Class pills, the Filter menu and the search box. */
+.reorder-orders-card .reorder-table-head { flex-direction: column; align-items: stretch; gap: 12px; }
+.reorder-orders-card .reorder-table-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex: none;
+}
+.reorder-table-heading {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0F172A;
+}
+.reorder-table-shown { font-size: 13px; color: #64748B; }
+.reorder-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.reorder-filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.reorder-pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.reorder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.reorder-pill:hover { border-color: #94A3B8; color: #0F172A; }
+.reorder-pill.is-on { border-color: #5B5FEF; background: #EEF0FF; color: #3730A3; }
+.reorder-pill:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.reorder-orders-card .reorder-filter-row .reorder-search { flex: 0 1 240px; margin-left: auto; }
+.reorder-orders-card .reorder-filter-row .reorder-search input { height: 34px; border-color: #D5DCE6; border-radius: 999px; }
+
+/* The table in the mockup's type: small uppercase heads, 13.5px rows, and the
+   critical and urgent rows in their faint red and amber. */
+.reorder-orders-card .reorder-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+  vertical-align: bottom;
+}
+.reorder-orders-card .reorder-table .reorder-th-period { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.reorder-orders-card .reorder-table thead th.table-num,
+.reorder-orders-card .reorder-table td.table-num { text-align: right; }
+.reorder-orders-card .reorder-table td { font-size: 13.5px; vertical-align: middle; }
+.reorder-orders-card .reorder-table tr.reorder-row.is-critical > td { background-color: #FEF6F5; }
+.reorder-orders-card .reorder-table tr.reorder-row.is-urgent > td { background-color: #FFFBF3; }
+/* Seven columns that fit the card without scrolling sideways (a sideways
+   scroll put the pinned Decision column over the status): long headings and
+   the not-counted marker wrap, the bar gives way first. */
+.reorder-orders-card .reorder-table thead th { white-space: normal; }
+.reorder-bar-head { min-width: 150px; }
+.reorder-bar-cell { width: 24%; min-width: 140px; }
+.reorder-orders-card .reorder-stock-cell { max-width: 150px; white-space: normal; }
+.reorder-orders-card .reorder-stock-cell .reorder-count-flag { white-space: normal; text-align: left; }
+.reorder-orders-card .reorder-urgency-cell { min-width: 96px; white-space: nowrap; }
+
+/* The stock bar: on hand, the order on top of it, the safety-stock and target marks. */
+.reorder-bar {
+  position: relative;
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: #EEF1F5;
+}
+.reorder-bar-hand { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px 0 0 4px; background: #334155; }
+.reorder-bar-order {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, #A5B4FC 0 4px, #C7D2FE 4px 8px);
+}
+.reorder-bar-ss,
+.reorder-bar-target { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; }
+.reorder-bar-ss { background: #D92D20; }
+.reorder-bar-target { background: #0F172A; }
+
+.reorder-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 22px 0;
+  font-size: 12.5px;
+  color: #475569;
+}
+.reorder-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.reorder-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.reorder-legend i.is-hand { background: #334155; }
+.reorder-legend i.is-order { background: repeating-linear-gradient(135deg, #A5B4FC 0 4px, #C7D2FE 4px 8px); }
+.reorder-legend i.is-ss { width: 3px; background: #D92D20; }
+.reorder-legend i.is-target { width: 3px; background: #0F172A; }
+
+/* "How this is measured" at the foot of the table card. */
+.reorder-how-measured { padding: 0 22px 14px; }
+.reorder-how-measured .reorder-how-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 28px; padding-top: 6px; }
+@media (max-width: 900px) {
+  .reorder-how-measured .reorder-how-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The status as the mockup's tags: Critical red, Urgent amber, Planned grey. */
+.reorder-orders-card .reorder-urgency-cell .pill {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.reorder-orders-card .reorder-urgency-cell .pill-critical { background: #FDECEC; color: #B42318; }
+.reorder-orders-card .reorder-urgency-cell .pill-warning { background: #FFF4DD; color: #8A5300; }
+.reorder-orders-card .reorder-urgency-cell .pill-planned { background: #F1F2F4; color: #4B5563; }
+
+/* The phone's cards: the product across the card, the bar under it. */
+.is-cards .reorder-table td.cell-product,
+.is-cards .reorder-table td.reorder-bar-cell { grid-column: 1 / -1; }
+/* Their order: product, status, the bar, class, on hand, order, decision. */
+.is-cards .data-table.reorder-table td.reorder-bar-cell { order: 2; }
+.is-cards .data-table.reorder-table td.reorder-class-cell { order: 3; }

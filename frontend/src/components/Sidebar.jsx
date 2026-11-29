@@ -189,7 +189,7 @@ const Sidebar = ({ isOpen, onClose, onNavAttempt }) => {
                 type="button"
                 className="sidebar-profile-btn"
                 onClick={() => navigate('/profile')}
-                title="My profile"
+                title="Account & settings"
               >
                 <div className="avatar blue-avatar" aria-hidden="true">
                   {avatarUrl ? <img src={avatarUrl} alt="" className="avatar-img" /> : getInitials(displayName)}

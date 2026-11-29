@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { History, LogIn, Users } from 'lucide-react';
-import SectionLede from './ui/SectionLede';
+import React, { useState, useEffect } from 'react';
+import { AlertTriangle, ClipboardCheck, Download, History, Search, Users } from 'lucide-react';
 import { getAuditLog, getAuditUserSummary } from '../api/auditLog';
 import { formatDate, formatDateTime } from '../utils/formatDate';
 import { LoadingStatus, SkeletonTable } from './Skeleton';
@@ -8,27 +7,15 @@ import LoadError, { describeLoadError } from './ui/LoadError';
 import SlowLoadNotice from './ui/SlowLoadNotice';
 import PageHeader from './ui/PageHeader';
 import { KpiTile } from './KpiTiles';
-import { NeedsDataCard } from './ui/cardParts';
 import './AuditLog.css';
 
-// Events out of the ordinary get the one badge on the page; the rest are
-// plain text, so a badge still means something.
-const EXCEPTIONAL_ACTIONS = new Set(['Sign-in Failed', 'Sign-in Locked', 'Delete User']);
-
-// The list starts at RECENT_CHANGES_LIMIT and grows by the same step with
-// "Load more". GET /audit-log has a limit (at most 1000) but no offset, so a
-// bigger page is a bigger limit; each request asks for one row more than it
-// shows, which says whether anything older is left without a count endpoint.
+// The log shows RECENT_CHANGES_LIMIT entries and grows by the same step with
+// "Show more". GET /audit-log has a limit (at most 1000) and no offset or date
+// filter, so the page reads the whole log, up to that cap, in one request.
+// Sign-ins (and sign-ins on a remembered device, which crowded out everything
+// else: audit #17, 2026-10-24) are their own filter, out of "All changes".
 const RECENT_CHANGES_LIMIT = 10;
 const API_MAX_LIMIT = 1000;
-// Sign-ins are summarised per user above, so they are left out of the
-// changes list — otherwise it would be almost nothing but logins.
-const SIGN_IN_ACTIONS = ['Login', 'Logout'];
-// A sign-in on a remembered device (backend/routers/auth.py). It is a sign-in,
-// not a change, and it crowded out everything else (audit #17, 2026-10-24: 8 of
-// the latest 10), so it is hidden by default. The server leaves it out
-// (exclude_action), so a page with it hidden is still a full page.
-const SKIP_ACTION = 'Two-Step Code Skipped';
 
 // Plain words for every action the app records (backend/audit.py's list, plus
 // the pipeline's data_fill). Anything not listed falls back to readableAction.
@@ -54,6 +41,7 @@ const ACTION_LABELS = {
   'Two-Step Sign-In Reset': 'Two-step sign-in reset',
   'Two-Step Code Skipped': 'Two-step code skipped (remembered device)',
   'Device Remembered': 'Device remembered',
+  'Signed Out Everywhere': 'Signed out everywhere',
   'Recovery Codes Replaced': 'Recovery codes replaced',
   'Recovery Code Used': 'Recovery code used',
   'Add SKU': 'SKU added',
@@ -180,102 +168,337 @@ const SectionStatus = ({ loading, error, label, columns, rows = 4, onRetry }) =>
   return null;
 };
 
-// Admin-only page (AdminRoute + require_admin on the API): sign-ins
-// summarised per user, then the latest changes made in the app.
+// The mockup's page (2026-11-30, Audrey: match the mockup's Audit Log): the
+// period's tiles and activity per day, then the log with search, kind
+// filters and CSV export, then sign-ins by user. Every count is a count of
+// the served entries (GET /audit-log, newest first, at most 1000): the page
+// reads the whole log in one request, and a period's counts are shown only
+// while the entries read reach back past the period's start.
+const PERIODS = [
+  { days: 30, label: 'Last 30 days' },
+  { days: 7, label: 'Last 7 days' },
+];
+
+// What kind of entry each action is, for the filters and the tags. A failed
+// or refused step is a warning whatever it was; the rest by what it changed.
+const SIGN_IN_SET = new Set(['Login', 'Logout', 'Two-Step Code Skipped', 'Device Remembered', 'Recovery Code Used']);
+const ACCOUNT_SET = new Set([
+  'Add User', 'Edit User', 'Delete User', 'Invite Resent', 'Change Access', 'Edit Profile', 'Password Reset Requested',
+  'Reset Link Sent', 'Password Set', 'Password Reset', 'Password Changed', 'Two-Step Sign-In On', 'Two-Step Sign-In Off',
+  'Two-Step Sign-In Reset', 'Recovery Codes Replaced', 'Direct Apply Granted', 'Direct Apply Revoked',
+  'Signed Out Everywhere',
+]);
+const kindOf = (action) => {
+  const a = String(action || '');
+  if (a === 'Sign-in Failed' || a === 'Sign-in Locked' || a === 'Sign-in Failure Logging Paused' || / Failed$/.test(a)) return 'warning';
+  if (SIGN_IN_SET.has(a)) return 'signin';
+  if (a.startsWith('Reorder ') || a === 'Waiting Orders Accepted') return 'decision';
+  if (ACCOUNT_SET.has(a)) return 'account';
+  return 'data';
+};
+// An entry that removed something gets the red tag.
+const REMOVING_ACTIONS = new Set(['Delete User', 'Month Rolled Back']);
+const FILTERS = [
+  { key: 'changes', label: 'All changes', test: (k) => k !== 'signin' },
+  { key: 'signin', label: 'Sign-ins', test: (k) => k === 'signin' },
+  { key: 'decision', label: 'Decisions', test: (k) => k === 'decision' },
+  { key: 'data', label: 'Data', test: (k) => k === 'data' },
+  { key: 'account', label: 'Accounts', test: (k) => k === 'account' },
+  { key: 'warning', label: 'Warnings', test: (k) => k === 'warning' },
+];
+
+// A local day's key, "2026-11-29".
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const shortDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+// One CSV cell, quoted when it holds a comma, a quote or a line break.
+const csvCell = (v) => {
+  const s = String(v ?? '');
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+const loadAll = () => getAuditLog({ limit: API_MAX_LIMIT });
+
 const AuditLog = () => {
   const users = useSection(loadUsers);
-  // How many changes to show, and whether remembered-device sign-ins are in.
-  const [changesLimit, setChangesLimit] = useState(RECENT_CHANGES_LIMIT);
-  const [showSkips, setShowSkips] = useState(false);
-  const loadChanges = useCallback(
-    () => getAuditLog({
-      excludeActions: showSkips ? SIGN_IN_ACTIONS : [...SIGN_IN_ACTIONS, SKIP_ACTION],
-      limit: Math.min(changesLimit + 1, API_MAX_LIMIT),
-    }),
-    [showSkips, changesLimit],
-  );
-  const changes = useSection(loadChanges);
-  // The extra row only says there is more; it is not shown.
-  const shownChanges = changes.items.slice(0, changesLimit);
-  // (The API stops at 1000 rows, so the list stops one short of that.)
-  const hasMoreChanges = changes.items.length > changesLimit && changesLimit < API_MAX_LIMIT - 1;
-  // A load after the first (Load more, the toggle) keeps the rows on screen.
-  const changesFirstLoad = changes.loading && changes.items.length === 0;
-  const toggleSkips = (e) => {
-    setShowSkips(e.target.checked);
-    setChangesLimit(RECENT_CHANGES_LIMIT);
+  const log = useSection(loadAll);
+  const [periodDays, setPeriodDays] = useState(30);
+  const [filter, setFilter] = useState('changes');
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(RECENT_CHANGES_LIMIT);
+  const [hoverDay, setHoverDay] = useState(null);
+
+  // The period: today and the days before it, local time.
+  const today = new Date();
+  const periodStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (periodDays - 1));
+  const entries = log.items;
+  const oldest = entries.length ? new Date(entries[entries.length - 1].created_at) : null;
+  // Every entry of the period was read: the log ended before the cap, or the
+  // entries read reach back past the period's start.
+  const complete = entries.length < API_MAX_LIMIT || (oldest != null && oldest < periodStart);
+  const inPeriod = entries.filter((e) => new Date(e.created_at) >= periodStart);
+  const periodLabel = PERIODS.find((p) => p.days === periodDays)?.label.toLowerCase() ?? `last ${periodDays} days`;
+  const tileReason = log.error ? 'The log could not be loaded.'
+    : log.loading ? 'Loading…'
+      : 'The log holds more entries than one request reads, so this period cannot be counted.';
+  const tileValue = (n) => (log.loading || log.error || !complete ? null : n.toLocaleString());
+  const people = new Set(inPeriod.map((e) => e.user_email).filter(Boolean)).size;
+  const decisions = inPeriod.filter((e) => kindOf(e.action) === 'decision').length;
+  const warnings = inPeriod.filter((e) => kindOf(e.action) === 'warning').length;
+
+  // Activity per day: one count per day of the period.
+  const days = Array.from({ length: periodDays }, (_, i) => {
+    const d = new Date(periodStart.getFullYear(), periodStart.getMonth(), periodStart.getDate() + i);
+    return { key: dayKey(d), date: d, count: 0 };
+  });
+  const dayIndex = new Map(days.map((d, i) => [d.key, i]));
+  inPeriod.forEach((e) => {
+    const i = dayIndex.get(dayKey(new Date(e.created_at)));
+    if (i != null) days[i].count += 1;
+  });
+  const maxDay = Math.max(0, ...days.map((d) => d.count));
+  const busiest = maxDay > 0 ? days.find((d) => d.count === maxDay) : null;
+  const entriesText = (n) => `${n.toLocaleString()} ${n === 1 ? 'entry' : 'entries'}`;
+  const hoverText = hoverDay != null && days[hoverDay]
+    ? `${shortDay(days[hoverDay].date)}: ${entriesText(days[hoverDay].count)}`
+    : busiest ? `Busiest: ${shortDay(busiest.date)}, ${entriesText(busiest.count)}` : 'No entries in this period';
+
+  // The log under its filter and search, newest first.
+  const q = query.trim().toLowerCase();
+  const filterTest = (FILTERS.find((f) => f.key === filter) || FILTERS[0]).test;
+  const filtered = entries.filter((e) => filterTest(kindOf(e.action)) && (!q || [
+    e.user_name, e.user_email, actionLabel(e.action), e.action, e.details,
+  ].some((t) => String(t || '').toLowerCase().includes(q))));
+  const rows = filtered.slice(0, shown);
+  const rowTimes = rows.map((r) => r.created_at).filter(Boolean).sort();
+  const rowsSpan = daySpan(rowTimes[0], rowTimes[rowTimes.length - 1]);
+  const pickFilter = (key) => { setFilter(key); setShown(RECENT_CHANGES_LIMIT); };
+  const search = (text) => { setQuery(text); setShown(RECENT_CHANGES_LIMIT); };
+  // The entries under the filter and search, every one of them, as a CSV file.
+  const exportCsv = () => {
+    const lines = [['When', 'Who', 'Email', 'What', 'Action code', 'Detail'],
+      ...filtered.map((e) => [e.created_at, e.user_name || '', e.user_email || '', actionLabel(e.action), e.action, e.details || ''])]
+      .map((cells) => cells.map(csvCell).join(','));
+    const blob = new Blob([`﻿${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `audit-log-${dayKey(today)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
-  const loadMoreChanges = () =>
-    setChangesLimit((n) => Math.min(n + RECENT_CHANGES_LIMIT, API_MAX_LIMIT - 1));
 
   const totalLogins = users.items.reduce((sum, u) => sum + u.login_count, 0);
   const longestSeconds = users.items[0]?.longest_session_seconds ?? null;
   // The span the sign-in counts cover: the first recorded sign-in (session
   // tracking plus the sign-ins backfilled from the audit log) to the latest.
   const signInSpan = daySpan(users.meta.first_login_at, users.meta.last_login_at);
-  // The span the listed changes cover, oldest to newest of those shown.
-  const changeTimes = shownChanges.map((c) => c.created_at).filter(Boolean).sort();
-  const changesSpan = daySpan(changeTimes[0], changeTimes[changeTimes.length - 1]);
 
   return (
     <div className="audit-page">
       <div className="audit-content">
-        <PageHeader title="Audit" accent="log" subtitle="Who signs in, and what they change." />
-        {/* The mockup's tiles (2026-11-25 redesign), from GET /audit-log's user
-            summary. Entries are never removed, also after a rollback. */}
-        <div className="kpi-tiles audit-tiles">
-          <KpiTile
-            label="Users who signed in"
-            Icon={Users}
-            value={users.loading || users.error ? null : users.items.length.toLocaleString()}
-            unit="users"
-            context="from the sign-in record"
-            reason={users.error ? 'The sign-in summary could not be loaded.' : 'Loading…'}
-          />
-          <KpiTile
-            label="Sign-ins"
-            Icon={LogIn}
-            value={users.loading || users.error ? null : totalLogins.toLocaleString()}
-            context={signInSpan || 'all on record'}
-            reason={users.error ? 'The sign-in summary could not be loaded.' : 'Loading…'}
-            tooltip="Entries are never removed: after a Month Rolled Back entry, earlier entries such as Reorder accepted describe decisions that rollback undid."
-          />
-        </div>
-        <NeedsDataCard
-          title="Activity per day"
-          shows="One bar per day for the last 30 days: how many actions were logged, with the busiest day named."
-          reason="This page loads only the most recent entries (GET /audit-log has a limit and no date filter), so a per-day count from them would undercount older days."
-          settle="A per-day count of audit entries served by the API."
+        {/* Entries are never removed, a rollback included: app.audit_log is
+            append-only and left out of every rollback (scripts/demo_session.py). */}
+        <PageHeader
+          title="Audit"
+          accent="Log"
+          subtitle="Who did what, and when. Entries are never removed, not even by a rollback."
+          actions={(
+            <label className="audit-period">
+              <span>Period</span>
+              <select value={periodDays} onChange={(e) => { setPeriodDays(Number(e.target.value)); setHoverDay(null); }}>
+                {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
+              </select>
+            </label>
+          )}
         />
 
-        <section className="audit-section ui-card is-flush" aria-labelledby="audit-users-heading">
-          <div className="ui-card-intro">
-            <div className="ui-card-head">
-              <span className="icon-tile" aria-hidden="true"><LogIn size={20} /></span>
-              <div className="ui-card-head-text">
-                <div className="audit-section-header">
-                  <h3 id="audit-users-heading" className="audit-section-title">Sign-ins by user</h3>
-                  {!users.loading && !users.error && (
-                    <span className="audit-section-count">
-                      {users.items.length.toLocaleString()} user{users.items.length === 1 ? '' : 's'} ·{' '}
-                      {totalLogins.toLocaleString()} sign-in{totalLogins === 1 ? '' : 's'}
-                      {signInSpan ? `, ${signInSpan}` : ''}
-                    </span>
-                  )}
-                </div>
-                <SectionLede>Who uses the system</SectionLede>
-              </div>
-            </div>
-            <p className="audit-section-note">
-              Sign-ins are counted from the first recorded sign-in
-              {users.meta.first_login_at ? ` (${formatDate(users.meta.first_login_at)})` : ''}; nothing earlier is
-              on record. A session lasts from sign-in until the user&apos;s last activity or sign-out, and ends after
-              4 hours without activity. Older sign-ins have no measured length.
-            </p>
+        <div className="kpi-tiles audit-tiles">
+          <KpiTile
+            label="Actions"
+            Icon={History}
+            value={tileValue(inPeriod.length)}
+            unit="entries"
+            context={`in the ${periodLabel}`}
+            reason={tileReason}
+            tooltip="Every entry the app logged in the period, sign-ins included."
+          />
+          <KpiTile
+            label="People active"
+            Icon={Users}
+            value={tileValue(people)}
+            unit={people === 1 ? 'person' : 'people'}
+            context={`with an entry in the ${periodLabel}`}
+            reason={tileReason}
+            tooltip="Different people with at least one entry in the period: a sign-in or a change."
+          />
+          <KpiTile
+            label="Order decisions"
+            Icon={ClipboardCheck}
+            iconTone="plan"
+            value={tileValue(decisions)}
+            context="reorders accepted, dismissed or changed"
+            reason={tileReason}
+            tooltip="Entries for decisions on the Reorder page in the period: an order accepted, dismissed or reversed, or a change to its quantity."
+          />
+          <KpiTile
+            label="Warnings"
+            Icon={AlertTriangle}
+            iconTone="watch"
+            accent={warnings > 0 ? 'watch' : null}
+            value={tileValue(warnings)}
+            context="failed or refused sign-ins and steps"
+            reason={tileReason}
+            tooltip="Failed or locked sign-ins, and any step the app logged as failed (a file check, a monthly run, a rollback)."
+          />
+        </div>
+
+        {/* Activity per day: one bar per day of the period, each axis named
+            (the Technical Adviser's rule, 2 Oct 2026). */}
+        <section className="audit-card audit-activity" aria-labelledby="audit-activity-heading">
+          <div className="audit-card-head">
+            <h3 id="audit-activity-heading" className="audit-card-title">Activity per day</h3>
+            <span className="audit-card-hint" aria-live="polite">{log.loading || log.error || !complete ? '' : hoverText}</span>
           </div>
+          {log.loading && <LoadingStatus>Loading the log…</LoadingStatus>}
+          {log.error && <LoadError what="the log" message={log.error} onRetry={log.retry} />}
+          {!log.loading && !log.error && !complete && <p className="audit-card-note">{tileReason}</p>}
+          {!log.loading && !log.error && complete && (
+            <>
+              <div
+                className="audit-activity-frame"
+                role="img"
+                aria-label={`Entries per day, ${shortDay(days[0].date)} to ${shortDay(days[days.length - 1].date)}. ${busiest ? `Busiest: ${shortDay(busiest.date)}, ${busiest.count}.` : 'No entries.'}`}
+              >
+                <span className="audit-axis-title is-y" aria-hidden="true">Entries (count)</span>
+                <span className="audit-axis-tick" style={{ top: 0 }} aria-hidden="true">{maxDay}</span>
+                <span className="audit-axis-tick" style={{ top: '100%' }} aria-hidden="true">0</span>
+                <div
+                  className="audit-activity-bars"
+                  style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+                  onMouseLeave={() => setHoverDay(null)}
+                >
+                  {days.map((d, i) => (
+                    <div key={d.key} className="audit-activity-col" onMouseEnter={() => setHoverDay(i)} title={`${shortDay(d.date)}: ${d.count}`}>
+                      <span
+                        className={`audit-activity-bar${hoverDay === i ? ' is-hover' : busiest && d.key === busiest.key ? ' is-busiest' : ''}`}
+                        style={{ height: maxDay > 0 ? `${(d.count / maxDay) * 100}%` : 0 }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="audit-activity-x" aria-hidden="true">
+                <span>{shortDay(days[0].date)}</span>
+                <span className="audit-axis-title">Day</span>
+                <span>{shortDay(days[days.length - 1].date)} (today)</span>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className="audit-card audit-log-card" aria-labelledby="audit-log-heading">
+          <div className="audit-card-head">
+            <h3 id="audit-log-heading" className="audit-card-title">The log</h3>
+            {!log.loading && !log.error && (
+              <span className="audit-card-hint">
+                {`${rows.length.toLocaleString()} of ${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'entry' : 'entries'}`}
+                {rowsSpan ? `, ${rowsSpan}` : ''}
+              </span>
+            )}
+          </div>
+          <div className="audit-log-tools">
+            <label className="audit-search">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                placeholder="Search who or what"
+                aria-label="Search the log"
+              />
+            </label>
+            <div className="audit-pills" role="group" aria-label="Kinds of entry">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  className={`audit-pill${filter === f.key ? ' is-on' : ''}`}
+                  aria-pressed={filter === f.key}
+                  onClick={() => pickFilter(f.key)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="audit-pill audit-export" onClick={exportCsv} disabled={log.loading || Boolean(log.error) || filtered.length === 0}>
+              <Download size={13} aria-hidden="true" />
+              Export CSV
+            </button>
+          </div>
+          <SectionStatus loading={log.loading} error={log.error} label="the log" columns={4} rows={6} onRetry={log.retry} />
+          {!log.loading && !log.error && (
+            <div className="audit-table-wrapper">
+              <table className="audit-table audit-table-stack audit-log-table">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Who</th>
+                    <th>What</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length > 0 ? rows.map((e) => {
+                    const kind = REMOVING_ACTIONS.has(e.action) ? 'removing' : kindOf(e.action);
+                    return (
+                      <tr key={e.audit_log_key}>
+                        <td className="audit-stack-head audit-timestamp-cell">{formatDateTime(e.created_at)}</td>
+                        <td data-label="Who"><UserBadge name={e.user_name || e.user_email} /></td>
+                        <td data-label="What"><span className={`audit-kind-tag is-${kind}`}>{actionLabel(e.action)}</span></td>
+                        <td data-label="Detail" className="audit-desc-cell">{e.details || '—'}</td>
+                      </tr>
+                    );
+                  }) : (
+                    <tr>
+                      <td colSpan="4" className="audit-no-results">{q ? 'Nothing matches.' : 'No entries of this kind yet.'}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!log.loading && !log.error && filtered.length > rows.length && (
+            <div className="audit-load-more">
+              <button type="button" className="audit-pill" onClick={() => setShown((n) => n + RECENT_CHANGES_LIMIT)}>
+                Show {Math.min(RECENT_CHANGES_LIMIT, filtered.length - rows.length)} more
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="audit-card audit-users-card" aria-labelledby="audit-users-heading">
+          <div className="audit-card-head">
+            <h3 id="audit-users-heading" className="audit-card-title">Sign-ins by user</h3>
+            {!users.loading && !users.error && (
+              <span className="audit-card-hint">
+                {users.items.length.toLocaleString()} user{users.items.length === 1 ? '' : 's'} ·{' '}
+                {totalLogins.toLocaleString()} sign-in{totalLogins === 1 ? '' : 's'}
+                {signInSpan ? `, ${signInSpan}` : ''}
+              </span>
+            )}
+          </div>
+          <p className="audit-card-note">
+            Sign-ins are counted from the first recorded sign-in
+            {users.meta.first_login_at ? ` (${formatDate(users.meta.first_login_at)})` : ''}; nothing earlier is
+            on record. A session lasts from sign-in until the user&apos;s last activity or sign-out, and ends after
+            4 hours without activity. Older sign-ins have no measured length.
+          </p>
           <SectionStatus loading={users.loading} error={users.error} label="sign-ins by user" columns={5} onRetry={users.retry} />
           {!users.loading && !users.error && (
-            <div className="audit-table-wrapper ui-card-table">
+            <div className="audit-table-wrapper">
               <table className="audit-table audit-table-stack">
                 <thead>
                   <tr>
@@ -322,92 +545,6 @@ const AuditLog = () => {
                   )}
                 </tbody>
               </table>
-            </div>
-          )}
-        </section>
-
-        <section className="audit-section ui-card is-flush" aria-labelledby="audit-changes-heading">
-          <div className="ui-card-intro">
-            <div className="ui-card-head">
-              <span className="icon-tile" aria-hidden="true"><History size={20} /></span>
-              <div className="ui-card-head-text">
-                <div className="audit-section-header">
-                  <h3 id="audit-changes-heading" className="audit-section-title">Recent changes</h3>
-                  {/* Its scope: the newest changes shown, and the days those span —
-                      or every change, when nothing older is left. */}
-                  {!changes.loading && !changes.error && (
-                    <span className="audit-section-count">
-                      {hasMoreChanges
-                        ? `Latest ${shownChanges.length.toLocaleString()}`
-                        : `All ${shownChanges.length.toLocaleString()} recorded`}
-                      {changesSpan ? `, ${changesSpan}` : ''}
-                    </span>
-                  )}
-                </div>
-                <SectionLede>What changed, and who changed it</SectionLede>
-              </div>
-            </div>
-            <p className="audit-section-note">
-              SKU edits, reorder decisions, user account changes and password or sign-in events, newest first.
-              {showSkips ? '' : ' Sign-ins on a remembered device (two-step code skipped) are hidden.'}
-            </p>
-            <label className="audit-skip-toggle">
-              <input type="checkbox" checked={showSkips} onChange={toggleSkips} />
-              Show sign-ins on a remembered device (two-step code skipped)
-            </label>
-          </div>
-          <SectionStatus
-            loading={changesFirstLoad}
-            error={changes.error}
-            label="recent changes"
-            columns={4}
-            rows={6}
-            onRetry={changes.retry}
-          />
-          {!changesFirstLoad && !changes.error && (
-            <div className="audit-table-wrapper ui-card-table" aria-busy={changes.loading}>
-              <table className="audit-table audit-table-stack">
-                <thead>
-                  <tr>
-                    <th>Change</th>
-                    <th>By</th>
-                    <th>When</th>
-                    <th>Details</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownChanges.length > 0 ? (
-                    shownChanges.map((log) => (
-                      <tr key={log.audit_log_key}>
-                        <td className="audit-stack-head audit-action-cell">
-                          {EXCEPTIONAL_ACTIONS.has(log.action)
-                            ? <span className="badge badge-warning">{actionLabel(log.action)}</span>
-                            : actionLabel(log.action)}
-                        </td>
-                        <td data-label="By"><UserBadge name={log.user_name || log.user_email} /></td>
-                        <td data-label="When" className="audit-timestamp-cell">{formatDateTime(log.created_at)}</td>
-                        <td data-label="Details" className="audit-desc-cell">{log.details || '—'}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan="4" className="audit-no-results">No changes recorded yet.</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {!changesFirstLoad && !changes.error && hasMoreChanges && (
-            <div className="audit-load-more">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={loadMoreChanges}
-                disabled={changes.loading}
-              >
-                {changes.loading ? 'Loading…' : `Load ${RECENT_CHANGES_LIMIT} more`}
-              </button>
             </div>
           )}
         </section>

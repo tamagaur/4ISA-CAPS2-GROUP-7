@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import InfoTip from './InfoTip';
-import { Sparkline } from './KPICard';
 import { prefersReducedMotion } from '../theme/motion';
 import './ui/cardParts.css';
 
@@ -64,6 +63,15 @@ export const KpiTile = ({
   visual = null, pill = null, context = null, reason = null, onOpen = null, to = null, accent = null,
 }) => {
   const lines = (Array.isArray(tooltip) ? tooltip : [tooltip]).filter(Boolean);
+  // The label's last word and the "i" never part across a line break.
+  const words = String(label).split(' ');
+  const lastWord = words.pop();
+  const labelWithInfo = (
+    <>
+      {words.length > 0 && `${words.join(' ')} `}
+      <span className="kpi-tile-label-end">{lastWord}<i className="dash-info-i" aria-hidden="true">i</i></span>
+    </>
+  );
   const hasValue = value != null && value !== '' && value !== '—';
   const counted = useCountUp(hasValue ? String(value) : null);
   const valueNode = (
@@ -84,7 +92,13 @@ export const KpiTile = ({
       <header className="kpi-tile-head">
         <h3 className="kpi-tile-label">
           {lines.length > 0 ? (
-            <InfoTip label={`About ${label}`} trigger={label} triggerClassName="dash-tip-title" className="dash-tip-wrap">
+            // The mockup's small circled "i" after the label says the label opens its explanation.
+            <InfoTip
+              label={`About ${label}`}
+              trigger={labelWithInfo}
+              triggerClassName="dash-tip-title"
+              className="dash-tip-wrap"
+            >
               {lines.map((line) => <span key={line} className="hero-tip-line">{line}</span>)}
             </InfoTip>
           ) : label}
@@ -112,10 +126,26 @@ export const KpiTile = ({
   );
 };
 
-// A 12-point trend line under the value: the shared line design, no axes.
-export const KpiSpark = ({ points, color }) => (
-  points && points.length >= 2 ? <Sparkline points={points} color={color} /> : null
-);
+// The trend under the value, drawn as the mockup draws it (2026-11-27, Audrey:
+// match the mockup's KPI cards): one 2px line, 120 x 30, from the lowest
+// month to the highest, no axes, no shade and no end dot. Each point is a
+// served month; a month with no figure is not on the line.
+const SPARK_W = 120;
+const SPARK_H = 30;
+export const KpiSpark = ({ points, color }) => {
+  const values = (points || []).map((p) => p.value).filter((v) => typeof v === 'number' && Number.isFinite(v));
+  if (values.length < 2) return null;
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  const line = values
+    .map((v, i) => `${((i * SPARK_W) / (values.length - 1)).toFixed(1)},${(SPARK_H - 2 - ((v - min) / span) * (SPARK_H - 4)).toFixed(1)}`)
+    .join(' ');
+  return (
+    <svg className="kpi-tile-spark" width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden="true">
+      <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+};
 
 // A bar from 0 to `max` with a mark at `mark` (e.g. stock cover against SSM's
 // rule). Both figures are the caller's; the bar draws nothing on a null.

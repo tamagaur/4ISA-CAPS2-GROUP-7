@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import SectionLede from './ui/SectionLede';
 import {
   Plus, Pencil, Trash2, AlertTriangle, Mail, KeyRound, Link2, Copy, Check, Loader2, ShieldCheck, ShieldOff, Users,
+  ShieldPlus,
 } from 'lucide-react';
 import UserFormModal from './UserFormModal';
 import PermissionsModal from './PermissionsModal';
@@ -13,7 +14,8 @@ import { getCurrentUser } from '../auth';
 import { saveUserPermissions } from '../api/permissions';
 import { usePermissions } from '../permissions/context';
 import { roleLabel } from '../permissions/keys';
-import { formatDateTime } from '../utils/formatDate';
+import { formatDate, formatDateTime } from '../utils/formatDate';
+import { KpiTile } from './KpiTiles';
 import { LoadingStatus, SkeletonTableRows } from './Skeleton';
 import PageHeader from './ui/PageHeader';
 import './UserManagement.css';
@@ -96,7 +98,9 @@ const UserManagement = () => {
       .catch(() => {});
   }, []);
 
-  const columnCount = mfaInfo.available ? 8 : 7;
+  // Person (name, email under it), Role, Status, Two-step, Last sign-in (with
+  // the day the account was made under it), Actions (2026-11-30, the mockup's).
+  const columnCount = mfaInfo.available ? 6 : 5;
 
   const handleOpenAdd = () => {
     setEditingUser(null);
@@ -309,17 +313,63 @@ const UserManagement = () => {
   return (
     <div className="user-mgmt-page">
       <div className="user-mgmt-content">
+        {/* The mockup's page (2026-11-30, Audrey: match the mockup's User
+            Management): its header, three tiles counted from the served user
+            list (GET /users), and one table. */}
         <PageHeader
           title="User"
-          accent="management"
-          subtitle="Manage access to the SSM Decision Support Dashboard: invite, edit and remove accounts, and choose what each person can open and do. New users get an email link to set their own password."
+          accent="Management"
+          subtitle="Who can sign in, and what each person can open and do. People join by invitation only: a new user gets an email link to set their own password."
           actions={(
             <button type="button" className="btn btn-primary" onClick={handleOpenAdd}>
               <Plus size={16} aria-hidden="true" />
-              Add user
+              Invite a user
             </button>
           )}
         />
+
+        {!loadError && (() => {
+          const nowMs = Date.now();
+          const invited = users.filter((u) => u.status === 'invited');
+          const open = invited.filter((u) => !(u.invite_expires_at && new Date(u.invite_expires_at).getTime() <= nowMs));
+          const expired = invited.length - open.length;
+          const twoStep = users.filter((u) => u.mfa_enabled).length;
+          return (
+            <div className="kpi-tiles user-tiles">
+              <KpiTile
+                label="People"
+                Icon={Users}
+                value={loading ? null : users.length.toLocaleString()}
+                unit={users.length === 1 ? 'account' : 'accounts'}
+                context={`${(users.length - invited.length).toLocaleString()} can sign in`}
+                reason="Loading…"
+                tooltip="Every account, invited or active. An invited account can sign in once its owner has set a password."
+              />
+              {mfaInfo.available && (
+                <KpiTile
+                  label="Two-step on"
+                  Icon={ShieldPlus}
+                  iconTone="good"
+                  value={loading ? null : twoStep.toLocaleString()}
+                  unit={`of ${users.length.toLocaleString()}`}
+                  context="accounts that ask for a code at sign-in"
+                  reason="Loading…"
+                  tooltip="Accounts with two-step sign-in turned on: a code from an app is asked for after the password."
+                />
+              )}
+              <KpiTile
+                label="Invitations open"
+                Icon={Mail}
+                iconTone="plan"
+                value={loading ? null : open.length.toLocaleString()}
+                unit={open.length === 1 ? 'link' : 'links'}
+                context={expired > 0 ? `not used yet · ${expired.toLocaleString()} expired` : 'not used yet'}
+                reason="Loading…"
+                tooltip="Invite links sent and not used yet. An expired link needs a new one: Resend invite on that person's row."
+              />
+            </div>
+          );
+        })()}
 
         {loadError && (
           <div className="user-mgmt-banner-error">
@@ -332,7 +382,6 @@ const UserManagement = () => {
         <div className="ui-card is-flush">
           <div className="ui-card-intro">
             <div className="ui-card-head is-centered">
-              <span className="icon-tile" aria-hidden="true"><Users size={20} /></span>
               <div className="ui-card-head-text"><SectionLede className="ui-card-label">Who has access</SectionLede></div>
             </div>
           </div>
@@ -340,14 +389,12 @@ const UserManagement = () => {
           <table className="user-mgmt-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
+                <th>Person</th>
                 <th>Role</th>
                 <th>Status</th>
-                {mfaInfo.available && <th>Two-step</th>}
-                <th title="When the account was created">Joined</th>
-                <th title="The account's most recent sign-in">Last sign-in</th>
-                <th className="user-mgmt-actions-col">Actions</th>
+                {mfaInfo.available && <th>Two-step sign-in</th>}
+                <th title="The account's most recent sign-in, and the day the account was made">Last sign-in</th>
+                <th className="user-mgmt-actions-col"><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -375,10 +422,12 @@ const UserManagement = () => {
                           >
                             {getInitials(user.full_name)}
                           </div>
-                          <span className="user-mgmt-name">{user.full_name}</span>
+                          <span className="user-mgmt-person">
+                            <span className="user-mgmt-name">{user.full_name}</span>
+                            <span className="user-mgmt-email">{user.email}</span>
+                          </span>
                         </div>
                       </td>
-                      <td className="user-mgmt-email-cell">{user.email}</td>
                       <td>
                         <span className={`badge ${user.role === 'admin' ? 'badge-plum' : 'badge-info'} user-mgmt-role-badge`}>
                           {user.role}
@@ -421,16 +470,17 @@ const UserManagement = () => {
                           )}
                         </td>
                       )}
-                      <td className="user-mgmt-date-cell">
-                        {formatDateTime(user.created_at)}
-                      </td>
-                      {/* From the sign-in history (user_session), for the security audit. */}
+                      {/* From the sign-in history (user_session), for the security
+                          audit; the day the account was made under it. */}
                       <td className="user-mgmt-date-cell">
                         {user.last_sign_in_at ? (
                           formatDateTime(user.last_sign_in_at)
                         ) : (
                           <span className="user-mgmt-never">Never</span>
                         )}
+                        <span className="user-mgmt-joined" title={formatDateTime(user.created_at)}>
+                          Joined {formatDate(user.created_at)}
+                        </span>
                       </td>
                       <td className="user-mgmt-actions-col">
                         {/* aria-busy rather than disabled while its own request

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SectionLede from './ui/SectionLede';
 import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
 import { useNavigate, useOutletContext } from 'react-router-dom';
@@ -11,7 +11,6 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  ReferenceLine,
   Tooltip,
   ResponsiveContainer,
   ReferenceArea,
@@ -29,8 +28,8 @@ import { periodToParam } from '../periodFilter';
 import { labelForPrincipal } from '../principals';
 import { formatMonth } from '../utils/formatDate';
 import { formatCompactPesos } from '../utils/formatters';
-import { CHART_COLORS, COLORS } from '../theme/colors';
-import { chartAnim } from '../theme/motion';
+import { CHART_COLORS } from '../theme/colors';
+import { chartAnim, prefersReducedMotion } from '../theme/motion';
 import { GRID_PROPS, pointLabels } from './ChartZoom';
 import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, lineDots, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import { ChartViewToggle } from './ChartTable';
@@ -338,33 +337,10 @@ const axisMonth = (period) => {
 };
 
 // The projection band's name (2026-10-25): the range of the TREND line, not
-// of a single month, which varies more.
-const BAND_LABEL = 'Likely range of the trend (single months will vary more)';
+// of a single month, which varies more (said in the hover).
+const BAND_LABEL = 'Likely range of the trend';
 // The months the trend line is fitted over, shaded on the chart.
 const FIT_LABEL = 'Months used to fit the trend';
-
-// "Projection starts", and why the projection doesn't start at the last
-// month's revenue: it continues the trend line (2026-10-25).
-// Drawn at the foot of the line, on the projection's side, where the chart
-// is empty (the history's lines run up to the line on its left). On a phone
-// the projection's side is too narrow, so CategoryTrends.css moves it to the
-// line's left with a shorter second line (2026-10-26).
-const ProjectionStartLabel = ({ viewBox }) => {
-  if (!viewBox) return null;
-  const x = viewBox.x;
-  const y = viewBox.y + viewBox.height - 22;
-  return (
-    <g className="ct-proj-start">
-      <text x={x} y={y} textAnchor="start" fontSize={11} fill={CHART_COLORS.axisLabel}>Projection starts</text>
-      <text x={x} y={y + 13} textAnchor="start" fontSize={10} fill={CHART_COLORS.axisLabel} className="ct-proj-start-long">
-        Follows the trend line, not the last month.
-      </text>
-      <text x={x} y={y + 13} textAnchor="start" fontSize={10} fill={CHART_COLORS.axisLabel} className="ct-proj-start-short">
-        Follows the trend line.
-      </text>
-    </g>
-  );
-};
 
 const TrendTooltip = ({ active, payload, label, placeholder, rows = [] }) => {
   if (!active) return null;
@@ -481,9 +457,30 @@ const CategoryTable = ({ category, data }) => {
 // preview mode (src/dataMode.js), so real mode draws no band. `method` is
 // GET /category-trends' method block: every number this page states about
 // the method comes from it, never from this file.
-const CategoryChart = ({ category, method, placeholder = null }) => {
+// Past / Used for the trend / Projected behind the chart (2026-11-30, as on
+// SKU Forecast's Past / Tested / Next): the months the trend line is fitted
+// over pale grey, the projected months pale violet, each named at its top left.
+const CHART_ZONE_STYLE = {
+  past: { label: 'Past', fill: '#FFFFFF', fillOpacity: 0, labelFill: '#64748B' },
+  fit: { label: 'Used for the trend', fill: '#F4F6FA', fillOpacity: 1, labelFill: '#64748B' },
+  next: { label: 'Projected', fill: '#FCEEF3', fillOpacity: 1, labelFill: '#A3305B' },
+};
+// This chart's lines (2026-11-30, Audrey: "a little smoother", in "the other
+// colors of the graphs as seen on the manuscript", Downloads\Ch4.pdf's Incident
+// Trend, so it reads apart from the Dashboard's teal and violet): revenue in
+// its indigo over a lavender shade, the projected trend and its likely range in
+// its rose, the fitted trend line a neutral slate. Curves are smoothed
+// (monotone: no overshoot past a month's value, so no dip below ₱0).
+const CT_REVENUE = '#4F46A5';
+const CT_TREND = '#475569';
+const CT_PROJECTION = '#C0396B';
+
+// `view` comes from the card's Chart / Table pills (2026-11-30); without it
+// the chart keeps its own switch.
+const CategoryChart = ({ category, method, placeholder = null, view: viewProp = null }) => {
   const shadeId = useLineShadeId();
-  const [view, setView] = useState('chart');
+  const [ownView, setView] = useState('chart');
+  const view = viewProp ?? ownView;
   const data = useMemo(() => {
     const history = category.history || [];
     const fitted = category.fitted || [];
@@ -571,21 +568,101 @@ const CategoryChart = ({ category, method, placeholder = null }) => {
   const projectionLabels = useMemo(() => {
     const end = [...data].reverse().find((r) => r.projection != null && r.actual == null);
     return pointLabels(data, end
-      ? [{ period: end.period, text: `Trend ${formatCompactPesos(end.projection)}` }]
+      // Under its point (2026-11-30): above it, it ran into the "Projected" zone's name.
+      ? [{ period: end.period, text: `Trend ${formatCompactPesos(end.projection)}`, below: true }]
       : []);
   }, [data]);
 
+  // The zones (CHART_ZONE_STYLE): before the fit, the fit's months, the
+  // projected months. On this axis a zone runs from one month to another.
+  const firstPeriod = data[0]?.period ?? null;
+  const lastProjection = category.available ? category.projection_periods?.[category.projection_periods.length - 1] ?? null : null;
+  const zones = [
+    fitStart && firstPeriod && fitStart > firstPeriod ? { key: 'past', x1: firstPeriod, x2: fitStart, ...CHART_ZONE_STYLE.past } : null,
+    fitStart && lastActualPeriod && fitStart < lastActualPeriod ? { key: 'fit', x1: fitStart, x2: lastActualPeriod, ...CHART_ZONE_STYLE.fit } : null,
+    lastActualPeriod && lastProjection ? { key: 'next', x1: lastActualPeriod, x2: lastProjection, ...CHART_ZONE_STYLE.next } : null,
+  ].filter(Boolean);
+
   return (
     <div className="ct-chart">
-      <div className="ct-chart-tools">
-        <ChartViewToggle view={view} onChange={setView} label="Category trend: chart or table" />
-      </div>
+      {viewProp == null && (
+        <div className="ct-chart-tools">
+          <ChartViewToggle view={view} onChange={setView} label="Category trend: chart or table" />
+        </div>
+      )}
       {view === 'table' ? (
         <CategoryTable category={category} data={data} />
       ) : (
         <>
-          {/* The key above the plot, as on the Sales forecast page (2026-10-25). */}
-          <div className="ct-legend">
+          <ResponsiveContainer width="100%" height={300}>
+            <ComposedChart data={data} margin={{ top: 10, right: 16, left: 0, bottom: 4 }}>
+              <defs>
+                <LineShade id={shadeId} color={CT_REVENUE} />
+              </defs>
+              <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
+              {renderPlaceholderBand(bandSpan)}
+              {zones.map((z) => (
+                <ReferenceArea
+                  key={z.key}
+                  x1={z.x1}
+                  x2={z.x2}
+                  fill={z.fill}
+                  fillOpacity={z.fillOpacity}
+                  stroke="none"
+                  ifOverflow="hidden"
+                  label={{
+                    value: z.label.toUpperCase(),
+                    position: 'insideTopLeft',
+                    offset: 6,
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    letterSpacing: 0.8,
+                    fill: z.labelFill,
+                  }}
+                />
+              ))}
+              {/* Axis titles say what each axis counts (Sir Catubag, 2 Oct
+                  2026), kept though the mockup draws none. The X axis is 40px
+                  tall so "Month" sits under the ticks; the Y axis is 64px wide
+                  to fit "Revenue (₱)" left of ticks like ₱1.2M. */}
+              <XAxis
+                dataKey="period"
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={monthName}
+                minTickGap={24}
+                tick={<MonthTick fill="#64748B" fontSize={11.5} />}
+                height={40 + MONTH_TICK_EXTRA_HEIGHT}
+                label={{ value: 'Month', position: 'insideBottom', offset: 0, fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }}
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={formatRevenue}
+                tick={{ fill: '#8792A2', fontSize: 11.5 }}
+                width={64}
+                label={{ value: 'Revenue (₱)', angle: -90, position: 'insideLeft', textAnchor: 'middle', fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }}
+              />
+              <Tooltip content={<TrendTooltip placeholder={placeholder} rows={data} />} />
+              {/* The projection's likely range: an invisible base up to the
+                  low bound, then the visible band on top of it (the same
+                  stacking the portfolio forecast's cone uses), so the
+                  shading covers exactly [low, high]. */}
+              {hasRange && (
+                <>
+                  <Area dataKey="bandBase" stackId="ctBand" stroke="none" fill="transparent" {...chartAnim(2)} />
+                  <Area dataKey="bandSpanV" stackId="ctBand" stroke="none" fill={CT_PROJECTION} fillOpacity={0.12} {...chartAnim(2)} />
+                </>
+              )}
+              {/* Smoothed from month to month (CT_REVENUE above). */}
+              <Area {...SHADE_ONLY} type="monotone" dataKey="actual" fill={`url(#${shadeId})`} connectNulls={false} {...chartAnim(0)} />
+              <Line {...SOLID_LINE} type="monotone" dataKey="actual" name="Revenue" stroke={CT_REVENUE} dot={lineDots(CT_REVENUE, { everyPoint: skipsMonths })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(0)} />
+              <Line {...COMPARISON_LINE} type="monotone" dataKey="fitted" name="Trend line" stroke={CT_TREND} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(1)} />
+              <Line {...FORECAST_LINE} type="monotone" strokeDasharray="6 5" dataKey="projection" name="Projected trend" stroke={CT_PROJECTION} dot={lineDots(CT_PROJECTION)} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2)} label={projectionLabels} />
+            </ComposedChart>
+          </ResponsiveContainer>
+          {/* Under the plot, as in the mockup: each line with its months. */}
+          <div className="ct-legend ct-legend-below">
             <span><i className="ct-swatch ct-swatch-actual" />Monthly revenue</span>
             {category.available && (
               <span>
@@ -603,64 +680,8 @@ const CategoryChart = ({ category, method, placeholder = null }) => {
                 {BAND_LABEL}
               </span>
             )}
-            {fitStart && <span><i className="ct-swatch ct-swatch-fit" />{FIT_LABEL}{fitWindow ? `, ${fitWindow}` : ''}</span>}
             {bandSpan && <span><i className="ct-swatch ct-swatch-placeholder" />Sample data — not SSM&apos;s</span>}
           </div>
-          <ResponsiveContainer width="100%" height={340}>
-            <ComposedChart data={data} margin={{ top: 10, right: 16, left: 4, bottom: 8 }}>
-              <defs>
-                <LineShade id={shadeId} color={CHART_COLORS.salesSeries} />
-              </defs>
-              <CartesianGrid {...GRID_PROPS} />
-              {renderPlaceholderBand(bandSpan)}
-              {/* The months the trend line is fitted over (2026-10-25). */}
-              {fitStart && lastActualPeriod && (
-                <ReferenceArea x1={fitStart} x2={lastActualPeriod} fill="#94A3B8" fillOpacity={0.1} stroke="none" ifOverflow="hidden" />
-              )}
-              {/* Axis titles say what each axis counts (Sir Catubag, 2 Oct
-                  2026). The X axis is 40px tall so "Month" sits under the
-                  ticks; the Y axis is 64px wide to fit "Revenue (₱)" left of
-                  ticks like ₱1.2M. */}
-              <XAxis
-                dataKey="period"
-                tickFormatter={monthName}
-                minTickGap={24}
-                tick={<MonthTick fill={CHART_COLORS.axisLabel} fontSize={11} />}
-                height={40 + MONTH_TICK_EXTRA_HEIGHT}
-                label={{ value: 'Month', position: 'insideBottom', offset: 0, fontSize: 11, fill: CHART_COLORS.axisLabel }}
-              />
-              <YAxis
-                tickFormatter={formatRevenue}
-                tick={{ fill: CHART_COLORS.axisLabel, fontSize: 11 }}
-                width={64}
-                label={{ value: 'Revenue (₱)', angle: -90, position: 'insideLeft', fontSize: 11, fill: CHART_COLORS.axisLabel }}
-              />
-              <Tooltip content={<TrendTooltip placeholder={placeholder} rows={data} />} />
-              {/* The projection's likely range: an invisible base up to the
-                  low bound, then the visible band on top of it (the same
-                  stacking the portfolio forecast's cone uses), so the
-                  shading covers exactly [low, high]. */}
-              {hasRange && (
-                <>
-                  <Area dataKey="bandBase" stackId="ctBand" stroke="none" fill="transparent" {...chartAnim(2)} />
-                  <Area dataKey="bandSpanV" stackId="ctBand" stroke="none" fill={COLORS.forecast} fillOpacity={0.10} {...chartAnim(2)} />
-                </>
-              )}
-              {/* Where history hands over to the projected trend. */}
-              {lastActualPeriod && (
-                <ReferenceLine
-                  x={lastActualPeriod}
-                  stroke={CHART_COLORS.axisLabel}
-                  strokeDasharray="4 4"
-                  label={<ProjectionStartLabel />}
-                />
-              )}
-              <Area {...SHADE_ONLY} dataKey="actual" fill={`url(#${shadeId})`} connectNulls={false} {...chartAnim(0)} />
-              <Line {...SOLID_LINE} dataKey="actual" name="Revenue" stroke={CHART_COLORS.salesSeries} dot={lineDots(CHART_COLORS.salesSeries, { everyPoint: skipsMonths })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(0)} />
-              <Line {...COMPARISON_LINE} dataKey="fitted" name="Trend line" stroke={CHART_COLORS.cumulativeCurve} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(1)} />
-              <Line {...FORECAST_LINE} dataKey="projection" name="Projected trend" stroke={COLORS.forecast} dot={lineDots(COLORS.forecast)} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2)} label={projectionLabels} />
-            </ComposedChart>
-          </ResponsiveContainer>
         </>
       )}
     </div>
@@ -737,290 +758,378 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
   const productsIn = (name) => products.rows.filter((p) => (p.category_path || UNCLASSIFIED) === name);
   const [listFor, setListFor] = useState(null);
 
-  return (
-    <section className="ct-card">
-      <div className="ct-card-header">
-        <h3 className="ct-card-title">{labelForPrincipal(section.principal)}</h3>
-        <p className="ct-card-subtitle">
-          {observed.length ? null : 'No revenue data loaded.'}
-          {section.series_start &&
-            ` Only months since ${labelForPrincipal(section.principal)} regrouped its categories in ${formatMonth(section.series_start)} count — the older sub-categories are different categories.`}
-          {method && section.principal === placeholder?.principal && observed.some((m) => isPlaceholderPeriod(m, placeholder)) &&
-            ` ${formatMonth(placeholder.start)} – ${formatMonth(placeholder.end)} is sample data, not SSM's.`
-            + (observed.slice(-method.window_months).some((m) => isPlaceholderPeriod(m, placeholder))
-              // The fit takes the last window_months observed months up to the range's end: a range ending before the
-              // sample months end uses some of them, so it must not say "all real" (2026-11-18: HAIR CARE ending Dec 2023
-              // fitted 12 generated months of 24 and read as a real trend).
-              ? ` The trend line and projection for this range use sample months among the last ${method.window_months}, so they are not a measure of SSM's sales.`
-              : ` The trend line and projection use only the last ${method.window_months} months, all real, so they are the same as without it.`)}
-          {/* The page sends only the range's end (CategoryTrends below), and
-              the fit takes the last window_months observed months up to it
-              (category_trend.py), so the range's start never moves a trend. */}
+  // The mockup's layout (2026-11-30, Audrey: match the mockup's Category
+  // Trends): "Growing or slowing" beside the picked category's chart, then
+  // every category in one sortable table. Clicking a row charts it, and
+  // scrolls up to the chart when the chart is out of view.
+  const [chartView, setChartView] = useState('chart');
+  const chartRef = useRef(null);
+  const pick = (name, fromTable = false) => {
+    setSelected(name);
+    const el = chartRef.current;
+    if (!fromTable || !el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.6) {
+      el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    }
+  };
+  // The table's order: biggest revenue first, as served; a heading sorts by
+  // it, a second click reverses. A category with no clear projected change
+  // sorts last whichever way.
+  const [sort, setSort] = useState({ key: 'revenue', asc: false });
+  const toggleSort = (key) => setSort((s) => (s.key === key ? { key, asc: !s.asc } : { key, asc: key === 'name' }));
+  const clearChange = (c) => (c.available && c.direction !== 'flat' && c.change_pct != null ? c.change_pct : null);
+  const sortValue = {
+    name: (c) => titleCase(c.category),
+    revenue: (c) => c.revenue_last_12 ?? null,
+    share: (c) => c.revenue_last_12 ?? null,
+    change: clearChange,
+  }[sort.key];
+  const rows = [...categories].sort((a, b) => {
+    const x = sortValue(a);
+    const y = sortValue(b);
+    if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+    const r = typeof x === 'string' ? x.localeCompare(y) : x - y;
+    return sort.asc ? r : -r;
+  });
+  const sortButton = (key, label) => (
+    <button type="button" className="ct-sort-btn" onClick={() => toggleSort(key)}>
+      {label}
+      <span className="ct-sort-arrow" aria-hidden="true">{sort.key === key ? (sort.asc ? '↑' : '↓') : ''}</span>
+    </button>
+  );
+  const ariaSort = (key) => (sort.key === key ? (sort.asc ? 'ascending' : 'descending') : 'none');
+  const infoTrigger = (text) => (
+    <><i className="dash-info-i" aria-hidden="true">i</i><span className="visually-hidden">{text}</span></>
+  );
 
-        </p>
-      </div>
-      {/* The mockup's "Growing or slowing" bars (2026-11-25 redesign): each
-          category with a clear direction, its served change_pct (next months
-          vs the last ones). Clicking a bar picks the category below. */}
-      {(() => {
-        const moving = categories.filter((c) => c.available && c.direction !== 'flat' && c.change_pct != null);
-        if (moving.length === 0) return null;
-        const up = moving.reduce((m, c) => (c.change_pct > (m?.change_pct ?? -Infinity) ? c : m), null);
-        const down = moving.reduce((m, c) => (c.change_pct < (m?.change_pct ?? Infinity) ? c : m), null);
-        return (
-          <div className="chart-widget ct-diverging">
-            <div className="chart-header"><div className="chart-title-area"><h4>Growing or slowing</h4></div></div>
-            <CardLede num={signed(up.change_pct)}>
-              <strong>{titleCase(up.category)}</strong> grows fastest
-              {down && down !== up && down.change_pct < 0 ? <> · <strong>{titleCase(down.category)}</strong> slows most, {signed(down.change_pct)}</> : null}
-            </CardLede>
-            <DivergingBars
-              items={moving.map((c) => ({ key: c.category, name: titleCase(c.category), value: c.change_pct, onOpen: () => setSelected(c.category) }))}
-              format={signed}
-              preview={10}
-              upLabel="Expected to grow"
-              downLabel="Expected to slow"
-              ariaLabel="Each category's projected change"
-            />
-            <HowMeasured>
-              <p>{shortWindows}: each category's trend line extended over the coming months, against its revenue in the last months. Only categories whose direction is clear (a Mann–Kendall test) are drawn. A trend line follows the past; it does not know about promotions or price changes.</p>
-            </HowMeasured>
-          </div>
-        );
-      })()}
+  // What the section's months rest on: no data, the regrouped categories,
+  // generated months (said once, above the cards).
+  const notes = [
+    observed.length ? null : 'No revenue data loaded.',
+    section.series_start
+      ? `Only months since ${labelForPrincipal(section.principal)} regrouped its categories in ${formatMonth(section.series_start)} count — the older sub-categories are different categories.`
+      : null,
+    method && sampleHere && observed.some((m) => isPlaceholderPeriod(m, sampleHere))
+      ? `${formatMonth(sampleHere.start)} – ${formatMonth(sampleHere.end)} is sample data, not SSM's.`
+        // The fit takes the last window_months observed months up to the range's end: a range ending before the
+        // sample months end uses some of them, so it must not say "all real" (2026-11-18: HAIR CARE ending Dec 2023
+        // fitted 12 generated months of 24 and read as a real trend).
+        + (trendUsesSample
+          ? ` The trend line and projection for this range use sample months among the last ${method.window_months}, so they are not a measure of SSM's sales.`
+          : ` The trend line and projection use only the last ${method.window_months} months, all real, so they are the same as without it.`)
+      : null,
+  ].filter(Boolean);
+
+  // "Growing or slowing" (2026-11-25 redesign): each category with a clear
+  // direction, its served change_pct. Clicking a bar charts the category.
+  const moving = categories.filter((c) => clearChange(c) != null);
+  const fastest = moving.reduce((m, c) => (c.change_pct > (m?.change_pct ?? -Infinity) ? c : m), null);
+  const slowest = moving.reduce((m, c) => (c.change_pct < (m?.change_pct ?? Infinity) ? c : m), null);
+  const smallMark = (c) => {
+    const share = shareOf(c);
+    return share != null && share < SMALL_CATEGORY_SHARE ? ' (small category)' : '';
+  };
+
+  return (
+    <section className="ct-section">
+      <p className="ct-period-note">
+        <strong>{labelForPrincipal(section.principal)}</strong>
+        {trailingWindow ? ` · ${trailingWindow}${trailingGapNote}` : ''}
+      </p>
+      {notes.length > 0 && <div className="ct-section-note">{notes.join(' ')}</div>}
+      {/* The page sends only the range's end (CategoryTrends below), and the
+          fit takes the last window_months observed months up to it
+          (category_trend.py), so the range's start never moves a trend. */}
       {!anyProjection && categories.length > 0 && method && (
         <p className="ct-note">
           No category has the {method.min_points} months with data a projection needs yet, so this shows history only.
         </p>
       )}
+
+      <div className="ct-pair">
+        {moving.length > 0 && (
+          <div className="chart-widget ct-diverging">
+            <div className="chart-header">
+              <div className="chart-title-area">
+                <h4>
+                  Growing or slowing
+                  <InfoTip label="About growing or slowing" trigger={infoTrigger('About growing or slowing')} triggerClassName="dash-info-btn">
+                    Each category whose trend has a clear direction: its trend line over the next {method?.projection_months} months
+                    against the same line over the last {method?.trailing_months}. Categories with no clear trend are left out.
+                  </InfoTip>
+                </h4>
+              </div>
+            </div>
+            <CardLede num={signed(fastest.change_pct)}>
+              <strong>{titleCase(fastest.category)}</strong>{smallMark(fastest)} grows fastest
+              {slowest && slowest !== fastest && slowest.change_pct < 0
+                ? <> · <strong>{titleCase(slowest.category)}</strong>{smallMark(slowest)} slows most, {signed(slowest.change_pct)}</>
+                : null}
+            </CardLede>
+            <DivergingBars
+              items={moving.map((c) => ({ key: c.category, name: titleCase(c.category), value: c.change_pct, onOpen: () => pick(c.category) }))}
+              format={signed}
+              preview={10}
+              upLabel="Expected to grow"
+              downLabel="Expected to slow"
+              ariaLabel="Each category's projected change"
+              zeroAt="data"
+            />
+            <HowMeasured>
+              <p>{shortWindows}: each category&apos;s trend line extended over the coming months, against the same line over the last months. Only categories whose direction is clear (a Mann–Kendall test) are drawn. A trend line follows the past; it does not know about promotions or price changes.</p>
+            </HowMeasured>
+          </div>
+        )}
+
+        {current && (
+          <article className="ct-chart-card" ref={chartRef}>
+            <div className="ct-card-head">
+              <h3 className="ct-card-heading">
+                {titleCase(current.category)}: past revenue and trend
+                <InfoTip label="About this chart" trigger={infoTrigger('About this chart')} triggerClassName="dash-info-btn">
+                  The category&apos;s revenue by month, the straight trend line fitted through its recent months, and that
+                  line carried on over the coming months with its likely range. Single months vary more than the line.
+                </InfoTip>
+              </h3>
+              <ChartViewToggle view={chartView} onChange={setChartView} label="Category trend: chart or table" />
+            </div>
+            {current.revenue_last_12 != null && (
+              <CardLede num={formatRevenue(current.revenue_last_12)}>
+                in {trailingWindow ?? `the last ${method?.trailing_months} months`}
+                {clearChange(current) != null
+                  ? <> · trend <strong>{signed(current.change_pct)}</strong>, next {method?.projection_months} months against the last {method?.trailing_months}</>
+                  : current.available ? ' · no clear trend' : ''}
+              </CardLede>
+            )}
+            {!current.available && <p className="ct-note">{current.reason}</p>}
+            <CategoryChart category={current} method={method} placeholder={placeholder} view={chartView} />
+            {/* What this category's gap and zero months mean, in plain words. */}
+            <MonthNotes category={current} skippedMonths={section.skipped_months || []} />
+            {isUnilever && canSeeProducts && (
+              <button
+                type="button"
+                className="ct-pill-link"
+                onClick={() => setListFor(current.category)}
+                disabled={!productsLoaded}
+              >
+                {productsLoaded
+                  ? `See its ${productsIn(current.category).length.toLocaleString()} products`
+                  : products.error ? 'The product list couldn’t be loaded' : 'Loading its products…'}
+                {productsLoaded && <ArrowRight size={13} aria-hidden="true" />}
+              </button>
+            )}
+            {isUnilever && !canSeeProducts && (
+              <p className="ct-note">The product list needs access to the Dashboard.</p>
+            )}
+            {!isUnilever && (
+              <p className="ct-note">Del Monte&apos;s sales are recorded by category, so there is no product list.</p>
+            )}
+          </article>
+        )}
+      </div>
+
       {categories.length > 0 && (
-        <div className="data-table-card ct-table-card">
-          {/* Roles kept explicit (2026-10-26): under 560px CategoryTrends.css
-              turns each row into a two-line card, and a changed display drops
-              a table's implicit roles in some browsers. */}
-          <table className="data-table ct-table" role="table">
-            <thead role="rowgroup">
-              <tr role="row">
-                <th role="columnheader">Category</th>
-                {/* Each header names its months (Sir Catubag, 2 Oct
-                    2026). The revenue window is the last trailing_months
-                    months WITH data (category_trends.py sums observed
-                    months), so for a principal with missing files it can
-                    span more calendar months than its count. */}
-                <th role="columnheader" className="table-center ct-num">
-                  Revenue (₱)
-                  {/* GET /category-trends sums Unilever's product-months with
-                      net sales above zero (backend/routers/category_trends.py),
-                      the ABC ranking's rule, so the categories add up to more
-                      than the Dashboard's net sales (₱392.7M against ₱391.1M
-                      for Mar 2025 – Feb 2026, checked 2026-10-12). */}
-                  {section.principal === 'unilever' && (
-                    <InfoTip label="About these revenue figures">
-                      A product&apos;s month where returns exceeded its sales is left out, as in the ABC ranking. The
-                      categories therefore add up to slightly more than the Dashboard&apos;s sales total, which nets
-                      every return.
+        <article className="ct-table-block">
+          <div className="ct-card-head">
+            <h3 className="ct-card-heading">
+              Every category
+              <InfoTip label="About this table" trigger={infoTrigger('About this table')} triggerClassName="dash-info-btn">
+                Each category&apos;s revenue over the months named under the heading, its share of {labelForPrincipal(section.principal)}&apos;s
+                revenue over the same months, whether its trend has a clear direction, and the projected change when it does.
+              </InfoTip>
+            </h3>
+            <span className="ct-card-hint">Click a heading to sort · click a row to chart it</span>
+          </div>
+          <div className="data-table-card ct-table-card">
+            {/* Roles kept explicit (2026-10-26): under 560px CategoryTrends.css
+                turns each row into a two-line card, and a changed display drops
+                a table's implicit roles in some browsers. */}
+            <table className="data-table ct-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" aria-sort={ariaSort('name')}>{sortButton('name', 'Category')}</th>
+                  {/* Each header names its months (Sir Catubag, 2 Oct
+                      2026). The revenue window is the last trailing_months
+                      months WITH data (category_trends.py sums observed
+                      months), so for a principal with missing files it can
+                      span more calendar months than its count. */}
+                  <th role="columnheader" className="table-center ct-num" aria-sort={ariaSort('revenue')}>
+                    {sortButton('revenue', 'Revenue (₱)')}
+                    {/* GET /category-trends sums Unilever's product-months with
+                        net sales above zero (backend/routers/category_trends.py),
+                        the ABC ranking's rule, so the categories add up to more
+                        than the Dashboard's net sales (₱392.7M against ₱391.1M
+                        for Mar 2025 – Feb 2026, checked 2026-10-12). */}
+                    {section.principal === 'unilever' && (
+                      <InfoTip label="About these revenue figures">
+                        A product&apos;s month where returns exceeded its sales is left out, as in the ABC ranking. The
+                        categories therefore add up to slightly more than the Dashboard&apos;s sales total, which nets
+                        every return.
+                      </InfoTip>
+                    )}
+                    {trailingWindow
+                      ? <span className="ct-th-period">{trailingWindow}{trailingGapNote}</span>
+                      : <span className="ct-th-period">last {method?.trailing_months} months</span>}
+                    {revenueUsesSample && <span className="ct-th-period">includes sample months, not SSM&apos;s</span>}
+                  </th>
+                  <th role="columnheader" className="table-center ct-num" aria-sort={ariaSort('share')}>
+                    {sortButton('share', 'Share')}
+                    <span className="ct-th-period">of the revenue</span>
+                  </th>
+                  <th role="columnheader" className="table-center">
+                    Trend
+                    {trendUsesSample && <span className="ct-th-period">fit uses sample months</span>}
+                    <InfoTip label="About the trend">
+                      Clear means the direction is unlikely to be chance: a Mann–Kendall test p-value below{' '}
+                      {method?.significance_alpha}. No clear trend means it could be noise. Each row&apos;s p-value is in
+                      its badge&apos;s hover and in &ldquo;Show details&rdquo;.
                     </InfoTip>
-                  )}
-                  {trailingWindow
-                    ? <span className="ct-th-period">{trailingWindow}{trailingGapNote}</span>
-                    : <span className="ct-th-period">last {method?.trailing_months} months</span>}
-                  {revenueUsesSample && <span className="ct-th-period">includes sample months, not SSM&apos;s</span>}
-                </th>
-                <th role="columnheader" className="table-center">
-                  Trend
-                  {trendUsesSample && <span className="ct-th-period">fit uses sample months</span>}
-                  <InfoTip label="About the trend">
-                    Clear means the direction is unlikely to be chance: a Mann–Kendall test p-value below{' '}
-                    {method?.significance_alpha}. No clear trend means it could be noise. Each row&apos;s p-value is in
-                    its badge&apos;s hover and in &ldquo;Show details&rdquo;.
-                  </InfoTip>
-                </th>
-                <th role="columnheader" className="table-center ct-num">
-                  Projected change (%)
-                  <InfoTip label="About this projection">
-                    The trend line&apos;s total over the next {method?.projection_months} months
-                    {projectionWindow ? ` (${projectionWindow})` : ''} against its total over the last {method?.trailing_months}
-                    {trailingWindow ? ` (${trailingWindow})` : ''}. In brackets, the same with the slope&apos;s confidence bounds.
-                    {' '}A category with no clear trend shows &ldquo;—&rdquo;: its projection isn&apos;t reliable.
-                  </InfoTip>
-                  <span className="ct-th-period">
-                    {exactWindows
-                      ? <InfoTip label="The months compared" trigger={shortWindows} triggerClassName="ct-th-trigger">{exactWindows}</InfoTip>
-                      : shortWindows}
-                  </span>
-                </th>
-                <th role="columnheader" className="table-center ct-num">
-                  Projected change (₱)
-                  <InfoTip label="About the peso change">
-                    The same comparison in pesos: the trend line&apos;s next {method?.projection_months} months minus its last{' '}
-                    {method?.trailing_months}, so it always agrees with the percentage.
-                  </InfoTip>
-                  <span className="ct-th-period">
-                    {exactWindows
-                      ? <InfoTip label="The months compared" trigger={shortWindows} triggerClassName="ct-th-trigger">{exactWindows}</InfoTip>
-                      : shortWindows}
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              {categories.map((c) => {
-                const dir = DIRECTION[c.direction];
-                const DirIcon = dir?.Icon;
-                const clear = c.available && c.direction !== 'flat';
-                const share = shareOf(c);
-                const small = share != null && share < SMALL_CATEGORY_SHARE;
-                const peso = linePesoChange(c, method?.trailing_months);
-                const unclassified = isUnilever && c.category === UNCLASSIFIED;
-                const unclassifiedCount = unclassified && productsLoaded ? productsIn(UNCLASSIFIED).length : null;
-                const noTrendTip = c.available
-                  ? `No clear direction, so this projection isn't reliable. The line says ${signed(c.change_pct)}`
-                    + ` (${signed(c.change_pct_low)} to ${signed(c.change_pct_high)})${peso != null ? `, ${signedPesos(peso)}` : ''}.`
-                  : null;
-                return (
-                  <tr
-                    role="row"
-                    key={c.category}
-                    className={c.category === current?.category ? 'ct-row-selected' : ''}
-                    onClick={() => setSelected(c.category)}
-                    tabIndex={0}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(c.category); } }}
-                    aria-selected={c.category === current?.category}
-                  >
-                    <td role="cell" className="ct-name">
-                      {titleCase(c.category)}
-                      {small && (
-                        <InfoTip label="About small categories" trigger="Small category" triggerClassName="ct-small-tag" className="ct-small-tip">
-                          {`${(share * 100).toFixed(2)}% of ${labelForPrincipal(section.principal)}'s revenue over these months: `
-                            + 'a large % change here is a small amount of money.'}
-                        </InfoTip>
-                      )}
-                      {(revenueUsesSample || trendUsesSample) && (
-                        <InfoTip label="About sample months" trigger="Sample months" triggerClassName="ct-small-tag" className="ct-small-tip">
-                          {`${formatMonth(sampleHere.start)} – ${formatMonth(sampleHere.end)} is sample data, not SSM's. `
-                            + `${revenueUsesSample ? "This row's revenue adds some of it. " : ''}`
-                            + `${trendUsesSample ? "Its trend line and projection fit some of it." : ''}`}
-                        </InfoTip>
-                      )}
-                      {unclassified && (
-                        <span className="ct-unclassified-note">
-                          Products without a category
-                          {unclassifiedCount != null ? ` (${unclassifiedCount.toLocaleString()} with sales)` : ''}. Assign them in{' '}
-                          {canOpenProducts ? (
-                            <button
-                              type="button"
-                              className="ct-link-btn"
-                              // ?category= is what SKU Management filters on: a product's
-                              // category_path, or this UNCLASSIFIED bucket, which it reads as
-                              // "Unilever products with no category" (the same COALESCE).
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/sku-management?${new URLSearchParams({ category: c.category })}`);
-                              }}
-                            >
-                              {PAGE_NAMES.products}
-                            </button>
-                          ) : PAGE_NAMES.products}.
-                        </span>
-                      )}
-                    </td>
-                    <td role="cell" className="table-center ct-num ct-cell-revenue">
-                      <ExactValue value={c.revenue_last_12} exact={exactPesos(c.revenue_last_12)} label="Exact revenue">
-                        {formatRevenue(c.revenue_last_12)}
-                      </ExactValue>
-                    </td>
-                    <td role="cell" className="table-center ct-cell-trend">
-                      {c.available ? (
-                        <InfoTip
-                          label={`${titleCase(c.category)}: trend`}
-                          trigger={(
-                            <span className={`badge ${dir.className}`}>
-                              {DirIcon && <DirIcon size={12} aria-hidden="true" />}{dir.label}
-                            </span>
-                          )}
-                          triggerClassName="ct-trend-trigger"
-                          className="ct-trend-tip"
-                        >
-                          <TrendPopup category={c} method={method} />
-                        </InfoTip>
-                      ) : (
-                        // The backend's own short status: "Not enough
-                        // months" or "No recent sales".
-                        <InfoTip label="Why there is no trend" trigger={<span className="badge badge-neutral">{c.label}</span>} triggerClassName="ct-trend-trigger" className="ct-trend-tip">
-                          {c.reason}
-                        </InfoTip>
-                      )}
-                    </td>
-                    <td role="cell" className="table-center ct-num ct-cell-pct" data-label="Projected change">
-                      {clear && c.change_pct == null ? (
-                        <InfoTip label="Why there is no projected change" trigger="—" triggerClassName="ct-muted ct-dash">
-                          {NO_BASE_TEXT}
-                        </InfoTip>
-                      ) : clear ? (
-                        <>
-                          <strong>{signed(c.change_pct)}</strong>
-                          <span className="ct-range"> ({signed(c.change_pct_low)} to {signed(c.change_pct_high)})</span>
-                        </>
-                      ) : c.available ? (
-                        <InfoTip label="Why there is no projected change" trigger="—" triggerClassName="ct-muted ct-dash">
-                          {noTrendTip}
-                        </InfoTip>
-                      ) : (
-                        <InfoTip label="Why there is no projected change" trigger="—" triggerClassName="ct-muted ct-dash">
-                          {c.reason}
-                        </InfoTip>
-                      )}
-                    </td>
-                    <td role="cell" className="table-center ct-num ct-cell-peso" data-label="In pesos">
-                      {clear && peso != null ? (
-                        <strong>
-                          <ExactValue value={peso} exact={exactSignedPesos(peso)} label="Exact peso change">{signedPesos(peso)}</ExactValue>
-                        </strong>
-                      ) : (
-                        <InfoTip label="Why there is no peso change" trigger="—" triggerClassName="ct-muted ct-dash">
-                          {clear ? NO_BASE_TEXT : c.available ? noTrendTip : c.reason}
-                        </InfoTip>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {current && (
-        <div className="ct-detail">
-          <h3 className="ui-card-title">{titleCase(current.category)}: past revenue and trend</h3>
-          <SectionLede>
-            {current.available
-              ? `${current.slope_per_month >= 0 ? 'Rising' : 'Falling'} about ${formatCompactPesos(Math.abs(current.slope_per_month))} a month`
-                + `${current.direction === 'flat' ? ', but not a steady direction' : ''}`
-              : current.reason}
-          </SectionLede>
-          {isUnilever && canSeeProducts && (
-            <button
-              type="button"
-              className="ct-products-btn"
-              onClick={() => setListFor(current.category)}
-              disabled={!productsLoaded}
-            >
-              {productsLoaded
-                ? `See its ${productsIn(current.category).length.toLocaleString()} products`
-                : products.error ? 'The product list couldn’t be loaded' : 'Loading its products…'}
-              {productsLoaded && <ArrowRight size={13} aria-hidden="true" />}
-            </button>
-          )}
-          {isUnilever && !canSeeProducts && (
-            <p className="ct-note">The product list needs access to the Dashboard.</p>
-          )}
-          {!isUnilever && (
-            <p className="ct-note">Del Monte&apos;s sales are recorded by category, so there is no product list.</p>
-          )}
-          <CategoryChart category={current} method={method} placeholder={placeholder} />
-          {/* What this category's gap and zero months mean, in plain words. */}
-          <MonthNotes category={current} skippedMonths={section.skipped_months || []} />
-        </div>
+                  </th>
+                  <th role="columnheader" className="table-center ct-num" aria-sort={ariaSort('change')}>
+                    {sortButton('change', 'Projected change')}
+                    <InfoTip label="About this projection">
+                      The trend line&apos;s total over the next {method?.projection_months} months
+                      {projectionWindow ? ` (${projectionWindow})` : ''} against its total over the last {method?.trailing_months}
+                      {trailingWindow ? ` (${trailingWindow})` : ''}, as a percentage and, under it, in pesos. Each row&apos;s
+                      hover gives the range with the slope&apos;s confidence bounds. A category with no clear trend shows
+                      &ldquo;—&rdquo;: its projection isn&apos;t reliable.
+                    </InfoTip>
+                    <span className="ct-th-period">
+                      {exactWindows
+                        ? <InfoTip label="The months compared" trigger={shortWindows} triggerClassName="ct-th-trigger">{exactWindows}</InfoTip>
+                        : shortWindows}
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {rows.map((c) => {
+                  const dir = DIRECTION[c.direction];
+                  const DirIcon = dir?.Icon;
+                  const clear = c.available && c.direction !== 'flat';
+                  const share = shareOf(c);
+                  const small = share != null && share < SMALL_CATEGORY_SHARE;
+                  const peso = linePesoChange(c, method?.trailing_months);
+                  const unclassified = isUnilever && c.category === UNCLASSIFIED;
+                  const unclassifiedCount = unclassified && productsLoaded ? productsIn(UNCLASSIFIED).length : null;
+                  const noTrendTip = c.available
+                    ? `No clear direction, so this projection isn't reliable. The line says ${signed(c.change_pct)}`
+                      + ` (${signed(c.change_pct_low)} to ${signed(c.change_pct_high)})${peso != null ? `, ${signedPesos(peso)}` : ''}.`
+                    : null;
+                  return (
+                    <tr
+                      role="row"
+                      key={c.category}
+                      className={c.category === current?.category ? 'ct-row-selected' : ''}
+                      onClick={() => pick(c.category, true)}
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(c.category, true); } }}
+                      aria-selected={c.category === current?.category}
+                    >
+                      <td role="cell" className="ct-name">
+                        {titleCase(c.category)}
+                        {small && (
+                          <InfoTip label="About small categories" trigger="Small category" triggerClassName="ct-small-tag" className="ct-small-tip">
+                            {`${(share * 100).toFixed(2)}% of ${labelForPrincipal(section.principal)}'s revenue over these months: `
+                              + 'a large % change here is a small amount of money.'}
+                          </InfoTip>
+                        )}
+                        {(revenueUsesSample || trendUsesSample) && (
+                          <InfoTip label="About sample months" trigger="Sample months" triggerClassName="ct-small-tag" className="ct-small-tip">
+                            {`${formatMonth(sampleHere.start)} – ${formatMonth(sampleHere.end)} is sample data, not SSM's. `
+                              + `${revenueUsesSample ? "This row's revenue adds some of it. " : ''}`
+                              + `${trendUsesSample ? "Its trend line and projection fit some of it." : ''}`}
+                          </InfoTip>
+                        )}
+                        {unclassified && (
+                          <span className="ct-unclassified-note">
+                            Products without a category
+                            {unclassifiedCount != null ? ` (${unclassifiedCount.toLocaleString()} with sales)` : ''}. Assign them in{' '}
+                            {canOpenProducts ? (
+                              <button
+                                type="button"
+                                className="ct-link-btn"
+                                // ?category= is what SKU Management filters on: a product's
+                                // category_path, or this UNCLASSIFIED bucket, which it reads as
+                                // "Unilever products with no category" (the same COALESCE).
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`/sku-management?${new URLSearchParams({ category: c.category })}`);
+                                }}
+                              >
+                                {PAGE_NAMES.products}
+                              </button>
+                            ) : PAGE_NAMES.products}.
+                          </span>
+                        )}
+                      </td>
+                      <td role="cell" className="table-center ct-num ct-cell-revenue">
+                        <ExactValue value={c.revenue_last_12} exact={exactPesos(c.revenue_last_12)} label="Exact revenue">
+                          {formatRevenue(c.revenue_last_12)}
+                        </ExactValue>
+                      </td>
+                      <td role="cell" className="table-center ct-num ct-cell-share" data-label="Share">
+                        {share == null ? '—' : share > 0 && share < 0.0005 ? '<0.1%' : `${(share * 100).toFixed(1)}%`}
+                      </td>
+                      <td role="cell" className="table-center ct-cell-trend">
+                        {c.available ? (
+                          <InfoTip
+                            label={`${titleCase(c.category)}: trend`}
+                            trigger={(
+                              <span className={`badge ${dir.className}`}>
+                                {DirIcon && <DirIcon size={12} aria-hidden="true" />}{dir.label}
+                              </span>
+                            )}
+                            triggerClassName="ct-trend-trigger"
+                            className="ct-trend-tip"
+                          >
+                            <TrendPopup category={c} method={method} />
+                          </InfoTip>
+                        ) : (
+                          // The backend's own short status: "Not enough
+                          // months" or "No recent sales".
+                          <InfoTip label="Why there is no trend" trigger={<span className="badge badge-neutral">{c.label}</span>} triggerClassName="ct-trend-trigger" className="ct-trend-tip">
+                            {c.reason}
+                          </InfoTip>
+                        )}
+                      </td>
+                      <td role="cell" className="table-center ct-num ct-cell-pct" data-label="Projected change">
+                        {clear && c.change_pct == null ? (
+                          <InfoTip label="Why there is no projected change" trigger="—" triggerClassName="ct-muted ct-dash">
+                            {NO_BASE_TEXT}
+                          </InfoTip>
+                        ) : clear ? (
+                          <InfoTip
+                            label={`${titleCase(c.category)}: projected change`}
+                            trigger={(
+                              <span className="ct-change">
+                                <strong className={c.change_pct >= 0 ? 'is-up' : 'is-down'}>{signed(c.change_pct)}</strong>
+                                {peso != null && <span className="ct-change-peso">{signedPesos(peso)}</span>}
+                              </span>
+                            )}
+                            triggerClassName="ct-change-trigger"
+                          >
+                            {`Between ${signed(c.change_pct_low)} and ${signed(c.change_pct_high)} with the slope's confidence bounds.`}
+                            {peso != null ? ` In pesos, ${exactSignedPesos(peso)}: the trend line's next ${method?.projection_months} months minus its last ${method?.trailing_months}.` : ''}
+                          </InfoTip>
+                        ) : c.available ? (
+                          <InfoTip label="Why there is no projected change" trigger="—" triggerClassName="ct-muted ct-dash">
+                            {noTrendTip}
+                          </InfoTip>
+                        ) : (
+                          <InfoTip label="Why there is no projected change" trigger="—" triggerClassName="ct-muted ct-dash">
+                            {c.reason}
+                          </InfoTip>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </article>
       )}
       <CategoryProductsModal
         isOpen={listFor != null}
@@ -1070,8 +1179,8 @@ const CategoryTrends = () => {
       <div className="ct-content">
         <PageHeader
           title="Category"
-          accent="trends"
-          subtitle={`Monthly revenue by product category, and where its trend points${data?.method ? ` over the next ${data.method.projection_months} months.` : '.'}`}
+          accent="Trends"
+          subtitle="Which categories are growing, which are slowing, and by how much."
         />
 
         {/* One principal card in the loaded order: header, the 5-column

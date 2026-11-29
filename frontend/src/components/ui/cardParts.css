@@ -161,7 +161,14 @@
   align-items: center;
   gap: 6px;
 }
-.diverging-sort-icon { color: #64748B; }
+.diverging-sort-label {
+  margin-right: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
 .diverging-sort {
   font: inherit;
   font-size: 11px;
@@ -437,6 +444,7 @@
   box-sizing: border-box;
 }
 .kpi-tile.is-danger { border-color: #F5C2C0; }
+.kpi-tile.is-watch { border-color: #F2D49B; }
 .kpi-tile-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .kpi-tile-label {
   margin: 0;
@@ -460,6 +468,7 @@
 }
 .kpi-tile-icon.is-danger { background: #FDECEC; color: #C84040; }
 .kpi-tile-icon.is-plan { background: #EEF0FF; color: #4338CA; }
+.kpi-tile-icon.is-good { background: #E6F4EC; color: #1F7A4A; }
 .kpi-tile-main { display: flex; align-items: baseline; }
 .kpi-tile-open {
   font: inherit;
@@ -522,6 +531,7 @@
 .kpi-tile-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #3B5BA9; }
 .kpi-tile-bar-fill.is-watch { background: #E8710A; }
 .kpi-tile-bar-fill.is-danger { background: #D92D20; }
+.kpi-tile-bar-fill.is-good { background: #36A66B; }
 .kpi-tile-bar-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #0F172A; }
 /* The order breakdown (KpiSplit). Its bar starts 8px into the visual band,
    where a centred 10px bar sits in the 26px band, so every tile's bar lines up. */
@@ -832,3 +842,40 @@
 }
 .hero-card-icon.is-danger { background: #FDECEC; color: #C84040; }
 .hero-card-icon.is-plan { background: #EEF0FF; color: #4338CA; }
+
+/* Amber, for "Review later" (Reorder, 2026-11-28, as the mockup's second card). */
+.kpi-tile-icon.is-watch { background: #FFF4DD; color: #8A5300; }
+.action-card.is-watch { border-color: #F2D49B; background: linear-gradient(180deg, #FFFBF2, #FFFFFF); }
+.action-card.is-watch .action-card-num { color: #B5761A; }
+.action-card.is-watch .action-card-eyebrow { color: #8A5300; }
+
+/* The mockup's small circled "i" (Main.dc.html .info): after a section's
+   question, a KPI label and a card title, where it opens that one's notes.
+   Here, not in Dashboard.css, since every page's tiles and cards use it and
+   the pages load their own stylesheets (2026-11-29). */
+.dash-info-i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  margin-left: 7px;
+  border: 1.5px solid #94A3B8;
+  border-radius: 50%;
+  color: #64748B;
+  font-family: var(--font-primary, Inter, system-ui, sans-serif);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: 0.18em;
+}
+.dash-info-btn:hover .dash-info-i,
+.dash-tip-title:hover .dash-info-i { border-color: #475569; color: #0F172A; }
+/* The button's hidden label (.visually-hidden is position: absolute) is placed
+   against the button, so on a scrolling page it never escapes to the body and
+   lengthens the document (it added a blank screen under SKU Forecast). */
+.dash-info-btn { position: relative; }

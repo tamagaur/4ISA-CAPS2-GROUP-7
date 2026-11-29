@@ -556,13 +556,16 @@ test('the Act Now heading helper words each count', () => {
   assert.equal(actNowHeading({ belowTarget: 0, open: 0 }), 'Act now — no SKU is below its target stock');
 });
 
-// The page's Act Now is tfibasanc's card (merge of 2026-11-20): one set of groups
-// from actNowGroups, never a count the card works out on its own.
-test('the Act Now card is read from actNowGroups', () => {
+// The page's Act Now: since the mockup pass (2026-11-25, table and tiles 2026-11-28)
+// the alert, the Act now tile and the numbered Act now card, in place of
+// tfibasanc's card (merge of 2026-11-20). Still one set of groups from
+// actNowGroups, never a count the page works out on its own.
+test('the Act Now tile and card are read from actNowGroups', () => {
   const page = source('ReorderRecommendations.jsx');
   assert.ok(page.includes('const actNow = actNowGroups(rankedRows, meta?.notPlanned || []);'));
-  assert.ok(page.includes('groups={actNow}'));
-  assert.ok(!page.includes('topRows.filter(awaitsDecision)'), 'the card no longer counts on its own');
+  assert.ok(page.includes('value={actNow.total.toLocaleString()}'), 'the Act now tile');
+  assert.ok(page.includes('const actRows = [...actNow.orderFirst, ...actNow.orderNow];'), 'the numbered Act now card');
+  assert.ok(!page.includes('topRows.filter(awaitsDecision)'), 'no count of its own');
 });
 
 test('the Act Now note names the SKUs not in the stock count, and says nothing when there are none', () => {
@@ -745,7 +748,9 @@ test('one label for a product missing from the stock count, wherever it is shown
   assert.ok(labels.includes("export const OUT_OF_STOCK_NOT_COUNTED = 'Out of stock (not counted)';"));
 });
 
-test('the strip under Act Now filters to the rest of the plan, every row in one of its two views', () => {
+// The tiles under the alert (2026-11-28; the strip under the old Act Now card before)
+// open the table on their rows; No order needed is in the table's Filter menu.
+test('the tiles filter the table to the rest of the plan, every row in one of its two views', () => {
   const list = [
     row(1, { urgency: 'CRITICAL', stockNotInCount: true }),
     row(2, { urgency: 'URGENT' }),
@@ -757,10 +762,11 @@ test('the strip under Act Now filters to the rest of the plan, every row in one 
   assert.deepEqual(ids(filterRows(list, { view: 'no_order' })), [4]);
   assert.deepEqual(ids(list.filter((r) => !isActNow(r))), [3, 4, 5]);
   const page = source('ReorderRecommendations.jsx');
-  ["filterFromActNow('review_later')", "filterFromActNow('no_order')", 'onClick={showWholePlan}'].forEach((call) => {
+  ["filterFromActNow('review_later')", "filterFromActNow('below_target')", "filterFromActNow('not_in_count')", 'onOpen={showWholePlan}'].forEach((call) => {
     assert.ok(page.includes(call), call);
   });
-  assert.ok(!page.includes('<KPICard'), 'the Review Later and Total cards are gone');
+  assert.ok(source('ReorderTableControls.jsx').includes("{ view: 'no_order', label: 'No order needed' }"), 'No order needed, in the Filter menu');
+  assert.ok(!page.includes('<KPICard'), 'the old KPI cards are gone');
 });
 
 test('the Act Now tiles: their labels, chips and links, and Manual order in the not-planned list', () => {

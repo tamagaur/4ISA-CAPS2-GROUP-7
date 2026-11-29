@@ -583,3 +583,165 @@
     width: 100%;
   }
 }
+
+/* ── Version A of the mockup's Account & settings (2026-11-30, Audrey: "use
+   Version A"): two columns of cards. Last in the file, so these win where
+   they meet. ────────────────────────────────────────────────────────────── */
+
+.profile-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+  align-items: start;
+  max-width: 1240px;
+}
+.profile-column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* Each card in the mockup's raised frame. */
+.profile-page .profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow: visible;
+  padding: 20px 22px;
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  border-radius: 16px;
+  background-color: var(--color-surface);
+  background-image: var(--card-surface);
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+}
+.profile-card > * { margin-top: 0; margin-bottom: 0; }
+.profile-card-head { display: flex; align-items: flex-start; gap: 12px; }
+.profile-card-head-text { flex: 1 1 auto; min-width: 0; }
+.profile-card-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #EEF0FF;
+  color: #3730A3;
+}
+.profile-card-icon.is-good { background: #E6F4EC; color: #1F7A4A; }
+.profile-card-icon.is-warn { background: #FFF4DD; color: #8A5300; }
+.profile-card-icon.is-neutral { background: #F1F5F9; color: #475569; }
+.profile-card-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; color: #0F172A; }
+.profile-card-sub { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: #64748B; }
+.profile-card-text { font-size: 14px; line-height: 1.5; color: #334155; }
+
+/* The two-step state as the mockup's tag at the card's top right. */
+.profile-status-tag {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.profile-status-tag.is-good { background: #E6F4EC; color: #1F7A4A; }
+.profile-status-tag.is-warn { background: #FFF4DD; color: #8A5300; }
+.profile-status-tag.is-neutral { background: #F1F5F9; color: #334155; }
+
+/* Profile: the picture beside its buttons, the name, then email and role. */
+.profile-picture-row { display: flex; align-items: center; gap: 16px; }
+.profile-page .profile-avatar.is-preview { width: 64px; height: 64px; border-radius: 50%; font-size: 22px; font-weight: 800; }
+.profile-field { display: flex; flex-direction: column; gap: 6px; }
+.profile-label {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.profile-field .profile-help { margin-top: 0; }
+.profile-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.profile-facts dd { margin: 4px 0 0; font-size: 14px; color: #0F172A; overflow-wrap: anywhere; }
+.profile-role-tag { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #EEF0FF; color: #3730A3; font-size: 12px; font-weight: 700; }
+
+/* The card's foot: a note at the left, the buttons at the right. */
+.profile-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.profile-card-foot.is-end { justify-content: flex-end; }
+.profile-card-foot > .profile-card-sub { margin: 0; flex: 1 1 220px; }
+.profile-page .profile-actions { display: inline-flex; gap: 10px; padding: 0; }
+.profile-page .profile-actions .btn-primary { min-width: 0; }
+
+/* This browser: one row, its state at the left and its button at the right. */
+.profile-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.profile-row > div { flex: 1 1 220px; min-width: 0; }
+.profile-row-title { font-size: 14px; font-weight: 600; color: #0F172A; }
+
+/* What your account can do: two short lists with a mark each. */
+.profile-access { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 20px; }
+.profile-access > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.profile-access-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.profile-access-list li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; }
+.profile-access-list li.is-off { color: #94A3B8; }
+.profile-access-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.profile-access-list li.is-on .profile-access-mark { background: #E6F4EC; color: #1F7A4A; }
+.profile-access-list li.is-off .profile-access-mark { background: #F1F5F9; color: #94A3B8; }
+
+@media (max-width: 560px) {
+  .profile-facts { grid-template-columns: minmax(0, 1fr); }
+  .profile-picture-row { align-items: flex-start; }
+}
+
+/* Sign out after inactivity: the mockup's five minute tiles. */
+.profile-idle-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.profile-idle-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 70px;
+  padding: 6px 4px;
+  border: 1px solid #DDE3EB;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.profile-idle-option:hover { border-color: #94A3B8; }
+.profile-idle-option.is-on { border-color: #5B5FEF; background: #EEF0FF; }
+.profile-idle-option:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.profile-idle-value { font-size: 20px; font-weight: 800; color: #0F172A; font-variant-numeric: tabular-nums; }
+.profile-idle-unit { font-size: 11.5px; color: #64748B; text-align: center; }
+
+/* This browser and your sessions: a rule between its rows, the danger
+   buttons and the inline confirmation for signing out everywhere. */
+.profile-divider { margin: 0; border: 0; border-top: 1px solid #EEF1F5; }
+.profile-signout-all { display: flex; flex-direction: column; gap: 10px; }
+.profile-page .btn.profile-danger-btn { border: 1px solid #F5C2C0; background: #fff; color: #B42318; }
+.profile-page .btn.profile-danger-btn:hover:not(:disabled) { border-color: #B42318; background: #FEF3F2; }
+.profile-page .btn.profile-danger-solid { border: 1px solid #B42318; background: #B42318; color: #fff; }
+.profile-page .btn.profile-danger-solid:hover:not(:disabled) { background: #912018; border-color: #912018; }
+.profile-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #F5C2C0;
+  border-radius: 12px;
+  background: #FEF3F2;
+}
+.profile-confirm-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: #7A1B14; }
+.profile-confirm .form-api-error { margin: 0; }
+.profile-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 560px) {
+  .profile-idle-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

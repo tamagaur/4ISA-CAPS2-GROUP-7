@@ -10,7 +10,7 @@ import {
   usePlotArea,
 } from 'recharts';
 import {
-  AlertTriangle, ArrowRight, Box, ChartColumn, CheckCircle2, ChevronLeft, ChevronRight, Clock, Info, Layers, RotateCcw, ShoppingCart,
+  AlertTriangle, ArrowRight, ChartColumn, CheckCircle2, ChevronLeft, ChevronRight, Clock, Layers, RotateCcw, ShoppingCart,
 } from 'lucide-react';
 import { CHART_COLORS, STATUS_TIERS, COLORS, SEMANTIC } from '../theme/colors';
 import { formatMonth } from '../utils/formatDate';
@@ -27,14 +27,14 @@ import GapNote from './GapNote';
 import { gapLabel, originLabel } from '../utils/gapReasons';
 import { monthsBetween, monthsEarlier, timelineMonths } from '../utils/timeline';
 import {
-  comparedMonthsMissing, comparisonRows, longMonth, monthRuns, monthWindows, oppositeMovement, periodsLabel, stripScale, yearGroupsOf,
+  comparedMonthsMissing, comparisonRows, longMonth, monthRuns, monthWindows, periodsLabel, stripScale, yearGroupsOf,
 } from '../utils/periodComparison';
 import { pesoTicks } from '../utils/pesoTicks';
-import { demandHighlights, labelsThatFit } from '../utils/forecastHighlights';
+import { demandHighlights } from '../utils/forecastHighlights';
 import { OUT_OF_STOCK_NOT_COUNTED } from '../labels';
 import { reviewReasonsSentence } from '../utils/reviewReasons';
 import MonthTick, { monthName } from './MonthTick';
-import { Callout, CalloutLine, CalloutNote, Callouts } from './ui/ChartParts';
+import { Callout, CalloutLine, Callouts } from './ui/ChartParts';
 import { CardLede, HowMeasured } from './ui/cardParts';
 import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import {
@@ -60,12 +60,11 @@ const formatAxisPeriod = (period) => {
 // helper, so the titles share a size, colour and placement. The Y title is
 // centred on the axis (textAnchor middle, which Recharts 3 lets a label
 // override) rather than starting at its middle and running off the top.
+// The mockup pass dropped them (2026-11-27); Audrey restored the rule
+// (2026-11-30).
 const AXIS_TITLE = { fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel };
 const yAxisTitle = (value) => ({ value, angle: -90, position: 'insideLeft', textAnchor: 'middle', ...AXIS_TITLE });
 const xAxisTitle = (value) => ({ value, position: 'insideBottom', offset: 0, ...AXIS_TITLE });
-// The X axis grows from Recharts' default 30px to fit its title under the
-// month ticks (which sit 10px low, dy={10}).
-const X_AXIS_TITLED_HEIGHT = 44;
 
 // Custom tooltip: "Wk 7 — 5.2 weeks (2.2 above policy)". wk is the point's
 // 1-based position among the plotted (last-12) periods, not a calendar
@@ -448,15 +447,20 @@ const WEEKS_LABEL = 'Weeks of stock';
 // sales_vs_stock_insight: the sentence under the title and the peak/low
 // sales months, said in the hover. `basis` is sales_vs_stock_basis (the
 // flows' tax basis), `note` the vat_note under All principals.
+// The mockup's inks (2026-11-27, Audrey: match the mockup's graphs): teal
+// sales bars, the same months a year earlier in a pale teal, stock value blue.
 const SVS_COLOR = {
-  sales: '#139BA6',
-  stock: '#385BA9',
+  sales: '#18A6B5',
+  stock: '#3B5BA9',
   returns: CHART_COLORS.heroReturns,
 };
 // The comparison: a lighter shade of each metric's own colour, so a pair reads
 // as one metric in two periods. Lines are dashed as well, so colour is never the
 // only thing telling them apart; a bar pair also has its place, earlier on the left.
-const COMPARE_COLOR = { sales: '#A5DCE2', stock: '#92A8D5', returns: '#DDB27E', bought: '#B3C1E1', weeks: '#CBD5E1' };
+// The stock comparison is the same blue, dashed and lighter, as in the mockup.
+const COMPARE_COLOR = { sales: '#A5DEE5', stock: '#3B5BA9', returns: '#DDB27E', bought: '#B3C1E1', weeks: '#CBD5E1' };
+// The comparison line's strength (the mockup's dashed line at 70%).
+const COMPARE_LINE_OPACITY = 0.7;
 const COMPARE_DASH = COMPARISON_LINE.strokeDasharray;
 // Weeks of stock: under the rule blue, over it orange (a pair that stays
 // apart for colour-blind readers), and grey near it (within half a week);
@@ -547,13 +551,6 @@ const stockNote = (period, pt) => (
   </p>
 );
 
-// A suggestion to look, not a diagnosis: oppositeMovement says only which way
-// the two figures went, and nothing here says why.
-const MOVEMENT_TEXT = {
-  stockUp: 'Inventory increased while sales declined. Review this month\'s stock movement.',
-  stockDown: 'Inventory decreased while sales increased. Review this month\'s stock movement.',
-};
-
 const SvsTooltip = ({ row, comparing, pending, sections, marks, purchases = false, side, style, arrowTop }) => {
   const missingCompared = (section) => {
     if (row.noEarlier) return 'No earlier data available';
@@ -583,8 +580,6 @@ const SvsTooltip = ({ row, comparing, pending, sections, marks, purchases = fals
     );
   };
   const usesStock = sections.some((s) => s.metric === 'stock' || s.metric === 'weeks');
-  const bothMetrics = sections.some((s) => s.metric === 'sales') && sections.some((s) => s.metric === 'stock');
-  const movement = comparing && bothMetrics ? oppositeMovement(row.change) : null;
   return (
     <div className={`svs-tip is-${side}`} style={style} role="status">
       <span className="svs-tip-arrow" style={arrowTop != null ? { '--tip-arrow-top': `${arrowTop}px` } : undefined} aria-hidden="true" />
@@ -614,12 +609,8 @@ const SvsTooltip = ({ row, comparing, pending, sections, marks, purchases = fals
           </div>
         );
       })}
-      {movement && (
-        <p className="svs-tip-insight">
-          <Info size={14} aria-hidden="true" />
-          <span>{MOVEMENT_TEXT[movement]}</span>
-        </p>
-      )}
+      {/* No advice line here (2026-11-28, Audrey: no suggestions or insights
+          written into the page); the month's figures are the answer. */}
       {purchases && row.purch < 0 && <p className="svs-tip-note">{longMonth(row.period)}: a negative estimate, shown as ₱0.</p>}
       {purchases && row.net != null && (
         <p className="svs-tip-note">
@@ -761,7 +752,9 @@ const PLOT_RIGHT_MARGIN = 16;
 const X_AXIS_HEIGHT = 24;
 const X_AXIS_HEIGHT_TWO_MONTHS = 38;
 const MAX_BAR_WIDTH = 28;
-const MAX_BAR_WIDTH_PAIRED = 22;
+const MAX_BAR_WIDTH_PAIRED = 24;
+// The mockup's bar corners: 5px at the top, square at the axis.
+const SVS_BAR_RADIUS = [5, 5, 0, 0];
 const TIP_WIDTH = 300;
 const TIP_TOP = 2;
 const TIP_ARROW = 11;
@@ -795,7 +788,7 @@ export const SalesVsStockWidget = ({
   compare = null, range = null,
   // SSM's rule in weeks (GET /dashboard's inventory.policy_weeks), the dashed
   // line on the "Weeks of stock" view.
-  policyWeeks = 3,
+  policyWeeks = null,
   // The card's answer under its title (ui/cardParts CardLede): { num, text },
   // built by the Dashboard from these same served months. Null: no headline.
   lede = null,
@@ -833,6 +826,12 @@ export const SalesVsStockWidget = ({
     weeksOf: weeksOfStock,
   }), [months, data, compare?.points, compare?.shift, compare?.floor, real]);
 
+  // The reasons the plotted months carry (backend/series_gaps.py codes), so the
+  // note under the chart explains only gaps that are on it.
+  const gapCodes = useMemo(
+    () => new Set(rows.flatMap((r) => [r.pt?.salesReason, r.cpt?.salesReason]).filter(Boolean)),
+    [rows],
+  );
   const firstMonth = months[0];
   const lastMonth = months[months.length - 1];
   const selectedLabel = periodsLabel(firstMonth, lastMonth);
@@ -848,7 +847,9 @@ export const SalesVsStockWidget = ({
   // Returns views are off the switch; their code is kept.
   const metricViews = [
     SALES_STOCK_VIEW,
-    ...(hasWeeks ? [WEEKS_VIEW] : []),
+    // Weeks of cover is drawn against SSM's rule, so it is offered only when
+    // the rule is served (no written-in rule, 2026-11-28).
+    ...(hasWeeks && policyWeeks != null ? [WEEKS_VIEW] : []),
   ];
   // A view the new range has nothing for falls back to "Both".
   const metricView = metricViews.some(([key]) => key === metricChoice) ? metricChoice : 'both';
@@ -909,9 +910,6 @@ export const SalesVsStockWidget = ({
     if (salesBars) return zeroPesoTicks(values(['sales', 'salesest', 'salesC', 'salesestC']));
     return pesoTicks(values(inventoryView ? ['stock', 'stockest', 'stockC', 'stockestC'] : ['returns', 'retest', 'returnsC', 'retestC']));
   }, [rows, weeksView, comboView, purchasesView, salesBars, inventoryView, policyWeeks]);
-  // "₱ millions" only where the ticks are in millions (returns can run under ₱1M).
-  const yTitle = weeksView ? 'Weeks of stock'
-    : (yTicks && yTicks[yTicks.length - 1] >= 1e6) ? 'Value (₱ millions)' : 'Value (₱)';
 
   const marks = useMemo(() => Object.fromEntries(
     [insight?.peak, insight?.low].filter(Boolean).map((m) => [m.period, m.label]),
@@ -976,6 +974,7 @@ export const SalesVsStockWidget = ({
     ro.observe(frame);
     return () => ro.disconnect();
   }, [frame]);
+  // Room for the ticks and the axis title beside them (no title on a phone).
   const yAxisWidth = phone ? 46 : 64;
   const pageSize = frameWidth > 0
     ? clamp(Math.floor((frameWidth - yAxisWidth - PLOT_RIGHT_MARGIN) / MIN_MONTH_PX), 3, MAX_MONTHS_SHOWN)
@@ -1167,19 +1166,24 @@ export const SalesVsStockWidget = ({
         );
       }
       if (reading) return <g key={`a-${index}`}>{lineHoverDot({ cx, cy, fill: color })}</g>;
+      // The selected months' line wears the mockup's white dot on every
+      // month with a figure (2026-11-27); the comparison line wears none.
+      if (!compared) return <circle key={`p-${index}`} cx={cx} cy={cy} r={4} fill="var(--color-surface, #fff)" stroke={color} strokeWidth={2} />;
       if (index !== last && (visibleRows[index - 1]?.[key] != null || visibleRows[index + 1]?.[key] != null)) return null;
       return endDot(color, index)(props);
     };
   };
+  // Straight segments month to month, as the mockup draws them.
   const line = (key, color, { estimate = false, compared = false, dash = null } = {}) => (
     <Line
       key={key}
       {...(estimate || compared ? COMPARISON_LINE : SOLID_LINE)}
+      type="linear"
       dataKey={estimate ? `${key}Line` : key}
       name={key}
       stroke={color}
       strokeDasharray={dash || (estimate ? ESTIMATED_DASH : compared ? COMPARE_DASH : undefined)}
-      strokeOpacity={estimate ? ESTIMATED_OPACITY : 1}
+      strokeOpacity={estimate ? ESTIMATED_OPACITY : compared ? COMPARE_LINE_OPACITY : 1}
       dot={estimate ? false : lineDot(key, color, compared)}
       activeDot={false}
       connectNulls={false}
@@ -1286,11 +1290,15 @@ export const SalesVsStockWidget = ({
       : []),
   ];
 
+  // The axis names what it counts (AXIS_TITLE above); "₱ millions" only
+  // where the ticks are in millions (returns can run under ₱1M).
+  const yTitle = weeksView ? 'Weeks of stock'
+    : (yTicks && yTicks[yTicks.length - 1] >= 1e6) ? 'Value (₱ millions)' : 'Value (₱)';
   const yAxisProps = {
     axisLine: false,
     tickLine: false,
     width: yAxisWidth,
-    tick: { fontSize: 11, fill: '#667085' },
+    tick: { fontSize: 11.5, fill: '#8792A2' },
     tickFormatter: (v) => (weeksView ? `${v} wks` : formatCompactPesos(v)),
     label: phone ? undefined : yAxisTitle(yTitle),
     domain: yTicks ? [yTicks[0], yTicks[yTicks.length - 1]] : [0, 'auto'],
@@ -1301,13 +1309,14 @@ export const SalesVsStockWidget = ({
   return (
     <div className={`chart-widget chart-widget-svs${hasData ? '' : ' chart-widget-empty'}${phone ? ' is-narrow' : ''}`} ref={widgetRef}>
       <div className="chart-header">
+        {/* The title alone, with the mockup's "i" after it (2026-11-27: the
+            icon chip before it is not in the mockup). */}
         <div className="chart-title-area svs-head">
-          <span className="svs-head-icon" aria-hidden="true"><Box size={18} /></span>
           <div className="svs-head-text">
             <h4>
               <InfoTip
                 label="About Sales vs Inventory Value"
-                trigger={<span>Sales vs Inventory Value (₱)</span>}
+                trigger={<span>Sales vs Inventory Value (₱)<i className="dash-info-i" aria-hidden="true">i</i></span>}
                 triggerClassName="dash-tip-title"
                 className="dash-tip-wrap"
               >
@@ -1348,7 +1357,7 @@ export const SalesVsStockWidget = ({
                 )}
                 <span className="chart-tip-line">
                   {comparing ? 'Hover or tap a month for its exact figures and changes.' : 'Hover or tap a month for its exact figures.'}
-                  {comboView && ' Sales and inventory use different price bases, so compare their patterns, not their amounts.'}
+                  {comboView && ' Sales are at selling price and inventory at last purchase price.'}
                 </span>
               </InfoTip>
             </h4>
@@ -1430,7 +1439,7 @@ export const SalesVsStockWidget = ({
                   </defs>
                   {/* Horizontal gridlines only (GRID_PROPS): a value is read
                       across, a month is read down from its label. */}
-                  <CartesianGrid {...GRID_PROPS} stroke="#EDF0F4" />
+                  <CartesianGrid {...GRID_PROPS} stroke="#EEF1F5" />
                   {/* scale="band": a view with no bars would otherwise run its months from
                       edge to edge, out of line with the panel and the highlight. */}
                   <XAxis
@@ -1445,7 +1454,7 @@ export const SalesVsStockWidget = ({
                         rowByPeriod={rowByPeriod}
                         showCompared={comparedVisible}
                         fontSize={wide ? 12 : 11}
-                        fill="#475467"
+                        fill="#64748B"
                         comparedFill="var(--color-text-subtle, #8792A2)"
                         activePeriod={activeRow?.period}
                       />
@@ -1470,24 +1479,24 @@ export const SalesVsStockWidget = ({
                     />
                   )}
                   {purchasesView && comparedVisible && (
-                    <Bar dataKey="salesC" name="soldC" radius={[3, 3, 0, 0]} maxBarSize={12} {...chartAnim()}>
+                    <Bar dataKey="salesC" name="soldC" radius={SVS_BAR_RADIUS} maxBarSize={12} {...chartAnim()}>
                       {visibleRows.map((r, i) => <Cell key={r.period} fill={COMPARE_COLOR.sales} fillOpacity={emphasis(i)} />)}
                     </Bar>
                   )}
                   {purchasesView && (
-                    <Bar dataKey="sales" name="sold" radius={[3, 3, 0, 0]} maxBarSize={comparedVisible ? 12 : 18} {...chartAnim()}>
+                    <Bar dataKey="sales" name="sold" radius={SVS_BAR_RADIUS} maxBarSize={comparedVisible ? 12 : 18} {...chartAnim()}>
                       {visibleRows.map((r, i) => <Cell key={r.period} fill={SOLD_COLOR} fillOpacity={emphasis(i)} />)}
                     </Bar>
                   )}
                   {purchasesView && comparedVisible && (
-                    <Bar dataKey="boughtC" name="boughtC" radius={[3, 3, 0, 0]} maxBarSize={12} {...chartAnim()}>
+                    <Bar dataKey="boughtC" name="boughtC" radius={SVS_BAR_RADIUS} maxBarSize={12} {...chartAnim()}>
                       {visibleRows.map((r, i) => (r.purchFlagC
                         ? <Cell key={r.period} fill="#fff" fillOpacity={0} stroke={COMPARE_COLOR.stock} strokeWidth={1.5} strokeDasharray="4 3" />
                         : <Cell key={r.period} fill={COMPARE_COLOR.bought} fillOpacity={emphasis(i)} />))}
                     </Bar>
                   )}
                   {purchasesView && (
-                    <Bar dataKey="bought" name="bought" radius={[3, 3, 0, 0]} maxBarSize={comparedVisible ? 12 : 18} {...chartAnim()}>
+                    <Bar dataKey="bought" name="bought" radius={SVS_BAR_RADIUS} maxBarSize={comparedVisible ? 12 : 18} {...chartAnim()}>
                       {visibleRows.map((r, i) => (r.purchFlag
                         ? <Cell key={r.period} fill="#fff" fillOpacity={0} stroke={BOUGHT_COLOR} strokeWidth={1.75} strokeDasharray="4 3" />
                         : <Cell key={r.period} fill={BOUGHT_COLOR} fillOpacity={emphasis(i)} />))}
@@ -1500,7 +1509,7 @@ export const SalesVsStockWidget = ({
                       dataKey="salesC"
                       name="salesC"
                       stackId="compared"
-                      radius={[3, 3, 0, 0]}
+                      radius={SVS_BAR_RADIUS}
                       maxBarSize={MAX_BAR_WIDTH_PAIRED}
                       minPointSize={(_, i) => (visibleRows[i]?.salesC === 0 ? 2 : 0)}
                       {...chartAnim()}
@@ -1516,7 +1525,7 @@ export const SalesVsStockWidget = ({
                       fill="url(#svs-hatch-compare)"
                       stroke={COMPARE_COLOR.sales}
                       strokeWidth={1}
-                      radius={[3, 3, 0, 0]}
+                      radius={SVS_BAR_RADIUS}
                       maxBarSize={MAX_BAR_WIDTH_PAIRED}
                       {...chartAnim()}
                     />
@@ -1526,7 +1535,7 @@ export const SalesVsStockWidget = ({
                       dataKey="sales"
                       name="sales"
                       stackId="sales"
-                      radius={[3, 3, 0, 0]}
+                      radius={SVS_BAR_RADIUS}
                       maxBarSize={comparedVisible ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH}
                       minPointSize={(_, i) => (visibleRows[i]?.sales === 0 ? 2 : 0)}
                       {...chartAnim()}
@@ -1542,20 +1551,20 @@ export const SalesVsStockWidget = ({
                       fill="url(#svs-hatch-sales)"
                       stroke={SVS_COLOR.sales}
                       strokeWidth={1}
-                      radius={[3, 3, 0, 0]}
+                      radius={SVS_BAR_RADIUS}
                       maxBarSize={comparedVisible ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH}
                       {...chartAnim()}
                     />
                   )}
                   {weeksView && comparedVisible && (
-                    <Bar dataKey="weeksC" name="weeksC" radius={[3, 3, 0, 0]} maxBarSize={MAX_BAR_WIDTH_PAIRED} {...chartAnim()}>
+                    <Bar dataKey="weeksC" name="weeksC" radius={SVS_BAR_RADIUS} maxBarSize={MAX_BAR_WIDTH_PAIRED} {...chartAnim()}>
                       {visibleRows.map((r, i) => (r.flaggedC
                         ? <Cell key={r.period} fill="#fff" fillOpacity={0} stroke="#94A3B8" strokeWidth={1.5} />
                         : <Cell key={r.period} fill={COMPARE_COLOR.weeks} fillOpacity={emphasis(i)} />))}
                     </Bar>
                   )}
                   {weeksView && (
-                    <Bar dataKey="weeks" name="weeks" radius={[3, 3, 0, 0]} maxBarSize={comparedVisible ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH} {...chartAnim()}>
+                    <Bar dataKey="weeks" name="weeks" radius={SVS_BAR_RADIUS} maxBarSize={comparedVisible ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH} {...chartAnim()}>
                       {visibleRows.map((r, i) => {
                         const band = weeksBand(r.weeks, policyWeeks);
                         return r.flagged
@@ -1564,7 +1573,7 @@ export const SalesVsStockWidget = ({
                       })}
                     </Bar>
                   )}
-                  {drawsStock && shade('stock')}
+                  {/* No shade under the stock line: the mockup draws the line alone. */}
                   {returnsView && shade('returns')}
                   {/* The comparison first, so the selected months' line is on top. */}
                   {drawsStock && comparedVisible && line('stockC', COMPARE_COLOR.stock, { compared: true })}
@@ -1697,7 +1706,10 @@ export const SalesVsStockWidget = ({
             )}
           </div>
           {/* What the empty months mean (GET /dashboard's gap_note). */}
-          <GapNote note={gapNote} />
+          {/* Only the reasons a plotted month has (2026-11-28): the backend
+              serves every reason's note, so Unilever's chart showed Del
+              Monte's "not collected" note with no such month on it. */}
+          <GapNote note={gapNote} codes={gapCodes} />
         </div>
       )}
       {hasData && (
@@ -1709,9 +1721,9 @@ export const SalesVsStockWidget = ({
           <p>
             Inventory value is the month&apos;s stock count valued at {basis?.stock_on_hand || 'the last purchase price'}: an
             estimate, not SSM&apos;s true cost. A month without a stock count has no point. Weeks of stock is that
-            month&apos;s stock value over its own weekly sales, against SSM&apos;s {policyWeeks}-week rule.
+            month&apos;s stock value over its own weekly sales{policyWeeks != null ? <>, against SSM&apos;s {policyWeeks}-week rule</> : ''}.
           </p>
-          <p>Sales and inventory use different price bases, so compare their patterns, not their amounts.</p>
+          <p>Sales are at selling price and inventory at last purchase price, so the two are on different price bases.</p>
         </HowMeasured>
       )}
     </div>
@@ -2528,7 +2540,7 @@ const PortfolioForecastTooltip = ({ active, payload, label, calendar = null }) =
             <CalloutLine>
               Likely range: <strong>
                 {formatCompactQty(row.confidenceBase, 2)} – {formatCompactQty(row.confidenceBase + row.confidenceBand, 2)}
-              </strong> pcs (meant to cover about 9 in 10 months)
+              </strong> pcs
             </CalloutLine>
           )}
           <CalloutLine>{exact(row.forecast)}</CalloutLine>
@@ -2540,50 +2552,9 @@ const PortfolioForecastTooltip = ({ active, payload, label, calendar = null }) =
           )}
         </Callout>
       )}
-      {band && !bridged && (
-        <CalloutNote>Assumes each SKU&apos;s forecast misses independently; a shared seasonal swing would widen it.</CalloutNote>
-      )}
     </Callouts>
   );
 };
-
-// The marked points (2026-10-21, mockup pass): the highest and lowest month
-// of actual demand and the next forecast, each a small box with the month
-// over its value. Drawn inside the plot: above the point, or below it where
-// there is no room above (and the other way round for the low), and pulled
-// in at the plot's edges. `frame` is the plot's box in pixels, worked out
-// from the measured container (Recharts gives a series label no plot box).
-// Which marks are drawn at all is labelsThatFit's: one that would run into
-// another is left to the tooltip. The .chart-end-label class hides them on
-// a phone, where there is no room.
-const PF_MARK_H = 34;
-const PF_MARK_GAP = 12;
-const markWidth = (lines) => Math.ceil(Math.max(lines[0].length * 5.8, lines[1].length * 7.4)) + 18;
-const markLabels = (marks, frame) => {
-  if (!marks.length || !frame) return false;
-  return ({ x, y, index }) => {
-    const m = marks.find((k) => k.idx === index);
-    if (!m || x == null || y == null) return null;
-    const roomAbove = y - PF_MARK_GAP - PF_MARK_H >= frame.top;
-    const roomBelow = y + PF_MARK_GAP + PF_MARK_H <= frame.bottom;
-    const above = m.below ? !roomBelow && roomAbove : roomAbove || !roomBelow;
-    const top = above ? y - PF_MARK_GAP - PF_MARK_H : y + PF_MARK_GAP;
-    const left = Math.max(frame.left, Math.min(x - m.width / 2, frame.right - m.width));
-    return (
-      <g className="chart-end-label pf-mark" pointerEvents="none">
-        <rect x={left} y={top} width={m.width} height={PF_MARK_H} rx={7} className="pf-mark-box" stroke={m.color} />
-        <text x={left + 9} y={top + 14} fontSize={10.5} fontWeight={600} fill="var(--color-text-muted, #5F6B7D)">{m.lines[0]}</text>
-        <text x={left + 9} y={top + 28} fontSize={12.5} fontWeight={700} fill="var(--color-text, #182230)">{m.lines[1]}</text>
-      </g>
-    );
-  };
-};
-// Dots on a line at the given points (its end, its marked months).
-const dotsAt = (color, indices) => ({ cx, cy, index }) => (
-  indices.includes(index) && cx != null && cy != null
-    ? <circle key={`dot-${index}`} cx={cx} cy={cy} r={4.5} fill={color} stroke="var(--color-surface, #fff)" strokeWidth={2} />
-    : null
-);
 
 // Past / Present / Future on the forecast chart (Audrey, 2026-10-03). The
 // sections follow the DATA's clock, not the calendar: the present is the
@@ -2601,14 +2572,26 @@ const holdoutShare = (measure) => {
   const m = typeof measure === 'string' ? measure.match(/last (\d+)% of the product/) : null;
   return m ? Number(m[1]) : null;
 };
+// The mockup's zones (2026-11-27): the past on the card's white, the latest
+// month in the mockup's pale grey, the next month in its pale violet, each
+// named at its top left in small grey capitals (the next one in violet).
+// "Latest" and "Next" as in the mockup (2026-11-25). The mockup's "Tested"
+// band is not drawn: each product is tested on its own last months, so no
+// single span of months is "the test months".
 const FORECAST_SECTION_STYLE = {
-  past: { label: 'Past', fill: CHART_COLORS.stockSeries, fillOpacity: 0.025 },
-  // "Latest" and "Next" as in the mockup (2026-11-25). The mockup's "Tested"
-  // band is not drawn: each product is tested on its own last months, so no
-  // single span of months is "the test months".
-  present: { label: 'Latest', narrowLabel: 'Now', fill: 'var(--color-brand-primary, #c53030)', fillOpacity: 0.05 },
-  future: { label: 'Next', fill: COLORS.forecast, fillOpacity: 0.08 },
+  past: { label: 'Past', fill: '#FFFFFF', fillOpacity: 0, labelFill: '#64748B' },
+  present: { label: 'Latest', narrowLabel: 'Now', fill: '#F4F6FA', fillOpacity: 1, labelFill: '#64748B' },
+  future: { label: 'Next', fill: '#F1ECFD', fillOpacity: 1, labelFill: '#6D4BC9' },
 };
+// The mockup's forecast inks: actual sales teal, the forecast a dashed violet,
+// the next month's point a violet dot with its likely range as a pale bar
+// through it, labelled in a deep violet.
+const PF_ACTUAL = '#18A6B5';
+const PF_FORECAST = '#8866E8';
+const PF_FORECAST_DASH = '6 5';
+const PF_NEXT_INK = '#4C2FA8';
+// The month labels under the plot and the axis title "Month" under them.
+const PF_X_AXIS_HEIGHT = 56;
 // Every month is labelled while a month name fits its slot at a readable
 // size; only below this width per month (a phone) are labels thinned, to
 // every 2nd or 3rd month. Was 17.5: at a phone's ~19px per month all
@@ -2724,6 +2707,16 @@ export const PortfolioForecastWidget = ({
       };
     });
 
+    // The months after the forecast with nothing in them (the rest of a
+    // calendar year not yet sold) are not drawn, so the chart ends at the
+    // next month, as the mockup's does (2026-11-27). Nothing is dropped
+    // that has a figure.
+    while (withBand.length > 0) {
+      const tail = withBand[withBand.length - 1];
+      if (tail.actual != null || tail.forecast != null || tail.confidenceBase != null) break;
+      withBand.pop();
+    }
+
     // Bridge the actual/forecast junction: dashboard.py's portfolio_forecast
     // usually has exactly ONE real forecast bucket (see its docstring) —
     // an isolated point with nothing adjacent to connect to, and Recharts
@@ -2757,10 +2750,6 @@ export const PortfolioForecastWidget = ({
   // The x axis is the month's position in the window (0, 1, 2 …), so a
   // section can end halfway between two months.
   const plotRows = useMemo(() => zoom.view.map((pt, i) => ({ ...pt, idx: i })), [zoom.view]);
-  // Each line's end, for its ringed dot: the last month with actual demand,
-  // and the forecast month (never the bridge point, which is an actual).
-  const lastActualIdx = plotRows.reduce((found, pt, i) => (pt.actual != null ? i : found), -1);
-  const lastForecastIdx = plotRows.reduce((found, pt, i) => (pt.forecast != null && pt.actual == null ? i : found), -1);
   const [plotRef, plotSize] = useMeasuredSize();
   const plotWidth = plotSize.width;
 
@@ -2812,28 +2801,55 @@ export const PortfolioForecastWidget = ({
   // The plot's box in the chart's own pixels (margins and axes as drawn below).
   const plotFrame = plotSize.width && plotSize.height ? {
     top: 10,
-    bottom: plotSize.height - 10 - (X_AXIS_TITLED_HEIGHT + 22),
+    bottom: plotSize.height - 10 - PF_X_AXIS_HEIGHT,
     left: PF_Y_AXIS_WIDTH,
     right: plotSize.width * 0.99 - EDGE_LABEL_MARGIN,
   } : null;
-  // The marks, in priority order: the forecast, then the high, then the low.
-  const marks = useMemo(() => {
-    const idxOf = (period) => plotRows.findIndex((pt) => pt.period === period);
-    const mark = (h, title, color, below = false) => {
-      if (!h) return null;
-      const idx = idxOf(h.period);
-      if (idx < 0) return null;
-      const lines = [title, `${formatCompactQty(h.value, 2)} pcs`];
-      return { idx, lines, width: markWidth(lines), color, below };
-    };
-    return labelsThatFit([
-      mark(highlights.next, `Forecast · ${formatMonth(highlights.next?.period)}`, COLORS.forecast),
-      mark(highlights.peak, formatMonth(highlights.peak?.period), CHART_COLORS.salesSeries),
-      mark(highlights.low, formatMonth(highlights.low?.period), CHART_COLORS.salesSeries, true),
-    ], Number.isFinite(slotPx) ? slotPx : 1e6);
-  }, [highlights, plotRows, slotPx]);
-  const forecastMarks = marks.filter((m) => m.color === COLORS.forecast);
-  const actualMarks = marks.filter((m) => m.color !== COLORS.forecast);
+  // The one marked point, as in the mockup (2026-11-27): the next month's
+  // forecast, "Mar 2026 · 1.15M" in deep violet, up and to the left of its
+  // dot (to the right where the plot's left edge is too close, below where
+  // there is no room above). The high and low months are in the hover.
+  const nextIdx = highlights.next ? plotRows.findIndex((pt) => pt.period === highlights.next.period) : -1;
+  const nextText = nextIdx >= 0 ? `${formatMonth(highlights.next.period)} · ${formatCompactQty(highlights.next.value, 2)}` : null;
+  const nextLabel = ({ x, y, index }) => {
+    if (index !== nextIdx || !nextText || x == null || y == null) return null;
+    const width = nextText.length * 6.8;
+    const toLeft = !plotFrame || x - 12 - width >= plotFrame.left;
+    const above = !plotFrame || y - 24 >= plotFrame.top;
+    return (
+      <text
+        className="chart-end-label"
+        x={toLeft ? x - 12 : x + 12}
+        y={above ? y - 12 : y + 22}
+        textAnchor={toLeft ? 'end' : 'start'}
+        fontSize={12}
+        fontWeight={700}
+        fill={PF_NEXT_INK}
+        pointerEvents="none"
+      >
+        {nextText}
+      </text>
+    );
+  };
+  // The next month's dot: violet, a white edge and a thin violet ring.
+  const nextDot = ({ cx, cy, index }) => (index === nextIdx && cx != null && cy != null ? (
+    <g key={`next-${index}`}>
+      <circle cx={cx} cy={cy} r={7.5} fill="none" stroke={PF_FORECAST} strokeWidth={1} />
+      <circle cx={cx} cy={cy} r={6} fill={PF_FORECAST} stroke="var(--color-surface, #fff)" strokeWidth={2} />
+    </g>
+  ) : null);
+  // A month of actual sales with no neighbour has no line of its own: its dot
+  // is all there is of it. The mockup's line has no other dots.
+  const loneActualDot = ({ cx, cy, index }) => {
+    if (cx == null || cy == null || plotRows[index]?.actual == null) return null;
+    const alone = plotRows[index - 1]?.actual == null && plotRows[index + 1]?.actual == null;
+    return alone ? <circle key={`lone-${index}`} cx={cx} cy={cy} r={4.5} fill={PF_ACTUAL} stroke="var(--color-surface, #fff)" strokeWidth={2} /> : null;
+  };
+  // The next month's likely range, as a pale violet bar through its dot.
+  const nextRow = nextIdx >= 0 ? plotRows[nextIdx] : null;
+  const nextRange = nextRow && nextRow.confidenceLower != null && nextRow.confidenceUpper != null
+    && nextRow.confidenceUpper > nextRow.confidenceLower
+    ? [{ x: nextIdx, y: nextRow.confidenceLower }, { x: nextIdx, y: nextRow.confidenceUpper }] : null;
 
   const tableColumns = [
     { key: 'period', label: 'Month', format: (v) => formatAxisPeriod(v), align: 'left' },
@@ -2859,18 +2875,26 @@ export const PortfolioForecastWidget = ({
               y-axis reads "120k" in both, so it is named in the heading.
               The badge is how many SKUs the line sums (gated_sku_count),
               never a count the card doesn't have (2026-10-21). */}
+          {/* The mockup's header row (2026-11-27): the title in one ink, the
+              SKU tag in grey with the "i" after it, and the unit at the far
+              right. */}
+          <div className="pf-head-row">
           <h4>
-            <span><span className="title-accent">Forecast</span> demand · Top sellers</span>
+            <span>Forecast demand · Top sellers</span>
             {gatedSkuCount > 0 && !(gatedSkuCount != null && tierACount) && (
               <span className="pf-sku-badge" title={`The chart sums ${gatedSkuCount.toLocaleString()} SKUs`}>
                 {gatedSkuCount.toLocaleString()} SKUs{planLabel ? ` · ${planLabel}` : ''}
               </span>
             )}
-            <span className="chart-unit">pieces</span>
             {gatedSkuCount != null && tierACount ? (
               <InfoTip
                 label="Which SKUs are summed"
-                trigger={<span className="pf-sku-badge">{gatedSkuCount.toLocaleString()} SKUs{planLabel ? ` · ${planLabel}` : ''}</span>}
+                trigger={(
+                  <>
+                    <span className="pf-sku-badge">{gatedSkuCount.toLocaleString()} SKUs{planLabel ? ` · ${planLabel}` : ''}</span>
+                    <i className="dash-info-i" aria-hidden="true">i</i>
+                  </>
+                )}
                 className="dash-tip-wrap"
               >
                 {`Demand summed across ${gatedSkuCount.toLocaleString()} of the ${tierACount.toLocaleString()} ${tierAUnits}: `
@@ -2889,6 +2913,8 @@ export const PortfolioForecastWidget = ({
               </InfoTip>
             ) : null}
           </h4>
+          <span className="pf-unit">pieces</span>
+          </div>
           {/* The evidence boxes say how many passed (2026-11-25, as in the
               mockup); the line stays only when they are not drawn. */}
           {!entryTest && (
@@ -2953,12 +2979,14 @@ export const PortfolioForecastWidget = ({
                 <ResponsiveContainer width="99%" height="100%">
                   <ComposedChart data={plotRows} margin={{ top: 10, right: EDGE_LABEL_MARGIN, left: 0, bottom: 10 }}>
                     <defs>
-                      <LineShade id={shadeId} color={CHART_COLORS.salesSeries} />
+                      <LineShade id={shadeId} color={PF_ACTUAL} />
                     </defs>
-                    <CartesianGrid {...GRID_PROPS} />
-                    {/* Months by name, each year bracketed beneath them
-                        (MonthYearTick) — every month, thinned only when
-                        the card is too narrow for the names (tickStep). */}
+                    <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
+                    {/* Months by name, every month, thinned only when the
+                        card is too narrow for the names (tickStep); the year
+                        under the first month and each January, as in the
+                        mockup. Axis titles name what each axis counts (the
+                        Technical Adviser's rule, AXIS_TITLE above). */}
                     <XAxis
                       dataKey="idx"
                       type="number"
@@ -2969,12 +2997,13 @@ export const PortfolioForecastWidget = ({
                       interval={0}
                       tick={(
                         <MonthTick
-                          fontSize={slotPx * tickStep < 26 ? 9.5 : 11}
-                          fill={CHART_COLORS.axisLabel}
+                          fontSize={slotPx * tickStep < 26 ? 9.5 : 11.5}
+                          fill="#64748B"
                           period={(i) => plotRows[i]?.period}
+                          showYear={(i) => i === 0 || String(plotRows[i]?.period || '').endsWith('-01')}
                         />
                       )}
-                      height={X_AXIS_TITLED_HEIGHT + 22}
+                      height={PF_X_AXIS_HEIGHT}
                       label={xAxisTitle('Month')}
                     />
                     <YAxis
@@ -2982,7 +3011,7 @@ export const PortfolioForecastWidget = ({
                       axisLine={false}
                       tickLine={false}
                       domain={['auto', 'auto']}
-                      tick={{ fontSize: 11, fill: CHART_COLORS.axisLabel }}
+                      tick={{ fontSize: 11.5, fill: '#8792A2' }}
                       tickFormatter={(v) => formatCompactQty(v, 2)}
                       label={yAxisTitle('Pieces')}
                     />
@@ -3000,48 +3029,55 @@ export const PortfolioForecastWidget = ({
                         stroke="none"
                         label={{
                           value: (narrowSlots ? sec.narrowLabel ?? sec.label : sec.label).toUpperCase(),
-                          position: sec.key === 'future'
-                            ? 'insideTopLeft'
-                            : sec.key === 'present' && narrowSlots ? 'insideTopRight' : 'insideTop',
-                          fontSize: narrowSlots ? 9.5 : 11,
+                          position: 'insideTopLeft',
+                          offset: 6,
+                          fontSize: narrowSlots ? 9.5 : 10.5,
                           fontWeight: 700,
-                          letterSpacing: narrowSlots ? 0.3 : 1,
-                          fill: CHART_COLORS.axisLabel,
+                          letterSpacing: narrowSlots ? 0.3 : 0.8,
+                          fill: sec.labelFill,
                         }}
                       />
                     ))}
-                    {sections.slice(1).map((sec) => (
-                      <ReferenceLine key={`edge-${sec.key}`} x={sec.x1} stroke="var(--color-slate-400, #94a3b8)" strokeWidth={1} />
-                    ))}
                     <Tooltip content={<PortfolioForecastTooltip calendar={calendar} />} />
-                    {/* The forecast's uncertainty cone. */}
-                    <Area type="linear" dataKey="confidenceBase" stackId="band" stroke="none" fill="transparent" activeDot={false} {...zoom.zoomAnim(0)} />
-                    <Area type="linear" dataKey="confidenceBand" stackId="band" stroke="none" fill={COLORS.forecastBg} fillOpacity={0.9} activeDot={false} {...zoom.zoomAnim(0)} />
-                    {/* Actual demand: smooth (monotone — through every
-                        month's value, never past it), no dot per month, a
-                        light shade of its own colour beneath. The hovered
-                        month gets a dot. */}
+                    {/* The next month's likely range: a pale violet bar
+                        through its dot, as in the mockup (it was a cone from
+                        the last actual month). The axis stretches to hold it. */}
+                    {nextRange && (
+                      <ReferenceLine
+                        segment={nextRange}
+                        stroke={PF_FORECAST}
+                        strokeWidth={6}
+                        strokeOpacity={0.25}
+                        strokeLinecap="round"
+                        ifOverflow="extendDomain"
+                      />
+                    )}
+                    {/* Actual sales: straight from month to month, as the
+                        mockup draws it, with a light shade of its own colour
+                        beneath. The hovered month gets a dot. */}
                     <Area
                       {...SOLID_LINE}
+                      type="linear"
                       dataKey="actual"
                       name="Actual demand"
-                      stroke={CHART_COLORS.salesSeries}
+                      stroke={PF_ACTUAL}
                       fill={`url(#${shadeId})`}
-                      dot={dotsAt(CHART_COLORS.salesSeries, [lastActualIdx, ...actualMarks.map((m) => m.idx)])}
-                      label={markLabels(actualMarks, plotFrame)}
+                      dot={loneActualDot}
                       activeDot={lineHoverDot}
                       connectNulls={false}
                       {...zoom.zoomAnim(1)}
                     />
                     <Line
                       {...FORECAST_LINE}
+                      type="linear"
                       dataKey="forecast"
                       name="Forecast"
-                      stroke={COLORS.forecast}
-                      dot={endDot(COLORS.forecast, lastForecastIdx)}
+                      stroke={PF_FORECAST}
+                      strokeDasharray={PF_FORECAST_DASH}
+                      dot={nextDot}
                       activeDot={lineHoverDot}
                       connectNulls={false}
-                      label={markLabels(forecastMarks, plotFrame)}
+                      label={nextLabel}
                       {...zoom.zoomAnim(2)}
                     />
                   </ComposedChart>
@@ -3050,7 +3086,7 @@ export const PortfolioForecastWidget = ({
               {/* Under the chart, as in the mockup (2026-11-25). */}
               <ul className="custom-legend pf-legend">
                 <li className="legend-item">
-                  <span className="legend-line" style={{ borderTopColor: CHART_COLORS.salesSeries }} />
+                  <span className="legend-line" style={{ borderTopColor: PF_ACTUAL }} />
                   Actual sales
                 </li>
                 {/* Only when a forecast is drawn: a range ending before the
@@ -3058,17 +3094,14 @@ export const PortfolioForecastWidget = ({
                 {!forecastNote && (
                   <>
                     <li className="legend-item">
-                      <span className="legend-line legend-line-dashed" style={{ borderTopColor: COLORS.forecast }} />
+                      <span className="legend-line legend-line-dashed" style={{ borderTopColor: PF_FORECAST }} />
                       Forecast
                     </li>
                     {/* The band (z = 1.645) is its design, never measured
                         against sales; its assumption is said on hover and in
                         How this is measured. */}
-                    <li
-                      className="legend-item"
-                      title="Meant to cover about 9 in 10 months, assuming each product's forecast misses on its own; if products move together, the real range is wider."
-                    >
-                      <span className="legend-color" style={{ backgroundColor: COLORS.forecastBg, borderRadius: '3px' }} />
+                    <li className="legend-item">
+                      <span className="legend-color" style={{ backgroundColor: PF_FORECAST, borderRadius: '50%' }} />
                       Next month, with its likely range
                     </li>
                   </>
@@ -3088,11 +3121,8 @@ export const PortfolioForecastWidget = ({
           models are named without them. */}
       {hasData && entryTest?.mase_scored > 0 && (
         <div className="pf-evidence">
-          <div className="pf-evidence-box">
-            <span className="pf-evidence-label">Models used</span>
-            <span className="pf-evidence-value">MA3, TSB or XGBoost + MA3</span>
-            <span className="pf-evidence-sub">picked per product by how much history it has</span>
-          </div>
+          {/* No "Models used" box (2026-11-28, Audrey: nothing written in): GET
+              /dashboard does not serve which models the products use. */}
           <div className="pf-evidence-box">
             <span className="pf-evidence-label">Tested on</span>
             <span className="pf-evidence-value">
@@ -3121,12 +3151,7 @@ export const PortfolioForecastWidget = ({
           )}
         </div>
       )}
-      {hasData && (footer || entryTest) && (
-        <div className="pf-foot-row">
-          {footer}
-          <span className="pf-foot-note">A forecast estimates customer demand. It is not a sales target.</span>
-        </div>
-      )}
+      {hasData && footer && <div className="pf-foot-row">{footer}</div>}
       {hasData && (
         <HowMeasured>
           <p>
@@ -3139,7 +3164,7 @@ export const PortfolioForecastWidget = ({
             rather than summed on forecasts that failed it, and the plan gives them no order.
           </p>
           {entryTest?.measure && <p>{entryTest.measure}</p>}
-          <p>The shaded range assumes products miss independently.</p>
+          <p>The next month&apos;s likely range combines each product&apos;s own range as if their misses were independent.</p>
           {calendar && (
             <p>
               The {formatMonth(calendar.forecast_period)} forecast includes a calendar adjustment of {calendarFactorText(calendar)},

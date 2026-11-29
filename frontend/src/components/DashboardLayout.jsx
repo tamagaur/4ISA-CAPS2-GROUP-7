@@ -16,6 +16,7 @@ import { startSessionHeartbeat } from '../auth';
 import DataFreshness from './DataFreshness';
 import ErrorBoundary from './ErrorBoundary';
 import Modal from './Modal';
+import InactivitySignOut from './InactivitySignOut';
 import PageTransition from './PageTransition';
 import { MOCK_PERMISSIONS } from '../api/mocks/permissionsMock';
 import { LoadingStatus, PageSkeleton } from './Skeleton';
@@ -524,6 +525,8 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
         onNavAttempt={handleNavAttempt}
         currentMonth={latestPeriod.month}
       />
+      {/* Sign out after inactivity, on every signed-in page (Account & settings sets the minutes). */}
+      <InactivitySignOut />
       {MockPermissionsPanel && (
         <Suspense fallback={null}>
           <MockPermissionsPanel />

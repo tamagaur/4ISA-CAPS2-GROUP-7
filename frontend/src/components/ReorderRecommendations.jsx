@@ -4,10 +4,10 @@ import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom
 import { isPreviewMode } from '../dataMode';
 import {
   Loader2, ClipboardList, ListChecks, CheckCircle2, Calendar, CalendarClock, ChevronDown, ChevronRight, CheckCheck, AlertTriangle, Clock, Layers,
-  MoreHorizontal, ShoppingCart, Target, Users,
+  MoreHorizontal, ShoppingCart, Users,
 } from 'lucide-react';
 import { KpiTile } from './KpiTiles';
-import { ActionCard } from './ui/cardParts';
+import { ActionCard, HowMeasured } from './ui/cardParts';
 import ReorderActionMenu from './ReorderActionMenu';
 import ReorderNotPlanned from './ReorderNotPlanned';
 import ReorderReviewDrawer from './ReorderReviewDrawer';
@@ -34,7 +34,7 @@ import { formatDate, formatDateTime, formatMonth } from '../utils/formatDate';
 import { labelForPrincipal } from '../principals';
 import { decisionCounts } from '../decisionCounts';
 import { DemoOrderPlanCard } from './DemoOrderPlan';
-import { formatCoverDays, formatUnits, wholeUnits } from '../utils/formatNumber';
+import { formatUnits, wholeUnits } from '../utils/formatNumber';
 import { useBrandLookup } from '../utils/useBrandLookup';
 import { LoadingStatus, SkeletonLine, SkeletonStatCards, SkeletonTable } from './Skeleton';
 import LoadError, { describeLoadError } from './ui/LoadError';
@@ -50,12 +50,12 @@ import { compareCycles, previousRunCycleDate, previousWindow, runCycles } from '
 import { calendarSignoffText } from '../utils/calendarAdjustment';
 import {
   COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, actNowGroups, awaitsDecision, bulkSummary,
-  casesCell, casesNote, filterRows, forecastsNoSales, formatUpdatedAgo, isActNow, isBelowTarget, isLikelyOutOfStock, isProjectedOpening,
+  casesNote, filterRows, forecastsNoSales, formatUpdatedAgo, isActNow, isBelowTarget, isLikelyOutOfStock, isProjectedOpening,
   likelyOutFirst, noOrderReason, ordersNothing, paramsWithView, parseView,
   planOrderCounts, projectedLabel, projectedNote, revenueShareBasis, rowActions, splitBulkRows, tableTier,
   viewCounts,
 } from '../utils/reorderView';
-import { BELOW_TARGET, OUT_OF_STOCK_NOT_COUNTED, MANUAL_ORDER } from '../labels';
+import { BELOW_TARGET, OUT_OF_STOCK_NOT_COUNTED, MANUAL_ORDER, tierShort } from '../labels';
 import { prefersReducedMotion } from '../theme/motion';
 import './ReorderRecommendations.css';
 import { URGENCY_HOVER, getUrgencyBadge, urgencyWord } from '../utils/urgency';
@@ -379,6 +379,29 @@ function LastUpdate({ fetchedAt }) {
   }, [fetchedAt]);
   return <>{formatUpdatedAgo(fetchedAt, now)}</>;
 }
+
+// The mockup's stock bar (2026-11-28): stock on hand in slate, the suggested
+// order stacked on it (hatched), a red mark at safety stock and a black one at
+// target stock, on the row's own scale. With no stock figure or no target there
+// is no bar: one is never built on a guessed number. A row missing from the
+// stock count is read as 0 on hand, as the plan reads it.
+const StockTargetBar = ({ item }) => {
+  const onHand = item.stock;
+  if (onHand == null || item.rop == null) return <span className="cell-empty">—</span>;
+  const order = Math.max(0, Number(item.orderQty) || 0);
+  const scale = Math.max(item.rop, onHand + order, item.safetyStock ?? 0, 1) * 1.08;
+  const pct = (v) => `${Math.max(0, Math.min(100, (v / scale) * 100))}%`;
+  const text = `On hand ${item.stockNotInCount ? 'not counted, read as 0' : formatUnits(onHand)} · `
+    + `safety stock ${formatUnits(item.safetyStock)} · target ${formatUnits(item.rop)} · order ${formatUnits(order)} pieces`;
+  return (
+    <span className="reorder-bar" role="img" aria-label={text} title={text}>
+      <span className="reorder-bar-hand" style={{ width: pct(onHand) }} />
+      <span className="reorder-bar-order" style={{ left: pct(onHand), width: pct(order) }} />
+      {item.safetyStock != null && <span className="reorder-bar-ss" style={{ left: pct(item.safetyStock) }} />}
+      <span className="reorder-bar-target" style={{ left: pct(item.rop) }} />
+    </span>
+  );
+};
 
 const ReorderRecommendations = () => {
   // Shared principal scope (Topbar's segmented control). lp_recommendation
@@ -749,17 +772,24 @@ const ReorderRecommendations = () => {
     section.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     section.focus({ preventScroll: true });
   }, [notPlannedScroll]);
+  // The mockup's Class pills (2026-11-28): one class's rows only (each row's
+  // class in the latest ABC run, as its chip shows), on top of the status view
+  // and the search.
+  const [classFilter, setClassFilter] = useState(null);
   const clearFilters = () => {
     setSearchQuery('');
     setView('all');
+    setClassFilter(null);
   };
   const searching = searchQuery.trim() !== '';
-  const filtered = view !== 'all' || searching;
+  const filtered = view !== 'all' || searching || classFilter != null;
   const brandOf = useCallback((row) => brandLookup?.get(String(row.sku)) ?? null, [brandLookup]);
   const viewTotals = useMemo(() => viewCounts(rankedRows), [rankedRows]);
   const filteredRows = useMemo(
-    () => (filtered ? filterRows(rankedRows, { view, query: searchQuery, brandOf }) : null),
-    [filtered, rankedRows, view, searchQuery, brandOf]
+    () => (filtered
+      ? filterRows(rankedRows, { view, query: searchQuery, brandOf }).filter((r) => !classFilter || r.tier === classFilter)
+      : null),
+    [filtered, rankedRows, view, searchQuery, brandOf, classFilter]
   );
   // Act Now: below target stock or out of stock (not counted), the not counted first.
   const topRows = likelyOutFirst(rankedRows.filter(isActNow));
@@ -772,7 +802,8 @@ const ReorderRecommendations = () => {
     const n = visibleRows.length;
     const skus = `${n.toLocaleString()} ${n === 1 ? 'SKU' : 'SKUs'}`;
     const what = VIEW_LABEL[view]?.what;
-    return `${skus}${what ? ` ${what}` : ''}${searching ? ` matching “${searchQuery.trim()}”` : ''}`;
+    return `${skus}${what ? ` ${what}` : ''}${classFilter ? ` in ${tierShort(classFilter).toLowerCase()} sellers (Class ${classFilter})` : ''}`
+      + `${searching ? ` matching “${searchQuery.trim()}”` : ''}`;
   })();
   // Which columns fit, from the width the table really has (the sidebar's state
   // counts). Whatever a tier leaves out is in the row's detail window.
@@ -854,12 +885,14 @@ const ReorderRecommendations = () => {
   }, [tableScroll, tableArea]);
   const filterFromActNow = (next) => {
     setSearchQuery('');
+    setClassFilter(null);
     setView(next);
     setTableScroll((n) => n + 1);
   };
   // The strip's total: the whole plan, Review later opened.
   const showWholePlan = () => {
     setSearchQuery('');
+    setClassFilter(null);
     setView('all');
     setShowReviewLater(true);
     setTableScroll((n) => n + 1);
@@ -922,7 +955,6 @@ const ReorderRecommendations = () => {
   const tier = tableTier(tableWidth
     - (hasOnOrder ? ON_ORDER_COLUMN_WIDTH : 0)
     - (!canDecide || openRequests.byKey.size > 0 ? WIDE_ACTION_WIDTH : 0));
-  const wide = tier === 'full' || tier === 'compact';
   // The opening count's reviewed note for the cycle on screen ("accepted for
   // planning, pending SSM confirmation …"), for the stock column's header.
   const openingCountFlag = (meta?.stockCounts || [])
@@ -1332,6 +1364,12 @@ const ReorderRecommendations = () => {
     return '';
   };
 
+  // One row in the mockup's columns (2026-11-28, Audrey chose them): the
+  // product with its code and brand, its class, one stock bar, on hand, the
+  // order, its status and the decision. Forecast, cover and cases are in the
+  // drawer the product name opens. A SKU missing from the count says so instead
+  // of a figure: the plan reads it as 0, but nobody counted a 0, so it never
+  // looks like one.
   const renderRow = (item) => {
     const brand = brandOf(item);
     const stockKnown = item.stock != null;
@@ -1339,53 +1377,12 @@ const ReorderRecommendations = () => {
     const share = item.revenueShare != null
       ? `Revenue share ${(item.revenueShare * 100).toFixed(2)}%${abcLabel ? ` ${revenueShareBasis(item.principal, abcLabel)}` : ''}`
       : undefined;
-    // Urgency, the review flag and a waiting request are three different things,
-    // so three badges, each saying its own in words: the Decision column's, or
-    // under the product where a tablet has no room for that column.
-    const badges = (
-      <>
-        <span className={getUrgencyBadge(item.urgency)} title={URGENCY_HOVER[item.urgency]}>
-          {urgencyWord(item.urgency)}
-        </span>
-        {item.reviewFlag && (
-          <span className="reorder-review-pill" title={item.reviewFlag}>
-            <AlertTriangle size={12} aria-hidden="true" />
-            Needs review
-          </span>
-        )}
-        {forecastsNoSales(item) && (
-          <span className="reorder-review-pill" title={NO_SALES_FORECAST_NOTE}>
-            <AlertTriangle size={12} aria-hidden="true" />
-            No sales forecast
-          </span>
-        )}
-        {open && (
-          <span className="pill reorder-request-pill" title={requestText(open)}>
-            {open.kind === 'dismissal' ? 'Dismissal requested' : 'Pending approval'}
-          </span>
-        )}
-        {open && open.kind !== 'dismissal' && open.proposed_q_i != null && (
-          <span className="reorder-cell-note">{formatUnits(open.proposed_q_i)} pieces asked</span>
-        )}
-      </>
-    );
+    // The review flag, a forecast of no sales and a waiting request: each a
+    // different thing, each a tag in words under the product.
+    const flagged = Boolean(item.reviewFlag) || forecastsNoSales(item) || Boolean(open);
     return (
       <tr key={item.id} className={`reorder-row${item.stockNotInCount || item.urgency === 'CRITICAL' ? ' is-critical' : item.urgency === 'URGENT' ? ' is-urgent' : ''}`}>
-        {tier !== 'tablet' && (
-          <td className="table-center reorder-rank">
-            {item.rank != null ? (
-              `#${item.rank}`
-            ) : (
-              <span className="cell-empty" title={stockKnown ? 'Unranked — no revenue share recorded for this SKU' : 'Unranked — no stock figure in pieces, so the gap below the target stock is unknown'}>
-                —
-              </span>
-            )}
-          </td>
-        )}
-        {/* Name first, its code, brand and class on one quiet line under it
-            (Sir Catubag, 2 Oct 2026). The name opens the review drawer, which
-            also has the revenue share this line's hover states. */}
-        <td className="cell-product">
+        <td className="cell-product" data-label="Product">
           <ProductName
             name={item.product}
             onOpen={() => handleOpenDetails(item)}
@@ -1394,15 +1391,41 @@ const ReorderRecommendations = () => {
           <span className="reorder-product-meta" title={share}>
             <span>{formatSKU(item.sku)}</span>
             {brand && <span>{brand}</span>}
-            <TierChip tier={item.tier} tierPeriod={item.tierPeriod} isCurrent={item.tierIsCurrent} anchor={String(item.planningCycleDate || '').slice(0, 7)} />
           </span>
-          {tier === 'tablet' && <div className="reorder-badges reorder-product-badges">{badges}</div>}
+          {flagged && (
+            <div className="reorder-badges reorder-product-badges">
+              {item.reviewFlag && (
+                <span className="reorder-review-pill" title={item.reviewFlag}>
+                  <AlertTriangle size={12} aria-hidden="true" />
+                  Needs review
+                </span>
+              )}
+              {forecastsNoSales(item) && (
+                <span className="reorder-review-pill" title={NO_SALES_FORECAST_NOTE}>
+                  <AlertTriangle size={12} aria-hidden="true" />
+                  No sales forecast
+                </span>
+              )}
+              {open && (
+                <span className="pill reorder-request-pill" title={requestText(open)}>
+                  {open.kind === 'dismissal' ? 'Dismissal requested' : 'Pending approval'}
+                </span>
+              )}
+              {open && open.kind !== 'dismissal' && open.proposed_q_i != null && (
+                <span className="reorder-cell-note">{formatUnits(open.proposed_q_i)} pieces asked</span>
+              )}
+            </div>
+          )}
         </td>
-        {/* A SKU missing from the count says so instead of a figure: the plan
-            reads it as 0, but nobody counted a 0, so it never looks like one. */}
+        <td className="reorder-class-cell" data-label="Class">
+          <TierChip tier={item.tier} tierPeriod={item.tierPeriod} isCurrent={item.tierIsCurrent} anchor={String(item.planningCycleDate || '').slice(0, 7)} />
+        </td>
+        <td className="reorder-bar-cell" data-label="Stock vs safety stock and target">
+          <StockTargetBar item={item} />
+        </td>
         <td
-          className={`table-center reorder-stock-cell reorder-group-start ${stockKnown ? openingStockClass(item) : ''}`}
-          data-label="Opening Stock"
+          className={`table-num reorder-stock-cell ${stockKnown ? openingStockClass(item) : ''}`}
+          data-label="On hand"
           title={item.stockNotInCount ? NOT_IN_COUNT_NOTE : (stockKnown ? piecesTitle(item.stock, item.packSize) : undefined)}
         >
           {!stockKnown && <span className="cell-empty" title={item.stockBlockedReason || 'No stock figure in pieces for this SKU'}>—</span>}
@@ -1414,28 +1437,8 @@ const ReorderRecommendations = () => {
           )}
           {stockKnown && !item.stockNotInCount && formatUnits(item.stock)}
         </td>
-        <td className="table-center" data-label="Safety Stock" title={piecesTitle(item.safetyStock, item.packSize)}>{formatUnits(item.safetyStock)}</td>
-        {/* Target stock (rop_i since the 2026-09-30 LP run: demand over the
-            review + lead window + safety stock). */}
-        <td className="table-center" data-label="Target Stock" title={piecesTitle(item.rop, item.packSize)}>{formatUnits(item.rop)}</td>
-        {hasOnOrder && wide && (
-          <td className="table-center" title={item.onOrderNote || 'Pieces on order (PO Qty), information only'}>
-            {item.onOrderQty != null ? formatUnits(item.onOrderQty) : <span className="cell-empty">—</span>}
-          </td>
-        )}
-        <td className="table-center reorder-group-start" data-label="Forecast" title={item.forecast != null ? exactPieces(item.forecast) : `No forecast for ${cycleMonth ?? 'this planning month'}`}>
-          {item.forecast != null ? formatUnits(item.forecast) : <span className="cell-empty">—</span>}
-        </td>
-        {wide && (
-          <td className="table-center" title={item.daysOfCover != null ? coverNote : (item.coverReason || coverNote)}>
-            {item.daysOfCover != null ? formatCoverDays(item.daysOfCover) : <span className="cell-empty">—</span>}
-          </td>
-        )}
-        <td className="table-center reorder-qty-cell reorder-group-start" data-label="Suggested Order, month's total" title={lpQtyTitle(item)}>
+        <td className="table-num reorder-qty-cell" data-label="Order (pcs)" title={lpQtyTitle(item)}>
           <strong className="reorder-qty">{formatUnits(item.orderQty)}</strong>
-          {tier !== 'full' && item.cases.order && (
-            <span className="reorder-cell-note">{tier === 'tablet' ? casesCell(item.cases.order) : item.cases.order}</span>
-          )}
           {/* Accepted at a different quantity (a planner's change, applied or
               approved): the figure the plan total counts (plan_q_i). */}
           {item.planQty != null && !sameQuantity(item.planQty, item.orderQty) && (
@@ -1443,26 +1446,20 @@ const ReorderRecommendations = () => {
           )}
           {item.shortUnits > 0 && <span className="reorder-short-note">{formatUnits(item.shortUnits)} short</span>}
         </td>
-        {tier === 'full' && (
-          <td className="table-center reorder-cases-cell" title={item.cases.order || undefined}>
-            {casesCell(item.cases.order) ?? <span className="cell-empty">—</span>}
-          </td>
-        )}
-        {tier !== 'tablet' && <td className="table-center reorder-urgency-cell reorder-badges reorder-group-start">{badges}</td>}
-        <td className="table-center reorder-action-cell">
+        <td className="reorder-urgency-cell" data-label="Status">
+          <span className={getUrgencyBadge(item.urgency)} title={URGENCY_HOVER[item.urgency]}>
+            {urgencyWord(item.urgency)}
+          </span>
+        </td>
+        <td className="reorder-action-cell" data-label="Decision">
           {renderActionColumn(item)}
         </td>
       </tr>
     );
   };
 
-  // Opening, safety and target stock, and on order when a row carries it.
-  const inventoryColumns = 3 + (hasOnOrder && wide ? 1 : 0);
-  const demandColumns = wide ? 2 : 1;
-  const orderColumns = tier === 'full' ? 2 : 1;
-  // Rank and product, the groups, then decision and actions; a tablet folds rank
-  // and the decision column away.
-  const COLUMN_COUNT = (tier === 'tablet' ? 2 : 4) + inventoryColumns + demandColumns + orderColumns;
+  // Product, class, the stock bar, on hand, order, status, decision.
+  const COLUMN_COUNT = 7;
 
   const renderRecommendationsTab = () => (
     <>
@@ -1477,11 +1474,12 @@ const ReorderRecommendations = () => {
         <div className="reorder-alert" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
           <span>
-            <strong>Act now:</strong> {actNow.total.toLocaleString()} {actNow.total === 1 ? 'product needs' : 'products need'} someone
-            in the {planLabel}
+            {/* Plain counts (2026-11-28): what each group is, no "needs someone". */}
+            <strong>Act now:</strong> {actNow.total.toLocaleString()} {actNow.total === 1 ? 'product' : 'products'} in the {planLabel}
             {actNow.orderFirst.length > 0 && <>: <strong>{actNow.orderFirst.length.toLocaleString()} {OUT_OF_STOCK_NOT_COUNTED.toLowerCase()}</strong>, read as 0 on hand</>}
             {actNow.orderNow.length > 0 && <>{actNow.orderFirst.length > 0 ? ',' : ':'} {actNow.orderNow.length.toLocaleString()} below target stock</>}
-            {actNow.checkManually.length > 0 && <>, {actNow.checkManually.length.toLocaleString()} outside the plan to check by hand</>}.
+            {(actNow.orderFirst.length > 0 || actNow.orderNow.length > 0) && ', waiting for a decision'}
+            {actNow.checkManually.length > 0 && <>; {actNow.checkManually.length.toLocaleString()} top {actNow.checkManually.length === 1 ? 'seller' : 'sellers'} outside the plan, not in the stock count ({MANUAL_ORDER.toLowerCase()})</>}.
           </span>
         </div>
       )}
@@ -1500,10 +1498,12 @@ const ReorderRecommendations = () => {
           onOpen={() => filterFromActNow('below_target')}
         />
         <KpiTile
-          label="Other planned orders"
+          label="Review later"
+          Icon={Clock}
+          iconTone="watch"
           value={reviewLaterTotal.length.toLocaleString()}
-          unit="products"
-          context="not flagged below target; review later"
+          unit={reviewLaterTotal.length === 1 ? 'product' : 'products'}
+          context="at or above target stock, with an order to decide"
           tooltip="Open plan orders at or above target stock, with an order still to decide."
           onOpen={() => filterFromActNow('review_later')}
         />
@@ -1516,17 +1516,16 @@ const ReorderRecommendations = () => {
           valueTone={actNow.orderFirst.length > 0 ? 'danger' : null}
           unit="products"
           context="read as 0 on hand · counted in Act now"
-          tooltip="Products missing from the opening stock count. The plan reads them as 0 on hand, so check the shelf before ordering."
+          tooltip="Products missing from the opening stock count. The plan reads them as 0 on hand."
           onOpen={() => filterFromActNow('not_in_count')}
         />
         <KpiTile
-          label="Total to order"
+          label="Total suggested order"
           Icon={ShoppingCart}
           iconTone="plan"
           value={totalOrderQty.toLocaleString()}
           unit="pieces"
-          pill={{ text: `${orderingCount.toLocaleString()} of ${cycleRows.length.toLocaleString()} SKUs`, tone: 'plan' }}
-          context={`order something · ${planLabel}`}
+          context={`${orderingCount.toLocaleString()} of ${cycleRows.length.toLocaleString()} products with an order above 0 · ${planLabel}`}
           tooltip={`Suggested by the optimizer${allocationPct != null ? ` within the ${allocationPct}% supplier allocation` : ''}. ${MONTH_TOTAL_NOTE}`}
           onOpen={showWholePlan}
         />
@@ -1553,6 +1552,7 @@ const ReorderRecommendations = () => {
             {reviewLaterTotal.length > 0 && (
               <ActionCard
                 number={actRows.length > 0 ? 2 : 1}
+                tone="watch"
                 eyebrow="Review later"
                 title={`${reviewLaterTotal.length.toLocaleString()} other planned ${reviewLaterTotal.length === 1 ? 'order' : 'orders'} at or above target stock`}
                 cells={[
@@ -1565,139 +1565,7 @@ const ReorderRecommendations = () => {
         );
       })()}
 
-      {/* How the quantities were arrived at: one line until it is opened, with
-          every paragraph, note, flag and weight inside. Quieter than the table
-          it explains. */}
-      <details className="reorder-how">
-        <summary className="reorder-how-summary">
-          <span className="reorder-how-icon" aria-hidden="true"><Target size={18} /></span>
-          <span className="reorder-how-heading">
-            <span className="reorder-how-title">How this was optimized</span>
-            <span className="reorder-how-lede">
-              Orders each SKU up to its target stock. If the supplier allocation can&apos;t cover every SKU,
-              {lpInputs.cover_rule === 'per-sku'
-                ? <> the plan&apos;s cost and service weights decide which SKUs come up short.</>
-                : <> SSM&apos;s {lpInputs.target_weeks ?? 3}-week stock rule and the plan&apos;s cost and service weights decide which SKUs come up short.</>}
-            </span>
-          </span>
-          <ChevronDown className="reorder-how-chevron" size={18} aria-hidden="true" />
-        </summary>
-        <div className="reorder-how-body">
-          <div className="reorder-how-text">
-            <p className="reorder-table-note">
-              The order plan orders each SKU up to its target stock, net of what is on hand. Only when the supplier allocation
-              can&apos;t cover every SKU does it cut some orders, and then
-              {lpInputs.cover_rule === 'per-sku'
-                ? <> the plan&apos;s cost and service weights decide which SKUs come up short.</>
-                : <>
-                    {' '}SSM&apos;s {lpInputs.target_weeks ?? 3}-week stock rule (counted over the SKUs in this plan, not the
-                    whole warehouse) and the plan&apos;s cost and service weights decide which SKUs come up short.
-                  </>}
-            </p>
-            {(lpInputs.storage_cost_per_unit != null || notCategoryACount > 0 || meta?.supersededCount > 0) && (
-            <p className="reorder-table-note">
-              {lpInputs.storage_cost_per_unit != null && (
-                <>
-                  {' '}The storage weight has no say for now: the placeholder storage cost is the same
-                  {' '}₱{Number(lpInputs.storage_cost_per_unit).toFixed(2)} a piece for every SKU.
-                </>
-              )}
-              {notCategoryACount > 0 && (
-                <>
-                  {' '}{notCategoryACount.toLocaleString()} of this cycle&apos;s {cycleRows.length.toLocaleString()} rows
-                  {' '}are no longer Class A in the latest ABC run.
-                </>
-              )}
-              {meta?.supersededCount > 0 && (
-                <>
-                  {' '}Showing the current cycle only — {meta.supersededCount.toLocaleString()} undecided
-                  {' '}row{meta.supersededCount === 1 ? '' : 's'} from earlier runs {meta.supersededCount === 1 ? 'is' : 'are'} superseded and not listed.
-                </>
-              )}
-            </p>
-            )}
-            {/* Since migration 0066 the LP rounds each order to whole case
-                packs; this used to call the case count "rough". */}
-            <p className="reorder-table-note">
-              All quantities are in pieces, for the {planLabel}; under each order is its size in cases (pieces ÷
-              pieces per case). Suggested qty = the month&apos;s forecast + target stock − stock at the start of the month
-              (the stock count that opens it), rounded to whole cases where the product has a pack size. {MONTH_TOTAL_NOTE} A row marked
-              {' '}&ldquo;short&rdquo; was cut to fit the supplier allocation and
-              ends the month that far below its target. A SKU missing from that stock count shows 0, &ldquo;not in
-              stock count&rdquo;: the plan treats it as out of stock. Ranked by revenue share × pieces below the target stock.
-              Cover is in days: stock in pieces ÷ average daily sales in pieces
-              {coverSalesLabel ? ` over ${coverSalesLabel}` : ''}.
-            </p>
-            {/* The calendar adjustment inside the forecasts this plan ordered
-                from (lp_model.calendar_factor_on, from the run's own record):
-                it moves every order quantity, so its sign-off status is said
-                here too (Technical Adviser, 2 Oct 2026; 2026-10-22). */}
-            {meta?.lpModel?.calendar_factor_on && (
-              <p className="reorder-table-note">
-                The forecasts behind these orders include the calendar adjustment (each product's forecast scaled by how
-                that month has sold in earlier years){calendarSignoffText(meta.lpModel.calendar_signed_off)
-                  ? `, ${calendarSignoffText(meta.lpModel.calendar_signed_off)}` : ''}.
-              </p>
-            )}
-            {/* Methods that set these numbers and still await the adviser's
-                sign-off, flagged where they act (Technical Adviser, 2 Oct
-                2026; 2026-10-22): which products get a plan (MASE < 1,
-                analytics/params.py MASE_GATE, a team decision, DEC-46, not
-                confirmed by SSM or the adviser) and how safety stock
-                scales monthly variation to days (lp_model
-                .safety_stock_assumption, CLAUDE.md "needs adviser ruling"). */}
-            <p className="reorder-table-note">
-              One run per planning cycle, for the month after the latest sales data. Only Class A products whose forecast
-              test error is below the average month-to-month change in their sales before the test months are planned here
-              (a reliability check the team adopted, not confirmed by SSM or the adviser).
-              {meta?.notPlanned?.length > 0 && ' The rest are listed under “Not in This Plan”, below the table.'}
-              {meta?.lpModel?.safety_stock_assumption && (
-                <>
-                  {' '}Safety stock scales each product&apos;s month-to-month swings in sales down to the review and
-                  delivery days
-                  {lpInputs.review_days != null && lpInputs.lead_days != null
-                    ? ` (${lpInputs.review_days} + ${lpInputs.lead_days} business days)` : ''}, which assumes one
-                  day&apos;s sales don&apos;t affect the next: an assumption pending adviser confirmation.
-                  <InfoTip label="The safety stock formula">{meta.lpModel.safety_stock_assumption}</InfoTip>
-                </>
-              )}
-            </p>
-            {openingCountNote && <p className="reorder-table-note">{openingCountNote}</p>}
-            {planNotes.map((note) => <p className="reorder-table-note" key={note}>Data note: {note}</p>)}
-            {canOpenDashboard && (
-              <p className="reorder-table-note">
-                <button type="button" className="link-button" onClick={() => navigate({ pathname: '/', hash: '#idle-stock' })}>
-                  See stock that has stopped selling
-                </button>
-                {' '}— products this plan orders nothing for may still be sitting in the warehouse.
-              </p>
-            )}
-          </div>
-          {weightRows.length > 0 && (
-            <div className="reorder-how-side">
-              <dl className="reorder-how-weights" aria-label="The optimizer's weights">
-                {weightRows.map(([label, value]) => (
-                  <div className="reorder-how-weight" key={label}>
-                    <dt>{label}<span>{typeof value === 'number' ? `${Math.round(value * 100)}%` : '—'}</span></dt>
-                    <dd><span className="chart-grow-x" style={{ width: `${typeof value === 'number' ? Math.round(value * 100) : 0}%` }} /></dd>
-                  </div>
-                ))}
-              </dl>
-              {/* analytics/params.py LP_WEIGHTS: "TEAM (asserted)", in no
-                  scribe note (reports/LP_READINESS.md §1.5). */}
-              <p className="reorder-how-weight-note">Weights: a team setting; source not yet confirmed.</p>
-            </div>
-          )}
-        </div>
-      </details>
 
-      {/* What changed since the previous cycle: collapsed to one line by
-          default. No plan covers Del Monte (the table says so), so nothing
-          to compare there. Keyed so a principal or data-mode switch starts
-          afresh and an earlier scope's answer can never land in it. */}
-      {principal !== 'delmonte' && (
-        <CycleComparison key={`${principal}|${dataMode}`} principal={principal} dataMode={dataMode} />
-      )}
 
       <div className="ui-card is-flush reorder-orders-card">
       <div className="ui-card-intro">
@@ -1707,6 +1575,11 @@ const ReorderRecommendations = () => {
         counts={viewTotals}
         query={searchQuery}
         onQueryChange={setSearchQuery}
+        classFilter={classFilter}
+        onClassChange={setClassFilter}
+        classes={['A', 'B', 'C'].filter((t) => cycleRows.some((r) => r.tier === t))}
+        shownText={cycleRows.length > 0
+          ? `Showing ${visibleRows.length.toLocaleString()} of ${cycleRows.length.toLocaleString()} products` : null}
       />
 
       {meta?.whatIf && (
@@ -1733,77 +1606,46 @@ const ReorderRecommendations = () => {
           <table className="data-table reorder-table">
             {tier !== 'cards' && (
               <thead>
-                {/* Periods and units sit once, on the group they apply to (Sir
-                    Catubag, 2 Oct 2026: a number without its period and unit
-                    can't be checked); the explanations behind one "?" each. */}
-                <tr className="reorder-head-groups">
-                  {tier !== 'tablet' && <th rowSpan={2} scope="col">#</th>}
-                  <th rowSpan={2} scope="col" className="col-text col-product">
-                    Product (SKU)
-                    <span className="reorder-th-period">Brand · Class{tier === 'tablet' ? ' · Urgency & Flags' : ''}</span>
+                {/* Periods and units on the column they apply to (Sir Catubag,
+                    2 Oct 2026: a number without its period and unit can't be
+                    checked); the explanations behind one "?" each. */}
+                <tr className="reorder-head-columns">
+                  <th scope="col" className="col-text col-product">
+                    Product
+                    <span className="reorder-th-period">SKU · brand</span>
                   </th>
-                  <th colSpan={inventoryColumns} scope="colgroup" className="reorder-head-group reorder-group-start">
+                  <th scope="col">Class</th>
+                  <th scope="col" className="reorder-bar-head">
                     <span className="reorder-head-label">
-                      Inventory Position
+                      Stock vs safety stock and target
                       <InfoTip label="About target stock">Target stock is the stock level each order tops up to: the demand expected before the next delivery, plus safety stock.</InfoTip>
                     </span>
                     <span className="reorder-th-period">{planLabel}, in pieces</span>
-                    <span className="reorder-th-period">Opening stock {countLabel}</span>
                   </th>
-                  <th colSpan={demandColumns} scope="colgroup" className="reorder-head-group reorder-group-start">
+                  <th scope="col" className="table-num">
                     <span className="reorder-head-label">
-                      Demand
-                      <InfoTip label="About forecast and cover">
-                        {`Forecast is this SKU's forecast sales for the planning month${cycleMonth ? ` (${cycleMonth})` : ''}, in pieces: what the order has to cover before it can build stock up to target. Cover: ${coverNote}`}
-                      </InfoTip>
-                    </span>
-                    {cycleMonth && <span className="reorder-th-period">{cycleMonth} forecast</span>}
-                    {wide && <span className="reorder-th-period">{coverSalesLabel ? `Sales ${coverSalesLabel}` : countLabel}</span>}
-                  </th>
-                  <th colSpan={orderColumns} scope="colgroup" className="reorder-head-group reorder-group-start">
-                    <span className="reorder-head-label">
-                      Suggested Order
-                      <InfoTip label="About suggested quantity">
-                        What to order, in pieces, worked out by the order plan (an optimisation model; the Reference Guide explains it): forecast +
-                        target stock − opening stock, less any cut made to fit the supplier allocation. Cases show the same order for a
-                        product with a pack size; a run of the plan rounds each order to whole cases. {MONTH_TOTAL_NOTE}
-                      </InfoTip>
-                    </span>
-                    <span className="reorder-th-period">{planLabel}</span>
-                    <span className="reorder-th-period">Month&apos;s total</span>
-                  </th>
-                  {tier !== 'tablet' && (
-                    <th rowSpan={2} scope="col" className="reorder-group-start">
-                      Decision
-                      <span className="reorder-th-period">Urgency &amp; Flags</span>
-                    </th>
-                  )}
-                  <th rowSpan={2} scope="col" className="reorder-head-actions table-center">Actions</th>
-                </tr>
-                <tr className="reorder-head-columns">
-                  <th scope="col" className="table-center reorder-group-start">
-                    {/* The count's reviewed note behind a "?". */}
-                    <span className="reorder-head-label">
-                      Opening Stock
+                      On hand
                       <InfoTip label="About this stock count">
                         {projectedCount
                           ? projectedNote(projectedCount)
                           : `Stock ${countLabel}, the count that opens this plan.${openingCountFlag ? ` ${openingCountFlag}` : ''}`}
                       </InfoTip>
                     </span>
+                    <span className="reorder-th-period">opening stock {countLabel}</span>
                   </th>
-                  <th scope="col" className="table-center">Safety Stock</th>
-                  <th scope="col" className="table-center">Target Stock</th>
-                  {hasOnOrder && wide && (
-                    <th scope="col" className="table-center">
-                      On Order
-                      <span className="reorder-th-period">not yet arrived</span>
-                    </th>
-                  )}
-                  <th scope="col" className="table-center reorder-group-start">Forecast</th>
-                  {wide && <th scope="col" className="table-center">Cover (Days)</th>}
-                  <th scope="col" className="table-center reorder-group-start">{tier === 'full' ? 'Pieces' : 'Pieces · Cases'}</th>
-                  {tier === 'full' && <th scope="col" className="table-center">Cases</th>}
+                  <th scope="col" className="table-num">
+                    <span className="reorder-head-label">
+                      Order (pcs)
+                      <InfoTip label="About suggested quantity">
+                        What to order, in pieces, worked out by the order plan (an optimisation model; the Reference Guide explains it): forecast +
+                        target stock − opening stock, less any cut made to fit the supplier allocation. A run of the plan rounds each order to
+                        whole cases where the product has a pack size; the cases are in the product&apos;s details. {MONTH_TOTAL_NOTE}
+                      </InfoTip>
+                    </span>
+                    <span className="reorder-th-period">month&apos;s total</span>
+                  </th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="reorder-head-actions">Decision</th>
                 </tr>
               </thead>
             )}
@@ -1814,12 +1656,12 @@ const ReorderRecommendations = () => {
                     {filtered
                       ? `${VIEW_LABEL[view]?.title ?? 'Search'} — ${listedText}, by revenue at risk`
                       : actNowRows.length > 0
-                        ? `Act now — ${actNowRows.length} ${actNowRows.length === 1 ? 'SKU' : 'SKUs'} below target stock`
+                        ? `${actNowRows.length} ${actNowRows.length === 1 ? 'SKU' : 'SKUs'} below target stock`
                           + `${actNowRows.some((r) => isLikelyOutOfStock(r) && !isBelowTarget(r)) ? ' or out of stock (not counted)' : ''}`
                           + `${actNowRows.some(isLikelyOutOfStock)
                             ? `, ${OUT_OF_STOCK_NOT_COUNTED.toLowerCase()} first, then by revenue at risk`
                             : ', by revenue at risk'}`
-                        : 'Act now — no SKU is below its target stock'}
+                        : 'No SKU is below its target stock'}
                   </td>
                 </tr>
               )}
@@ -1868,8 +1710,17 @@ const ReorderRecommendations = () => {
         </div>
       </div>
 
+      {/* The stock bar's key, as in the mockup. */}
+      {cycleRows.length > 0 && (
+        <div className="reorder-legend" aria-hidden="true">
+          <span><i className="is-hand" />On hand</span>
+          <span><i className="is-order" />Suggested order</span>
+          <span><i className="is-ss" />Safety stock</span>
+          <span><i className="is-target" />Target stock</span>
+        </div>
+      )}
       <div className="reorder-table-footer">
-        {planFacts && <p className="reorder-table-note reorder-plan-facts">{planFacts}</p>}
+        {planFacts &&<p className="reorder-table-note reorder-plan-facts">{planFacts}</p>}
         {filtered && (
           <p className="reorder-filter-chip" role="status">
             <span>
@@ -1894,6 +1745,119 @@ const ReorderRecommendations = () => {
             Accept all in view ({bulkTargets.length})
           </button>
         )}
+      </div>
+      {/* How the quantities were arrived at, at the foot of the table as the
+          mockup has it (2026-11-28; it was its own card above the table). */}
+      <div className="reorder-how-measured">
+        <HowMeasured>
+            <div className="reorder-how-body">
+              <div className="reorder-how-text">
+                <p className="reorder-table-note">
+                  The order plan orders each SKU up to its target stock, net of what is on hand. Only when the supplier allocation
+                  can&apos;t cover every SKU does it cut some orders, and then
+                  {lpInputs.cover_rule === 'per-sku'
+                    ? <> the plan&apos;s cost and service weights decide which SKUs come up short.</>
+                    : <>
+                        {' '}SSM&apos;s {lpInputs.target_weeks ?? 3}-week stock rule (counted over the SKUs in this plan, not the
+                        whole warehouse) and the plan&apos;s cost and service weights decide which SKUs come up short.
+                      </>}
+                </p>
+                {(lpInputs.storage_cost_per_unit != null || notCategoryACount > 0 || meta?.supersededCount > 0) && (
+                <p className="reorder-table-note">
+                  {lpInputs.storage_cost_per_unit != null && (
+                    <>
+                      {' '}The storage weight has no say for now: the placeholder storage cost is the same
+                      {' '}₱{Number(lpInputs.storage_cost_per_unit).toFixed(2)} a piece for every SKU.
+                    </>
+                  )}
+                  {notCategoryACount > 0 && (
+                    <>
+                      {' '}{notCategoryACount.toLocaleString()} of this cycle&apos;s {cycleRows.length.toLocaleString()} rows
+                      {' '}are no longer Class A in the latest ABC run.
+                    </>
+                  )}
+                  {meta?.supersededCount > 0 && (
+                    <>
+                      {' '}Showing the current cycle only — {meta.supersededCount.toLocaleString()} undecided
+                      {' '}row{meta.supersededCount === 1 ? '' : 's'} from earlier runs {meta.supersededCount === 1 ? 'is' : 'are'} superseded and not listed.
+                    </>
+                  )}
+                </p>
+                )}
+                {/* Since migration 0066 the LP rounds each order to whole case
+                    packs; this used to call the case count "rough". */}
+                <p className="reorder-table-note">
+                  All quantities are in pieces, for the {planLabel}; each product&apos;s details give its order in cases (pieces ÷
+                  pieces per case). Suggested qty = the month&apos;s forecast + target stock − stock at the start of the month
+                  (the stock count that opens it), rounded to whole cases where the product has a pack size. {MONTH_TOTAL_NOTE} A row marked
+                  {' '}&ldquo;short&rdquo; was cut to fit the supplier allocation and
+                  ends the month that far below its target. A SKU missing from that stock count shows 0, &ldquo;not in
+                  stock count&rdquo;: the plan treats it as out of stock. Ranked by revenue share × pieces below the target stock.
+                  Cover, in each product&apos;s details, is in days: stock in pieces ÷ average daily sales in pieces
+                  {coverSalesLabel ? ` over ${coverSalesLabel}` : ''}.
+                </p>
+                {/* The calendar adjustment inside the forecasts this plan ordered
+                    from (lp_model.calendar_factor_on, from the run's own record):
+                    it moves every order quantity, so its sign-off status is said
+                    here too (Technical Adviser, 2 Oct 2026; 2026-10-22). */}
+                {meta?.lpModel?.calendar_factor_on && (
+                  <p className="reorder-table-note">
+                    The forecasts behind these orders include the calendar adjustment (each product's forecast scaled by how
+                    that month has sold in earlier years){calendarSignoffText(meta.lpModel.calendar_signed_off)
+                      ? `, ${calendarSignoffText(meta.lpModel.calendar_signed_off)}` : ''}.
+                  </p>
+                )}
+                {/* Methods that set these numbers and still await the adviser's
+                    sign-off, flagged where they act (Technical Adviser, 2 Oct
+                    2026; 2026-10-22): which products get a plan (MASE < 1,
+                    analytics/params.py MASE_GATE, a team decision, DEC-46, not
+                    confirmed by SSM or the adviser) and how safety stock
+                    scales monthly variation to days (lp_model
+                    .safety_stock_assumption, CLAUDE.md "needs adviser ruling"). */}
+                <p className="reorder-table-note">
+                  One run per planning cycle, for the month after the latest sales data. Only Class A products whose forecast
+                  test error is below the average month-to-month change in their sales before the test months are planned here
+                  (a reliability check the team adopted, not confirmed by SSM or the adviser).
+                  {meta?.notPlanned?.length > 0 && ' The rest are listed under “Not in This Plan”, below the table.'}
+                  {meta?.lpModel?.safety_stock_assumption && (
+                    <>
+                      {' '}Safety stock scales each product&apos;s month-to-month swings in sales down to the review and
+                      delivery days
+                      {lpInputs.review_days != null && lpInputs.lead_days != null
+                        ? ` (${lpInputs.review_days} + ${lpInputs.lead_days} business days)` : ''}, which assumes one
+                      day&apos;s sales don&apos;t affect the next: an assumption pending adviser confirmation.
+                      <InfoTip label="The safety stock formula">{meta.lpModel.safety_stock_assumption}</InfoTip>
+                    </>
+                  )}
+                </p>
+                {openingCountNote && <p className="reorder-table-note">{openingCountNote}</p>}
+                {planNotes.map((note) => <p className="reorder-table-note" key={note}>Data note: {note}</p>)}
+                {canOpenDashboard && (
+                  <p className="reorder-table-note">
+                    <button type="button" className="link-button" onClick={() => navigate({ pathname: '/', hash: '#idle-stock' })}>
+                      See stock that has stopped selling
+                    </button>
+                    {' '}on the Dashboard.
+                  </p>
+                )}
+              </div>
+              {weightRows.length > 0 && (
+                <div className="reorder-how-side">
+                  <dl className="reorder-how-weights" aria-label="The optimizer's weights">
+                    {weightRows.map(([label, value]) => (
+                      <div className="reorder-how-weight" key={label}>
+                        <dt>{label}<span>{typeof value === 'number' ? `${Math.round(value * 100)}%` : '—'}</span></dt>
+                        <dd><span className="chart-grow-x" style={{ width: `${typeof value === 'number' ? Math.round(value * 100) : 0}%` }} /></dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {/* analytics/params.py LP_WEIGHTS: "TEAM (asserted)", in no
+                      scribe note (reports/LP_READINESS.md §1.5). */}
+                  <p className="reorder-how-weight-note">Weights: a team setting; source not yet confirmed.</p>
+                </div>
+              )}
+            </div>
+        </HowMeasured>
       </div>
       </div>
       </div>
@@ -1920,6 +1884,15 @@ const ReorderRecommendations = () => {
           manualOrderSkus={actNow.checkManually.map((item) => item.sku_id)}
           onShowAll={() => setNotPlannedGroup(null)}
         />
+      )}
+
+      {/* Below the table since 2026-11-28 (the mockup has no such card above it).
+          What changed since the previous cycle: collapsed to one line by
+          default. No plan covers Del Monte (the table says so), so nothing
+          to compare there. Keyed so a principal or data-mode switch starts
+          afresh and an earlier scope's answer can never land in it. */}
+      {principal !== 'delmonte' && (
+        <CycleComparison key={`${principal}|${dataMode}`} principal={principal} dataMode={dataMode} />
       )}
     </>
   );
@@ -2010,7 +1983,8 @@ const ReorderRecommendations = () => {
           className="reorder-head"
           icon={<CalendarClock size={24} />}
           title="Reorder Recommendations"
-          subtitle="Review inventory risks and approve purchasing decisions based on the latest sales and forecast."
+          // The mockup's subtitle (2026-11-28): what the plan on screen says, not a generic line.
+          subtitle={`What the ${planLabel} says to order, most urgent first.`}
           actions={cycles.length > 0 && (
             <dl className="reorder-planinfo">
               {/* A label: the page reads one cycle, the current one (backend/lp_cycle.current_cycle),

@@ -590,3 +590,231 @@
     color: var(--color-text-muted);
   }
 }
+
+/* ── The mockup pass (2026-11-30, Audrey: match the mockup's Category Trends;
+   her choices: the mockup's table with the trend badge kept, the chart beside
+   the bars). Last in the file, so these win where they meet. ─────────────── */
+
+.ct-section { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+.ct-period-note { margin: 0; font-size: 13px; color: #64748B; }
+.ct-period-note strong { color: #0F172A; font-weight: 700; }
+.ct-section-note {
+  padding: 12px 14px;
+  border: 1px solid #DDE3EB;
+  border-radius: 12px;
+  background: #F1F5F9;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #334155;
+}
+.ct-section > .ct-note { margin: 0; }
+
+/* "Growing or slowing" beside the picked category's chart; stacked where the
+   row is narrow. Side by side, the two cards share the row's height (Audrey,
+   2026-11-30: "make it symmetrical"): the bars sit in the middle of the room
+   the chart leaves, their key and "How this is measured" at the card's foot;
+   in the chart card, "See its products" goes to the foot. */
+.ct-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.ct-page .ct-pair > .ct-diverging .diverging { flex: 1 1 auto; }
+.ct-page .ct-pair > .ct-diverging .diverging-rows { flex: 1 1 auto; gap: 4px; justify-content: space-evenly; }
+/* And the bars fill that room (Audrey, 2026-11-30: "make the content in the
+   growing or slowing a bit bigger to maximize the space"): larger names,
+   values and bars, each row growing into the height the chart sets, between
+   a 40px and a 68px row, the rest spread evenly between them. */
+.ct-page .ct-pair > .ct-diverging .diverging-row {
+  flex: 1 1 auto;
+  min-height: 40px;
+  max-height: 68px;
+  gap: 14px;
+}
+.ct-page .ct-pair > .ct-diverging .diverging-name,
+.ct-page .ct-pair > .ct-diverging .diverging-open { font-size: 15px; }
+.ct-page .ct-pair > .ct-diverging .diverging-track { height: 22px; }
+.ct-page .ct-pair > .ct-diverging .diverging-zero { top: -8px; bottom: -8px; }
+.ct-page .ct-pair > .ct-diverging .diverging-bar { top: 0; bottom: 0; border-radius: 6px; }
+.ct-page .ct-pair > .ct-diverging .diverging-value { font-size: 16px; }
+.ct-page .ct-pair > .ct-diverging .diverging-foot { font-size: 13.5px; }
+.ct-page .ct-pair > .ct-diverging .diverging-sw { width: 14px; height: 14px; }
+@media (min-width: 561px) {
+  /* Every row shares these widths, so the zero line runs straight down; a
+     longer name is cut short with the whole name in its hover. */
+  .ct-page .ct-pair > .ct-diverging .diverging-row { grid-template-columns: minmax(0, 160px) minmax(0, 1fr) 72px; }
+}
+.ct-pair > .ct-chart-card > .ct-pill-link { margin-top: auto; }
+
+/* Cards in the mockup's frame. */
+.ct-page .ct-diverging,
+.ct-chart-card,
+.ct-table-block,
+.ct-page .ct-details.ui-details {
+  border: 1px solid #E7EBF0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+.ct-page .ct-diverging,
+.ct-chart-card,
+.ct-table-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 20px 22px;
+  box-sizing: border-box;
+}
+.ct-page .ct-diverging > *,
+.ct-chart-card > *,
+.ct-table-block > * { margin-top: 0; margin-bottom: 0; }
+/* Clicking a table row scrolls the chart up under the sticky top bar. */
+.ct-chart-card { scroll-margin-top: 84px; }
+
+/* Card titles: 17px, bold, the "i" on their line. */
+.ct-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.ct-card-heading,
+.ct-page .ct-diverging h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #0F172A;
+}
+.ct-card-heading .dash-info-i,
+.ct-page .ct-diverging h4 .dash-info-i { margin-left: 0; }
+.ct-card-hint { font-size: 13px; color: #64748B; }
+
+/* Chart / Table as pills, as on the other pages. */
+.ct-chart-card .chart-view-toggle {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.ct-chart-card .chart-view-toggle button {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background-color: #fff;
+  box-shadow: none;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ct-chart-card .chart-view-toggle button:hover:not(.active) { border-color: #94A3B8; color: #0F172A; }
+.ct-chart-card .chart-view-toggle button.active { background-color: #EEF0FF; border-color: #5B5FEF; color: #3730A3; box-shadow: none; }
+
+/* "See its products", the mockup's pill. */
+.ct-pill-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ct-pill-link:hover:not(:disabled) { border-color: #94A3B8; color: #0F172A; }
+.ct-pill-link:disabled { cursor: default; color: #94A3B8; }
+.ct-pill-link:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+
+/* The legend under the plot. */
+.ct-legend.ct-legend-below { justify-content: flex-start; gap: 6px 16px; margin: 0; font-size: 12.5px; color: #475569; }
+.ct-chart-card .ct-chart { margin: 0; }
+
+/* Every category: the table flat inside its card, the mockup's headings. */
+.ct-table-block .ct-table-card,
+.ct-table-block .data-table-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  padding: 0;
+}
+.ct-table-block .ct-table th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+  vertical-align: bottom;
+}
+.ct-table-block .ct-table td { font-size: 13.5px; }
+.ct-sort-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.ct-sort-btn:hover { color: #0F172A; }
+.ct-sort-btn:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; border-radius: 3px; }
+.ct-sort-arrow { display: inline-block; min-width: 0.8em; margin-left: 3px; }
+.ct-table tbody tr.ct-row-selected { background-color: #EEF0FF; box-shadow: inset 3px 0 0 #5B5FEF; }
+
+/* The projected change: the % in the mockup's inks, the pesos under it. */
+.info-tip-trigger.ct-change-trigger {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: help;
+}
+.ct-change { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.25; }
+.ct-change strong.is-up { color: #1E3A8A; }
+.ct-change strong.is-down { color: #B45309; }
+.ct-change-peso { font-size: 12px; color: #64748B; }
+
+/* Phones: the share joins the two-line row card as a third line. */
+@media (max-width: 560px) {
+  .ct-table tbody td.ct-name { order: 1; }
+  .ct-table tbody td.ct-cell-revenue { order: 2; }
+  .ct-table tbody td.ct-cell-trend { order: 3; }
+  .ct-table tbody td.ct-cell-pct { order: 4; }
+  .ct-table tbody td.ct-cell-share { order: 5; grid-column: 1 / -1; text-align: left; }
+  .ct-change { align-items: flex-end; }
+}
+
+/* The trend's end label reads where it crosses a line or the band. */
+.ct-chart .chart-end-label { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; fill: #A3305B; }
+
+/* The legend in the chart's manuscript colours (CategoryTrends.jsx CT_*). */
+.ct-chart .ct-swatch-actual { border-color: #4F46A5; }
+.ct-chart .ct-swatch-fitted { border-color: #475569; }
+.ct-chart .ct-swatch-projection { border-color: #C0396B; }
+.ct-chart .ct-swatch-band {
+  background: color-mix(in srgb, #C0396B 14%, transparent);
+  outline: 1px solid color-mix(in srgb, #C0396B 35%, transparent);
+}

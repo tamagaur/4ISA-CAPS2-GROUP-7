@@ -72,7 +72,7 @@ import logging
 import math
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -520,12 +520,47 @@ def heartbeat(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 def logout(
+    request: Request,
+    everywhere: bool = Query(
+        False,
+        description="Admins only: end every open session of the account, this one included, instead of this one.",
+    ),
     db: Session = Depends(get_db),
     current_user: TokenPayload = Depends(get_current_user),
 ) -> None:
     """Closes the caller's session. The browser discards the token too, but
-    closing the session is what makes the server refuse it from now on."""
-    _touch_session(db, current_user.session_id, LOGOUT_SQL)
+    closing the session is what makes the server refuse it from now on.
+
+    everywhere=true (Account & settings, admin accounts only; Audrey,
+    2026-11-30) ends every open session of the account instead, this one
+    included, so every browser signed in to it must sign in again, and records
+    it in the audit log. It is an option of this route rather than a route of
+    its own, so the API's route count (pinned in docs/CHAPTER4_CODE_FIGURES.json)
+    is unchanged. A browser remembered for the two-step code still skips the
+    code at its next sign-in with the right password: those tokens are kept
+    nowhere on the server (backend/mfa.py), so only a new password or a new
+    authenticator setup ends them."""
+    if not everywhere:
+        _touch_session(db, current_user.session_id, LOGOUT_SQL)
+        return
+    # The role is the database's (get_current_user), so a demoted admin is refused at once.
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an admin account can sign out everywhere.",
+        )
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        revoke_user_sessions(db, current_user.user_id)
+        audit.record(db, "Signed Out Everywhere", f"Every open session of the account ended, from {client_ip}",
+                     actor=current_user)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Couldn't sign out everywhere just now. Nothing was changed; try again.",
+        )
 
 
 @router.get("/me", response_model=MeResponse)

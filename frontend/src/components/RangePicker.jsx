@@ -19,7 +19,9 @@ import { PLACEHOLDER_START, isPreviewMode } from '../dataMode';
 import { COMPARE_MODES, COMPARE_OPTIONS, quickRanges, rangeText, sameRange } from '../periodFilter';
 import './RangePicker.css';
 
-const RangePicker = ({ localValue, onLocalChange, onReset, minMonths, realOnly = false } = {}) => {
+// `compareLabel`: the word before the comparison ("Compare" on the Dashboard,
+// as in the mockup, 2026-11-27); the select's own name stays "Compare with".
+const RangePicker = ({ localValue, onLocalChange, onReset, minMonths, realOnly = false, compareLabel = 'Compare with' } = {}) => {
   const outlet = useOutletContext() || {};
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -100,7 +102,7 @@ const RangePicker = ({ localValue, onLocalChange, onReset, minMonths, realOnly =
 
       {!isLocal && outlet.setCompare && (
         <label className="range-compare">
-          <span className="range-compare-label">Compare with</span>
+          <span className="range-compare-label">{compareLabel}</span>
           <select value={outlet.compare} onChange={(e) => outlet.setCompare(e.target.value)} aria-label="Compare with">
             {COMPARE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>

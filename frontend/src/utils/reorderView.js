@@ -146,8 +146,8 @@ export const likelyOutFirst = (rows) => [...rows].sort((a, b) => isLikelyOutOfSt
 // buffer. Someone should look, so it stays out of Accept all. The review flag means
 // something else (a large miss is likely), and the plan's quantity doesn't change.
 export const forecastsNoSales = (row) => !ordersNothing(row) && row.forecast != null && Number(row.forecast) < 1;
-export const NO_SALES_FORECAST_NOTE = 'The forecast for this month is under 1 piece, so this order only buys safety stock. '
-  + 'Check that the product is still selling before ordering.';
+// A fact, not advice (2026-11-28, Audrey: no suggestions written into the page).
+export const NO_SALES_FORECAST_NOTE = 'The forecast for this month is under 1 piece, so this order only buys safety stock.';
 
 export function recommendationReasons(row) {
   const reasons = [];

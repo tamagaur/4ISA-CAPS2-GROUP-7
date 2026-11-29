@@ -28,7 +28,7 @@ import './TopSellersByPeriod.css';
 // Rows shown per principal; the rest are on the ABC page.
 const SHOWN = 10;
 
-const TopSellersByPeriod = ({ principal, brandByKey }) => {
+const TopSellersByPeriod = ({ principal }) => {
   // The month picked here ('YYYY-MM'), or null for the latest ranking.
   const [picked, setPicked] = useState(null);
   // This principal's latest run, from the answer with no month: the picker's ceiling.
@@ -149,39 +149,29 @@ const TopSellersByPeriod = ({ principal, brandByKey }) => {
         return (
           <div key={g.principal}>
             {groups.length > 1 && <p className="tsp-group-title">{labelForPrincipal(g.principal)}</p>}
-            <div className="data-table-card ui-card-table">
-              <table className="data-table tsp-table">
-                <caption className="visually-hidden">
-                  {`${labelForPrincipal(g.principal)}: ${heading}`}
-                </caption>
-                <thead>
-                  <tr>
-                    <th className="table-num col-fit">#</th>
-                    <th className="col-text">{isDelMonte ? 'Category' : 'Product'}</th>
-                    {!isDelMonte && <th className="col-fit">Brand</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {g.rows.slice(0, SHOWN).map((item, i) => {
-                    const brand = isDelMonte ? null : brandByKey?.get(item.product_key) ?? null;
-                    return (
-                      <tr key={item.product_key ?? `${item.principal}:${item.sku_id}`}>
-                        <td className="cell-rownum table-num">{i + 1}</td>
-                        <td className="cell-product">
-                          {/* A Del Monte row is a category: its sku_id is the
-                              category path, so the name stands alone. */}
-                          <ProductName
-                            name={item.product_name || (isDelMonte ? item.sku_id : '')}
-                            code={isDelMonte ? null : item.sku_id}
-                          />
-                        </td>
-                        {!isDelMonte && <td className={brand ? 'cell-muted' : 'cell-empty'}>{brand || '—'}</td>}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            {/* The mockup's ranked list (2026-11-28): rank, name and the
+                share of sales GET /abc serves for it (revenue_share). */}
+            <div className="tsp-list-head" aria-hidden="true">
+              <span>{isDelMonte ? 'Category' : 'Product'}</span>
+              <span>Share of sales</span>
             </div>
+            <ol className="tsp-list" aria-label={`${labelForPrincipal(g.principal)}: ${heading}`}>
+              {g.rows.slice(0, SHOWN).map((item, i) => (
+                <li key={item.product_key ?? `${item.principal}:${item.sku_id}`} className="tsp-item">
+                  <b className="tsp-rank">{i + 1}</b>
+                  {/* A Del Monte row is a category: its sku_id is the
+                      category path, so the name stands alone. */}
+                  <ProductName
+                    name={item.product_name || (isDelMonte ? item.sku_id : '')}
+                    code={isDelMonte ? null : item.sku_id}
+                    className="tsp-name"
+                  />
+                  <span className="tsp-share" title="Its share of the principal's sales in this ranking">
+                    {item.revenue_share != null ? `${(Number(item.revenue_share) * 100).toFixed(1)}%` : '—'}
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
         );
       })}

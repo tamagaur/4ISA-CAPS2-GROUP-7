@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownUp } from 'lucide-react';
 import './cardParts.css';
 
 // Shared card parts from the 2026-11-25 redesign mockup (SmartFlow-style
@@ -92,6 +91,12 @@ export const DivergingBars = ({
   // follow it (the Dashboard's Changes card, 2026-11-25). Otherwise it is
   // kept here.
   sort: sortProp = null, onSortChange = null,
+  // Where 0 sits (2026-11-30): 'middle' (the default) halves the track, each
+  // side scaled to the largest change either way; 'data' puts 0 where the
+  // rows' own range puts it (largest drop at the left edge, largest rise at
+  // the right), one scale for both sides, so the bars use the whole track
+  // (Category Trends, Audrey: "maximize the space").
+  zeroAt = 'middle',
 }) => {
   const [sortState, setSortState] = useState('size');
   const sort = sortProp ?? sortState;
@@ -108,11 +113,17 @@ export const DivergingBars = ({
   }, [items, sort]);
   if (rows.length === 0) return null;
   const max = Math.max(...rows.map((r) => Math.abs(r.value))) || 1;
+  const maxUp = Math.max(0, ...rows.map((r) => r.value));
+  const maxDown = Math.max(0, ...rows.map((r) => -r.value));
+  const span = maxUp + maxDown || 1;
+  const zero = zeroAt === 'data' ? (maxDown / span) * 100 : 50;
+  const widthOf = (v) => (zeroAt === 'data' ? (Math.abs(v) / span) * 100 : (Math.abs(v) / max) * 50);
   const shown = showAll ? rows : rows.slice(0, preview);
   return (
     <div className="diverging" aria-label={ariaLabel}>
       <div className="diverging-sorts" role="group" aria-label="Sort the rows">
-        <ArrowDownUp size={13} aria-hidden="true" className="diverging-sort-icon" />
+        {/* The mockup's small "Sort" label before the pills (2026-11-27). */}
+        <span className="diverging-sort-label" aria-hidden="true">Sort</span>
         {SORTS.map((s) => (
           <button key={s.key} type="button" className={`diverging-sort${sort === s.key ? ' is-on' : ''}`} aria-pressed={sort === s.key} onClick={() => setSort(s.key)}>
             {s.label}
@@ -121,7 +132,7 @@ export const DivergingBars = ({
       </div>
       <ul className="diverging-rows">
         {shown.map((r) => {
-          const w = (Math.abs(r.value) / max) * 50;
+          const w = widthOf(r.value);
           const up = r.value >= 0;
           return (
             <li key={r.key} className="diverging-row">
@@ -132,8 +143,8 @@ export const DivergingBars = ({
                 {r.tag && <span className="diverging-tag">{r.tag}</span>}
               </span>
               <span className="diverging-track" aria-hidden="true">
-                <span className="diverging-zero" />
-                <span className={`diverging-bar ${up ? 'is-up' : 'is-down'}`} style={{ left: `${up ? 50 : 50 - w}%`, width: `${w}%` }} />
+                <span className="diverging-zero" style={{ left: `${zero}%` }} />
+                <span className={`diverging-bar ${up ? 'is-up' : 'is-down'}`} style={{ left: `${up ? zero : zero - w}%`, width: `${w}%` }} />
               </span>
               <span className={`diverging-value ${up ? 'is-up' : 'is-down'}`}>{format(r.value)}</span>
             </li>

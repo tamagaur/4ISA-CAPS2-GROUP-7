@@ -7,6 +7,7 @@ import { ParetoCard } from './AbcBreakdowns';
 import { KpiTile } from './KpiTiles';
 import PageHeader from './ui/PageHeader';
 import SectionHeading from './ui/SectionHeading';
+import AbcConcentrationCard from './AbcConcentrationCard';
 import NextTabLink from './NextTabLink';
 import BasisTag from './BasisTag';
 import { ClassBadge } from './ui/StatusBadge';
@@ -507,14 +508,6 @@ const ABCClassification = () => {
     : isDelMonte ? periodLabel : 'latest ranking';
   const notSoldPhrase = isUnilever ? 'not sold in the last 12 months'
     : isDelMonte ? 'not sold this month' : 'not sold in the period ranked';
-  // The same, on the class cards' face with the month it ends (2026-11-09):
-  // "not sold in the 12 months to Feb 2026" / "not sold in Dec 2025". All
-  // principals has two ranked periods, so its card keeps the short phrase
-  // and names them in its ⓘ.
-  const notSoldOnCard = isUnilever
-    ? (periodLabel ? `not sold in the 12 months to ${periodLabel}` : notSoldPhrase)
-    : isDelMonte ? (periodLabel ? `not sold in ${periodLabel}` : notSoldPhrase)
-      : notSoldPhrase;
   // "the ranking of the 12 months to Mar 2026" / "the Mar 2026 ranking".
   const rankingText = isUnilever
     ? `the ranking of the 12 months to ${periodLabel}`
@@ -609,6 +602,15 @@ const ABCClassification = () => {
   // explained in a Del Monte-only note, but only for a run after the
   // regrouping: in an earlier run those sub-categories were the live scheme.
   const carriedCount = sourceData.length - currentRunCount;
+  // The curve's rows (AbcConcentrationCard): this run's ranked rows, of one
+  // principal only, since running shares add up within one principal's run.
+  const concentrationRows = (() => {
+    const ranked = sourceData.filter((d) => d.isCurrent);
+    const principals = [...new Set(ranked.map((d) => d.principal))];
+    if (principals.length <= 1) return ranked;
+    const main = principals.includes('unilever') ? 'unilever' : principals[0];
+    return ranked.filter((d) => d.principal === main);
+  })();
   const preRegroupCarriedCount = sourceData.filter(
     (d) => d.principal === 'delmonte' && !d.isCurrent && d.catPeriod && d.catPeriod < DEL_MONTE_REGROUP_PERIOD
   ).length;
@@ -869,20 +871,24 @@ const ABCClassification = () => {
       Class C. The table view lists each one&apos;s class.
     </>
   ) : null;
+  // "Rank by" and the two views as the mockup's pills (2026-11-28).
   const basisSwitch = !canRank ? null : (
-    <div className="segmented abc-basis-switch" role="tablist" aria-label="Rank by">
-      {[['month', abcMonthViewLabel(principal)], ['range', 'Selected range']].map(([value, text]) => (
-        <button
-          key={value}
-          type="button"
-          role="tab"
-          aria-selected={basis === value}
-          className={`segmented-item${basis === value ? ' is-active' : ''}`}
-          onClick={() => setBasis(value)}
-        >
-          {text}
-        </button>
-      ))}
+    <div className="abc-rank-by">
+      <span className="abc-rank-by-label" aria-hidden="true">Rank by</span>
+      <div className="segmented abc-basis-switch" role="tablist" aria-label="Rank by">
+        {[['month', abcMonthViewLabel(principal)], ['range', 'Selected range']].map(([value, text]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={basis === value}
+            className={`segmented-item${basis === value ? ' is-active' : ''}`}
+            onClick={() => setBasis(value)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
     </div>
   );
   const mostSales = <strong className="title-accent">the most sales</strong>;
@@ -1132,26 +1138,42 @@ const ABCClassification = () => {
               a hover. */}
           {/* The mockup's tiles (2026-11-25 redesign): one per class, then the
               ranked total; the same served counts and shares as before. */}
+          {/* The mockup's tiles (2026-11-28): "Class A · top sellers" and so on,
+              its share of sales and of the products sold; then the products not
+              sold in the window, which keep the class they last had. The served
+              counts and shares are the same as before; the sold total and the
+              near-a-cutoff count moved to the last tile's line. */}
           <div className="kpi-tiles abc-tiles" role="group" aria-label={`How the ${rowNoun.many} split by sales`}>
-            {['A', 'B', 'C'].map((cat) => (
-              <KpiTile
-                key={cat}
-                label={tierLabel(cat)}
-                Icon={() => <span className={`abc-kpi-letter abc-kpi-letter-${cat.toLowerCase()}`}>{cat}</span>}
-                value={rankedCountOf(cat).toLocaleString()}
-                unit={rowNoun.unit}
-                pill={salesShareOf(cat) ? { text: salesShareOf(cat), tone: 'neutral' } : null}
-                context={[productShareOf(cat), carriedCountOf(cat) > 0 ? `+${carriedCountOf(cat).toLocaleString()} ${notSoldOnCard}` : null].filter(Boolean).join(' · ')}
-              />
-            ))}
+            {['A', 'B', 'C'].map((cat) => {
+              const share = tierSummary.find((t) => t.tier === cat)?.sku_share;
+              return (
+                <KpiTile
+                  key={cat}
+                  label={`Class ${cat} · ${tierLabel(cat).toLowerCase()}`}
+                  Icon={() => <span className={`abc-kpi-letter abc-kpi-letter-${cat.toLowerCase()}`}>{cat}</span>}
+                  value={rankedCountOf(cat).toLocaleString()}
+                  unit={rowNoun.unit}
+                  pill={salesShareOf(cat) ? { text: salesShareOf(cat), tone: 'neutral' } : null}
+                  context={share != null ? `${asPct(share)} of ${rowNoun.many} sold` : null}
+                  tooltip={productShareOf(cat) ? `${productShareOf(cat)}.` : null}
+                />
+              );
+            })}
             <KpiTile
-              label={`${rowNoun.count} sold`}
+              label={isUnilever ? 'Not sold in 12 months' : isDelMonte ? 'Not sold this month' : 'Not sold in the period'}
               Icon={Layers}
-              value={currentRunCount.toLocaleString()}
+              value={carriedCount.toLocaleString()}
               unit={rowNoun.unit}
-              pill={boundaryCount > 0 ? { text: `${boundaryCount.toLocaleString()} near a cutoff`, tone: 'neutral' } : null}
-              context={`in ${windowText}`}
-              tooltip={boundaryCount > 0 ? `${boundaryCount.toLocaleString()} close to a group cutoff may move to another group next month.` : null}
+              context={[
+                `no sale in ${windowText}, so they keep the class they last had`,
+                `${currentRunCount.toLocaleString()} sold`,
+                boundaryCount > 0 ? `${boundaryCount.toLocaleString()} near a cutoff` : null,
+              ].filter(Boolean).join(' · ')}
+              tooltip={[
+                ['A', 'B', 'C'].filter((cat) => carriedCountOf(cat) > 0)
+                  .map((cat) => `Class ${cat}: ${carriedCountOf(cat).toLocaleString()}`).join(' · '),
+                boundaryCount > 0 ? `${boundaryCount.toLocaleString()} close to a group cutoff may move to another group next month.` : null,
+              ].filter(Boolean)}
             />
           </div>
 
@@ -1189,6 +1211,25 @@ const ABCClassification = () => {
           {/* As a Dashboard section (2026-11-06): the question above the
               card, with the count's date in its grey tag, said once; the
               card's old title said the same as the question. */}
+          {/* Two cards side by side, as in the mockup (2026-11-28): how
+              concentrated sales are, beside whether the top sellers have
+              enough stock. */}
+          <div className="abc-pair">
+          <section className="ui-section" aria-labelledby="abc-concentration-title">
+            <SectionHeading
+              id="abc-concentration-title"
+              tags={rankTag ? <BasisTag label={rankTag} follows={false} /> : null}
+            >
+              How concentrated are <span className="title-accent">sales</span>?
+            </SectionHeading>
+            <AbcConcentrationCard
+              rows={concentrationRows}
+              aProductShare={tierSummary.find((t) => t.tier === 'A')?.sku_share ?? null}
+              aSalesShare={tierSummary.find((t) => t.tier === 'A')?.revenue_share_total ?? null}
+              noun={rowNoun.many}
+              windowText={windowText}
+            />
+          </section>
           <section className="ui-section" aria-labelledby="abc-stock-check-title">
             <SectionHeading
               id="abc-stock-check-title"
@@ -1307,6 +1348,7 @@ const ABCClassification = () => {
             )}
           </div>
           </section>
+          </div>
 
           {/* Brand / category Pareto (D1), full width: which brands and
               categories drive revenue, which the SKU table alone can't answer.
@@ -1575,6 +1617,13 @@ const ABCClassification = () => {
                     Share of sales
                     {windowShort && <span className="abc-th-sub">({windowShort})</span>}
                   </th>
+                  {/* The mockup's running share (2026-11-28): GET /abc
+                      cumulative_share, the share of sales of this row and
+                      every row above it in the ranking. */}
+                  <th className="table-center col-fit" title={`The share of sales of this ${rowNoun.one} and every ${rowNoun.one} ranked above it`}>
+                    Running share
+                    {windowShort && <span className="abc-th-sub">({windowShort})</span>}
+                  </th>
                   <th className="col-fit" title="Stock, in pieces, against the product's target stock in the order plan">
                     Stock status
                     {coverHeaderText && <span className="abc-th-sub">{coverHeaderText}</span>}
@@ -1634,6 +1683,10 @@ const ABCClassification = () => {
                         <span className="abc-rev-period">{formatMonth(item.catPeriod)}</span>
                       </td>
                     )}
+                    {/* A carried-forward row is not part of this ranking, so it has no running share. */}
+                    {item.isCurrent
+                      ? <td className="table-center">{item.cumulativePct.toFixed(1)}%</td>
+                      : <td className="table-center cell-empty" title="Not part of this ranking's total">—</td>}
                     <td>
                       <span className={getStatusClass(item.status)} title={`stock_status: ${item.status}`}>
                         <span className={`abc-status-dot is-${STATUS_TONE[item.status] || 'neutral'}`} aria-hidden="true" />
@@ -1652,7 +1705,7 @@ const ABCClassification = () => {
                 ))}
                 {filteredData.length === 0 && (
                   <tr className="table-empty-row">
-                    <td colSpan="6">No data for this selection.</td>
+                    <td colSpan="7">No data for this selection.</td>
                   </tr>
                 )}
               </tbody>
