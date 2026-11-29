@@ -92,13 +92,31 @@ export function describeServedModel(modelParams, status) {
       fallback: true,
     };
   }
-  return withCalendar({
+  return withTreatment(withCalendar({
     kind: 'forecast',
     label: METHOD_LABELS[method] ?? null,
     plain: METHOD_PLAIN[method] ?? null,
     recomputable: method === 'ma3',
     fallback: false,
-  }, params);
+  }, params), params);
+}
+
+// A forecastability treatment (analytics/forecasting/treatments.py, a team
+// rule served since 2026-11-10) acts on the final value, after the calendar
+// factor: 'fading' caps it at the mean of the product's last 3 months when
+// they collapsed against its 12-month level; 'succession' sets it to last
+// month's sales when a new code of the same product has started selling.
+// model_params.value_before_treatment keeps the value before it (2026-11-29:
+// the page credited the calendar factor with a figure the fading rule had
+// set). The number is no longer the model's own either.
+function withTreatment(served, params) {
+  if (params.treatment !== 'fading' && params.treatment !== 'succession') return served;
+  const before = params.value_before_treatment;
+  return {
+    ...served,
+    recomputable: false,
+    treatment: { name: params.treatment, before: before == null ? null : Number(before) },
+  };
 }
 
 // A served forecast multiplied by its calendar factor (model_params

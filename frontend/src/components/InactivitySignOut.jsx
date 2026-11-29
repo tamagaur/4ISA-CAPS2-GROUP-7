@@ -121,19 +121,19 @@ const InactivitySignOut = () => {
       isOpen={warning != null || previewing}
       onClose={stay}
       label="Still there?"
-      overlayClassName="idle-overlay"
-      containerClassName="idle-card"
+      overlayClassName="isl-overlay"
+      containerClassName="isl-card"
     >
-      <span className="idle-count" aria-hidden="true">{seconds}</span>
-      <h3 className="idle-title">Still there?</h3>
-      <p className="idle-text">
+      <span className="isl-count" aria-hidden="true">{seconds}</span>
+      <h3 className="isl-title">Still there?</h3>
+      <p className="isl-text">
         {previewing
           ? 'This is the warning shown one minute before this browser signs you out. It is a preview: nothing happens when it reaches 0 or when you choose a button.'
           : `You'll be signed out in ${seconds} seconds: this browser signs out after ${minutes} minutes without activity. Move the mouse, press a key or choose Stay signed in to keep working.`}
       </p>
       {/* Stay signed in comes first, so the button the dialog focuses (and
           Enter presses) keeps the person signed in; CSS shows it on the right. */}
-      <div className="idle-actions">
+      <div className="isl-actions">
         <button type="button" className="btn btn-primary" onClick={stay}>Stay signed in</button>
         <button type="button" className="btn btn-secondary" onClick={previewing ? stay : signOut}>Sign out now</button>
       </div>

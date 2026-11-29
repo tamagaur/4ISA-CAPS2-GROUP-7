@@ -1229,9 +1229,14 @@ const SKUForecast = () => {
   //                 month ahead from the months before it
   //   MA3 months  — the series' last 3 months (router.ma3_value)
   const holdoutSplitMonths = storedParams.holdout_months ?? holdoutMonths;
-  const holdoutWindow = skuCoverage && holdoutSplitMonths
-    ? `${formatPeriod(periodMinusMonths(skuCoverage.end, holdoutSplitMonths))} – ${formatPeriod(skuCoverage.end)}`
-    : null;
+  const holdoutStart = skuCoverage && holdoutSplitMonths ? periodMinusMonths(skuCoverage.end, holdoutSplitMonths) : null;
+  const holdoutWindow = holdoutStart ? `${formatPeriod(holdoutStart)} – ${formatPeriod(skuCoverage.end)}` : null;
+  // The tested months sold nothing under this code (every month <= 0 pcs, or
+  // no sales row, which is a zero for Unilever): a forecast of nothing then
+  // scores almost perfectly, so the check says little about normal demand
+  // (2026-11-29: a code whose sales had moved to a new code showed MASE 0.00).
+  const holdoutSoldNothing = holdoutStart != null && !(forecastResult?.actuals || [])
+    .some((a) => a.period >= holdoutStart && a.period <= skuCoverage.end && a.quantity > 0);
   const ma3Window = skuCoverage
     ? `${formatPeriod(periodMinusMonths(skuCoverage.end, MA_WINDOW))} – ${formatPeriod(skuCoverage.end)}`
     : null;
@@ -1511,8 +1516,12 @@ const SKUForecast = () => {
   })();
 
   // MASE to two decimals, three near 1 (where two would round 0.996 to 1.00).
+  // Three decimals near 1 (two would round a value just under 1 up to 1.00)
+  // and under 0.01 (two would show a small value as a perfect 0.00).
   const maseText = storedForecast?.mase != null
-    ? storedForecast.mase.toFixed(Math.abs(storedForecast.mase - 1) < 0.01 ? 3 : 2) : null;
+    ? storedForecast.mase.toFixed(Math.abs(storedForecast.mase - 1) < 0.01 || storedForecast.mase < 0.01 ? 3 : 2) : null;
+  // The forecastability treatment, when one set the served figure (utils/forecastModel.js withTreatment).
+  const treatment = servedModel?.treatment ?? null;
 
   // The usual miss is the real forecasts' record: not said beside the sample
   // forecast, which is never checked (rule 2). Shown in "Show details" only,
@@ -2165,7 +2174,19 @@ const SKUForecast = () => {
                   <StockLimitedNote periods={stockLimitedPeriods} />
                   {/* The headline is the adjusted figure the order plan uses;
                       the figure before it is in "Show details". */}
-                  {servedModel?.kind === 'forecast' && calendarAdjusted && derivedForecast?.source === 'stored' && (
+                  {/* A treatment set the figure (2026-11-29): said first, with the
+                      value before it, since the calendar note alone read as if
+                      the adjustment had made the figure. */}
+                  {servedModel?.kind === 'forecast' && treatment && derivedForecast?.source === 'stored' && (
+                    <p className="forecast-headline-sub">
+                      {treatment.name === 'fading'
+                        ? `Set to ${fmtPcs(adjustedValue)} pcs by the fading rule: this product's last 3 months sold far below its 12-month average, so the forecast is capped at the average of those 3 months.`
+                        : `Set to ${fmtPcs(adjustedValue)} pcs, last month's sales, by the succession rule: a new code of the same product started selling in the 3 months before, so demand is moving to it.`}
+                      {treatment.before != null ? ` Before the rule: ${fmtPcs(treatment.before)} pcs${calendarAdjusted ? ', calendar adjustment included' : ''}.` : ''}
+                      {' '}The rule is a team decision. How the figure was reached is in &ldquo;Show details&rdquo;.
+                    </p>
+                  )}
+                  {servedModel?.kind === 'forecast' && calendarAdjusted && !treatment && derivedForecast?.source === 'stored' && (
                     <p className="forecast-headline-sub">
                       Includes a calendar adjustment for {adjustmentMonth ?? 'this month'}
                       {calendarPending ? `, ${calendarPendingText}` : ''}. The figure before it is in &ldquo;Show details&rdquo;.
@@ -2249,16 +2270,28 @@ const SKUForecast = () => {
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Tested on</span>
                       <span className="forecast-evidence-value">{holdoutSplitMonths ? `${holdoutSplitMonths} unseen months` : '—'}</span>
-                      {holdoutWindow && <span className="forecast-evidence-sub">{holdoutWindow}</span>}
+                      {holdoutWindow && (
+                        <span className="forecast-evidence-sub">
+                          {holdoutWindow}{holdoutSoldNothing ? ' · no sales in those months' : ''}
+                        </span>
+                      )}
                     </div>
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Accuracy</span>
                       <span className="forecast-evidence-value">{maseText ? `MASE ${maseText}` : 'Not checked'}</span>
-                      {storedForecast?.mase != null && (
+                      {/* MASE in its own terms: the test error against the usual
+                          month-to-month change before the test months (it was
+                          "better than repeating last month", which MASE does not
+                          measure; 2026-11-29). */}
+                      {storedForecast?.mase != null && (holdoutSoldNothing ? (
+                        <span className="forecast-evidence-sub">the tested months had no sales, so this says little about normal demand</span>
+                      ) : (
                         <span className={`forecast-evidence-sub ${storedForecast.mase < 1 ? 'is-good' : 'is-bad'}`}>
-                          {storedForecast.mase < 1 ? 'better than repeating last month' : 'no better than repeating last month: no order'}
+                          {storedForecast.mase < 1
+                            ? 'test error below the usual month-to-month change'
+                            : 'test error not below the usual month-to-month change: not in the plan'}
                         </span>
-                      )}
+                      ))}
                     </div>
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Typical miss</span>
@@ -2273,7 +2306,7 @@ const SKUForecast = () => {
                     </div>
                   </div>
                   <HowMeasured>
-                    <p>The model was fitted on the earlier months only, then asked to forecast each tested month without seeing it. MASE compares its miss with simply repeating last month&apos;s sales: below 1 means the forecast did better, and only then does the plan order it.</p>
+                    <p>The model was fitted on the earlier months only, then asked to forecast each tested month without seeing it. MASE divides its average miss by the average month-to-month change in this product&apos;s sales before the tested months: below 1 means the misses were smaller than that usual change, and only then does the plan order it.</p>
                     {bandLevel != null && (
                       <p>
                         The most likely range is meant to cover about {Math.round(bandLevel / 10)} in 10 months, a design target rather than
@@ -2615,14 +2648,28 @@ const SKUForecast = () => {
                             <dt>Calendar adjustment{adjustmentMonth ? ` (${adjustmentMonth})` : ''}</dt>
                             <dd>
                               Before the adjustment: {fmtPcs(servedModel.calendar.before)} pieces. The calendar factor,
-                              {' '}{calendarFactorText({ factor: servedModel.calendar.factor })}, takes it to the{' '}
-                              {fmtPcs(adjustedValue)} pcs shown above: how this month has sold against the 3 months before it
+                              {' '}{calendarFactorText({ factor: servedModel.calendar.factor })}, takes it to{' '}
+                              {treatment && treatment.before != null
+                                ? `${fmtPcs(treatment.before)} pcs, before the ${treatment.name} rule below`
+                                : `the ${fmtPcs(adjustedValue)} pcs shown above`}: how this month has sold against the 3 months before it
                               {servedModel.calendar.years != null ? ` in ${servedModel.calendar.years} earlier ${servedModel.calendar.years === 1 ? 'year' : 'years'}` : ''}
                               , for this product (its own years, leaning on the typical product where it has few).
                               {calendarPending
                                 ? ` The adjustment is ${calendarPendingText}.`
                                 : ''}
-                              {' '}The order plan uses the adjusted figure.
+                              {' '}The order plan uses the adjusted figure{treatment ? ' after the rule below' : ''}.
+                            </dd>
+                          </div>
+                        )}
+                        {treatment && (
+                          <div className="forecast-howmade-item">
+                            <dt>{treatment.name === 'fading' ? 'Fading rule' : 'Succession rule'}</dt>
+                            <dd>
+                              {treatment.before != null ? `${fmtPcs(treatment.before)} pcs ` : 'The forecast '}
+                              {treatment.name === 'fading'
+                                ? `capped at ${fmtPcs(adjustedValue)} pcs, the average of the last 3 months (never below 0): those months sold far below the product's 12-month average.`
+                                : `set to ${fmtPcs(adjustedValue)} pcs, last month's sales: a new code of the same product (same brand, category and content per piece, or the same name family) started selling in the 3 months before.`}
+                              {' '}A team rule (analytics/forecasting/treatments.py), backtested before it was switched on.
                             </dd>
                           </div>
                         )}
@@ -2659,7 +2706,7 @@ const SKUForecast = () => {
                                     0.996 up to "1.00" beside the verdict in plain
                                     words (the verdict uses the
                                     stored value). */}
-                                {' '}This product: MASE {storedForecast.mase.toFixed(Math.abs(storedForecast.mase - 1) < 0.01 ? 3 : 2)}.
+                                {' '}This product: MASE {maseText}.
                                 {/* MASE_GATE is a team decision, DEC-46, not confirmed by SSM or the adviser. */}
                                 {' '}Using this check to decide which products get an order is a team decision, not confirmed by SSM or the adviser.
                               </InfoTip>
@@ -2672,6 +2719,7 @@ const SKUForecast = () => {
                                 : 'Test error not below the average month-to-month change in sales before the test months'}:
                               {' '}MASE {maseText} (below 1 means the test error is below that change)
                               {holdoutWindow ? `, tested on ${holdoutWindow}` : ''}
+                              {holdoutSoldNothing ? '. Those months had no sales under this code, so a forecast of nothing scores almost perfectly: the check says little about normal demand' : ''}
                               {calendarAdjusted ? '. Worked out on the adjusted forecast; there is no separate check without the adjustment.' : ''}
                             </dd>
                           </div>
@@ -2885,7 +2933,7 @@ const SKUForecast = () => {
                 />
                 <NeedsDataCard
                   title="Error by class, forecast vs a simple guess"
-                  shows="Each ABC class's WAPE beside the WAPE of simply repeating last month's sales."
+                  shows="Each ABC class's WAPE beside the WAPE of a naive forecast, which carries each month's sales forward as the next month's."
                   reason="The simple guess's error is not in this page's data yet, by class or overall."
                 />
               </div>
