@@ -21,8 +21,15 @@ default dev-server origins for staging/prod.
 """
 from __future__ import annotations
 
-import logging
 import os
+
+# One BLAS thread, set before anything here imports numpy: OpenBLAS starts one thread per visible core in every process that loads numpy or
+# scipy, and a hosted container can see many more cores than it may use (Render's 0.5 CPU plan). In a 512 MB Linux container this API and the
+# month load it starts (its children inherit the environment, monthly_batch.plain_env) held about 10 MB less with it, and the load wrote the same
+# rows to the last digit (2026-11-29, local/infra_capacity_2026-11-29/mem). A value set in the environment wins.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
+import logging
 import threading
 import time
 from contextlib import asynccontextmanager

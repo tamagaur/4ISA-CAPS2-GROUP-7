@@ -26,6 +26,7 @@ resolves to a synthetic-only period on this data.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import logging
 import os
@@ -537,6 +538,11 @@ def main():
     df = pd.DataFrame(records)
     df["missing_quantity_months"] = df["product_key"].map(
         lambda k: ";".join(m.strftime("%Y-%m") for m in missing_by_key.get(k, [])))
+    # Nothing below reads these again, and _write_forecast_result fetches and groups the demand afresh: without this the demand table and its
+    # 1,807 per-product frames were held twice through the XGBoost refits, the forecast's memory peak (2026-11-29, measured in a 512 MB Linux
+    # container: local/infra_capacity_2026-11-29/mem). Only references are dropped; no value changes.
+    del demand, demand_by_key, sku_code_by_key, records, blanks
+    gc.collect()
 
     # LP-handoff policy fields for non-forecastable rows (spec only this pass)
     non_ok = df["status"].isin(["insufficient_data", "dead_sku"])

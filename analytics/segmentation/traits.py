@@ -19,10 +19,12 @@ array without NaN gives exactly the values it always did.
 from __future__ import annotations
 
 import numpy as np
-from scipy import stats
 
 from analytics.params import SBC_ADI_CUT
 
+# scipy.stats is imported inside the function that uses it, not here: this module is imported for its other helpers by the forecast, the FSN
+# code and the API, and scipy.stats held about 30 MB in each of those processes from import on (2026-11-29, measured in a 512 MB Linux
+# container: local/infra_capacity_2026-11-29/mem). It computes exactly as before.
 MANN_KENDALL_ALPHA = 0.05
 RESTART_GAP_MONTHS = 3
 
@@ -131,6 +133,7 @@ def trend_stats(qty: np.ndarray, alpha: float = MANN_KENDALL_ALPHA) -> tuple[str
     var_s = n * (n - 1) * (2 * n + 5) / 18.0
     if var_s <= 0:
         return "none", None, None
+    from scipy import stats
     slope = float(stats.theilslopes(qty, months)[0])
     if s > 0:
         z = (s - 1) / np.sqrt(var_s)

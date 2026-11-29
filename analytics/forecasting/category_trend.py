@@ -38,10 +38,12 @@ Pure function, no DB.
 from __future__ import annotations
 
 import numpy as np
-from scipy import stats
 
 from analytics.segmentation.traits import MANN_KENDALL_ALPHA, trend_stats
 
+# scipy.stats is imported inside the function that uses it, not here: this module is imported for its other helpers by the API (Category Trends
+# router), and scipy.stats held about 30 MB in each of those processes from import on (2026-11-29, measured in a 512 MB Linux
+# container: local/infra_capacity_2026-11-29/mem). It computes exactly as before.
 TREND_WINDOW_MONTHS = 24
 PROJECTION_MONTHS = 12
 MIN_POINTS = 12
@@ -108,6 +110,7 @@ def project_category(values: list[float]) -> dict:
         }
 
     x = np.arange(n, dtype=float)
+    from scipy import stats
     slope, intercept, lo, hi = stats.theilslopes(y, x, SLOPE_CONFIDENCE)
     direction, mk_p, _ = trend_stats(y)
     label = {"up": "growing", "down": "declining"}.get(direction, "flat")

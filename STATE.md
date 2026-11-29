@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-18 (close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -15,6 +15,56 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    (git-ignored).)
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+MEMORY AND PLATFORM (2026-11-29, Render $7 plan = 512 MB / 0.5 CPU; local copy only, no live write; evidence local/infra_capacity_2026-11-29/mem/,
+  git-ignored; plan 115 / 330,212 unchanged).
+  TEST BED: Docker and WSL need admin, which this machine lacks, so: QEMU (WHPX) Debian 12 VM (kernel 6.1, cgroup v2), Docker 20.10, image = python:3.13-slim + requirements.txt.
+     The API (uvicorn, warmed with 11 page GETs, polled every 2 s) runs in the same container as `demo_session load`; the database is the local copy on
+     the Windows host. Measured from the container's own cgroup: memory.peak, memory.stat (anon; docker-stats = current - inactive_file), memory.events.
+     With a cold page cache (a fresh container), memory.peak rises to whatever limit is set: page cache is reclaimable, so anon, docker-stats and a run
+     under a hard limit are the measures.
+  BEFORE (code at 20eadd8), 0.5 CPU:
+     4 vCPUs, warm cache, 512 MiB: memory.peak 509.3, anon 496.0. Anon by process: API 188, demo_session 139 (it imported the backend for the accept
+     step and held it for the whole load), forecast 156, ABC 88, LP 88.
+     16 vCPUs, cold cache, 512 MiB: STALLED in the forecast. Anon 500 MiB; the limit hit 1,215,710 times; 558 s kernel CPU against 41 s user; stopped
+     at 1,213 s; nothing killed. This replaces the recon's Windows estimate of 645 MB.
+  FIVE CUTS (outputs identical, below):
+     (1) demo_session runs the accept step in a child process (`accept-waiting`).
+     (2) analytics/forecasting/decomposition.py imports statsmodels inside its functions.
+     (3) analytics/segmentation/traits.py and category_trend.py import scipy.stats inside their functions.
+     (4) run_baseline_forecast drops main's demand frames before the write step re-fetches them.
+     (5) backend/main.py sets OPENBLAS_NUM_THREADS=1 unless it is already set; the load inherits it through monthly_batch.plain_env.
+     Guarded by assertions folded into tests/test_demo_session.py and tests/forecasting/test_challenger.py (the collected test count is unchanged).
+  AFTER, 16 vCPUs, cold cache:
+     512 MiB / 0.5 CPU, three runs: docker-stats 423.1 / 423.7 / 430.0, anon 318.0 / 319.4 / 320.5, 131.6 / 98.7 / 143.0 s, no process killed.
+     Hard 450 MiB limit: finishes, peak 450.2, docker-stats 400.4, 117 s.
+     0.1 CPU: 412.9 s; the API first answers after 29 s.
+     Every run: plan 132 / 1,031,430, and every table equals the Linux reference (timestamps and the random ABC run id excluded). Not measured:
+     Render's CPU speed and the network to Supabase.
+  PLATFORM: Render will show 132 / 1,031,430 after March, not the rehearsed 131 / 1,016,754.
+     The same code plans 131 / 1,016,754 on Windows (unchanged by the five cuts: every table equal) and 132 / 1,031,430 on Linux. All 97 differing
+     forecasts are XGBoost + MA3 (long bin); MA3 and TSB are identical.
+     Cause, isolated with mem/vm/probe_xgb.py:
+     - Training X and y are bit-identical on both platforms.
+     - With subsample = colsample_bytree = 1, the trained model is bit-identical.
+     - With either sampling on, the models differ from the first tree. So XGBoost 3.4.1 draws different samples for seed 20260921 in its Windows
+       build and its Linux build. Not threads (nthread = 1), BLAS, float order, inputs or versions. Why the draws differ is UNVERIFIED (the C++
+       standard library's distributions are implementation-defined).
+     Render installs the only Linux x86-64 wheel of 3.4.1 (manylinux_2_28_x86_64, GCC 10.3.1), the build that gave 132 / 1,031,430 in every run
+     (4 and 16 vCPUs, 0.5 and 0.1 CPU). Render's hosts are x86-64 per a Render community answer (no official page found). It does not matter:
+     the aarch64 Linux wheel (manylinux_2_28_aarch64, run under emulation) trains models bit-identical to the x86-64 Linux wheel on all three probe
+     training sets. The Windows build differs on all three.
+     Making the platforms agree would change the Windows result (sampling off, or sampling done outside XGBoost), so it was not done.
+     docs/DEPLOY_AND_TEST_2026-11-13.md rows 5, 7, 8 now give both: Render 1,099,201 forecast pieces, 132 products, no order 33, 99 ordering.
+     Every other "after March" cell is identical on both.
+     The rehearsal record stays the Windows run (its loads read 131 / 1,016,754).
+  WINDOWS CHECK: March loaded on Windows with the five cuts gives 131 / 1,016,754, and every table equals the load made by the original code
+     (timestamps, the recorded commit and the ABC run id excluded).
+  RE-REHEARSED: scripts.month_load_rehearsal on full_backup_20261117T083516Z, 11 of 11 steps EXACT: March 131 / 1,016,754; April 138 / 985,960;
+     every rollback back to 115 / 330,212; crash mid-run and the refused third month exact. docs/MONTH_LOAD_REHEARSAL.json rewritten, so live loading
+     is unlocked for this code.
+  CLEAN-UP: the two code copies that tests/forecasting/test_router.py found (it scans every .py file under the repo) moved out of the tree, to
+     C:\Users\kyuan\infra_capacity_2026-11-29_copies\ (repo\, the recon's copy, also holds its stopped Postgres data; wcode\).
 
 FIFTH BRIEF (2026-11-29, forecast + intervals + LP formulation; offline only, no database read or write (Yuan running the month-load test), local/prescriptive_sweep_2026-11-25/ g1_forecast,
   g2_intervals, g3_lp, g4_carried; prereg.md addenda 2 and 3 hashed 07:19 and 07:22 UTC before scoring, fork addenda hashed in their folders; frozen harness unchanged; plan 115 / 330,212 unchanged).

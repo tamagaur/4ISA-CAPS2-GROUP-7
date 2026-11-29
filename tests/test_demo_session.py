@@ -173,11 +173,30 @@ def test_revert_never_reassigns_the_hook_it_was_given():
 
 # ---- the loader
 
-def test_the_loader_writes_only_labelled_rows_and_the_window_opens_with_the_checkpoint():
+def test_the_loader_writes_only_labelled_rows_and_the_window_opens_with_the_checkpoint(monkeypatch):
     src = Path(cli.__file__).read_text(encoding="utf-8")
     assert "ds.TAG, ds.TAG, True" in src                       # _src_file, _src_sheet, is_demo = true
     assert src.index("take_checkpoint(conn, month") < src.index("write_rows(conn, rows, month)")      # a way back exists before any row is written
     assert src.index("accept_waiting(args.by") < src.index("write_rows(conn, rows, month)")
+    # The accepting runs in its own child (`demo_session accept-waiting`), so the backend's decision code it imports (about 120 MB) leaves
+    # with it instead of staying in the load's process to the end (2026-11-29, local/infra_capacity_2026-11-29/mem). Its exit code says
+    # whether a row was left pending; any other exit stops the load.
+    import inspect
+    calls, codes = [], [0, cli.ACCEPT_REFUSED_EXIT, 1]
+    monkeypatch.setattr(cli.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or SimpleNamespace(returncode=codes[len(calls) - 1]))
+    assert cli.accept_waiting("admin@x", "2026-03-01", "2026-03") == 0
+    assert calls[0][1:5] == ["-m", "scripts.demo_session", "accept-waiting", "--by"]
+    assert calls[0][calls[0].index("--cycle") + 1] == "2026-03-01" and calls[0][calls[0].index("--month") + 1] == "2026-03"
+    assert cli.accept_waiting("admin@x", "2026-03-01", "2026-03") == 1
+    with pytest.raises(RuntimeError, match="stopped"):
+        cli.accept_waiting("admin@x", "2026-03-01", "2026-03")
+    assert "import " not in inspect.getsource(cli.accept_waiting).split('"""')[-1]       # the parent imports nothing of the backend
+    with pytest.raises(SystemExit, match="started by load"):
+        cli.main(["accept-waiting", "--by", "admin@x"])
+    seen = []
+    monkeypatch.setattr(cli, "_accept_waiting_here", lambda by, cycle, month: seen.append((by, cycle, month)) or 2)
+    assert cli.main(["accept-waiting", "--by", "admin@x", "--cycle", "2026-03-01", "--month", "2026-03"]) == cli.ACCEPT_REFUSED_EXIT
+    assert seen == [("admin@x", "2026-03-01", "2026-03")]
 
 
 def test_a_month_that_did_not_finish_is_finished_or_rolled_back_before_another_starts():

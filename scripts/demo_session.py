@@ -197,10 +197,26 @@ def take_checkpoint(conn, month: str, by: str, cycle, baseline: tuple[int, int])
     say("load", f"rollback point saved: {copied} tables copied, {len(manifest)} fingerprinted ({schema})")
 
 
+ACCEPT_REFUSED_EXIT = 3    # the accept-waiting child's exit code when a row the guards refuse was left pending
+
+
 def accept_waiting(by: str, cycle: str, month: str) -> int:
+    """Runs _accept_waiting_here in a child process and returns non-zero when a row was left pending. A child, because accepting goes through the
+    backend's own decision code (backend.routers.recommendations), and importing it held about 120 MB in this process for the rest of the load: on
+    Linux at 512 MB that put the load plus the API at 509 MB during the forecast (2026-11-29, local/infra_capacity_2026-11-29/mem). The child exits
+    when the accepting is done and returns that memory. Same function, same rows, same order, same output; an unexpected failure still stops the load."""
+    sys.stdout.flush()
+    cmd = [sys.executable, "-m", "scripts.demo_session", "accept-waiting", "--by", by, "--cycle", cycle, "--month", month]
+    rc = subprocess.run(cmd, cwd=REPO, env=dict(os.environ)).returncode
+    if rc in (0, ACCEPT_REFUSED_EXIT):
+        return int(rc == ACCEPT_REFUSED_EXIT)
+    raise RuntimeError(f"accepting the waiting orders of the {cycle[:7]} plan stopped (exit {rc}); the load stops here")
+
+
+def _accept_waiting_here(by: str, cycle: str, month: str) -> int:
     """Accepts every pending ordering row of `cycle`, through recommendations.decide_row: the one place a decision is written, with its guards, its
     planning-mart copy and its receipt ledger. The monthly batch refuses to plan the next month while such a row waits. Rolling the month back puts
-    every one of these back."""
+    every one of these back. Returns how many rows were left pending. Runs in the child accept_waiting starts."""
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
 
@@ -463,8 +479,9 @@ def rollback_month(conn, month: str, by: str, is_local: bool, target_public: boo
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["status", "check-file", "load", "rollback"])
+    ap.add_argument("cmd", choices=["status", "check-file", "load", "rollback", "accept-waiting"])   # accept-waiting: load's own child, not for people
     ap.add_argument("--by", default="system")
+    ap.add_argument("--cycle", help=argparse.SUPPRESS)
     ap.add_argument("--file")
     ap.add_argument("--month")
     ap.add_argument("--calendar-factor", default="on", choices=["on", "off"])
@@ -474,6 +491,10 @@ def main(argv=None) -> int:
     ap.add_argument("--target-public", action="store_true", help="allow a write to a database that is not the local throwaway server")
     ap.add_argument("--url-env", default="SUPABASE_DB_URL")
     args = ap.parse_args(argv)
+    if args.cmd == "accept-waiting":
+        if not (args.cycle and args.month):
+            raise SystemExit("accept-waiting is started by load, with --cycle and --month")
+        return ACCEPT_REFUSED_EXIT if _accept_waiting_here(args.by, args.cycle, args.month) else 0
     if args.cmd == "load":
         if not args.file:
             raise SystemExit("--file is required")
