@@ -16,6 +16,29 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+MANUSCRIPT PACK (2026-11-29, Kelvin's brief; live read only in READ ONLY transactions, no live write; no manuscript file edited; plan 115 / 330,212
+  read on live before and after). Pack: git-ignored local/manuscript_pack_2026-11-29/ (README lists every draft and the chapter location it replaces).
+  1 AUDIT of every number in our Chapter 4 and 5 (PDFs of 2026-11-29; seven read-only section audits): 760 rows, 474 match, 231 stale, 37 wrong,
+     18 untraceable; 96 of the 286 non-matching carry a central claim (plan still LP run 6's 109 / 435,988; accuracy still run 10's "about 40%" and
+     "109 of 175, median MASE 0.827"; policy comparison "-22.6% / +14.1%, redistributes stock"; LP called a weighted sum; "90% agreed with SSM";
+     "3 tests fail"). The 72 held checks recomputed from live: 265 statements, 72 disagree, identical to docs/MANUSCRIPT_HELD_CHECKS.json.
+  2 GAP LIST from the reference chapters' headings and caption types only (no text, number or finding of theirs in the pack): 14 gaps, 11 with
+     real evidence here (assumptions table, same-basis policy run, bootstrap intervals, shortage scenarios, full metric table, band calibration,
+     memory test, month load, error attribution).
+  3 DRAFTS D-01 to D-14 and 4 CHAPTER 5 in full, every figure with population, window, interval and source. Re-verified for them: LP binding
+     re-derived offline with the audit's own code (pack evidence/lp_binding.out: 5 stages Optimal, all duals 0, 25% of the 1,307,963 allocation,
+     cover slack PHP 5.25M, 330,212 / 64 rows after rounding); 127 alternatives, 0 pass Holm, 70 differ significantly, all in the losing direction
+     (holm4.out, h_results.md:88).
+  4 FIGURES: reports/figures/colour/ (committed): a-q redrawn from live by scripts/manuscript_figures.py's own functions in Okabe-Ito colours,
+     300 dpi PNG + SVG; new r (plan vs rule), s (metrics by population), t (shortage), u (band coverage), v (Holm). Generator
+     reports/figures/colour/make_colour_figures.py (--new-only redraws r-v offline). The committed reports/figures/*.png, FIGURES.md and
+     docs/MANUSCRIPT_TABLE_DATA are unchanged.
+  SIDE FINDING (not fixed, scripts/ out of scope): scripts/manuscript_figures.py fig_o types "(+19.7%)" on the target bar; live is +12.3%
+     (888,137 / 791,209), so the committed fig_o PNG shows the manuscript's value. The colour copy writes the live value.
+  CONTRADICTIONS LOGGED: weights move up to 40 products (LP AUDIT 3) vs 42 (g3_lp/results.md section 12, used); case-pack rounding raises 62
+     (LP AUDIT 7) vs 64 rows (database q_i above q_i_before_pack_rounding); docs/ACCURACY_AS_SERVED.md:77 says the calendar factor raises the
+     median error, its own table shows 38.55% -> 36.37%.
+
 MEMORY AND PLATFORM (2026-11-29, Render $7 plan = 512 MB / 0.5 CPU; local copy only, no live write; evidence local/infra_capacity_2026-11-29/mem/,
   git-ignored; plan 115 / 330,212 unchanged).
   TEST BED: Docker and WSL need admin, which this machine lacks, so: QEMU (WHPX) Debian 12 VM (kernel 6.1, cgroup v2), Docker 20.10, image = python:3.13-slim + requirements.txt.
