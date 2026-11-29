@@ -87,6 +87,8 @@ def _paths(sql, plan) -> dict[str, str]:
         "/segment": f"/segment?sku={sku}",
         "/sku": "/sku",
         "/status": "/status",
+        "/summary/v2/comparison": "/summary/v2/comparison?principal=unilever&level=category",
+        "/summary/v2/stock-lines": "/summary/v2/stock-lines?principal=unilever&level=category",
         "/users": "/users",
     }
 

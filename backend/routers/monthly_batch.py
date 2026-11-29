@@ -245,8 +245,14 @@ class Job:
 JOB = Job()
 
 
-def _script_json(*args: str) -> dict:
-    """A read-only script's JSON answer. Its own process, so this one never imports analytics."""
+STATUS_FAILED = ("The batch status could not be read.", "batch_status_failed")
+CHECK_FAILED = ("The file could not be checked: the check stopped with an error before it could say why. Nothing was loaded or changed; "
+                "try again, and if it repeats, save the file again as .csv or .xlsx.", "batch_file_check_failed")
+
+
+def _script_json(*args: str, failure: tuple[str, str] = STATUS_FAILED) -> dict:
+    """A read-only script's JSON answer. Its own process, so this one never imports analytics. `failure` is what a crash of the script
+    says: an upload whose check crashed used to read "The batch status could not be read." (2026-11-30)."""
     try:
         done = subprocess.run([sys.executable, "-m", *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=SCRIPT_TIMEOUT_S, env=step_env())
@@ -254,7 +260,7 @@ def _script_json(*args: str) -> dict:
         # A very large workbook, or a read blocked behind a rollback's brief lock: say so instead of a bare 500 (2026-11-18).
         raise ApiError(504, "Reading that took too long. Try again in a moment; a very large file may need to be split.", code="batch_status_timeout") from None
     if done.returncode != 0:
-        raise ApiError(502, "The batch status could not be read.", code="batch_status_failed")
+        raise ApiError(502, failure[0], code=failure[1])
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
@@ -286,7 +292,7 @@ def uploaded_files(month: str) -> dict:
 
 def check_file(path: Path, kind: str, month: str) -> dict:
     """Will the loader read this file? scripts/check_upload.py decides, by the loader's own rules, in its own process."""
-    return _script_json("scripts.check_upload", "--kind", kind, "--month", month, "--file", str(path))
+    return _script_json("scripts.check_upload", "--kind", kind, "--month", month, "--file", str(path), failure=CHECK_FAILED)
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -542,7 +548,7 @@ def _live_upload(month: str, file: UploadFile) -> dict:
                 if written > MAX_UPLOAD_BYTES:
                     raise ApiError(413, "That file is larger than the 100 MB limit.", code="batch_file_too_large")
                 out.write(chunk)
-        checked = _script_json("scripts.demo_session", "check-file", "--file", str(held), "--json")
+        checked = _script_json("scripts.demo_session", "check-file", "--file", str(held), "--json", failure=CHECK_FAILED)
         if not checked["ok"]:
             raise ApiError(422, checked["message"], code="batch_file_not_usable")
         if checked["period"] != month:
@@ -608,7 +614,7 @@ def _validate_live(month: str, user: TokenPayload) -> dict:
     hashes = file_hashes(month)
     if hashes:
         path = next(iter(_month_folder(month, "sales").iterdir()))
-        checked = _script_json("scripts.demo_session", "check-file", "--file", str(path), "--json")
+        checked = _script_json("scripts.demo_session", "check-file", "--file", str(path), "--json", failure=CHECK_FAILED)
         if not checked["ok"]:
             audit_event("Monthly Batch Validation Failed", f"Month {month}: {checked['message'][:300]}", user)
             raise ApiError(422, checked["message"], code="batch_file_not_usable")

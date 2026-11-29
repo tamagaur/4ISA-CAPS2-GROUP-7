@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-30 (Data Management over HTTP 11 of 11 EXACT on a restored copy, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -15,6 +15,54 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    (git-ignored).)
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+DATA MANAGEMENT AND SUMMARY V2 (2026-11-30, Kelvin's run-through brief; no live write: load and rollback only on ssm_http_rehearsal, a restore of
+  backups/full_backup_20261117T083516Z on 127.0.0.1:55432; live read only by scripts.chapter_figures --write and check.sh, in READ ONLY transactions;
+  no forecast, safety stock, target, LP or rounding code touched, no file of the 98-file load closure edited, so docs/MONTH_LOAD_REHEARSAL.json stays valid;
+  plan 115 / 330,212 unchanged).
+  NOT FOUND ON RENDER: b9e2be4 (thea-dashboardedits, 2026-11-06) mounted /batch only when MONTHLY_BATCH_ENABLED=true AND the database was the local
+     throwaway server (b9e2be4 backend/main.py:151, backend/routers/monthly_batch.py:77-81), so on Render every Data Management call got FastAPI's bare
+     404 and the page printed "Not Found". kelvin-be mounts it always (backend/main.py). VITE_API_URL is read the same way on both (frontend/src/auth.js);
+     only vite.config.js changed (the build now refuses without it). Route table: docs/RUNBOOK_MONTH_LOAD_RENDER.md, appendix.
+  HOW A LOAD RUNS: already a background job (POST /batch/run and /batch/rollback answer 202, the page polls GET /batch/job every 2 s); nothing converted.
+     Longest single request on the copy: POST /batch/validate 1.57 s; GET /batch/status 1.1-1.5 s (about 15 s on live, recorded 2026-11-29). The children
+     the API waits on time out at 120 s with a 504 and a sentence.
+  FIXED (readable errors): frontend/src/utils/batchErrors.js (bare 404 -> "older build, redeploy from kelvin-be"; FastAPI 422 lists as text; gateway pages;
+     no answer; one full stop, the status screen read "Ask an admin.."), used by api/monthlyBatch.js and DataUpload.jsx; backend: a crashed file check
+     said "The batch status could not be read." (502), now its own sentence and code batch_file_check_failed. Tests: frontend batchErrors.test.js (11),
+     tests/backend/test_data_management_errors.py (8: wrong month, a file dated another month 409, duplicate month, malformed file, file type,
+     missing permission on status/run/rollback, crashed check). Refusal status codes unchanged (wrong and duplicate month are 422 batch_file_not_usable).
+  REHEARSED OVER HTTP: python -m scripts.month_load_http_rehearsal --backup backups/full_backup_20261117T083516Z (new; the scripted rehearsal's
+     eleven steps, its fingerprint functions imported, every load and rollback through POST /batch/files, /validate, /run, /rollback and GET /batch/job
+     on a local API process): 11 of 11 EXACT against docs/MONTH_LOAD_REHEARSAL.json. Loads 148 / 154 / 102 / 231 / 102 / 143 s (job time), plans
+     131 / 1,016,754 then 138 / 985,960, tables changed 15 / 14 as attested; rollbacks 31-33 s, each equal to its fingerprint, back to 115 / 330,212;
+     crash during the ABC then rollback exact; May refused at upload (422, no stock count) with nothing changed. Peak Windows working set of the API
+     tree 536.1 MB (not Render's measure; the Linux cgroup figures are MEMORY AND PLATFORM below). Evidence local/http_rehearsal/20261130T020008/.
+  SUMMARY V2 (new routes, nothing existing changed; docs/API_SUMMARY_V2.md): GET /summary/v2/comparison (any range vs the previous period of equal
+     length and the same months a year earlier, change absolute and %, total/category/product, pieces or pesos with the price basis named; Del Monte
+     pesos by category with pieces_available false; all = combined only when both have a value) and GET /summary/v2/stock-lines (per planning month:
+     the opening count, SSM's rule = 3 x forecast pieces / 4.3482, the target = planning_mart.target_stock). Every number {value, unit, period, reason};
+     null always has a reason, never 0. Routes 95 -> 97. tests/backend/test_summary_v2.py (26).
+     The fixed comparison: the Sales & stock card's "stock value up 56.2% from Sep 2025 to Feb 2026" (frontend Dashboard.jsx svsLede, first vs last
+     counted month of the range; Unilever stock at cost 29,825,670 -> 46,576,779) is reproduced by stock_change_within_range. 37.2 is UNTRACEABLE
+     (settle: a screenshot or the label of the card that shows it; no code or file holds it as a dashboard figure).
+     Past targets: NOT stored. planning_mart holds a run-keyed plan for 2026-03 only (115 rows, LP run 10; the 179 older rows have no lp_run_key and
+     target = order, the degenerate LP of 2026-09), so earlier months answer not_stored_for_this_month. The backtest's monthly plan exists only in
+     git-ignored local/prescriptive_sweep_2026-11-25/; serving it needs a product x month table loaded by a migration plus a loader. Past rule values
+     use the as-served backtest forecast already in mart.accuracy_mart (run 21). March 2026 from the live plan: rule 791,209, target 888,137 pieces.
+     Local times (TestClient, local Postgres): 12-month product comparison 0.17 s pieces / 0.70 s pesos (2.0 / 2.5 MB before gzip); 13-month product
+     stock-lines 0.11 s (0.8 MB); total level 0.04-0.5 s. Not measured on Render.
+  MODEL COMPARISON DATA (read only, nothing built): the 17-model bake-off figure reads reports/model_bakeoff_unilever_tierA_allmetrics.csv (per product,
+     6-month errors, no months) and the block figure reads reports/experiment_artifacts/cells_all.csv (aggregated); neither is in the database. The
+     database holds per product x month only the served forecast and MA3 (mart.accuracy_mart) and one challenger (forecast_challenger, read by no route).
+     A per-product multi-model view needs candidate_search_tierA_preds.csv.gz loaded into a long (product, month, model) table by migration first.
+  TESTS: pytest collected 2,976 before this run (confirmed by collecting without the two new files), 3,010 after (+34); re-pinned by
+     python -m scripts.chapter_figures --write (routes 97, sign-in 87, named permission 72, collected 3,010 / 3,004 clean clone, passed 2,992 / 2,983).
+  SIDE FINDINGS (not fixed): svsLede does not skip the flagged 2026-02 count, kpi_trend does; HeroKpis.jsx is imported nowhere.
+  CHECK: scripts/check.sh --full GREEN against live (2,992 passed, 18 skipped, 0 failed of 3,010; 13 of 13 steps; manuscript 193 agree, 72 on record).
+     The first run was RED on one cause: tests/invariants/test_i's route table lacked the two new routes (it also asks them against live in
+     --full); added, then the one re-run above.
+  RUNBOOK for the live load: docs/RUNBOOK_MONTH_LOAD_RENDER.md.
 
 MANUSCRIPT PACK (2026-11-29, Kelvin's brief; live read only in READ ONLY transactions, no live write; no manuscript file edited; plan 115 / 330,212
   read on live before and after). Pack: git-ignored local/manuscript_pack_2026-11-29/ (README lists every draft and the chapter location it replaces).

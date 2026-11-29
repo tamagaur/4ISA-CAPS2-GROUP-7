@@ -1,4 +1,18 @@
-import { apiFetch } from '../auth';
+import { apiFetch as rawApiFetch } from '../auth';
+import { batchErrorMessage, networkErrorMessage } from '../utils/batchErrors';
+
+// A request that never got an answer says so in words (2026-11-30); a sign-out on 401 is still apiFetch's.
+async function apiFetch(path, options) {
+  try {
+    return await rawApiFetch(path, options);
+  } catch (e) {
+    // Only "no answer" (fetch's TypeError) is reworded; apiFetch's own errors (an expired session) keep their words.
+    if (!(e instanceof TypeError)) throw e;
+    const error = new Error(networkErrorMessage(e));
+    error.code = 'network';
+    throw error;
+  }
+}
 
 // Monthly Data Processing (backend/routers/monthly_batch.py). GET /batch/status answers { enabled: false } where no database is named.
 
@@ -7,7 +21,8 @@ import { apiFetch } from '../auth';
 async function readJson(res, fallback) {
   const body = await res.json().catch(() => null);
   if (!res.ok) {
-    const error = new Error(body?.detail && typeof body.detail === 'string' ? body.detail : fallback);
+    const error = new Error(batchErrorMessage(res.status, body, fallback));
+    error.status = res.status;
     error.code = body?.code;
     error.checks = body?.checks;
     error.decisions = body?.decisions;
@@ -24,12 +39,11 @@ export async function getBatchAvailable() {
     const res = await apiFetch('/batch/status');
     const body = await res.json().catch(() => null);
     if (!res.ok) {
-      const reason = body?.detail && typeof body.detail === 'string' ? body.detail : `the server answered ${res.status}`;
-      return { error: reason };
+      return { error: batchErrorMessage(res.status, body, 'The status of monthly processing could not be read.'), status: res.status, code: body?.code };
     }
     return body?.enabled ? body : null;
   } catch (e) {
-    return { error: e?.message || 'the server could not be reached' };
+    return { error: e?.message || networkErrorMessage(e) };
   }
 }
 

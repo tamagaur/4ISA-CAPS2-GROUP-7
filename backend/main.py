@@ -53,7 +53,7 @@ from backend.startup_checks import validate_secrets
 from backend.routers import (
     abc, audit_log, auth, category_trends, dashboard, dashboard_range, data_mode, decomposition, demo, forecast, fsn,
     inventory, monthly_batch, notifications, pareto, permissions, policy_comparison, recommendations, reorder_approval, reorder_requests,
-    segment, sku, two_factor, users,
+    segment, sku, summary_v2, two_factor, users,
 )
 
 logger = logging.getLogger(__name__)
@@ -164,6 +164,7 @@ app.include_router(decomposition.router)
 app.include_router(category_trends.router)
 app.include_router(data_mode.router)
 app.include_router(demo.router)
+app.include_router(summary_v2.router)   # 2026-11-30: the rebuilt Summary page's routes (docs/API_SUMMARY_V2.md)
 # Always mounted (2026-11-06): Data Management is the one way in, and who may load or roll back a month is decided by permissions, not by a startup flag.
 # The practice mode (MONTHLY_BATCH_ENABLED on the local throwaway server) is unchanged; see backend/routers/monthly_batch.py.
 app.include_router(monthly_batch.router)
