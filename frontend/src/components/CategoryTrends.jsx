@@ -31,7 +31,7 @@ import { formatCompactPesos } from '../utils/formatters';
 import { CHART_COLORS } from '../theme/colors';
 import { chartAnim, prefersReducedMotion } from '../theme/motion';
 import { GRID_PROPS, pointLabels } from './ChartZoom';
-import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, lineDots, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, lineDots, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import { ChartViewToggle } from './ChartTable';
 import { isPlaceholderPeriod } from '../dataMode';
 import { placeholderSpan, renderPlaceholderBand } from '../utils/placeholderBand';
@@ -609,6 +609,7 @@ const CategoryChart = ({ category, method, placeholder = null, view: viewProp = 
                   fill={z.fill}
                   fillOpacity={z.fillOpacity}
                   stroke="none"
+                  zIndex={ZONE_Z_INDEX}
                   ifOverflow="hidden"
                   label={{
                     value: z.label.toUpperCase(),

@@ -30,6 +30,12 @@ THEA-DASHBOARDEDITS (2026-11-29, Audrey's frontend branch; 39ca13e pushed to tam
   MASE sentences that 39ca13e added; reworded, 7 pass. Still open: GET /batch/status answers in about 15 s; no endpoint timing, mock sweep or
   navigation sweep was run. 39ca13e's comments and title carry the date 2026-11-30, one day ahead of the commit (2026-11-29 21:06).
   The Dashboard's "Stock with no sale" card took the sign-out warning's .idle-card rule (narrow, centred): the warning's classes are now isl-*.
+  Chart zones: Recharts 3 draws Area and ReferenceArea in one layer, so the opaque zones hid the actual-sales area (Dashboard forecast's Latest,
+  SKU Forecast's Tested) and the trend's likely range (Category Trends' Projected). Zones now sit just below the areas (ui/lineDesign.jsx ZONE_Z_INDEX).
+  Adviser consultation of 2026-11-29: rework the Summary Dashboard pieces first; other pages approved with additions. Build plan of 2026-11-30 in
+  docs/ADVISER_FEEDBACK_PLAN.md Part 3 (by phase, tab and feature; untracked), code facts and decisions in its Part 2; mockup row "Revised after
+  the adviser's consultation" on the canvas artifact. New backend code goes in new modules called from dashboard.py, dashboard_range.py, pareto.py
+  or abc.py: marts.py, stock_status.py and routers/recommendations.py are in the month-load closure. Nothing built yet.
 
 CLOSE-IT-OUT RUN (2026-11-18, Kelvin's master prompt; live read only in READ ONLY transactions: no database write; plan 115 / 330,212 unchanged).
   THE BRIEF'S ERRORS. The tree was already clean and 7e75ed4 (with the 2959 pin) was already on team/kelvin-be, so item 1 had nothing to commit. "98 files a month load runs":

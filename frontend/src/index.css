@@ -724,6 +724,19 @@ button, input, select, textarea {
   font-variant-numeric: tabular-nums;
 }
 
+/* Recharts 3 makes a chart focusable for its keyboard layer. After a click
+   and then a key press the browser drew its default heavy black ring round
+   the whole plot (2026-11-29). Keyboard focus keeps a ring, in the app's
+   indigo and rounded; a mouse click shows none. */
+.recharts-surface:focus,
+.recharts-wrapper:focus { outline: none; }
+.recharts-surface:focus-visible,
+.recharts-wrapper:focus-visible {
+  outline: 2px solid rgba(91, 95, 239, 0.45);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
 html, body, #root, .App {
   margin: 0;
   padding: 0;

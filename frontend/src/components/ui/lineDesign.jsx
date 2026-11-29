@@ -21,6 +21,14 @@
 //                     check, SSM's own month against a generated one, each
 //                     reported month on an axis that leaves months out.
 import React, { useId } from 'react';
+import { DefaultZIndexes } from 'recharts';
+
+// Zone backgrounds (Past / Latest / Next and the like) go just below the
+// areas. Recharts 3 draws Area and ReferenceArea in one layer, so an opaque
+// zone hid the actual-sales line and its shade in that zone's months
+// (2026-11-29: the Dashboard forecast's line seemed to stop half-way to the
+// latest month). Zone names stay on top: labels have a layer of their own.
+export const ZONE_Z_INDEX = DefaultZIndexes.area - 1;
 
 export const LINE_SHADE_FROM = 0.26;
 export const LINE_SHADE_TO = 0.02;

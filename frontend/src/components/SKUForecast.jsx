@@ -23,7 +23,7 @@ import {
 } from 'recharts';
 import { CHART_COLORS } from '../theme/colors';
 import { useChartZoom, seriesDot, pointLabels, GRID_PROPS, EDGE_LABEL_MARGIN } from './ChartZoom';
-import { COMPARISON_LINE, FORECAST_LINE, LineShade, SOLID_LINE, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { COMPARISON_LINE, FORECAST_LINE, LineShade, SOLID_LINE, ZONE_Z_INDEX, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import RangePicker from './RangePicker';
 import { ChartTable, ChartViewToggle } from './ChartTable';
 import { useEntranceReplay } from '../theme/useEntranceReplay';
@@ -1986,6 +1986,7 @@ const SKUForecast = () => {
                               fill={z.fill}
                               fillOpacity={z.fillOpacity}
                               stroke="none"
+                              zIndex={ZONE_Z_INDEX}
                               label={{
                                 value: z.label.toUpperCase(),
                                 position: 'insideTopLeft',

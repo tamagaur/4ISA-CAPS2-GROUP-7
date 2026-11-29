@@ -36,7 +36,7 @@ import { reviewReasonsSentence } from '../utils/reviewReasons';
 import MonthTick, { monthName } from './MonthTick';
 import { Callout, CalloutLine, Callouts } from './ui/ChartParts';
 import { CardLede, HowMeasured } from './ui/cardParts';
-import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import {
   CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarFactorText, calendarSignoffText, calendarYearsText,
 } from '../utils/calendarAdjustment';
@@ -3027,6 +3027,7 @@ export const PortfolioForecastWidget = ({
                         fill={sec.fill}
                         fillOpacity={sec.fillOpacity}
                         stroke="none"
+                        zIndex={ZONE_Z_INDEX}
                         label={{
                           value: (narrowSlots ? sec.narrowLabel ?? sec.label : sec.label).toUpperCase(),
                           position: 'insideTopLeft',
