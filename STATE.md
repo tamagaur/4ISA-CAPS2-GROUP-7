@@ -68,6 +68,27 @@ MEMORY AND PLATFORM (2026-11-29, Render $7 plan = 512 MB / 0.5 CPU; local copy o
   CHECK: scripts/check.sh --full GREEN against live (2,947 passed, 18 skipped, 0 failed of 2,965, equal to the Chapter 4 pin). An earlier run failed
      once on mem/snap.py's session-level read only (that test scans local/ too); snap.py now uses SET TRANSACTION READ ONLY.
 
+INVENTORY BRIEF (2026-11-29, eighth brief; offline only, no database connection, frozen harness unchanged, local/prescriptive_sweep_2026-11-25/inventory/ results.md;
+  plan 115 / 330,212 read from backup 20261117T083516Z). Population: Unilever, the 115 planned products, bar rows (run 21 backtest, >= 6 earlier errors); TEST Sep 2025-Feb 2026
+  (508 product-months), AUDIT Mar 2025-Feb 2026 (985); served minus SSM's rule read ex-VAT (k_i = 3 (p_i/1.12)/c_i weeks of pieces); 95% product bootstrap, 10,000 resamples.
+  REPRODUCED: +3.7% / +5.1% (all product-months, no rounding); equal service -1.22 / -1.65 / -1.59M exactly (plan curve vs the pieces rule). SDG 12 1,253,794 piece-months
+     TRACED to run 16 (company calendar) vs run 21 (product calendar), max(0, F + SS - A) on 310 Tier A products: a forecast change, not plan vs rule. Its PHP 14.60M difference
+     reproduces (cost from counts to 2026-02); the levels 260.16M / 245.56M do not (UNRESOLVED, settle: the 2026-11-13 script).
+  1 STOCK at cost: AUDIT +0.27M/mo (+3.2% [-1.5, +7.7]); TEST +0.76M (+8.9% [+1.5, +17.5]); pieces +7.5% / +20.3% (the extra stock is cheaper pieces); weeks of cover ex VAT
+     3.16 vs 3.06 (AUDIT), 3.68 vs 3.38 (TEST); peak equal on AUDIT, +0.96M on TEST.
+  2 SERVICE: fill +0.63 pp [+0.17, +1.17] AUDIT, +1.21 pp TEST; lost sales at cost -39.9% [-58.3, -24.4] AUDIT, -57.3% TEST; stock-out product-months not distinguishable
+     (38 vs 43); modelled stock-out days -71 [-125, -27] AUDIT.
+  3 EXCESS (need = the month's actual demand + the rule's buffer on it): plan +521k piece-months AUDIT [+51k, +1,095k], +0.22M/mo at cost (n.s.); TEST +0.63M/mo. Dead or slow
+     stock: 10 product-months under both, identical.
+  4 WHERE: the plan does NOT move stock from over- to understocked products; it adds stock where the rule is already above its buffer (+0.39M/mo AUDIT, +0.58M TEST),
+     mostly fast movers; lost sales fall in both groups. ABC split uninformative (all 115 Tier A as of 2026-02).
+  5 EQUAL SERVICE: at the served setting the rule needs PHP 3.17M/mo more [0.76, 7.88] AUDIT, 7.50M [0.53, 11.27] TEST for the plan's fill (4.2 / 5.9 weeks): holds on both.
+     Along the plan rule's curve at the rule's fill: -1.60M [-2.37, -0.60] AUDIT, -1.53M [-2.65, +0.12] TEST: NOT on both (by lost sales, a sensitivity, both).
+  6 TURNOVER: 16.6 vs 17.0 a year AUDIT (n.s.), 14.3 vs 15.4 TEST (-1.16 [-2.12, -0.15]); SSM observed 13.7 / 12.6 a year (not same basis: real counts, region UNVERIFIED).
+  7 SDG 12 RECOMPUTED (served vs rule, carried stock): the plan leaves MORE: +750k piece-months AUDIT [+31k, +1,627k], +PHP 3.24M at cost [-1.41, +8.46]; TEST +866k, +4.58M.
+  8 HEADLINE: about as much stock as the rule (+3.2%, -1.5% to +7.7%), 40% fewer lost sales (24% to 58%); the rule needs at least PHP 0.76M a month more stock for the
+     plan's fill rate. Not proven: real deliveries, Del Monte, products outside the 115, costs SSM has not confirmed.
+
 FIFTH BRIEF (2026-11-29, forecast + intervals + LP formulation; offline only, no database read or write (Yuan running the month-load test), local/prescriptive_sweep_2026-11-25/ g1_forecast,
   g2_intervals, g3_lp, g4_carried; prereg.md addenda 2 and 3 hashed 07:19 and 07:22 UTC before scoring, fork addenda hashed in their folders; frozen harness unchanged; plan 115 / 330,212 unchanged).
   ANSWER: weights move a plan only when a ceiling binds AND the cover rule is met (live inputs at 90-25% of need: up to 42 products); in every shortage cell-month (208) the cover rule is
