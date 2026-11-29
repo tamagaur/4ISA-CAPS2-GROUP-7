@@ -3159,8 +3159,8 @@ export const PortfolioForecastWidget = ({
             average), medium uses TSB, long uses the average of XGBoost and MA3.
           </p>
           <p>
-            The line sums the top sellers whose forecasts beat simply repeating last month in the test months (MASE below
-            1). That check was adopted by the team; SSM and the adviser have not confirmed it. The others are left out
+            The line sums the top sellers whose test error was below the average month-to-month change in their sales
+            before the test months (MASE below 1). That check was adopted by the team; SSM and the adviser have not confirmed it. The others are left out
             rather than summed on forecasts that failed it, and the plan gives them no order.
           </p>
           {entryTest?.measure && <p>{entryTest.measure}</p>}

@@ -279,13 +279,22 @@ MERGE INTO KELVIN-BE (2026-11-29, no database write; plan 115 / 330,212 unchange
   278 backend tests passed (auth, dashboard, act_now, decisions, demo_rehearsal, demo_session, challenger, lp_audit_properties); frontend 299/299, build OK,
   oxlint exit 0; check.sh --fast GREEN against live (8 of 8, 135 s). pytest collects 2976 against the Chapter 4 pin 2965: NOT re-pinned (check.sh --full's
   totals step fails until a re-pin on purpose: python -m scripts.chapter_figures --write). check.sh --full not run.
-THEA-DASHBOARDEDITS (2026-11-30, Audrey's frontend branch, pushed to tamagaur; merged into kelvin-be 2026-11-29, entry above; no database write).
+  Then bb2c3f4 (Audrey, pushed during this merge; frontend and this file only) merged on top: one conflict, her header line in this file, her dates taken.
+  It also fixes tests/test_stated_behaviour_text.py, which fails on 39ca13e alone (3 MASE sentences; not in check.sh --fast, so the first merge commit carries it).
+THEA-DASHBOARDEDITS (2026-11-29, Audrey's frontend branch; 39ca13e pushed to tamagaur that evening; 39ca13e and bb2c3f4 merged into kelvin-be 2026-11-29, entry above; no database write).
   Every menu page restyled to the 2026-11-25 mockup (Account & settings: its "Version A"). For the API: POST /auth/logout gained everywhere=true
   (admins only, 403 otherwise): sessions.revoke_user_sessions for the caller's account plus the audit entry "Signed Out Everywhere"; an option, not a
-  route, so routes_total stays 95 (chapter_figures --verify OK on 2026-11-30). Sign out after inactivity is browser-only (frontend/src/inactivity.js; per browser, default 60 min, Off allowed).
-  Tests 2026-11-30: 3 new in tests/backend/test_auth.py; pytest collects 2967 on Audrey's machine (2964 before them, derived), against the pins 2962
+  route, so routes_total stays 95 (chapter_figures --verify OK on 2026-11-29). Sign out after inactivity is browser-only (frontend/src/inactivity.js; per browser, default 60 min, Off allowed).
+  Tests 2026-11-29: 3 new in tests/backend/test_auth.py; pytest collects 2967 on Audrey's machine (2964 before them, derived), against the pins 2962
   (with data/raw) and 2956 (clean clone), NOT re-pinned: check.sh --full's totals step disagrees until a re-pin on purpose. data/raw is present there
   but 0 real_corpus cases collect (pin: 6). tests/test_demo_rehearsal.py 5 passed: no file of the 98-file load closure changed.
+  Audit pass, later on 2026-11-29 (uncommitted when written; frontend text only; no database write; the plan untouched). SKU Forecast credited the
+  calendar factor with a figure that a forecastability treatment (fading or succession) had set; it now names the rule and the value before it
+  (frontend/src/utils/forecastModel.js withTreatment), shows a MASE under 0.01 to 3 decimals, and says when the tested months had no sales. Case read:
+  a Surf fabric-conditioner code whose sales moved to a new code in Jul 2025, so its zero is correct. tests/test_stated_behaviour_text.py failed on 3
+  MASE sentences that 39ca13e added; reworded, 7 pass. Still open: GET /batch/status answers in about 15 s; no endpoint timing, mock sweep or
+  navigation sweep was run. 39ca13e's comments and title carry the date 2026-11-30, one day ahead of the commit (2026-11-29 21:06).
+  The Dashboard's "Stock with no sale" card took the sign-out warning's .idle-card rule (narrow, centred): the warning's classes are now isl-*.
 
 CLOSE-IT-OUT RUN (2026-11-18, Kelvin's master prompt; live read only in READ ONLY transactions: no database write; plan 115 / 330,212 unchanged).
   THE BRIEF'S ERRORS. The tree was already clean and 7e75ed4 (with the 2959 pin) was already on team/kelvin-be, so item 1 had nothing to commit. "98 files a month load runs":

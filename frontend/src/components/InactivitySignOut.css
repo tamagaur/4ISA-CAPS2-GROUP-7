@@ -1,6 +1,8 @@
 /* The "Still there?" warning (InactivitySignOut.jsx), as the mockup draws it:
-   a centred card over a dimmed page, the seconds left in large type. */
-.idle-overlay {
+   a centred card over a dimmed page, the seconds left in large type. Classes are isl- (inactivity
+   sign-out) since 2026-11-29: .idle-card was also the dashboard stock card's class, so this rule narrowed
+   and centred that card. */
+.isl-overlay {
   position: fixed;
   inset: 0;
   z-index: 1200;
@@ -10,7 +12,7 @@
   padding: 20px;
   background: rgba(15, 23, 42, 0.45);
 }
-.idle-card {
+.isl-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -23,14 +25,14 @@
   text-align: center;
   box-sizing: border-box;
 }
-.idle-count {
+.isl-count {
   font-size: 44px;
   font-weight: 800;
   line-height: 1;
   color: #5B5FEF;
   font-variant-numeric: tabular-nums;
 }
-.idle-title { margin: 0; font-size: 19px; font-weight: 700; color: #0F172A; }
-.idle-text { margin: 0; font-size: 13.5px; line-height: 1.55; color: #475569; }
+.isl-title { margin: 0; font-size: 19px; font-weight: 700; color: #0F172A; }
+.isl-text { margin: 0; font-size: 13.5px; line-height: 1.55; color: #475569; }
 /* Stay signed in is first in the markup (focused first) and shown on the right. */
-.idle-actions { display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.isl-actions { display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
