@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import re
 import sys
-import textwrap
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,7 +52,16 @@ def save(plt, fig, f, axis_room: float = 0.75, left: float | None = None, top: f
             for t in ax.texts:
                 if "(+19.7%)" in t.get_text():
                     t.set_text(t.get_text().replace("(+19.7%)", f"({got:+.1f}%)"))
-    n = mf.footnote(fig, f)
+    if f.letter == "j":
+        # the committed fig_j puts the legend at upper left, over the tallest bar's label; this copy sets it above the plot
+        ax = fig.axes[0]
+        handles, labels = ax.get_legend_handles_labels()
+        ax.get_legend().remove()
+        ax.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, frameon=False, fontsize=6.6,
+                  handlelength=1.6, columnspacing=1.2)
+        top = 0.90
+    top = tidy(f.letter, fig, top)
+    n = foot(fig, f.letter)
     h = fig.get_figheight()
     fig.subplots_adjust(bottom=(axis_room + 0.11 * n + 0.05) / h, top=top, **({"left": left} if left else {}))
     stem = HERE / Path(f.file).stem
@@ -62,6 +70,60 @@ def save(plt, fig, f, axis_room: float = 0.75, left: float | None = None, top: f
     plt.close(fig)
     written.extend([stem.with_suffix(".png"), stem.with_suffix(".svg")])
     return stem.with_suffix(".png")
+
+
+WHITE = dict(boxstyle="square,pad=0.08", facecolor="white", edgecolor="none")
+
+
+def tidy(letter: str, fig, top: float) -> float:
+    """Layout-only fixes for overlaps seen in the rendered a-q (2026-11-30): positions, boxes and wording around numbers;
+    no plotted value and no number in a label is changed."""
+    from matplotlib.transforms import offset_copy
+    axes = fig.axes
+    if letter == "f":                                  # the 2-month gap label is wider than its two columns
+        for t in axes[0].texts:
+            if "(2 months)" in t.get_text():
+                t.set_rotation(90)
+            if "category list changed" in t.get_text():  # clear of the dashed break line
+                x, y = t.get_position()
+                t.set_position((x + 0.15, y))
+    if letter == "g":                                  # value labels crossed by the MASE = 1 line
+        for t in axes[0].texts:
+            if "(n =" in t.get_text():
+                t.set_bbox(WHITE)
+                t.set_zorder(5)
+    if letter == "i":
+        ax = axes[0]
+        last_x = max(t.get_position()[0] for t in ax.texts if t.get_text().endswith("%") and "Median" not in t.get_text())
+        for t in ax.texts:
+            s = t.get_text()
+            if s.startswith("Median of the 12 monthly values: "):   # the May-June line ran through it
+                t.set_text(s.replace("Median of the 12 monthly values: ", "Median of the\n12 months: "))
+            elif s.endswith("%") and t.get_position()[0] == last_x:   # the Jan-Feb line ran through Feb's label
+                x, y = t.get_position()
+                t.set_position((x, y - 1.6 - 2.2))
+                t.set_va("top")
+            elif s.endswith("%") and t.get_position()[0] in (2, 5):  # May's and Aug's labels sat on the rising/falling line
+                x, y = t.get_position()
+                t.set_position((x - 0.22 if x == 2 else x + 0.12, y))
+    if letter == "m":                                  # labels sat on the bar tops
+        for ax in axes:
+            for t in ax.texts:
+                t.set_va("bottom")
+                t.set_transform(offset_copy(t.get_transform(), fig=fig, y=2, units="points"))
+    if letter == "o":                                  # the figure legend sat on the "Average stock" tick label
+        lg = fig.legends[0]
+        h, lab = lg.legend_handles, [x.get_text() for x in lg.get_texts()]
+        lg.remove()
+        fig.legend(h, lab, loc="upper center", bbox_to_anchor=(0.5, 0.995), ncol=2, fontsize=6.5, frameon=False)
+        top = 0.86
+    if letter == "q":                                  # the 80% dashed line ran through the 50% label
+        for ax in axes:
+            for t in ax.texts:
+                if "reached by" in t.get_text():
+                    t.set_bbox(WHITE)
+                t.set_zorder(5)
+    return top
 
 
 mf.save = save
@@ -119,12 +181,48 @@ def f1_cells() -> list[dict]:
 # ------------------------------------------------------------------------------------------------------------------
 # New figures
 # ------------------------------------------------------------------------------------------------------------------
-def foot(fig, source: str, period: str, population: str):
-    width = int(fig.get_figwidth() * 23)
-    lines = (textwrap.wrap(f"Population: {population}.", width) + textwrap.wrap(f"Period: {period}.", width)
-             + textwrap.wrap(f"Source: {source}.", width))
-    fig.text(0.01, 0.008, "\n".join(lines), fontsize=6, color="#555555", ha="left", va="bottom")
-    return len(lines)
+# One plain footer line per figure: the SSM records used (in words, with the population) and the months. File paths,
+# table names, run numbers and code names live in captions_new.json and FIGURES_COLOUR_MANIFEST.md, not on the chart.
+UL = "SSM's Unilever sales records"
+YR = "March 2025 to February 2026"
+HO = "held out September 2025 to February 2026"
+PLAIN = {
+    "a": ("SSM's Unilever sales records and stock counts taken after each month", YR),
+    "b": (f"{UL}, complete calendar years", "2023 to 2025"),
+    "c": (f"{UL}, revenue by product category", YR),
+    "d": (f"{UL}, revenue per product, classified as of February 2026", YR),
+    "e": (f"{UL}, movement and revenue class per product", YR),
+    "f": ("SSM's Del Monte sell-out records by category (uncollected months shown as gaps)", "January 2023 to December 2025"),
+    "g": (f"{UL}, 89 Tier A products, each month forecast from the months before it", "September 2025 to February 2026"),
+    "h": (f"{UL}, forecast products, each month forecast from the months before it", YR),
+    "i": (f"{UL}, forecast products, each month forecast from the months before it", YR),
+    "j": (f"{UL}, forecast products, misses valued at each product's average selling price", YR),
+    "k": (f"{UL}, 175 Tier A products with a forecast score", "forecast for March 2026"),
+    "l": (f"{UL}, Tier A products, each month forecast from the months before it", "five half-year blocks, October 2023 to February 2026"),
+    "m": (f"{UL} and the stock count of 2 March 2026, Tier A products as of February 2026", "planning cycle March 2026"),
+    "n": (f"{UL} and the stock count of 2 March 2026, planned products by category", "planning cycle March 2026"),
+    "o": (f"{UL}, the stock count of 2 March 2026 and purchase prices", "planning cycle March 2026"),
+    "p": (f"{UL}, 4,370 Tier A product-months, each forecast from the months before it", "January 2024 to February 2026"),
+    "q": (f"{UL}, Tier A products, each month forecast from the months before it", "January 2024 to February 2026"),
+    "r": ("SSM's Unilever sales and stock records, 115 planned products, plan and rule simulated", f"{YR}; {HO}"),
+    "s": (f"{UL}, every scored product, each month forecast from the months before it", YR),
+    "t": ("SSM's Unilever sales and stock records, 115 planned products, supply shortages simulated", HO),
+    "u": (f"{UL}, 115 planned and 218 scored products, forecast ranges against actual sales", f"{YR}; {HO}"),
+    "v": ("SSM's Unilever sales and stock records, 115 planned or 218 scored products, 127 alternatives tested",
+          "settings chosen July 2024 to August 2025; tested September 2025 to February 2026"),
+}
+
+
+def foot(fig, letter: str) -> int:
+    source, period = PLAIN[letter]
+    line = f"Source: {source}. Period: {period}."
+    size = 6.0
+    t = fig.text(0.01, 0.008, line, fontsize=size, color="#555555", ha="left", va="bottom")
+    fig.canvas.draw()                                   # shrink the font, never wrap, if the line is wider than the figure
+    w = t.get_window_extent().width / fig.bbox.width
+    if w > 0.98:
+        t.set_fontsize(size * 0.98 / w)
+    return 1
 
 
 def finish(plt, fig, name: str, n_lines: int, axis_room=0.6, top=0.88, left=None):
@@ -145,7 +243,7 @@ def fig_r(plt):
     inv = inv_blocks()
     b, eq = inv["blocks"], inv["equal_service_a"]
     fig, axes = plt.subplots(1, 3, figsize=(6.5, 3.3))
-    wins = [("AUDIT", "12 months\nMar 25-Feb 26"), ("TEST", "held out\nSep 25-Feb 26")]
+    wins = [("AUDIT", "12 months"), ("TEST", "Held out,\n6 months")]      # months in the footer's Period
     panels = [("avg_stock_pct", "Stock held at cost\nplan minus rule, %", None),
               ("lost_cost_pct", "Lost sales at cost\nplan minus rule, %", None),
               ("eq", "Extra stock the rule needs\nfor the plan's fill rate, PHP M/month", None)]
@@ -166,9 +264,8 @@ def fig_r(plt):
         ax.set_xlim(-0.6, 1.8); ax.set_title(title, fontsize=7.8)
         mf.ygrid(ax)
     fig.suptitle("Order plan against SSM's 3-week rule (ex-VAT reading), 95% product-bootstrap intervals", fontsize=8.5)
-    n = foot(fig, "local/prescriptive_sweep_2026-11-25/inventory/inv.out (frozen harness harness/simx.py; 10,000 product resamples, seed 20261129)",
-             "audit window Mar 2025-Feb 2026 and held-out Sep 2025-Feb 2026; start stock 0 at Jan 2024; case packs rounded up for both",
-             "Unilever, the 115 planned products of lp_run 10 (Tier A as of 2026-02), product-months with a run 21 backtest row and >= 6 earlier errors (92 products / 985 product-months audit; 91 / 508 held out)")
+    fig.subplots_adjust(wspace=0.42)                     # keep the middle panel's tick labels off the left panel
+    n = foot(fig, "r")
     finish(plt, fig, "fig_r_plan_vs_rule_stock_lost_sales", n, axis_room=0.55, top=0.80)
     CAPTIONS["fig_r_plan_vs_rule_stock_lost_sales"] = {
         "title": "Order Plan against SSM's Three-Week Rule: Stock Held, Lost Sales and the Stock the Rule Needs for Equal Service",
@@ -205,7 +302,8 @@ def fig_s(plt):
         axes[1].annotate(f"{c['wape']:.2f}%", (c["wape"], y[i]), xytext=(3, 0), textcoords="offset points", fontsize=6.6, va="center")
         axes[2].barh(y[i], c["mase"], 0.55, color=cols[i], hatch=["", "////", "xxxx", "...."][i], edgecolor="#222222", linewidth=0.4)
         axes[2].annotate(f"{c['mase']:.3f}; {c['mase_lt1']:.0f}% < 1", (c["mase"], y[i]), xytext=(3, 0),
-                         textcoords="offset points", fontsize=6.4, va="center")
+                         textcoords="offset points", fontsize=6.4, va="center", zorder=5,
+                         bbox=dict(boxstyle="square,pad=0.1", facecolor="white", edgecolor="none"))   # over the 1.0 line
     axes[0].set_yticks(y); axes[0].set_yticklabels([p[1] for p in pops], fontsize=7)
     axes[0].set_title("Median product MAPE, %\n(95% interval)", fontsize=7.8); axes[0].set_xlim(15, 50)
     axes[1].set_title("Pooled WAPE, %", fontsize=7.8); axes[1].set_xlim(0, 45)
@@ -214,9 +312,7 @@ def fig_s(plt):
     for ax in axes:
         mf.ygrid(ax, "x")
     fig.suptitle("Forecast accuracy as served, one month ahead, by population", fontsize=8.5)
-    n = foot(fig, "docs/EVALUATION_METRICS.json (pinned, checked against live by check.sh); decided-in-advance column and every MAPE interval: local/prescriptive_sweep_2026-11-25/h1_final/final_values.json, mape_ci.json (95% product bootstrap, 10,000 resamples)",
-             "Mar 2025-Feb 2026 (card window), backtest run 21 (mart.accuracy_mart)",
-             "Unilever products with a run 21 row: all scored 233 (MAPE over 218), forecastable 179, decided in advance 198 (MAPE 194), order plan 100 of the 115")
+    n = foot(fig, "s")
     finish(plt, fig, "fig_s_accuracy_by_population", n, axis_room=0.45, top=0.82, left=0.23)
     CAPTIONS["fig_s_accuracy_by_population"] = {
         "title": "Forecast Accuracy as Served by Population: Median MAPE with Intervals, Pooled WAPE and Median MASE",
@@ -268,9 +364,7 @@ def fig_t(plt):
         mf.ygrid(ax)
     h_, l_ = a1.get_legend_handles_labels(); fig.legend(h_, l_, fontsize=6.3, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 0.915), handlelength=2.6)
     fig.suptitle("Supply-shortage scenarios: the served LP against three rationing rules (review 5 days)", fontsize=8.5)
-    n = foot(fig, "local/prescriptive_sweep_2026-11-25/f1_supply/results_f1.out (frozen harness; error bars = 95% product-bootstrap interval of the paired difference from the LP, 2,000 resamples, placed on the candidate's value)",
-             "held out Sep 2025-Feb 2026; a scenario: no file shows a principal short-shipping SSM",
-             "Unilever, the 115 planned products of lp_run 10, product-months with a run 21 backtest row and >= 6 earlier errors (508)")
+    n = foot(fig, "t")
     finish(plt, fig, "fig_t_shortage_scenarios", n, axis_room=0.75, top=0.76)
     CAPTIONS["fig_t_shortage_scenarios"] = {
         "title": "Supply-Shortage Scenarios: Lost Sales and Stock of the Served LP against Three Rationing Rules",
@@ -314,9 +408,7 @@ def fig_u(plt):
     mf.ygrid(ax, "both")
     ax.legend(fontsize=6.6, loc="upper left")
     ax.set_title("Forecast band (F +/- z x holdout RMSE, one month ahead): stated against actual coverage", fontsize=8.5)
-    n = foot(fig, "local/prescriptive_sweep_2026-11-25/g2_intervals/calib.csv and fig10.out (band rebuilt from run 21's own prior one-step errors; the stored band exists for 2026-03 only)",
-             "held out Sep 2025-Feb 2026; Mar 2025-Feb 2026 for the 218",
-             "Unilever: run 21 rows of lp_run 10's 115 products; the card's 218 MAPE products (200 with a band in Mar 2025-Feb 2026). Intervals: 95% product bootstrap")
+    n = foot(fig, "u")
     finish(plt, fig, "fig_u_band_coverage", n, axis_room=0.5, top=0.9)
     CAPTIONS["fig_u_band_coverage"] = {
         "title": "Calibration of the Forecast Range: Stated against Actual Coverage",
@@ -346,9 +438,7 @@ def fig_v(plt):
     ax.text(rej - 1.5, 3e-3, f"{rej} differ significantly\nafter Holm, all in the\nlosing direction", fontsize=6.6, va="bottom", ha="right")
     ax.legend(fontsize=6.6, loc="upper left"); mf.ygrid(ax)
     ax.set_title("Every alternative forecast, policy and LP variant against the served method (none passes)", fontsize=8.5)
-    n = foot(fig, "local/prescriptive_sweep_2026-11-25/holm4.json / holm4.md / holm4.out (p floors at 1/B: 0.0001 at 10,000 resamples)",
-             "win test on the held-out Sep 2025-Feb 2026 with the audit window as a check; settings chosen on Jul 2024-Aug 2025",
-             "Unilever, the 115 planned products of lp_run 10 (policy and LP candidates) or the card's 218 products (forecast candidates); 95% product bootstrap")
+    n = foot(fig, "v")
     finish(plt, fig, "fig_v_holm_127_alternatives", n, axis_room=0.5, top=0.9)
     CAPTIONS["fig_v_holm_127_alternatives"] = {
         "title": "One Hundred Twenty-Seven Alternatives Tested against the Served Method, with Holm Thresholds",
