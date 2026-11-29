@@ -1,8 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import SectionLede from './ui/SectionLede';
+import { KpiTile } from './KpiTiles';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Clock, X, RotateCcw, Tag, Layers, Filter, List, ListChecks, Info, FolderTree, Package } from 'lucide-react';
-import KPICard from './KPICard';
+import { Plus, Search, Clock, X, RotateCcw, Tag, Layers, Filter, List, Info, FolderTree } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { ClassBadge } from './ui/StatusBadge';
 import AddSKUModal from './AddSKUModal';
@@ -12,7 +11,7 @@ import EditSKUModal from './EditSKUModal';
 import { getSKUs, createSKU, updateSKU } from '../api/sku';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
-import { formatUnits, exactUnits } from '../utils/formatNumber';
+import { formatUnits } from '../utils/formatNumber';
 import { formatDate, formatMonth } from '../utils/formatDate';
 import { labelForPrincipal } from '../principals';
 import { createLatestOnly } from '../utils/latestOnly';
@@ -21,7 +20,8 @@ import ProductName from './ProductName';
 import { LoadingStatus, SkeletonLine, SkeletonStatCards, SkeletonTable } from './Skeleton';
 import LoadError, { describeLoadError } from './ui/LoadError';
 import SlowLoadNotice from './ui/SlowLoadNotice';
-import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod } from './TierBasisLabel';
+import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod, tierBasisText } from './TierBasisLabel';
+import TopSellersByPeriod from './TopSellersByPeriod';
 import { isPreRegroupDelMonte } from '../utils/abcMonth';
 import './SKUManagement.css';
 
@@ -44,6 +44,16 @@ const NOT_CLASSIFIED = '__NOT_CLASSIFIED__';
 // the table but are left out of Class A/B/C, as the ABC page leaves them out.
 const PRE_REGROUP = '__PRE_REGROUP__';
 
+// ?category= from Category Trends: a product's category_path, matched exactly,
+// or Category Trends' own bucket for Unilever products with no category
+// (backend/routers/category_trends.py: COALESCE(category_path, 'UNCLASSIFIED')),
+// matched the same way so the link lists the products that row counts.
+const UNCLASSIFIED_CATEGORY = 'UNCLASSIFIED';
+const inProductCategory = (sku, category) => (category === UNCLASSIFIED_CATEGORY
+  ? sku.principal === 'unilever' && (!sku.categoryPath || sku.categoryPath === UNCLASSIFIED_CATEGORY)
+  : sku.categoryPath === category);
+const productCategoryLabel = (category) => (category === UNCLASSIFIED_CATEGORY ? 'none recorded (Unilever)' : category);
+
 // A case count, which can be fractional (loose pieces): "12.75 cases".
 const casesText = (n) => `${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })} cases`;
 
@@ -52,6 +62,11 @@ const casesText = (n) => `${Number(n).toLocaleString(undefined, { maximumFractio
 // category — stands alone. Recently-viewed rows saved before `grain` was
 // mapped have none and keep their code.
 const codeOf = (sku) => (sku.grain === 'category' ? null : sku.code);
+// The product master's status in words, as GET /sku sends it ('ACTIVE' → 'Active').
+const statusWord = (status) => {
+  const text = String(status).toLowerCase();
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+};
 
 const SKUManagement = () => {
   // Shared principal scope (Topbar's segmented control) — the SKU list
@@ -270,7 +285,7 @@ const SKUManagement = () => {
         (categoryFilter === NOT_CLASSIFIED ? !sku.cat
           : categoryFilter === PRE_REGROUP ? sku.preRegroup
             : sku.cat === categoryFilter && !sku.preRegroup);
-      const matchesProductCategory = !productCategory || sku.categoryPath === productCategory;
+      const matchesProductCategory = !productCategory || inProductCategory(sku, productCategory);
       return matchesSearch && matchesBrand && matchesCategory && matchesProductCategory;
     });
   }, [skus, searchQuery, brandFilter, categoryFilter, productCategory]);
@@ -374,6 +389,19 @@ const SKUManagement = () => {
   const latestCountText = countPrincipals.length === 1
     ? latestCountWhen(countPrincipals[0])
     : countPrincipals.map((p) => `${labelForPrincipal(p)} ${latestCountWhen(p)}`).join('; ');
+  // The "As of" line under the page header (adviser feedback F7a): when the
+  // stock was counted and which plan the target stock is from, each from GET
+  // /sku (stock_count_dates, else stock_count_periods: Del Monte has a count
+  // month but no day; planning_cycle_date). The top sellers' month follows
+  // in TierBasisLabel (tier_a_periods). A part whose field is missing is left out.
+  const asOfStockWhen = (p) => (stockCountDates[p]
+    ? `stock counted ${formatDate(stockCountDates[p])}`
+    : stockCountPeriods[p] ? `stock from the ${formatMonth(stockCountPeriods[p])} count` : null);
+  const asOfStock = countPrincipals.length === 1
+    ? [asOfStockWhen(countPrincipals[0])]
+    : countPrincipals.map((p) => `${labelForPrincipal(p)} ${asOfStockWhen(p)}`);
+  const asOfParts = [...asOfStock, planCycle ? `${formatMonth(planCycle)} plan` : null].filter(Boolean);
+  const hasTierBasis = tierBasisText(tierAPeriods) != null;
   // Rows with a count in cases but no pieces: no usable pack size to convert
   // with (all of Del Monte's counted item codes today).
   const casesOnlyCount = skus.filter(s => s.currentStock == null && s.currentStockCases != null).length;
@@ -522,20 +550,31 @@ const SKUManagement = () => {
   return (
     <div className="sku-management">
       <div className="sku-content">
+        {/* The mockup's subtitle (2026-11-28); Add SKU sits on the list's own
+            card, as in the mockup. */}
         <PageHeader
           title="SKU"
           accent="Management"
           subtitle={canEdit
-            ? 'Add products or edit their name and brand. This is the master product list the forecasts draw from.'
-            : "The master product list the forecasts draw from. View only — your account can't add or edit SKUs."}
-          actions={canEdit && (
-            <button type="button" className="btn btn-primary" onClick={() => setIsAddModalOpen(true)}>
-              <Plus size={16} aria-hidden="true" />
-              Add SKU
-            </button>
-          )}
+            ? 'Every product, its class and stock, and the gaps in the list.'
+            : "Every product, its class and stock, and the gaps in the list. View only — your account can't add or edit SKUs."}
         />
-        <TierBasisLabel periods={tierAPeriods} />
+        {/* What the page's figures are as of, visible at the top (Technical
+            Adviser, F7a), as the mockup's tags. Hidden while a list loads or
+            fails, so the dates of the previous principal are never shown beside
+            the new one. */}
+        {!loading && !error && (asOfParts.length > 0 || hasTierBasis) && (
+          <div className="sku-asof">
+            {asOfParts.length > 0 && (
+              <p className="sku-asof-tags">
+                {asOfParts.map((part) => (
+                  <span key={part} className="sku-asof-tag">{part.charAt(0).toUpperCase()}{part.slice(1)}</span>
+                ))}
+              </p>
+            )}
+            <TierBasisLabel periods={tierAPeriods} className="sku-asof-tiers" />
+          </div>
+        )}
 
         {/* Summary Cards — skeletons until the list lands: the counts are
             derived from it, so before then they would read 0, a number
@@ -543,59 +582,47 @@ const SKUManagement = () => {
         {/* The shared KPI card (UI pass): one short line each, the longer
             notes behind the "?". A master-list count has no month: its
             period is "now", said in the first card's line. */}
-        <div className="ui-card ui-card-stack">
-            <div className="ui-card-head is-centered">
-              <span className="icon-tile" aria-hidden="true"><ListChecks size={20} /></span>
-              <div className="ui-card-head-text"><SectionLede className="ui-card-label">Gaps in the product list</SectionLede></div>
-            </div>
-        <div className="kpi-strip sku-summary-grid">
+        {/* The mockup's tiles (2026-11-25 redesign): the same four counts. */}
+        <div className="kpi-tiles sku-tiles">
           {loading ? <SkeletonStatCards count={4} cardClassName="kpi-card" /> : (<>
-          <KPICard
-            title={categoryRows > 0 ? 'Total products' : 'Total SKUs'}
+          <KpiTile
+            label={categoryRows > 0 ? 'Total products' : 'Total SKUs'}
+            Icon={List}
             value={totalSKUs.toLocaleString()}
             unit={countUnit}
-            contextLine={categoryRows > 0
-              ? `${(totalSKUs - categoryRows).toLocaleString()} item codes · ${categoryRows.toLocaleString()} Del Monte categories · now`
-              : 'in the current product master, now'}
-            icon={<List size={20} />}
+            context={categoryRows > 0
+              ? `${(totalSKUs - categoryRows).toLocaleString()} item codes · ${categoryRows.toLocaleString()} Del Monte categories`
+              : 'in the current product master'}
           />
-          <KPICard
-            title="Class A"
+          <KpiTile
+            label="Class A"
+            Icon={Layers}
             value={categoryASKUs.toLocaleString()}
             unit={countUnit}
-            contextLine={`latest ABC run per SKU${runMonthsText ? ` · ${runMonthsText}` : ''}`}
+            context={`latest ABC run per SKU${runMonthsText ? ` · ${runMonthsText}` : ''}`}
             tooltip={`${categoryAParts && Object.keys(categoryAByPrincipal).length > 1 ? `Made up of ${categoryAParts}. ` : ''}`
-              + 'The Dashboard ring ranks only the sales in its selected range, so it can show fewer. '
               + `Each SKU's class is from the most recent run that ranked it.${categoryACarried > 0
-              ? ` ${categoryACarried.toLocaleString()} of these are carried forward from earlier runs.` : ''}${preRegroupA > 0
-              ? ` Left out: ${preRegroupA.toLocaleString()} old Del Monte sub-categories ranked A before the Jan 2025 regrouping, which no longer exist (the ABC page leaves them out too).` : ''}`}
-            icon={<Layers size={20} />}
+              ? ` ${categoryACarried.toLocaleString()} of these are carried forward from earlier runs.` : ''}`}
           />
-          <KPICard
-            title="Not classified"
+          <KpiTile
+            label="Not classified"
+            Icon={Filter}
             value={notClassifiedSKUs.toLocaleString()}
             unit={countUnit}
-            contextLine={unrankedDelMonteItems === 0
-              ? 'no sales in any ABC run'
-              : unrankedDelMonteItems === notClassifiedSKUs
-                ? 'Del Monte item codes · ranked by category'
+            context={unrankedDelMonteItems === 0 ? 'no sales in any ABC run'
+              : unrankedDelMonteItems === notClassifiedSKUs ? 'Del Monte item codes · ranked by category'
                 : `${unrankedDelMonteItems.toLocaleString()} Del Monte item codes · the rest never sold`}
-            tooltip={unrankedDelMonteItems > 0
-              ? 'Del Monte is ranked by product category, not by item code, so its item codes carry no class of their own. The rest had no sales in any ABC run, so they were never ranked.'
-              : 'These SKUs had no sales in any ABC run, so they were never ranked. Not a data defect.'}
-            icon={<Filter size={20} />}
           />
-          <KPICard
-            title="No brand recorded"
+          <KpiTile
+            label="No brand recorded"
+            Icon={Tag}
+            iconTone={noBrandSKUs > 0 ? 'danger' : null}
             value={noBrandSKUs.toLocaleString()}
+            valueTone={noBrandSKUs > 0 ? 'watch' : null}
             unit={countUnit}
-            metricType={noBrandSKUs > 0 ? 'watch' : undefined}
-            contextLine="brand missing in the product master"
-            tooltip={categoryRows > 0 ? `Includes ${categoryRows.toLocaleString()} Del Monte categories, which carry no brand.` : undefined}
-            icon={<Tag size={20} />}
+            context="fill in from the product's Edit button"
           />
           </>)}
-        </div>
         </div>
 
         {loading && (
@@ -616,12 +643,19 @@ const SKUManagement = () => {
         )}
         {error && !loading && <LoadError what="the product list" message={error} onRetry={loadSKUs} />}
 
+        {/* The list beside the top sellers, as in the mockup (2026-11-28). */}
+        <div className="sku-columns">
         {!loading && !error && (
-          <div className="ui-card is-flush">
+          <div className="ui-card is-flush sku-list-card">
             <div className="ui-card-intro">
-            <div className="ui-card-head is-centered">
-              <span className="icon-tile" aria-hidden="true"><Package size={20} /></span>
-              <div className="ui-card-head-text"><SectionLede className="ui-card-label">Every product and its details</SectionLede></div>
+            <div className="sku-card-head">
+              <h3 className="sku-card-title">Every product and its details</h3>
+              {canEdit && (
+                <button type="button" className="sku-pill is-on" onClick={() => setIsAddModalOpen(true)}>
+                  <Plus size={14} aria-hidden="true" />
+                  Add SKU
+                </button>
+              )}
             </div>
             {/* Filters Row */}
             <div className="sku-filters-row">
@@ -739,36 +773,35 @@ const SKUManagement = () => {
                 )}
               </div>
 
-              {/* Filter Controls Row: Icon-Labeled Wrappers */}
+              {/* The mockup's Class pills (2026-11-28), and the brand list kept
+                  beside them as one pill-shaped select. */}
               <div className="sku-filter-controls">
-                <div className="sku-filter-select-wrapper">
-                  <span className="sku-filter-icon-label"><Tag size={12} /> Brand:</span>
-                  <select
-                    value={brandFilter}
-                    onChange={(e) => setBrandFilter(e.target.value)}
-                  >
+                <span className="sku-filter-label" id="sku-class-label">Class</span>
+                <div className="sku-pills" role="group" aria-labelledby="sku-class-label">
+                  {[
+                    ['All', 'All'], ['A', 'A'], ['B', 'B'], ['C', 'C'], [NOT_CLASSIFIED, 'Not classified'],
+                    ...(preRegroupRows > 0 ? [[PRE_REGROUP, 'Before Jan 2025 regrouping']] : []),
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`sku-pill${categoryFilter === value ? ' is-on' : ''}`}
+                      aria-pressed={categoryFilter === value}
+                      onClick={() => setCategoryFilter(value)}
+                      title={value === PRE_REGROUP ? 'Del Monte sub-categories last ranked before the Jan 2025 regrouping' : undefined}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <label className="sku-brand-select">
+                  <span className="sku-filter-label">Brand</span>
+                  <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)}>
                     {brands.map(b => (
-                      <option key={b} value={b}>{b === NO_BRAND ? '(No brand)' : b}</option>
+                      <option key={b} value={b}>{b === NO_BRAND ? '(No brand)' : b === ALL_BRANDS ? 'All brands' : b}</option>
                     ))}
                   </select>
-                </div>
-
-                <div className="sku-filter-select-wrapper">
-                  <span className="sku-filter-icon-label"><Layers size={12} /> ABC class:</span>
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                  >
-                    <option value="All">All classes</option>
-                    <option value="A">Class A</option>
-                    <option value="B">Class B</option>
-                    <option value="C">Class C</option>
-                    <option value={NOT_CLASSIFIED}>Not classified</option>
-                    {preRegroupRows > 0 && (
-                      <option value={PRE_REGROUP}>Before the Jan 2025 regrouping (Del Monte)</option>
-                    )}
-                  </select>
-                </div>
+                </label>
               </div>
             </div>
 
@@ -781,7 +814,7 @@ const SKUManagement = () => {
 
                 {productCategory && (
                   <span className="sku-active-chip">
-                    <FolderTree size={12} aria-hidden="true" /> Category: {productCategory}
+                    <FolderTree size={12} aria-hidden="true" /> Category: {productCategoryLabel(productCategory)}
                     <button className="sku-chip-remove" onClick={clearProductCategory} aria-label="Remove the category filter">
                       <X size={12} />
                     </button>
@@ -841,67 +874,75 @@ const SKUManagement = () => {
                 </span>
               </p>
             )}
-            {productCategory && !skus.some((s) => s.categoryPath === productCategory) && (
+            {productCategory && !skus.some((s) => inProductCategory(s, productCategory)) && (
               <p className="ui-note is-warning">
                 <Info size={14} aria-hidden="true" />
-                <span>
-                  No product in this list is recorded under the category &ldquo;{productCategory}&rdquo;. Unilever products
-                  carry their category; Del Monte&apos;s item codes have none recorded (Del Monte has no product-level sales), so
-                  for Del Monte only its category rows match.
-                </span>
+                {productCategory === UNCLASSIFIED_CATEGORY ? (
+                  <span>No Unilever product in this list is missing its category.</span>
+                ) : (
+                  <span>
+                    No product in this list is recorded under the category &ldquo;{productCategory}&rdquo;. Unilever products
+                    carry their category; Del Monte&apos;s item codes have none recorded (Del Monte has no product-level sales), so
+                    for Del Monte only its category rows match.
+                  </span>
+                )}
               </p>
             )}
             </div>
             {/* Table */}
             <div className="data-table-card ui-card-table">
               <table className="data-table sku-table">
+                {/* The mockup's columns (2026-11-28): code, product (its brand
+                    under it), category, class, on hand, status. Target stock
+                    is in the product's details (View). */}
                 <thead>
                   <tr>
-                    <th className="table-num col-fit">#</th>
+                    <th className="col-fit">Code</th>
                     <th className="col-text col-product">Product</th>
-                    <th className="col-fit">Brand</th>
+                    <th className="col-text">Category</th>
                     <th className="table-center col-fit" title="The SKU's class in the most recent ABC run that ranked it">
                       Class
                       <span className="sku-th-sub">latest ABC run</span>
                     </th>
-                    {/* Stock beside the target it is measured against, each
-                        with its unit and period (Technical Adviser,
+                    {/* Stock with its unit and period (Technical Adviser,
                         2026-10-03): the count's own date, not the month the
-                        file is filed under, and the plan the target is from. */}
+                        file is filed under. */}
                     <th
                       className="table-num col-fit"
                       title={`Stock on hand at the latest count, in pieces (cases x pack size + loose pieces)${casesOnlyCount > 0
                         ? '; in cases where no pack size is recorded to convert them' : ''}`}
                     >
-                      {casesOnlyCount > 0 ? 'Stock (pieces or cases)' : 'Stock (pieces)'}
+                      {casesOnlyCount > 0 ? 'On hand (pieces or cases)' : 'On hand (pieces)'}
                       {stockCountText && <span className="sku-th-sub">{stockCountText}</span>}
                     </th>
-                    <th className="table-num col-fit" title="The stock level the order plan orders up to: demand expected before the next delivery, plus safety stock">
-                      Target stock (pieces)
-                      {planCycle && <span className="sku-th-sub">{formatMonth(planCycle)} plan</span>}
-                    </th>
+                    <th className="col-fit" title="The product's status in the product master">Status</th>
                     <th className="table-center col-fit"><span className="visually-hidden">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pagedSKUs.map((sku, index) => (
+                  {pagedSKUs.map((sku) => (
                     <tr
                       key={sku.id}
                       id={`sku-row-${sku.id}`}
                       className={highlightedSKUId === sku.id ? 'highlighted-row-flash' : ''}
                     >
-                      {/* Row number is position in the FULL filtered set, not
-                          within the page, so it stays stable across paging. */}
-                      <td className="cell-rownum table-num">{(safeCurrentPage - 1) * pageSize + index + 1}</td>
+                      <td className={`sku-code-cell ${codeOf(sku) ? '' : 'cell-empty'}`}>{codeOf(sku) || '—'}</td>
                       <td className="cell-product">
                         <ProductName
                           name={sku.product}
-                          code={codeOf(sku)}
                           onOpen={() => handleOpenViewModal(sku)}
                           openLabel="View details"
                         />
+                        {sku.brand && <span className="sku-row-meta">{sku.brand}</span>}
                       </td>
-                      <td className={sku.brand ? 'cell-muted' : 'cell-empty'}>{sku.brand || '—'}</td>
+                      {/* The product category as recorded (GET /sku category_path);
+                          Unilever's UNCLASSIFIED bucket means none is recorded. */}
+                      <td
+                        className={`sku-category-cell ${sku.categoryPath && sku.categoryPath !== UNCLASSIFIED_CATEGORY ? '' : 'cell-empty'}`}
+                        title={sku.categoryPath === UNCLASSIFIED_CATEGORY ? 'No category recorded for this product' : undefined}
+                      >
+                        {sku.categoryPath && sku.categoryPath !== UNCLASSIFIED_CATEGORY ? sku.categoryPath : '—'}
+                      </td>
                       <td className="table-center">
                         {/* The shared class badge; faded when the class is
                             carried forward from an earlier run. */}
@@ -927,11 +968,11 @@ const SKUManagement = () => {
                             ? casesText(sku.currentStockCases)
                             : '—'}
                       </td>
-                      <td
-                        className={`table-num ${sku.reorderPt != null ? 'cell-strong' : 'cell-empty'}`}
-                        title={exactUnits(sku.reorderPt)}
-                      >
-                        {formatUnits(sku.reorderPt)}
+                      {/* The status as GET /sku sends it (product master). */}
+                      <td>
+                        {sku.status
+                          ? <span className={`sku-status-tag is-${String(sku.status).toLowerCase()}`}>{statusWord(sku.status)}</span>
+                          : <span className="cell-empty">—</span>}
                       </td>
                       <td className="table-center">
                         <button
@@ -946,7 +987,7 @@ const SKUManagement = () => {
                   ))}
                   {filteredSKUs.length === 0 && (
                     <tr className="table-empty-row">
-                      <td colSpan="6">No data for this selection.</td>
+                      <td colSpan="7">No data for this selection.</td>
                     </tr>
                   )}
                 </tbody>
@@ -965,6 +1006,14 @@ const SKUManagement = () => {
             />
           </div>
         )}
+
+        {/* Top sellers at a month's end (adviser feedback F7c), from the ABC
+            ranking itself (GET /abc), so it needs the ABC page's permission.
+            Keyed on the principal: each has its own latest ranking month. */}
+        {hasPermission(P.ABC_VIEW) && (
+          <TopSellersByPeriod key={principal ?? ''} principal={principal} />
+        )}
+        </div>
       </div>
 
       <AddSKUModal

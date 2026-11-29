@@ -325,124 +325,260 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The four summary cards: each tinted in its own accent (the KPICard `accent`
-   prop reads these), on this page only. Act Now is the one to look at first.
-   The wrapper measures the room there is, so the sidebar's state counts: four
-   across while each card has room, then two, then one. */
-.reorder-kpi-wrap {
-  container: reorder-kpis / inline-size;
+/* ── The top of the page (2026-11-09, adviser feedback) ──
+   The Act Now card across the full width, then a slim strip with the rest of the
+   plan. Every height comes from the content, and all text sits at the left. */
+.reorder-top {
+  container: reorder-top / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
 }
 
-.reorder-summary-grid {
-  --reorder-kpi-act: #D92D20;
-  --reorder-kpi-later: #2469C4;
-  --reorder-kpi-count: #C77A0A;
-  --reorder-kpi-total: #6B46D6;
+.reorder-actnow {
+  /* Every tile is a red: all three are Act Now. Out of stock (first, and
+     out of stock outside the plan) is the deepest, since a stock-out outranks
+     low stock (adviser feedback, 2026-11-17; the manual tile was amber). */
+  --actnow-first: #A81C12;
+  --actnow-now: #D92D20;
+  --actnow-manual: #7A1A10;
+  container: reorder-actnow / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1.5px solid color-mix(in srgb, var(--actnow-now) 40%, white);
+  border-radius: var(--radius-card);
+  background-color: color-mix(in srgb, var(--actnow-now) 7%, white);
+  box-shadow: var(--shadow-card);
+}
+
+.reorder-actnow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.reorder-actnow-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reorder-actnow-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--actnow-first);
+}
+
+.reorder-actnow-title {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+.reorder-actnow-period {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-body);
+}
+
+/* The three groups in proportion. */
+.reorder-actnow-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.reorder-actnow-bar span { flex-basis: 0; min-width: 4px; }
+.reorder-actnow-bar .is-first { background-color: var(--actnow-first); }
+.reorder-actnow-bar .is-now { background-color: var(--actnow-now); }
+.reorder-actnow-bar .is-manual { background-color: var(--actnow-manual); }
+
+.reorder-actnow-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--card-gap);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-@container reorder-kpis (max-width: 939px) {
-  .reorder-summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container reorder-kpis (max-width: 479px) {
-  .reorder-summary-grid {
+@container reorder-actnow (max-width: 620px) {
+  .reorder-actnow-tiles {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.reorder-summary-grid .kpi-card {
-  gap: 10px;
-  padding: 18px;
-  border: 1.5px solid color-mix(in srgb, var(--kpi-accent) 45%, white);
-  border-radius: var(--radius-card);
-  background-color: color-mix(in srgb, var(--kpi-accent) 8%, white);
-  box-shadow: var(--shadow-card);
+.reorder-actnow-tile {
+  --tile-tone: var(--actnow-now);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--tile-tone) 22%, white);
+  border-radius: 12px;
+  background-color: var(--color-surface);
 }
 
-.reorder-summary-grid .kpi-card:first-child {
-  border-width: 2px;
-  border-color: color-mix(in srgb, var(--kpi-accent) 72%, white);
-  background-color: color-mix(in srgb, var(--kpi-accent) 10%, white);
-}
+.reorder-actnow-tile.is-first { --tile-tone: var(--actnow-first); }
+.reorder-actnow-tile.is-manual { --tile-tone: var(--actnow-manual); }
+.reorder-actnow-tile.is-empty { opacity: 0.6; }
 
-.reorder-summary-grid .kpi-card::before {
-  display: none;
-}
-
-.reorder-summary-grid .kpi-header {
-  flex-wrap: nowrap;
-  gap: 8px;
-}
-
-.reorder-summary-grid .kpi-title {
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.005em;
-  line-height: 1.25;
-  text-transform: none;
+.reorder-actnow-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 650;
   color: var(--color-text);
 }
 
-.reorder-summary-grid .kpi-card:first-child .kpi-title {
-  color: #A81C12;
+.reorder-actnow-dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--tile-tone);
 }
 
-.reorder-summary-grid .kpi-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-
-.reorder-summary-grid .kpi-icon svg {
-  width: 21px;
-  height: 21px;
-}
-
-.reorder-summary-grid .kpi-value {
-  font-size: 2.1rem;
+.reorder-actnow-count {
+  font-size: 2rem;
+  font-weight: 700;
   line-height: 1.05;
+  color: var(--tile-tone);
+  font-variant-numeric: tabular-nums;
 }
 
-.reorder-summary-grid .kpi-unit {
-  font-size: 15px;
-  color: var(--color-text-body);
+.reorder-actnow-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--tile-tone) 12%, white);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--tile-tone) 80%, black);
 }
 
-.reorder-summary-grid .kpi-context {
+.reorder-actnow-hint {
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--color-text-body);
 }
 
-/* The quiet picture beside the figure, only where the card has room for both. */
-.reorder-summary-grid .kpi-decoration {
-  display: none;
-  flex-shrink: 0;
-  color: var(--kpi-accent);
-  opacity: 0.6;
+.reorder-actnow-link,
+.reorder-actnow-grey {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-@container reorder-kpis (min-width: 1100px) {
-  .reorder-summary-grid .kpi-decoration {
-    display: flex;
-  }
+.reorder-actnow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--color-brand-primary);
 }
 
-@container reorder-kpis (min-width: 640px) and (max-width: 939px) {
-  .reorder-summary-grid .kpi-decoration {
-    display: flex;
-  }
+/* Not in the total, so grey, not red. */
+.reorder-actnow-grey {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
 }
 
-@container reorder-kpis (max-width: 479px) {
-  .reorder-summary-grid .kpi-decoration {
-    display: flex;
-  }
+.reorder-actnow-link:hover,
+.reorder-actnow-link:focus-visible,
+.reorder-actnow-grey:hover,
+.reorder-actnow-grey:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The rest of the plan, in one slim line. */
+.reorder-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  padding: 6px 8px;
+  list-style: none;
+  border: var(--card-border);
+  border-radius: var(--radius-card);
+  background-color: var(--color-surface);
+}
+
+.reorder-strip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px;
+}
+
+.reorder-strip-item + .reorder-strip-item {
+  border-left: 1px solid var(--color-border, #E4E7EC);
+}
+
+.reorder-strip-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-text-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.reorder-strip-btn:hover .reorder-strip-name,
+.reorder-strip-btn:focus-visible .reorder-strip-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reorder-strip-name { font-weight: 600; color: var(--color-text); }
+.reorder-strip-value { font-size: 15px; color: var(--color-text); font-variant-numeric: tabular-nums; }
+
+@container reorder-top (max-width: 479px) {
+  .reorder-strip-item + .reorder-strip-item { border-left: none; }
+}
+
+/* "Manual order" beside the reason, in the Not in This Plan list. */
+.reorder-manual-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #FEF3DC;
+  font-size: 11px;
+  font-weight: 650;
+  color: #7A4A07;
+  white-space: nowrap;
 }
 
 /* The heading and controls above the table: title at the left, quick filters
@@ -1250,7 +1386,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Group header rows: "Act now" and the collapsible "Review later". */
+/* Group header rows: below-target rows and the collapsible remaining plan rows. */
 .data-table.reorder-table .reorder-group-row td {
   padding: 8px 14px;
   font-size: 11.5px;
@@ -1335,24 +1471,26 @@
 }
 
 /* A SKU the stock count doesn't list: the plan reads it as 0, but this says what
-   is true of it, so it reads as unknown rather than as a counted zero. */
+   is true of it, so it reads as unknown rather than as a counted zero. The
+   critical treatment (was amber until 2026-11-09), here, in the not-planned
+   list (same class) and in the review drawer's note. */
 .reorder-count-flag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: #FEF3DC;
+  background: var(--color-severity-critical-bg);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.3;
-  color: #7A4A07;
+  color: var(--color-danger-ink);
   white-space: nowrap;
 }
 
 .reorder-count-flag svg {
   flex-shrink: 0;
-  color: #C77A0A;
+  color: var(--color-severity-critical);
 }
 
 .is-compact .reorder-count-flag,
@@ -1496,23 +1634,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The bulk dialog's only warning: rows not in the opening stock count. Red,
+   as the "Not in stock count" chip and the drawer's note are. */
 .reorder-bulk-warning {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: 0 0 10px;
   padding: 10px 12px;
-  border: 1px solid #F4DDB0;
+  border: 1px solid var(--color-severity-critical-border);
   border-radius: 10px;
-  background: #FEF8EC;
+  background: var(--color-severity-critical-bg);
   font-size: 13px;
   line-height: 1.45;
-  color: #6B4306;
+  color: var(--color-danger-ink);
 }
 
 .reorder-bulk-warning svg {
   flex-shrink: 0;
   margin-top: 2px;
+  color: var(--color-severity-critical);
 }
 
 .reorder-bulk-excluded {
@@ -2062,3 +2203,189 @@
 .reorder-notplanned.is-cards .data-table.reorder-notplanned-table td.reorder-notplanned-why {
   grid-column: 1 / -1;
 }
+
+/* ── The mockup pass (2026-11-28, Audrey: match the mockup's Reorder page and
+   its table's columns). Last in the file, so these win where they meet. ──── */
+
+/* The three views as the mockup's pills: one each, a small gap, the open one
+   lavender; no bar around them. */
+.reorder-page .segmented.reorder-tabs {
+  gap: 6px;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.reorder-page .reorder-tabs .segmented-item {
+  height: auto;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: none;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.reorder-page .reorder-tabs .segmented-item > svg { display: none; }
+.reorder-page .reorder-tabs .segmented-item:hover { border-color: #94A3B8; background: #fff; color: #0F172A; }
+.reorder-page .reorder-tabs .segmented-item.is-active,
+.reorder-page .reorder-tabs .segmented-item[aria-selected='true'] {
+  border-color: #5B5FEF;
+  background: #EEF0FF;
+  color: #3730A3;
+  box-shadow: none;
+}
+
+/* Cards: the mockup's frame (white, hairline border, 16px corners, soft shadow). */
+.reorder-page .ui-card {
+  border: 1px solid #E7EBF0;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+.reorder-page .ui-card::before { content: none; display: none; }
+
+/* The table card's head: the title and how many rows show, then one row of
+   Status and Class pills, the Filter menu and the search box. */
+.reorder-orders-card .reorder-table-head { flex-direction: column; align-items: stretch; gap: 12px; }
+.reorder-orders-card .reorder-table-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex: none;
+}
+.reorder-table-heading {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0F172A;
+}
+.reorder-table-shown { font-size: 13px; color: #64748B; }
+.reorder-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.reorder-filter-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.reorder-pills { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.reorder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.reorder-pill:hover { border-color: #94A3B8; color: #0F172A; }
+.reorder-pill.is-on { border-color: #5B5FEF; background: #EEF0FF; color: #3730A3; }
+.reorder-pill:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.reorder-orders-card .reorder-filter-row .reorder-search { flex: 0 1 240px; margin-left: auto; }
+.reorder-orders-card .reorder-filter-row .reorder-search input { height: 34px; border-color: #D5DCE6; border-radius: 999px; }
+
+/* The table in the mockup's type: small uppercase heads, 13.5px rows, and the
+   critical and urgent rows in their faint red and amber. */
+.reorder-orders-card .reorder-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+  vertical-align: bottom;
+}
+.reorder-orders-card .reorder-table .reorder-th-period { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.reorder-orders-card .reorder-table thead th.table-num,
+.reorder-orders-card .reorder-table td.table-num { text-align: right; }
+.reorder-orders-card .reorder-table td { font-size: 13.5px; vertical-align: middle; }
+.reorder-orders-card .reorder-table tr.reorder-row.is-critical > td { background-color: #FEF6F5; }
+.reorder-orders-card .reorder-table tr.reorder-row.is-urgent > td { background-color: #FFFBF3; }
+/* Seven columns that fit the card without scrolling sideways (a sideways
+   scroll put the pinned Decision column over the status): long headings and
+   the not-counted marker wrap, the bar gives way first. */
+.reorder-orders-card .reorder-table thead th { white-space: normal; }
+.reorder-bar-head { min-width: 150px; }
+.reorder-bar-cell { width: 24%; min-width: 140px; }
+.reorder-orders-card .reorder-stock-cell { max-width: 150px; white-space: normal; }
+.reorder-orders-card .reorder-stock-cell .reorder-count-flag { white-space: normal; text-align: left; }
+.reorder-orders-card .reorder-urgency-cell { min-width: 96px; white-space: nowrap; }
+
+/* The stock bar: on hand, the order on top of it, the safety-stock and target marks. */
+.reorder-bar {
+  position: relative;
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: #EEF1F5;
+}
+.reorder-bar-hand { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px 0 0 4px; background: #334155; }
+.reorder-bar-order {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, #A5B4FC 0 4px, #C7D2FE 4px 8px);
+}
+.reorder-bar-ss,
+.reorder-bar-target { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; }
+.reorder-bar-ss { background: #D92D20; }
+.reorder-bar-target { background: #0F172A; }
+
+.reorder-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 22px 0;
+  font-size: 12.5px;
+  color: #475569;
+}
+.reorder-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.reorder-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.reorder-legend i.is-hand { background: #334155; }
+.reorder-legend i.is-order { background: repeating-linear-gradient(135deg, #A5B4FC 0 4px, #C7D2FE 4px 8px); }
+.reorder-legend i.is-ss { width: 3px; background: #D92D20; }
+.reorder-legend i.is-target { width: 3px; background: #0F172A; }
+
+/* "How this is measured" at the foot of the table card. */
+.reorder-how-measured { padding: 0 22px 14px; }
+.reorder-how-measured .reorder-how-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 28px; padding-top: 6px; }
+@media (max-width: 900px) {
+  .reorder-how-measured .reorder-how-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The status as the mockup's tags: Critical red, Urgent amber, Planned grey. */
+.reorder-orders-card .reorder-urgency-cell .pill {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.reorder-orders-card .reorder-urgency-cell .pill-critical { background: #FDECEC; color: #B42318; }
+.reorder-orders-card .reorder-urgency-cell .pill-warning { background: #FFF4DD; color: #8A5300; }
+.reorder-orders-card .reorder-urgency-cell .pill-planned { background: #F1F2F4; color: #4B5563; }
+
+/* The phone's cards: the product across the card, the bar under it. */
+.is-cards .reorder-table td.cell-product,
+.is-cards .reorder-table td.reorder-bar-cell { grid-column: 1 / -1; }
+/* Their order: product, status, the bar, class, on hand, order, decision. */
+.is-cards .data-table.reorder-table td.reorder-bar-cell { order: 2; }
+.is-cards .data-table.reorder-table td.reorder-class-cell { order: 3; }

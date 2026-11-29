@@ -527,6 +527,31 @@ def test_logout_closes_the_session(client, fake_session):
     assert params == {"session_id": fake_session.sessions[0]["session_id"]}
 
 
+def test_sign_out_everywhere_ends_every_session_of_the_admins_account(client, fake_session):
+    token = _login(client)
+    resp = client.post("/auth/logout?everywhere=true", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 204
+    revoke_sql, params = fake_session.session_updates[-1]
+    # Every open session of the account, this one included: no session is kept.
+    assert "end_reason = 'revoked'" in revoke_sql and "session_id <>" not in revoke_sql
+    assert params == {"user_id": 1}
+    entry = fake_session.audit[-1]
+    assert (entry["action"], entry["user_email"]) == ("Signed Out Everywhere", "admin@ssmcapstone.com")
+    assert fake_session.committed
+
+
+def test_sign_out_everywhere_is_refused_for_a_staff_account(client, fake_session):
+    resp = client.post("/auth/logout?everywhere=true", headers={"Authorization": f"Bearer {staff_token()}"})
+    assert resp.status_code == 403
+    assert resp.json()["detail"] == "Only an admin account can sign out everywhere."
+    assert fake_session.session_updates == []
+    assert fake_session.audit == []
+
+
+def test_sign_out_everywhere_requires_auth(client):
+    assert client.post("/auth/logout?everywhere=true").status_code == 401
+
+
 def test_heartbeat_for_a_token_without_a_session_id_is_a_noop(client, fake_session):
     resp = client.post("/auth/heartbeat", headers={"Authorization": f"Bearer {admin_token()}"})
     assert resp.status_code == 204

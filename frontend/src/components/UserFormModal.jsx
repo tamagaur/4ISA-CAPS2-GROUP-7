@@ -114,7 +114,7 @@ const UserFormModal = ({ isOpen, user, draft = null, existingEmails = [], onClos
         <>
           <div className="modal-header">
             <div>
-              <h3 className="modal-title">{isEdit ? 'Edit User' : 'Add New User'}</h3>
+              <h3 className="modal-title">{isEdit ? 'Edit User' : 'Invite a User'}</h3>
               <p className="modal-subtitle">
                 {isEdit
                   ? 'Update this account’s details.'

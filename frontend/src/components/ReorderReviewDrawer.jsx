@@ -20,6 +20,7 @@
 // model-output indigo for all three: they are co-equal weights of a single
 // solver objective, not three categories, and the row labels carry identity.
 import React from 'react';
+import { OUT_OF_STOCK_NOT_COUNTED } from '../labels';
 import { AlertTriangle, ArrowRight, ChevronDown, Info, X } from 'lucide-react';
 import Modal from './Modal';
 import SkuDemandPatternPanel from './SkuDemandPatternPanel';
@@ -30,7 +31,7 @@ import { formatDate, formatMonth } from '../utils/formatDate';
 import { formatCoverDays, formatUnits } from '../utils/formatNumber';
 import {
   COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, forecastsNoSales, noOrderReason, ordersNothing,
-  projectedLabel, projectedNote, revenueShareBasis,
+  projectedLabel, projectedNote, recommendationReasons, revenueShareBasis,
 } from '../utils/reorderView';
 import { REVIEW_REASON_TEXT } from '../utils/reviewReasons';
 import { URGENCY_HOVER, getUrgencyBadge } from '../utils/urgency';
@@ -62,8 +63,9 @@ const Figure = ({ label, tip, value, sub }) => (
   </div>
 );
 
-const Warning = ({ icon = 'warn', children }) => (
-  <li className={`reorder-drawer-warning${icon === 'info' ? ' is-info' : ''}`}>
+// tone 'critical': the red treatment, for a SKU not in the opening stock count.
+const Warning = ({ icon = 'warn', tone, children }) => (
+  <li className={`reorder-drawer-warning${icon === 'info' ? ' is-info' : ''}${tone === 'critical' ? ' is-critical' : ''}`}>
     {icon === 'info' ? <Info size={15} aria-hidden="true" /> : <AlertTriangle size={15} aria-hidden="true" />}
     <span>{children}</span>
   </li>
@@ -98,6 +100,7 @@ const ReorderReviewDrawer = ({
   const emphasised = actions?.primary?.id;
   const noOrder = actions?.state === 'no_order';
   const canSetQuantity = buttons.some((a) => a.id === 'quantity');
+  const reasons = recommendationReasons(data);
 
   return (
     <Modal
@@ -140,6 +143,9 @@ const ReorderReviewDrawer = ({
             <span className="reorder-drawer-order-cases">Accepted: {formatUnits(data.planQty)} pieces</span>
           )}
           {!ordersNothing(data) && <span className="reorder-drawer-order-note">{MONTH_TOTAL_NOTE}</span>}
+          <span className="reorder-drawer-order-note">
+            This plan quantity is provisional: incoming PO Qty is not deducted, and allocated stock is not supplied to this calculation.
+          </span>
         </section>
 
         {(data.needsReview || forecastsNoSales(data) || data.stockNotInCount || data.stock == null || openRequest || data.shortUnits > 0 || actions?.state === 'what_if' || noOrder || projectedCount) && (
@@ -152,7 +158,7 @@ const ReorderReviewDrawer = ({
             )}
             {forecastsNoSales(data) && <Warning>{NO_SALES_FORECAST_NOTE}</Warning>}
             {data.stockNotInCount && (
-              <Warning>
+              <Warning tone="critical">
                 This SKU is not in the opening stock count, so the plan treats it as 0 on hand. The 0 was never counted:
                 confirm the available stock before ordering.
               </Warning>
@@ -180,12 +186,19 @@ const ReorderReviewDrawer = ({
           </ul>
         )}
 
+        <section className="reorder-drawer-reason" aria-labelledby="reorder-reason-title">
+          <h4 id="reorder-reason-title">Why this product appears in the plan</h4>
+          <ul>
+            {reasons.map((reason) => <li key={reason}>{reason}</li>)}
+          </ul>
+        </section>
+
         <dl className="reorder-drawer-figures">
           <Figure
             label="Opening stock"
             value={data.stock != null ? `${formatUnits(data.stock)} pieces` : '—'}
             sub={data.stockNotInCount
-              ? 'Not in stock count, treated as 0'
+              ? `${OUT_OF_STOCK_NOT_COUNTED}: not in the stock count, treated as 0`
               : data.stock == null ? null : `${countLabel}${data.cases?.stock ? ` · ${data.cases.stock}` : ''}`}
           />
           <Figure label="Safety stock" value={`${formatUnits(data.safetyStock)} pieces`} sub={plan} />
@@ -194,9 +207,13 @@ const ReorderReviewDrawer = ({
             value={`${formatUnits(data.rop)} pieces`}
             sub={`${plan}${data.cases?.target ? ` · ${data.cases.target}` : ''}`}
           />
-          {data.onOrderQty != null && (
-            <Figure label="On order" value={`${formatUnits(data.onOrderQty)} pieces`} sub="not yet arrived; never subtracted from the order" />
-          )}
+          <Figure
+            label="Incoming PO Qty"
+            value={data.onOrderQty != null ? `${formatUnits(data.onOrderQty)} pieces` : '—'}
+            sub={data.onOrderQty != null
+              ? 'Not yet arrived; information only and not subtracted from the suggested order'
+              : data.onOrderNote || 'Unavailable for this product'}
+          />
           <Figure
             label="Cover (days)"
             tip={<InfoTip label="About cover">{data.daysOfCover != null ? COVER_BASIS_NOTE : (data.coverReason || COVER_BASIS_NOTE)}</InfoTip>}
@@ -210,6 +227,11 @@ const ReorderReviewDrawer = ({
           />
           <Figure label="Revenue share" value={data.revenueShare != null ? `${(data.revenueShare * 100).toFixed(2)}%` : '—'} sub={periods.abcPeriod ? revenueShareBasis(data.principal, formatMonth(periods.abcPeriod)) : null} />
           <Figure label="Impact rank" value={data.rank != null ? `#${data.rank}` : 'Unranked'} sub={`of the ${plan}`} />
+          <Figure
+            label="Estimated purchase cost"
+            value="Unavailable"
+            sub="No confirmed per-product purchase price is supplied to this plan."
+          />
         </dl>
 
         {/* The product's own page: its sales history, the forecast and how that

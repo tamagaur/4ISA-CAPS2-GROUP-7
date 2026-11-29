@@ -656,3 +656,222 @@
 .dict-method-inner > .dict-tech p {
   font-size: 13px;
 }
+
+/* ── The mockup pass (2026-11-30, Audrey: match the mockup's Reference Guide).
+   Last in the file, so these win where they meet. ────────────────────────── */
+
+.data-dictionary-page { display: flex; flex-direction: column; gap: 16px; }
+.data-dictionary-page > * { margin-top: 0; margin-bottom: 0; }
+
+/* The one note under the header. */
+.dict-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #DDE3EB;
+  border-radius: 12px;
+  background: #F1F5F9;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #334155;
+}
+.dict-note svg { flex: 0 0 auto; margin-top: 2px; color: #64748B; }
+
+/* The search pill and the topic pills on one row. */
+.dict-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.dict-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 280px;
+  max-width: 420px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  color: #64748B;
+  box-sizing: border-box;
+}
+.dict-search:focus-within { border-color: #5B5FEF; }
+.dict-search > svg { position: static; flex: 0 0 auto; color: #64748B; }
+.dict-search input:focus { border: 0; box-shadow: none; }
+.dict-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: #0F172A;
+  box-shadow: none;
+}
+.dict-search .dict-search-clear { position: static; transform: none; padding: 2px; border: 0; background: none; color: #64748B; cursor: pointer; }
+.dict-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.dict-pill {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: none;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dict-pill:hover { border-color: #94A3B8; color: #0F172A; background: #fff; }
+.dict-pill.is-active { background: #EEF0FF; border-color: #5B5FEF; color: #3730A3; }
+.dict-pill:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+
+/* The count line, and Open all / Close all. */
+.dict-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  color: #64748B;
+}
+
+/* Every word as a card, as many to a row as fit. */
+/* Cards in a row share its height (Audrey, 2026-11-30: symmetrical cards);
+   "Where you see it" sits at each card's foot. */
+.dict-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+.dict-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  border-radius: 16px;
+  background-image: var(--card-surface);
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+}
+.dict-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.dict-card-term { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; color: #0F172A; }
+.dict-tag {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #F1F5F9;
+  color: #334155;
+}
+.dict-tag.is-category-trends { background: #FCEEF3; color: #A3305B; }
+.dict-tag.is-forecasts { background: #F1ECFD; color: #4C2FA8; }
+.dict-tag.is-reorder-planning { background: #EEF0FF; color: #3730A3; }
+.dict-tag.is-sales-stock { background: #E6F6F8; color: #0E5A6B; }
+.dict-tag.is-summary { background: #F1F5F9; color: #334155; }
+.dict-tag.is-top-products { background: #F5E9F1; color: #76295E; }
+.dict-card-def { margin: 0; font-size: 14px; line-height: 1.55; color: #334155; }
+.dict-card-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #64748B;
+}
+.dict-card-note svg { flex: 0 0 auto; margin-top: 2px; color: #B5761A; }
+
+/* "How it's computed", the mockup's small capitals toggle. */
+.dict-card-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #475569;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dict-card-toggle .dict-chevron { transition: transform 0.2s ease; transform: rotate(-90deg); }
+.dict-card.is-open .dict-card-toggle .dict-chevron { transform: rotate(0deg); }
+.dict-card-toggle:hover { color: #0F172A; }
+.dict-card-toggle:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; border-radius: 4px; }
+.dict-card-method { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; border-top: 1px solid #EEF1F5; }
+.dict-card-method[hidden] { display: none; }
+.dict-card-method p { margin: 8px 0 0; font-size: 13.5px; line-height: 1.6; color: #334155; }
+.dict-card-method .dict-tech p { margin-top: 6px; font-size: 13px; color: #475569; }
+
+.dict-card-where {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3B5BA9;
+  text-decoration: none;
+}
+.dict-card-where:hover { color: #1E3A8A; text-decoration: underline; }
+.dict-card-where.is-static { color: #64748B; font-weight: 500; }
+
+@media (max-width: 560px) {
+  .dict-grid { grid-template-columns: minmax(0, 1fr); }
+  .dict-search { max-width: none; }
+}
+
+/* The cards' motion (Audrey, 2026-11-30: "add an animation to the cards"):
+   they rise in one after another with the app's entrance (theme/motion.css),
+   each card 45ms after the one before, up to the 8th (no card waits more than
+   about 0.4s, the app's motion rule); they lift a little
+   under the pointer, and "How it's computed" slides open. The entrance fills
+   backwards only, so it never holds the transform the hover lift needs. All
+   of it is off under the system's reduce-motion setting. */
+.dict-card {
+  animation: motion-rise-in var(--motion-enter, 520ms) var(--motion-ease-out, ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 45ms);
+  transition: transform 0.2s var(--motion-ease-out, ease-out), box-shadow 0.2s ease;
+}
+.dict-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-card-hover); }
+@keyframes dict-method-open {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.dict-card-method:not([hidden]) { animation: dict-method-open 0.24s var(--motion-ease-out, ease-out) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .dict-card, .dict-card-method:not([hidden]) { animation: none !important; }
+  .dict-card { transition: none !important; }
+  .dict-card:hover { transform: none; }
+}

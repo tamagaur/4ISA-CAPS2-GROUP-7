@@ -1,10 +1,6 @@
-// The dashboard's top row (2026-10-18 redesign, after Thea's mock-up): the
-// annual sales card across the full width in two columns (Allocation |
-// Progress so far, the latest month as one line at its foot; the monthly
-// chart and the Latest month column came off 2026-10-18), then the four KPI
-// cards in one row of
-// equal columns. The bottom two (below safety stock, pending reorders) are
-// operational and tinted, so the things to act on read apart from the rest.
+// The dashboard's KPI area leads with the action and stock-risk cards:
+// reorder recommendations, below safety stock, and stock cover. The annual sales /
+// allocation and inventory-value cards follow as context.
 //
 // Presentation only. Every figure is one GET /dashboard already serves and
 // Dashboard.jsx already reads; the arithmetic on them (a pace, a split, a
@@ -13,13 +9,14 @@
 // (HoverValue: dotted underline, hover or tap) for its formula with the live
 // values; a base figure opens its detail (NumLink: underlined on hover); each
 // card's own explanation opens from its title. A figure the backend does not
-// send yet is "—" with the reason, never a made-up number: the same month a
-// year earlier on the annual card, the reasons Class A products can't be
-// checked, and the value of the pending orders (no cost data from SSM).
+// send yet is "—" with the reason, never a made-up number: comparisons without
+// matching months, the reasons Class A products can't be checked, and the value
+// of pending orders (no cost data from SSM).
 import React from 'react';
 import { COULD_RUN_OUT } from '../labels';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check, Clock, Package, ShoppingCart, TrendingUp } from 'lucide-react';
+import './ui/cardParts.css';
 import InfoTip from './InfoTip';
 import BasisTag from './BasisTag';
 import { formatCompactPesos } from '../utils/formatters';
@@ -95,10 +92,23 @@ const tipLines = (lines) => lines.filter(Boolean).map((line) => <span key={line}
 // The card header keeps only the title and supporting controls; the metric's
 // value and status carry the visual emphasis. `action` cards get a tinted
 // surface, and the footer sits at the card's bottom.
+// The icon chip in each card's corner (2026-11-25 redesign), picked from the
+// card's own title so every summary card gets one without a new prop.
+const cardIcon = (title) => {
+  const t = String(title || '').toLowerCase();
+  if (t.includes('below safety')) return { Icon: AlertTriangle, tone: 'danger' };
+  if (t.includes('reorder')) return { Icon: ShoppingCart, tone: 'plan' };
+  if (t.includes('stock cover')) return { Icon: Clock, tone: null };
+  if (t.includes('inventory')) return { Icon: Package, tone: null };
+  if (t.includes('sales')) return { Icon: TrendingUp, tone: null };
+  return null;
+};
+
 export const KpiCard = ({
   tone, title, tooltip = null, basis = null, action = false, className = '', children, footer = null,
 }) => {
   const lines = [...(tooltip || []), basis?.detail ? `Period: ${basis.detail}` : null].filter(Boolean);
+  const icon = cardIcon(title);
   return (
     <section className={`hero-card is-${tone}${action ? ' is-action' : ''} ${className}`} aria-label={title}>
       <header className="hero-card-head">
@@ -113,6 +123,11 @@ export const KpiCard = ({
         </span>
         <span className="hero-card-side">
           {basis && <BasisTag label={basis.label} follows={basis.follows} />}
+          {icon && (
+            <span className={`hero-card-icon${icon.tone ? ` is-${icon.tone}` : ''}`} aria-hidden="true">
+              <icon.Icon size={15} strokeWidth={2.2} />
+            </span>
+          )}
         </span>
       </header>
       <div className="hero-card-body">{children}</div>
@@ -121,17 +136,147 @@ export const KpiCard = ({
   );
 };
 
-// ── Card 1: annual sales and the supplier allocation ──────────────────────
-// `tooltip` is the sales basis sentence from Dashboard.jsx. `ytdSynthetic`,
-// `allocSynthetic` and `latest.synthetic` name generated months beside the
-// figure they are in (the Technical Adviser's rule).
-// `onOpenYearly` scrolls to the Sales per year chart. `pct` / `onPctChange`:
-// the SSM target picked (Dashboard.jsx holds it, so the Sales per year chart
-// follows the same level); null means the allocation's default_pct.
+const CalendarYearAllocationCard = ({
+  yearView, basis = null, tooltip = null, allocSynthetic = null, pct: chosenPct = null, onPctChange = null,
+  onOpenYearly = null,
+}) => {
+  const levels = yearView.levels || [];
+  const pct = chosenPct ?? yearView.defaultPct ?? levels[0]?.pct ?? null;
+  const level = levels.find((item) => item.pct === pct) || levels[0] || null;
+  const fullYearTarget = level?.annual ?? null;
+  const monthlyTarget = level?.monthly ?? null;
+  const tooltipLines = Array.isArray(tooltip) ? tooltip : tooltip ? [tooltip] : [];
+  const comparisonText = yearView.yoy
+    ? `${signed(yearView.yoy.pct)} vs ${yearView.yoy.label}`
+    : null;
+  const levelButtons = levels.length > 0 ? (
+    <div className="hero-alloc-levels" role="group" aria-label="Allocation level">
+      {levels.map((item) => (
+        <button
+          key={item.pct}
+          type="button"
+          className={`hero-level${item.pct === pct ? ' is-active' : ''}`}
+          aria-pressed={item.pct === pct}
+          onClick={() => onPctChange?.(item.pct)}
+        >
+          {item.pct}%
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  return (
+    <KpiCard
+      tone="blue"
+      title={`Calendar year ${yearView.year} sales and allocation`}
+      tooltip={[
+        ...tooltipLines,
+        `Calendar year ${yearView.year} sales are compared with the prior year. This year's allocation uses `
+          + `${yearView.basisYear} sales × the selected SSM level. This visual does not change order quantities.`,
+      ]}
+      basis={basis}
+      className="hero-card-wide"
+    >
+      <div className="hero-annual-lead">
+        <div className="hero-annual-figure">
+          <p className="hero-label">Calendar year {yearView.year} sales</p>
+          <p className="hero-value hero-value-xl">{yearView.sales == null ? '—' : fp(yearView.sales)}</p>
+          {yearView.months > 0 && (
+            <p className="hero-kpi-asof">{yearView.months} of 12 months on record</p>
+          )}
+        </div>
+        <div className="hero-annual-figure">
+          <p className="hero-label">
+            Calendar year {yearView.allocationYear} allocation · based on {yearView.basisYear} sales
+          </p>
+          {level ? (
+            <>
+              <p className="hero-value hero-value-xl">
+                <HoverValue
+                  label="How this year's allocation is worked out"
+                  what={fullYearTarget != null
+                    ? `Calendar year ${yearView.basisYear} sales × the ${level.pct}% SSM target.`
+                    : `Average monthly sales in calendar year ${yearView.basisYear} × the ${level.pct}% SSM target.`}
+                  sums={[fullYearTarget != null
+                    ? `${fp(yearView.basisSales)} × ${level.pct}% = ${fp(fullYearTarget)}`
+                    : `${fp(yearView.basisSales)} ÷ ${yearView.basisMonths} months × ${level.pct}% = ${fp(monthlyTarget)} a month`]}
+                >
+                  {fullYearTarget != null
+                    ? fp(fullYearTarget)
+                    : <>{fp(monthlyTarget)}<span className="hero-value-per">/month</span></>}
+                </HoverValue>
+              </p>
+              {fullYearTarget == null && (
+                <p className="hero-kpi-asof">
+                  Based on {yearView.basisMonths} of 12 months; no annual total is projected.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="hero-note">{yearView.blockedReason || 'The allocation target is unavailable for this year.'}</p>
+          )}
+          {yearView.basisSales != null && (
+            <p className="hero-kpi-asof">
+              Previous calendar year {yearView.basisYear} sales: <strong>{fp(yearView.basisSales)}</strong>
+              {' '}({yearView.basisMonths} of 12 months on record)
+            </p>
+          )}
+          {levelButtons && (
+            <div className="hero-alloc-levels-box">
+              <p className="hero-label">Target level</p>
+              {levelButtons}
+            </div>
+          )}
+        </div>
+        <div className="hero-pills">
+          {comparisonText ? (
+            <Pill
+              text={comparisonText}
+              tone={yearView.yoy.pct >= 0 ? 'positive' : 'negative'}
+              icon={yearView.yoy.pct >= 0 ? ArrowUpRight : ArrowDownRight}
+            />
+          ) : (
+            <span className="hero-note">{yearView.comparisonNote || `No like-for-like comparison with ${yearView.year - 1} is available.`}</span>
+          )}
+        </div>
+      </div>
+      {allocSynthetic && <p className="hero-note hero-synthetic">{allocSynthetic}</p>}
+      <details className="dash-more">
+        <summary>Details</summary>
+        <p className="hero-kpi-asof">
+          Sales are compared with the previous calendar year. The allocation shown is for {yearView.allocationYear} and is based on
+          {' '}{yearView.basisYear} sales. The current order plan is unchanged.
+          {onOpenYearly && (
+            <> See <button type="button" className="hero-num-link" onClick={onOpenYearly}>sales per calendar year</button>.</>
+          )}
+        </p>
+      </details>
+    </KpiCard>
+  );
+};
+
+// The selected calendar year's sales and its allocation, based on the
+// previous calendar year's sales. The legacy allocation display below remains
+// for callers that do not supply `yearView`.
 export const AnnualSalesCard = ({
   allocation, yoy = null, latest = null, range = null, basis = null, tooltip = null,
-  allocSynthetic = null, ytdSynthetic = null, onOpenYearly = null, pct: chosenPct = null, onPctChange = null,
+  allocSynthetic = null, ytdSynthetic = null, yearView = null, onOpenYearly = null,
+  pct: chosenPct = null, onPctChange = null,
 }) => {
+  if (yearView) {
+    return (
+      <CalendarYearAllocationCard
+        yearView={yearView}
+        basis={basis}
+        tooltip={tooltip}
+        allocSynthetic={allocSynthetic}
+        pct={chosenPct}
+        onPctChange={onPctChange}
+        onOpenYearly={onOpenYearly}
+      />
+    );
+  }
+
   const a = allocation || {};
   const levels = [...(a.levels || [])].sort((x, y) => x.pct - y.pct);
   const setChosenPct = (value) => onPctChange?.(value);
@@ -175,7 +320,7 @@ export const AnnualSalesCard = ({
   const latestYearAgo = a.latest_month
     ? formatMonth(`${Number(a.latest_month.slice(0, 4)) - 1}-${a.latest_month.slice(5, 7)}`) : null;
 
-  // The SSM target buttons, under the figure and FY sales (or the reason when
+  // The allocation level buttons, under the figure and the year's sales (or the reason when
   // there is no figure).
   const levelButtons = levels.length > 0 ? (
     <div className="hero-alloc-levels" role="group" aria-label="Allocation level">
@@ -194,19 +339,20 @@ export const AnnualSalesCard = ({
   ) : null;
   const levelsBox = levelButtons ? (
     <div className="hero-alloc-levels-box">
-      <p className="hero-label">Target level</p>
+      <p className="hero-label">Allocation level</p>
       {levelButtons}
     </div>
   ) : null;
 
   const tips = [
     tooltip,
-    'SSM\'s targets (client meeting, Sep 2026): the principal sets the year\'s allocation from the previous year\'s '
-      + 'sales × 103% (minimum), 105% or 108% (maximum). Pick the one to compare against with the SSM target buttons.',
+    'SSM\'s allocation levels (client meeting, Sep 2026): the principal sets the year\'s allocation from the previous year\'s '
+      + 'sales × 103% (minimum), 105% or 108% (maximum). Pick the one to compare against with the level buttons. '
+      + 'The allocation is not the sales forecast: the forecast estimates what customers will buy.',
   ];
 
   return (
-    <KpiCard tone="blue" title={year ? `FY ${year} sales vs allocation` : 'Sales vs allocation'} tooltip={tips} basis={basis} className="hero-card-wide">
+    <KpiCard tone="blue" title={year ? `${year} sales vs allocation` : 'Sales vs allocation'} tooltip={tips} basis={basis} className="hero-card-wide">
       {/* What the card is for, on its face (2026-11-05): sales to date, the
           allocation, and how far behind or ahead. The rest is under Details. */}
       <div className="hero-annual-lead">
@@ -232,8 +378,8 @@ export const AnnualSalesCard = ({
               <HoverValue
                 label="How the allocation is worked out"
                 what={target
-                  ? `FY ${a.basis_year} sales × the SSM target you picked.`
-                  : `An average month of FY ${a.basis_year} sales × the SSM target you picked. FY ${a.basis_year} has `
+                  ? `${a.basis_year} sales × the allocation level you picked.`
+                  : `An average month of ${a.basis_year} sales × the allocation level you picked. ${a.basis_year} has `
                     + `${a.basis_months} of 12 months on record, so there is no yearly figure.`}
                 sums={[target
                   ? `${fp(a.basis_sales)} × ${level.pct}% = ${fp(target)}`
@@ -247,7 +393,7 @@ export const AnnualSalesCard = ({
           )}
           {/* Fewer than 12 months behind the figure is a gap in the data, so it stays on the face. */}
           {level && a.basis_months < 12 && (
-            <p className="hero-kpi-asof">FY {a.basis_year} sales: <strong>{fp(a.basis_sales)}</strong> ({a.basis_months} of 12 months on record)</p>
+            <p className="hero-kpi-asof">{a.basis_year} sales: <strong>{fp(a.basis_sales)}</strong> ({a.basis_months} of 12 months on record)</p>
           )}
         </div>
         {hasYtd && (
@@ -281,7 +427,7 @@ export const AnnualSalesCard = ({
       {allocSynthetic && <p className="hero-note hero-synthetic">{allocSynthetic}</p>}
       {hasYtd && ytdSynthetic && <p className="hero-note hero-synthetic">{ytdSynthetic}</p>}
       {!hasYtd && range?.synthetic && <p className="hero-note hero-synthetic">{range.synthetic}</p>}
-      {!hasYtd && year && <p className="hero-note">No FY {year} sales are on record yet.</p>}
+      {!hasYtd && year && <p className="hero-note">No {year} sales are on record yet.</p>}
       {hasYtd && yoy?.note && <p className="hero-note">{yoy.note}</p>}
       {latest?.blockedReason && latest.blockedReason !== a.blocked_reason && (
         <p className="hero-note">{latest.blockedReason}</p>
@@ -319,7 +465,7 @@ export const AnnualSalesCard = ({
         <div className="hero-annual-more">
           {level && a.basis_months === 12 && (
             <p className="hero-kpi-asof">
-              FY {a.basis_year} sales:{' '}
+              {a.basis_year} sales:{' '}
               <NumLink onClick={onOpenYearly} title="See sales per year"><strong>{fp(a.basis_sales)}</strong></NumLink>
             </p>
           )}
@@ -327,7 +473,7 @@ export const AnnualSalesCard = ({
             <p className="hero-figure-aside">
               <HoverValue
                 label="How the share is worked out"
-                what={`FY ${year} sales so far ÷ the ${level.pct}% allocation.`}
+                what={`${year} sales so far ÷ the ${level.pct}% allocation.`}
                 sums={[`${fp(a.ytd_sales)} ÷ ${fp(target)} = ${shareText}`]}
               >
                 {shareText}
@@ -338,7 +484,7 @@ export const AnnualSalesCard = ({
                   {' · '}should be{' '}
                   <HoverValue
                     label="How “should be by now” is worked out"
-                    what={`Last year's sales for the same months × the SSM target, so it follows last year's pattern `
+                    what={`Last year's sales for the same months × the allocation level, so it follows last year's pattern `
                       + `(a slow start in ${year - 1} lowers it too) rather than an even share of the year.`}
                     sums={[`${priorLabel} sales ${fp(a.prior_ytd_sales)} × ${level.pct}% = ${fp(expected)}`]}
                   >
@@ -367,11 +513,11 @@ export const AnnualSalesCard = ({
               </div>
               {a.basis_sales > 0 && a.basis_months === 12 && (
                 <div>
-                  <span>FY {a.basis_year} avg / month</span>
+                  <span>{a.basis_year} avg / month</span>
                   <strong>
                     <HoverValue
-                      label="Previous fiscal year's average monthly sales"
-                      what={`FY ${a.basis_year} sales ÷ 12 months.`}
+                      label="Previous year's average monthly sales"
+                      what={`${a.basis_year} sales ÷ 12 months.`}
                       sums={[`${fp(a.basis_sales)} ÷ 12 = ${fp(a.basis_sales / 12)}`]}
                     >
                       {fp(a.basis_sales / 12)}
@@ -578,16 +724,14 @@ export const StockCoverCard = ({
   const excess = cover && !inPieces ? excessAbovePolicy(cover.stockValue, cover.weeks, policyWeeks) : null;
   const perProduct = cover && abovePolicy?.pesos != null ? abovePolicy : null;
 
-  // One sentence: the total against the target, and the top sellers the total
-  // can hide (cover is an average over every product).
-  const low = runningLow > 0 ? (
+  const coverContext = cover && runningLow > 0 ? (
     <>
+      Overall stock cover is {ratio == null ? 'an aggregate measure' : ratio >= 1 ? 'within target' : 'below target'}, but{' '}
       <NumLink onClick={onOpenLow} title="See the products below safety stock">
-        <strong className="is-danger">{runningLow} below safety stock</strong>
+        <strong className="is-danger">{n(runningLow)} individual {runningLow === 1 ? 'item remains' : 'items remain'} below safety stock</strong>
       </NumLink>.
     </>
   ) : null;
-  const summary = low;
 
   return (
     <KpiCard
@@ -718,7 +862,7 @@ export const StockCoverCard = ({
         </div>
       )}
 
-      {summary && <p className="hero-callout">{summary}</p>}
+      {coverContext && <p className="hero-callout">{coverContext}</p>}
     </KpiCard>
   );
 };
@@ -738,7 +882,7 @@ const UNCHECKED_REASONS = [
 
 export const BelowSafetyCard = ({
   below = null, checked = 0, total = null, severity = null, asOf = null, reason = null, tooltip = null,
-  onOpen = null, abcTo = null, uncheckable = null,
+  onOpen = null, abcTo = null, reorderTo = null, uncheckable = null,
   // 'Tier A as of Feb 2026': the plan's Class A list, named apart from the
   // ABC ring's range ranking (2026-10-22). `methodNote`: the safety-stock
   // method awaiting the adviser's sign-off, said on the card's face.
@@ -847,6 +991,12 @@ export const BelowSafetyCard = ({
           )}
         </div>
       )}
+      {below > 0 && (
+        <p className="hero-note">
+          This indicates inventory risk, not the order quantity.
+          {reorderTo && <> <Link to={reorderTo} className="hero-link">See the current plan</Link></>}
+        </p>
+      )}
       {methodNote && (
         <p className="hero-note">
           <InfoTip
@@ -862,21 +1012,21 @@ export const BelowSafetyCard = ({
   );
 };
 
-// ── Pending reorders ──────────────────────────────────────────────────────
+// ── Reorder recommendations ────────────────────────────────────────────────
 // `count` null is the card without LP access (`reason`). `parts` is the Reorder
 // page's three counts (GET /dashboard's reorder_preview.action_counts), or null
 // when there is nothing to split; `orderQty` the pieces those rows ask for (in
 // the count's pop-up). The orders' value needs SSM's cost data, so it is "—"
 // (`valueReason`, in its pop-up).
 const ACTION_ROWS = {
-  actNow: { name: 'Act Now', note: 'Below target stock', className: 'is-critical' },
-  reviewLater: { name: 'Review Later', note: 'At or above target stock', className: 'is-later' },
-  noOrder: { name: 'No order needed', note: 'Nothing to order', className: 'is-none' },
+  actNow: { name: 'Below Target Stock', note: 'Below target', className: 'is-critical' },
+  reviewLater: { name: 'Other Planned Orders', note: 'Not flagged below target', className: 'is-later' },
+  noOrder: { name: 'Zero Suggested Quantity', note: 'Quantity is 0', className: 'is-none' },
   decided: { name: 'Decided', note: 'Accepted or dismissed', className: 'is-none' },
 };
 
 export const PendingReordersCard = ({
-  count = null, reason = null, asOf = null, parts = null, orderQty = null, tooltip = null, to = '/reorder',
+  count = null, reason = null, asOf = null, parts = null, actNow = null, orderQty = null, tooltip = null, to = '/reorder',
   valueReason = 'Waiting for SSM cost data',
   // Why the plan holds these products of all the top sellers (2026-10-19):
   // { total, evaluated, passed, failed, gate } from GET /dashboard's forecast
@@ -887,8 +1037,8 @@ export const PendingReordersCard = ({
 }) => {
   if (count == null) {
     return (
-      <KpiCard tone="purple" title="Pending reorders" action>
-        <SectionHead>Waiting for decision</SectionHead>
+      <KpiCard tone="purple" title="Reorder Recommendations" action>
+        <SectionHead>Reorder status</SectionHead>
         <p className="hero-value">—</p>
         {reason && <p className="hero-kpi-sub">{reason}</p>}
       </KpiCard>
@@ -897,13 +1047,13 @@ export const PendingReordersCard = ({
   return (
     <KpiCard
       tone="purple"
-      title="Pending reorders"
+      title="Reorder Recommendations"
       action
       tooltip={tooltip}
       footer={(
         <>
           {asOf && <span className="hero-foot-note">{asOf}</span>}
-          {count > 0 && <Link to={to} className="hero-link">Review plan <ArrowUpRight size={14} aria-hidden="true" /></Link>}
+          {count > 0 && <Link to={to} className="hero-link">See recommendations <ArrowUpRight size={14} aria-hidden="true" /></Link>}
         </>
       )}
     >
@@ -928,9 +1078,38 @@ export const PendingReordersCard = ({
         </span>
       </p>
 
+      {/* The one high-priority list (adviser feedback, 2026-11-17): out of
+          stock and below target together, each product once, counted by the
+          backend from the plan (backend/act_now.py); it opens the Reorder
+          page's Act Now card. */}
+      {actNow && actNow.total > 0 && (
+        <p className="hero-actnow">
+          <Link to={to} className="hero-actnow-link">
+            <strong>Act now: {n(actNow.total)} {actNow.total === 1 ? 'product' : 'products'}</strong>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+          <span className="hero-actnow-parts">
+            {[
+              actNow.out_of_stock > 0 && `${n(actNow.out_of_stock)} out of stock`,
+              actNow.below_target > 0 && `${n(actNow.below_target)} below target`,
+              actNow.check_manually > 0 && `${n(actNow.check_manually)} out of stock, not in the plan`,
+            ].filter(Boolean).join(' · ')}
+          </span>
+          {/* Stock-outs with no order to decide: outside the total, but never unmentioned. */}
+          {(actNow.out_of_stock_no_order > 0 || actNow.confirm > 0) && (
+            <span className="hero-actnow-confirm">
+              Also out of stock, nothing to order: {[
+                actNow.out_of_stock_no_order > 0 && `${n(actNow.out_of_stock_no_order)} with no demand forecast`,
+                actNow.confirm > 0 && `${n(actNow.confirm)} with no sale in 6 months`,
+              ].filter(Boolean).join(', ')}. Confirm with SSM.
+            </span>
+          )}
+        </p>
+      )}
+
       {parts ? (
         <div className="hero-block">
-          <SectionHead>Priority</SectionHead>
+          <SectionHead>Plan status</SectionHead>
           <ul className="hero-urgency">
             {parts.map((p) => {
               const row = ACTION_ROWS[p.key];
@@ -938,7 +1117,7 @@ export const PendingReordersCard = ({
               return (
                 <li key={p.key} className={row.className}>
                   <span aria-label={`${n(p.value)} ${row.name}: ${row.note}`}>
-                    {p.key === 'actNow' && p.value > 0 ? <NumLink to={to} title="See the orders to act on">{label}</NumLink> : label}
+                    {p.key === 'actNow' && p.value > 0 ? <NumLink to={to} title="See products below target stock">{label}</NumLink> : label}
                   </span>
                   <span className="hero-urgency-act">{row.note}</span>
                 </li>

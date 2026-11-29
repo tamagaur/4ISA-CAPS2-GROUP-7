@@ -188,6 +188,10 @@ function getRememberToken(email) {
 // "Remember me" for it).
 export const isDeviceRemembered = (email) => Boolean(getRememberToken(email));
 
+// Forget this browser for `email` (Account & settings, 2026-11-30): the next
+// sign-in here asks for the two-step code again. Other browsers keep theirs.
+export const forgetDevice = (email) => writeRemembered(rememberKeyFor(email), null);
+
 // `remember` is the sign-in page's "Remember me" box (2026-10-16: it moved
 // there from the code step). Unticked, this browser forgets `email` and the
 // code is asked again; ticked, a remembered browser skips the code.
@@ -329,6 +333,19 @@ export function logout() {
   // Fired before clearSession() so it still carries this session's token;
   // keepalive lets it finish while the page navigates to /login.
   apiFetch('/auth/logout', { method: 'POST', keepalive: true }).catch(() => {});
+  clearSession();
+}
+
+// Ends every open session of the account, this one included (admin
+// accounts; Account & settings, Audrey 2026-11-30): POST
+// /auth/logout?everywhere=true. Throws the server's sentence when it refuses;
+// on success this browser's token goes too.
+export async function signOutEverywhere() {
+  const res = await apiFetch('/auth/logout?everywhere=true', { method: 'POST' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(typeof body?.detail === 'string' ? body.detail : 'Could not sign out everywhere. Try again.');
+  }
   clearSession();
 }
 

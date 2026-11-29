@@ -1,0 +1,80 @@
+/* The Dashboard's controls row under the section chips (DashboardSteps.jsx):
+   principal, range and comparison in the mockup's look (2026-11-27, Audrey:
+   keep the range button and its panel, restyle them as in the mockup). Small
+   uppercase labels; every control a 32px pill; the chosen one lavender. The
+   chips themselves are the repo's original (ui.css .segmented). */
+
+/* The controls row: no box of its own, as in the mockup. */
+.dctls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 26px;
+}
+.dctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dctl-label,
+.dash-toolbar .range-compare-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+
+/* The mockup's pill (Main.dc.html .pill): one per choice, a small gap between. */
+.dswitch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dswitch-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.dswitch-btn:hover:not(.is-on) { border-color: #94A3B8; color: #0F172A; }
+.dswitch-btn.is-on { background: #EEF0FF; border-color: #5B5FEF; color: #3730A3; }
+.dswitch-btn:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+
+/* The range button and the comparison, as pills. The panel is unchanged. */
+.dash-toolbar .range-picker { gap: 10px 26px; flex-wrap: wrap; }
+.dash-toolbar .range-picker-btn {
+  height: auto;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  color: #334155;
+}
+.dash-toolbar .range-picker-btn:hover,
+.dash-toolbar .range-picker-btn.is-open { border-color: #94A3B8; color: #0F172A; }
+.dash-toolbar .range-compare {
+  height: auto;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.dash-toolbar .range-compare select {
+  min-height: 32px;
+  padding: 0 8px 0 12px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background-color: #fff;
+  font: inherit;
+  font-size: 13px;
+  color: #334155;
+  cursor: pointer;
+}
+.dash-toolbar .range-compare select:hover { border-color: #94A3B8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dswitch-btn { transition: none; }
+}

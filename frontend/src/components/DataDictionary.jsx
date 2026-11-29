@@ -14,10 +14,13 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { getRecommendations } from '../api/recommendations';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowLeft, BarChart3, BookOpen, Calculator, ChartLine, ChevronDown, ClipboardCheck, Database, Info,
-  Lightbulb, Search, SearchX, Star, TrendingUp, X,
+  AlertTriangle, ArrowRight, BarChart3, ChartLine, ChevronDown, ClipboardCheck, Database, Info,
+  Search, SearchX, Star, TrendingUp, X,
 } from 'lucide-react';
-import { NOT_CONFIRMED, TO_BE_CONFIRMED } from '../labels';
+import PageHeader from './ui/PageHeader';
+import { usePermissions } from '../permissions/context';
+import { P } from '../permissions/keys';
+import { OUT_OF_STOCK_NOT_COUNTED, NOT_CONFIRMED, TO_BE_CONFIRMED } from '../labels';
 import './DataDictionary.css';
 
 // The order weights entry, filled from the stored plan's lp_model.weights (analytics/params.LP_WEIGHTS, written into
@@ -105,7 +108,7 @@ const entries = {
       // backend/routers/forecast.py (Unilever Tier A only).
       term: 'Forecast',
       caveat: 'Unilever top sellers only',
-      definition: 'The number of pieces a top seller is expected to sell in the planning month.',
+      definition: 'The number of pieces a top seller is expected to sell in the planning month. It is an estimate of what customers will buy, not a sales target.',
       plain: 'Each top seller’s own sales history is used to estimate next month. Products with a longer history use a more detailed method, and every forecast’s error in testing is checked against the average month-to-month change in the product’s sales before the test months.',
       technical: 'Made for Unilever’s top sellers (Class A) only; Del Monte’s sales have no product column, so it has no product forecasts. The model depends on how many months of sales the product has: under 3 months, a provisional trailing average; 3 to 11 months, a 3-month moving average (MA3); 12 to 23 months, TSB, a method for products that do not sell every month; 24 months or more, the average of a machine-learning model (XGBoost) and MA3. MA3 is the benchmark every model is scored against and the fallback when another cannot be used. On SSM’s data the other models tie with MA3; they are used because they draw on the product’s full history, not because they proved more accurate.',
     },
@@ -222,15 +225,18 @@ const entries = {
     {
       // backend/stock_status.py (COUNT_OMITS_ZERO_STOCK); scripts/run_lp.py
       // (stock on hand: no row counts as 0).
-      term: 'Not in the stock count',
-      definition: 'A planned product that does not appear in the stock count that opens the plan.',
-      plain: 'Unilever’s stock files never list a product with zero stock, so a missing product is treated as out of stock. For Del Monte, a missing product says nothing about its stock, so it is shown as no data.',
-      technical: 'The plan reads a missing Unilever product as 0 pieces on hand, so it can be CRITICAL; the Reorder Recommendations page marks it “not in count”.',
+      term: OUT_OF_STOCK_NOT_COUNTED,
+      definition: 'A planned product that does not appear in the stock count that opens the plan, so it is treated as 0 on hand.',
+      plain: 'Unilever’s stock files never list a product with zero stock, so a missing product is most likely out of stock. Nobody counted that 0, which is why it says “not counted”: a product counted at 0 is just “Out of stock”. For Del Monte, a missing product says nothing about its stock, so it is shown as no data.',
+      technical: 'The plan reads a missing Unilever product as 0 pieces on hand, so it is usually CRITICAL. The Reorder Recommendations page marks it “Out of stock (not counted)” and lists it first under Act now. On the Act Now card it is “Out of stock”: the first tile when it is in the plan (order ready, do first), the third when it is not (manual order). Each product is counted once.',
     },
     {
       // SKUForecast.jsx (togglePinSKU, PINNED_FILTER, planRows): browser
       // localStorage only.
       term: 'Pinned',
+      // No "Where you see it" link (2026-11-30): SKU Forecast no longer shows
+      // pins since its 2026-11-25 redesign, though this entry describes them.
+      where: null,
       definition: 'A product you marked on the SKU Forecast page so it is easy to find again.',
       plain: 'On the SKU Forecast page, pinned products have their own “Pinned products” list at the top of the search suggestions, come first in the “Products in the current order plan” table, and “Show: Pinned” lists only them. Pin or unpin with the pin button on a product, in the search list or at the start of a table row.',
       technical: 'Pins are saved in this web browser only, not on the server: they don’t follow you to another computer, and people who share a browser share the same pins. They stay after you sign out.',
@@ -239,9 +245,9 @@ const entries = {
   summary: [
     {
       term: 'Annual sales and allocation',
-      definition: 'Sales for the financial year (FY, January to December) so far, next to the supplier-allocation level you picked.',
-      plain: 'The allocation is last year’s sales times the level you choose (103%, 105% or 108%). The card shows whether this year’s sales are on pace to reach it.',
-      technical: 'The target is the prior year’s sales multiplied by the selected 103%, 105%, or 108% level. The pace compares average monthly sales so far with that level’s monthly amount. Year-to-date sales are compared with the same months in the prior year; if the months on record differ, the page marks the comparison as not like-for-like. FY is the calendar year.',
+      definition: 'Calendar-year sales so far, next to that year’s supplier-allocation reference based on the previous year’s sales.',
+      plain: 'Each year’s allocation comes from the previous calendar year’s sales times the level you choose (103%, 105% or 108%). The card labels both years.',
+      technical: 'The target is the prior calendar year’s sales multiplied by the selected 103%, 105%, or 108% level. The pace compares average monthly sales so far with that level’s monthly amount. Year-to-date sales are compared with the same months in the prior year; if the months on record differ, the page marks the comparison as not like-for-like. Years are calendar years.',
     },
     {
       term: 'Inventory value',
@@ -263,10 +269,10 @@ const entries = {
       technical: 'The plan’s safety stock against the latest stock count. A planned product missing from the count is left out here; the Reorder Recommendations page reads it as 0 on hand, so its CRITICAL count can be higher.',
     },
     {
-      term: 'Pending reorders',
-      definition: 'Reorder recommendations that are still waiting for a decision.',
-      plain: 'Suggested orders in the current plan that nobody has accepted or dismissed yet.',
-      technical: 'This reflects the current reorder-plan cycle, in the Reorder page’s three counts: Act Now (below target stock), Review Later (at or above target stock) and No order needed (a suggested order of 0 pieces). It is separate from the number of products below safety stock.',
+      term: 'Reorder Recommendations',
+      definition: 'Products in the current plan grouped by stock status and suggested quantity.',
+      plain: 'Below Target Stock means stock is below the plan target; Other Planned Orders are not flagged below target (some stock status may be unavailable); Zero Suggested Quantity means the plan quantity is 0.',
+      technical: 'The current reorder-plan cycle groups products as below target stock, other open plan orders not flagged below target, or zero suggested quantity. Other open rows can lack rankable stock data. These plan groupings are separate from the number of products below safety stock.',
     },
   ],
   'sales-stock': [
@@ -297,9 +303,9 @@ const entries = {
     },
     {
       term: 'Annual sales',
-      definition: 'Sales for each financial year (FY), January to December.',
+      definition: 'Sales for each year, January to December.',
       plain: 'Each bar is one year’s total sales. A year with only some months on record is labelled with those months.',
-      technical: 'FY is the calendar year, the same as on the Annual sales and allocation card. With sample data on, sample-data months are hatched and are not presented as real results.',
+      technical: 'Years are calendar years, the same as on the Annual sales and allocation card. With sample data on, sample-data months are hatched and are not presented as real results.',
     },
     {
       term: 'Missing months and estimates',
@@ -378,54 +384,62 @@ function Highlight({ text, query }) {
   return <>{parts}</>;
 }
 
-// One glossary row: the term and any caveat; the definition; "How it's
-// computed" behind a toggle, and inside it the closed "Technical details"
-// (2026-10-26). A search that matches the technical text opens both.
-function GlossaryEntry({ entryKey, entry, query, open, techHit, onToggle }) {
+// Where each topic's words appear (2026-11-30, the mockup's "Where you see
+// it" link): the page the section's own blurb is about. An entry can name
+// another page with `where`, or none with `where: null`.
+const WHERE = {
+  'category-trends': { label: 'Category Trends', to: '/category-trends', perm: P.CATEGORY_TRENDS_VIEW },
+  forecasts: { label: 'SKU Forecast', to: '/forecast', perm: P.FORECAST_VIEW },
+  'reorder-planning': { label: 'Reorder Recommendations', to: '/reorder', perm: P.LP_VIEW },
+  'sales-stock': { label: 'Dashboard', to: '/', perm: P.DASHBOARD_VIEW },
+  summary: { label: 'Dashboard', to: '/', perm: P.DASHBOARD_VIEW },
+  'top-products': { label: 'ABC Classification', to: '/abc', perm: P.ABC_VIEW },
+};
+
+// One word as the mockup's card (2026-11-30): the term and its topic tag, the
+// definition, any caveat in a grey note, "How it's computed" behind a toggle
+// with the closed "Technical details" inside it (2026-10-26), and where the
+// word is seen. A search that matches the technical text opens both.
+function GlossaryCard({ entryKey, order = 0, sectionId, sectionLabel, entry, query, open, techHit, onToggle, where, canOpen }) {
   const panelId = `method-${entryKey.replace(/[^a-z0-9]+/gi, '-')}`;
+  // --i: the card's place, so each arrives a step after the one before.
   return (
-    <article className={`dict-entry${open ? ' is-open' : ''}`}>
-      <div className="dict-entry-main">
-        <div className="dict-entry-term">
-          <h4><Highlight text={entry.term} query={query} /></h4>
-          {entry.caveat && (
-            <span className="dict-caveat">
-              <AlertTriangle size={12} aria-hidden="true" />
-              {entry.caveat}
-            </span>
-          )}
-        </div>
-        <p className="dict-entry-def"><Highlight text={entry.definition} query={query} /></p>
-        <button
-          type="button"
-          className="dict-entry-toggle"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={onToggle}
-        >
-          <Calculator size={15} aria-hidden="true" />
-          <span>{open ? 'Hide how it’s computed' : 'How it’s computed'}</span>
-          <ChevronDown size={16} className="dict-chevron" aria-hidden="true" />
-        </button>
+    <article className={`dict-card${open ? ' is-open' : ''}`} style={{ '--i': order }}>
+      <div className="dict-card-head">
+        <h3 className="dict-card-term"><Highlight text={entry.term} query={query} /></h3>
+        <span className={`dict-tag is-${sectionId}`}>{sectionLabel}</span>
       </div>
-      <div className="dict-method" id={panelId} role="region" aria-label={`How it’s computed: ${entry.term}`} hidden={!open}>
-        <div className="dict-method-inner">
-          <span className="dict-method-label">
-            <Calculator size={14} aria-hidden="true" />
-            How it&apos;s computed
-          </span>
-          <p><Highlight text={entry.plain} query={query} /></p>
-          <details className="dict-tech" key={techHit ? 'hit' : 'closed'} open={techHit || undefined}>
-            <summary>Technical details</summary>
-            <p><Highlight text={entry.technical} query={query} /></p>
-          </details>
-        </div>
+      <p className="dict-card-def"><Highlight text={entry.definition} query={query} /></p>
+      {entry.caveat && (
+        <p className="dict-card-note">
+          <AlertTriangle size={13} aria-hidden="true" />
+          <span><Highlight text={entry.caveat} query={query} /></span>
+        </p>
+      )}
+      <button type="button" className="dict-card-toggle" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+        <ChevronDown size={14} className="dict-chevron" aria-hidden="true" />
+        How it&apos;s computed
+      </button>
+      <div className="dict-card-method" id={panelId} role="region" aria-label={`How it’s computed: ${entry.term}`} hidden={!open}>
+        <p><Highlight text={entry.plain} query={query} /></p>
+        <details className="dict-tech" key={techHit ? 'hit' : 'closed'} open={techHit || undefined}>
+          <summary>Technical details</summary>
+          <p><Highlight text={entry.technical} query={query} /></p>
+        </details>
       </div>
+      {where && (canOpen ? (
+        <Link className="dict-card-where" to={where.to}>
+          Where you see it: {where.label} <ArrowRight size={13} aria-hidden="true" />
+        </Link>
+      ) : (
+        <span className="dict-card-where is-static">Where you see it: {where.label}</span>
+      ))}
     </article>
   );
 }
 
 const DataDictionary = () => {
+  const { hasPermission } = usePermissions();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(ALL);
   // Methodologies the reader opened or closed; any other entry is open only
@@ -508,94 +522,67 @@ const DataDictionary = () => {
     searchRef.current?.focus();
   };
 
+  const sectionOf = (id) => sections.find((s) => s.id === id);
+  const statusText = q
+    ? `${shownCount} of ${total} terms match “${query.trim()}”${category !== ALL ? ` in ${sectionOf(category).label}` : ''}`
+    : category !== ALL
+      ? `${sectionOf(category).label}: ${sectionOf(category).blurb} ${shownCount} ${shownCount === 1 ? 'term' : 'terms'}.`
+      : `${shownCount} of ${total} terms`;
+
   return (
     <main className="data-dictionary-page">
-      <header className="dict-hero">
-        <div className="dict-hero-text">
-          <span className="dict-eyebrow">Data dictionary</span>
-          <h2 className="page-header-title">Reference <span className="page-title-accent">Guide</span></h2>
-          <p className="dict-hero-sub">
-            Understand the dashboard&apos;s terminology, metrics, and methodologies. Learn what each figure means,
-            how it is calculated, and how to interpret the results.
-          </p>
-        </div>
-        <div className="dict-hero-side">
-          <Link className="btn btn-secondary" to="/">
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to dashboard
-          </Link>
-          <span className="dict-hero-icon" aria-hidden="true"><BookOpen size={34} strokeWidth={1.6} /></span>
-        </div>
-      </header>
+      {/* The mockup's page (2026-11-30, Audrey: match the mockup's Reference
+          Guide): the header, one note, the search and topic pills, then every
+          word as a card. "Back to dashboard", the book icon and the "How to
+          use this page" box are gone; the sidebar and the search say the same. */}
+      <PageHeader
+        title="Reference"
+        accent="Guide"
+        subtitle="What each word on the dashboard means, and where you will see it."
+      />
+      <p className="dict-note">
+        <Info size={15} aria-hidden="true" />
+        <span>
+          Figures depend on the selected principal, date range, and whether sample data is on. Where data is unavailable or a
+          basis is still provisional, the dashboard labels the limitation rather than treating it as a measured value.
+        </span>
+      </p>
 
-      <div className="dict-notices">
-        <div className="dict-notice is-info">
-          <Info size={18} aria-hidden="true" />
-          <div>
-            <strong>Figures depend on the selected principal, date range, and whether sample data is on.</strong>
-            <p>
-              Where data is unavailable or a basis is still provisional, the dashboard labels the limitation
-              rather than treating it as a measured value.
-            </p>
-          </div>
-        </div>
-        <div className="dict-notice is-tip">
-          <Lightbulb size={18} aria-hidden="true" />
-          <div>
-            <strong>How to use this page</strong>
-            <p>
-              Search for a term or browse by category to understand what each metric means, how it is calculated,
-              and any important limitations.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="ui-card dict-toolbar-card">
       <div className="dict-toolbar" ref={toolbarRef}>
-        <div className="dict-search">
-          <Search size={17} aria-hidden="true" />
+        <label className="dict-search">
+          <Search size={15} aria-hidden="true" />
           <input
             ref={searchRef}
             type="search"
             value={query}
             onChange={(e) => search(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); search(''); } }}
-            placeholder="Search a term (e.g. safety stock, ABC)"
+            placeholder="Search a word, e.g. safety stock"
             aria-label="Search the reference guide"
           />
           {query && (
             <button type="button" className="dict-search-clear" onClick={clearSearch} aria-label="Clear search">
-              <X size={16} aria-hidden="true" />
+              <X size={15} aria-hidden="true" />
             </button>
           )}
-        </div>
-        <div className="dict-pills" role="group" aria-label="Categories">
-          {[{ id: ALL, label: 'All terms', icon: BookOpen }, ...sections].map(({ id, label, icon: Icon }) => {
-            const count = id === ALL ? found : matches[id].length;
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`dict-pill${category === id ? ' is-active' : ''}`}
-                aria-pressed={category === id}
-                onClick={() => pickCategory(id)}
-              >
-                <Icon size={15} aria-hidden="true" />
-                <span>{label}</span>
-                <span className="dict-pill-count">{count}</span>
-              </button>
-            );
-          })}
+        </label>
+        <div className="dict-pills" role="group" aria-label="Topics">
+          {[{ id: ALL, label: 'All' }, ...sections].map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              className={`dict-pill${category === id ? ' is-active' : ''}`}
+              aria-pressed={category === id}
+              onClick={() => pickCategory(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
       <div className="dict-status" role="status">
-        <span>
-          {q
-            ? `${shownCount} of ${total} terms match “${query.trim()}”${category !== ALL ? ` in ${sections.find((s) => s.id === category).label}` : ''}`
-            : `${shownCount} ${shownCount === 1 ? 'term' : 'terms'}`}
-        </span>
+        <span>{statusText}</span>
         {shownCount > 0 && (
           <span className="dict-status-actions">
             <button type="button" onClick={() => setAll(true)}>Open all</button>
@@ -603,55 +590,46 @@ const DataDictionary = () => {
           </span>
         )}
       </div>
-      </div>
 
       <div className="dict-results">
       {shown.length === 0 ? (
         <div className="dict-empty ui-card">
           <SearchX size={28} aria-hidden="true" />
-          <h3>No terms match “{query.trim()}”{category !== ALL ? ` in ${sections.find((s) => s.id === category).label}` : ''}</h3>
+          <h3>No terms match “{query.trim()}”{category !== ALL ? ` in ${sectionOf(category).label}` : ''}</h3>
           <p>Try a shorter word, such as “stock”, “ABC” or “sales”.</p>
           <div className="dict-empty-actions">
             {category !== ALL && found > 0 && (
               <button type="button" className="btn btn-secondary" onClick={() => pickCategory(ALL)}>
-                Show {found} {found === 1 ? 'match' : 'matches'} in all categories
+                Show {found} {found === 1 ? 'match' : 'matches'} in all topics
               </button>
             )}
             <button type="button" className="btn btn-primary" onClick={clearSearch}>Clear search</button>
           </div>
         </div>
       ) : (
-        <div className="dict-sections">
-          {shown.map(({ id, label, icon: Icon, blurb }) => (
-            <section key={id} className="dict-section ui-card" id={id} aria-labelledby={`${id}-title`}>
-              <header className="dict-section-head">
-                <span className="dict-section-icon" aria-hidden="true"><Icon size={18} /></span>
-                <div>
-                  <h3 id={`${id}-title`}>{label}</h3>
-                  <p>{blurb}</p>
-                </div>
-                <span className="dict-section-count">
-                  {matches[id].length} {matches[id].length === 1 ? 'term' : 'terms'}
-                </span>
-              </header>
-              <div className="dict-entries">
-                {matches[id].map(({ entry, methodHit, techHit }) => {
-                  const key = keyOf(id, entry.term);
-                  return (
-                    <GlossaryEntry
-                      key={key}
-                      entryKey={key}
-                      entry={entry}
-                      query={q}
-                      open={isOpen(key, methodHit)}
-                      techHit={Boolean(q) && techHit}
-                      onToggle={() => toggle(key, methodHit)}
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+        // Keyed on the topic, so picking one plays the cards' entrance again
+        // (DataDictionary.css); a search only adds or drops cards.
+        <div className="dict-grid" key={category}>
+          {shown.flatMap(({ id, label }) => matches[id].map((match) => ({ id, label, ...match }))).map(({ id, label, entry, methodHit, techHit }, index) => {
+            const key = keyOf(id, entry.term);
+            const where = entry.where === undefined ? WHERE[id] : entry.where;
+            return (
+              <GlossaryCard
+                key={key}
+                order={index}
+                entryKey={key}
+                sectionId={id}
+                sectionLabel={label}
+                entry={entry}
+                query={q}
+                open={isOpen(key, methodHit)}
+                techHit={Boolean(q) && techHit}
+                onToggle={() => toggle(key, methodHit)}
+                where={where}
+                canOpen={Boolean(where) && hasPermission(where.perm)}
+              />
+            );
+          })}
         </div>
       )}
       </div>

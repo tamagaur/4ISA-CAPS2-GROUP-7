@@ -8,6 +8,7 @@
 // server still checks every action.
 import { formatDate, formatMonth } from './formatDate.js';
 import { wholeUnits } from './formatNumber.js';
+import { REVIEW_REASON_TEXT } from './reviewReasons.js';
 
 // ── How old the page's figures are ──────────────────────────────────────────
 // The planning panel's Last Update, worded like the top bar's DataFreshness.
@@ -67,17 +68,118 @@ export function planOrderCounts(rows) {
 // What still waits for someone: a row with something to order and no decision.
 export const awaitsDecision = (row) => !row.actionStatus && !ordersNothing(row);
 
-// Act Now: every row below its target stock, Critical and Urgent by the one rule
+// Below-target group: every row below its target stock, Critical and Urgent by the one rule
 // (backend/stock_status.py), so the list follows the urgency rather than a number.
 export const isBelowTarget = (row) => row.urgency === 'CRITICAL' || row.urgency === 'URGENT';
+
+// Act Now's figures, worked out in one place so the card and the table's heading
+// can't drift apart (adviser feedback, 2026-11-09). Each row is counted once: a
+// row missing from the stock count is one of the below-target rows, never added
+// to them (8 not in the count + 23 below target is 23, not 31).
+//   belowTarget     every row below its target stock (Critical or Urgent)
+//   open            those still awaiting a decision: the card's figure, and the
+//                   rule backend/routers/dashboard.py _action_counts mirrors
+//   notInCountOpen  the open rows missing from the opening stock count
+export function actNowSummary(rows) {
+  const below = rows.filter(isBelowTarget);
+  const open = below.filter(awaitsDecision);
+  return {
+    belowTarget: below.length,
+    open: open.length,
+    notInCountOpen: open.filter((row) => row.stockNotInCount === true).length,
+  };
+}
+
+// The table's Act Now heading, from the same summary as the card.
+export function actNowHeading({ belowTarget, open }) {
+  if (belowTarget === 0) return 'Act now — no SKU is below its target stock';
+  const skus = `${belowTarget.toLocaleString()} ${belowTarget === 1 ? 'SKU' : 'SKUs'}`;
+  const toDecide = open !== belowTarget ? `, ${open.toLocaleString()} still to decide` : '';
+  return `Act now — ${skus} below target stock, by revenue at risk${toDecide}`;
+}
+
+// The Act Now card's red line: how many of its SKUs the plan reads as 0 on hand
+// because the stock count does not list them. Nothing when there are none.
+export function actNowNotInCountNote(notInCountOpen) {
+  if (!(notInCountOpen > 0)) return null;
+  return notInCountOpen === 1
+    ? 'Of which 1 is not in the stock count (treated as 0).'
+    : `Of which ${notInCountOpen.toLocaleString()} are not in the stock count (treated as 0).`;
+}
+
+// Where the Not in Stock Count card's SKUs sit against Act Now. The card counts
+// the whole plan, decided rows too, so some may be outside Act Now's figure.
+//   context  the card's short line after "Treated as 0 on hand"
+//   tip      a sentence for its tooltip
+export function notInCountVsActNow(total, inActNow) {
+  if (!(total > 0)) return { context: null, tip: null };
+  if (inActNow === total) {
+    return {
+      context: total === 1 ? 'in Act Now' : 'all in Act Now',
+      tip: `${total === 1 ? 'It is' : 'All are'} below target stock and still await${total === 1 ? 's' : ''} a decision, `
+        + `so Act Now counts ${total === 1 ? 'it too' : 'them too, once each'}.`,
+    };
+  }
+  if (inActNow === 0) {
+    return { context: 'none in Act Now', tip: 'None is below target stock and still awaiting a decision, so Act Now counts none of them.' };
+  }
+  return {
+    context: `${inActNow.toLocaleString()} in Act Now`,
+    tip: `${inActNow.toLocaleString()} of the ${total.toLocaleString()} ${inActNow === 1 ? 'is' : 'are'} below target stock and `
+      + `still await${inActNow === 1 ? 's' : ''} a decision, so Act Now counts ${inActNow === 1 ? 'it too' : 'them too, once each'}; `
+      + 'the rest are decided, order nothing, or are not below target.',
+  };
+}
+// ── Likely out of stock ─────────────────────────────────────────────────────
+// A row missing from the opening stock count (stock_not_in_count), which the plan
+// reads as 0 on hand (2026-11-09, adviser feedback). Such a row is normally below
+// its target stock already, so it is in Act Now once, never added to it twice; one
+// that isn't (a target stock of 0) still joins Act Now.
+export const isLikelyOutOfStock = (row) => row.stockNotInCount === true;
+export const isActNow = (row) => isBelowTarget(row) || isLikelyOutOfStock(row);
+
+// Likely out of stock first, then the order the rows came in (the plan's rank).
+export const likelyOutFirst = (rows) => [...rows].sort((a, b) => isLikelyOutOfStock(b) - isLikelyOutOfStock(a));
 
 // A forecast under 1 piece is no sale expected, yet the row can still order: with
 // no forecast the target stock is the safety stock, so the order only buys that
 // buffer. Someone should look, so it stays out of Accept all. The review flag means
 // something else (a large miss is likely), and the plan's quantity doesn't change.
 export const forecastsNoSales = (row) => !ordersNothing(row) && row.forecast != null && Number(row.forecast) < 1;
-export const NO_SALES_FORECAST_NOTE = 'The forecast for this month is under 1 piece, so this order only buys safety stock. '
-  + 'Check that the product is still selling before ordering.';
+// A fact, not advice (2026-11-28, Audrey: no suggestions written into the page).
+export const NO_SALES_FORECAST_NOTE = 'The forecast for this month is under 1 piece, so this order only buys safety stock.';
+
+export function recommendationReasons(row) {
+  const reasons = [];
+  const hasLevels = row.stock != null && row.safetyStock != null && row.rop != null;
+
+  if (row.stockNotInCount) {
+    reasons.push('This product is missing from the opening stock count; the plan treats stock as 0, which is an assumption rather than a counted quantity.');
+  }
+  if (!hasLevels) {
+    reasons.push('A stock-level trigger cannot be determined because opening stock, safety stock, or target stock is unavailable.');
+  } else if (row.stock < row.safetyStock) {
+    reasons.push('Opening stock is below safety stock, the plan’s required buffer.');
+  } else if (row.stock < row.rop) {
+    reasons.push('Opening stock is below target stock. The target covers expected demand over the review and delivery period plus safety stock.');
+  } else {
+    reasons.push('Opening stock meets target stock; the plan has no below-target stock trigger for this cycle.');
+  }
+
+  reasons.push(row.forecast == null
+    ? 'The cycle forecast is unavailable, so the displayed quantity cannot be checked against forecast demand.'
+    : 'The plan quantity uses cycle forecast demand plus target stock, net of opening stock; supplier allocation may reduce it.');
+  reasons.push('Incoming PO Qty is informational and is not subtracted because its meaning is unconfirmed; allocated or committed stock is not supplied to this response.');
+  if (row.shortUnits > 0) {
+    reasons.push(`The supplier allocation cut ${wholeUnits(row.shortUnits).toLocaleString()} pieces from the amount needed to reach target stock.`);
+  }
+  if (row.needsReview) {
+    const flags = (row.reviewReasons || []).map((code) => REVIEW_REASON_TEXT[code] || code);
+    reasons.push(`Forecast review flag: ${flags.length ? flags.join('; ') : 'forecast requires review'}.`);
+  }
+
+  return reasons;
+}
 
 // Why a row with nothing to order has nothing to decide. A row reaches 0 pieces
 // either because its stock covers the month, or because the ceilings left it none.
@@ -124,6 +226,93 @@ export function notPlannedWhy(item) {
   // "1.00" beside a "below 1" rule.
   const mase = Number(item.mase);
   return `${short} (MASE ${mase.toFixed(Math.abs(mase - 1) < 0.01 ? 3 : 2)})`;
+}
+
+// The top sellers outside the plan that are also missing from the stock count
+// (not_planned[].stock_not_in_count): out of stock (not counted), with no order suggested.
+export const notPlannedLikelyOut = (items = []) => items.filter((item) => item.stock_not_in_count === true);
+
+const NOT_PLANNED_SHORT = {
+  mase_gate: 'forecast not reliable yet',
+  insufficient_data: 'too little sales history',
+  dead: 'no sale in the last 6 months',
+};
+
+// The reasons of a group of not-planned rows, in words: one reason alone, several counted.
+function reasonWords(items) {
+  const counts = new Map();
+  items.forEach((item) => {
+    const words = NOT_PLANNED_SHORT[item.reason] ?? 'another reason';
+    counts.set(words, (counts.get(words) || 0) + 1);
+  });
+  return counts.size === 1
+    ? [...counts.keys()][0]
+    : [...counts].map(([words, count]) => `${count.toLocaleString()} ${words}`).join(', ');
+}
+
+// ── The Act Now card ────────────────────────────────────────────────────────
+// Every top seller that needs someone now, in priority order, each SKU in one
+// group only (2026-11-09, adviser feedback: two cards read as separate items):
+//   orderFirst     in the plan, likely out of stock, awaiting a decision
+//   orderNow       in the plan, below target stock, the rest of Act Now, awaiting a decision
+//   checkManually  not in the plan because no forecast can be trusted for it yet
+//                  (accuracy check not passed, or too little sales history), and
+//                  likely out of stock
+//   confirm        not in the plan for any other reason (no sale in 6 months), and
+//                  likely out of stock: maybe discontinued, so outside the total
+// total = orderFirst + orderNow + checkManually. The plan's groups drop as rows are
+// decided; the not-planned ones have no decision to make. A not-planned row whose
+// SKU is also in the plan is left to the plan, so nothing is counted twice.
+const CHECK_MANUALLY_REASONS = new Set(['mase_gate', 'insufficient_data']);
+
+export function actNowGroups(rows = [], notPlanned = []) {
+  const pending = rows.filter((row) => isActNow(row) && awaitsDecision(row));
+  const planned = new Set(rows.map((row) => String(row.sku)));
+  const seen = new Set();
+  const outside = notPlannedLikelyOut(notPlanned).filter((item) => {
+    const sku = String(item.sku_id);
+    if (planned.has(sku) || seen.has(sku)) return false;
+    seen.add(sku);
+    return true;
+  });
+  const groups = {
+    orderFirst: pending.filter(isLikelyOutOfStock),
+    orderNow: pending.filter((row) => !isLikelyOutOfStock(row)),
+    checkManually: outside.filter((item) => CHECK_MANUALLY_REASONS.has(item.reason)),
+    confirm: outside.filter((item) => !CHECK_MANUALLY_REASONS.has(item.reason)),
+  };
+  return { ...groups, total: groups.orderFirst.length + groups.orderNow.length + groups.checkManually.length };
+}
+
+// Tile 2's hint: "Below target stock. 10 critical, 5 urgent." Any other urgency is counted too.
+export function belowTargetHint(rows) {
+  const critical = rows.filter((row) => row.urgency === 'CRITICAL').length;
+  const urgent = rows.filter((row) => row.urgency === 'URGENT').length;
+  const other = rows.length - critical - urgent;
+  const parts = [
+    critical && `${critical.toLocaleString()} critical`,
+    urgent && `${urgent.toLocaleString()} urgent`,
+    other && `${other.toLocaleString()} other`,
+  ].filter(Boolean);
+  return `Below target stock.${parts.length ? ` ${parts.join(', ')}.` : ''}`;
+}
+
+// Tile 3's hint: why these aren't in the plan, in their own reasons.
+export function checkManuallyNote(items) {
+  const why = items.length ? reasonWords(items) : 'forecast not reliable yet';
+  return `Not in the plan. ${why.charAt(0).toUpperCase()}${why.slice(1)}.`;
+}
+
+// The grey line under the rows, or null with none. Worded for the usual reason (no
+// sale in 6 months); any other reason is named.
+export function confirmLine(items = []) {
+  const n = items.length;
+  if (n === 0) return null;
+  const sellers = `${n.toLocaleString()} more top seller${n === 1 ? '' : 's'}`;
+  if (items.every((item) => item.reason === 'dead')) {
+    return `${sellers} may be discontinued: not in the count, no sale in 6 months. Confirm with SSM`;
+  }
+  return `${sellers} not in the count or the plan: ${reasonWords(items)}. Confirm with SSM`;
 }
 
 export function notPlannedLede(items, month) {
@@ -184,10 +373,18 @@ export const casesCell = (note) => (note ? note.replace(/ cases? /, ' ') : null)
 // already links to (?urgency=critical); the other two read the row's own flags:
 //   review        needs_review is true (null, "not assessed", is not listed)
 //   not_in_count  stock_not_in_count is true
+//   below_target  below target stock and in the stock count
+//   review_later  not in Act Now, with something to order
+//   no_order      not in Act Now, with nothing to order
 const URGENCY_VIEWS = { critical: 'CRITICAL', urgent: 'URGENT', planned: 'PLANNED' };
 const FLAG_VIEWS = {
   review: (row) => row.needsReview === true,
   not_in_count: (row) => row.stockNotInCount === true,
+  // The Act Now card's second tile: below target stock and in the stock count.
+  below_target: (row) => isBelowTarget(row) && !isLikelyOutOfStock(row),
+  // The strip under it: not in Act Now, with an order to decide / with nothing to order.
+  review_later: (row) => !isActNow(row) && !ordersNothing(row),
+  no_order: (row) => !isActNow(row) && ordersNothing(row),
 };
 
 export function parseView(params) {

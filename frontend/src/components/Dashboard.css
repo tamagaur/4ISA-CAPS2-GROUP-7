@@ -805,12 +805,19 @@
    every sibling DIV — the hero strip is one, so nth-of-type(1) matched
    the SECOND row and the last two cards fell through to 0ms, entering
    before the rows above them. Row classes are stable and explicit. */
-.dash-row-trend .dash-slot:nth-child(1)       { --enter-delay: 240ms; }
-.dash-row-abc .dash-slot:nth-child(1)         { --enter-delay: 340ms; }
-.dash-row-abc .dash-slot:nth-child(2)         { --enter-delay: 400ms; }
-.dash-row-even .dash-slot:nth-child(1)        { --enter-delay: 440ms; }
-.dash-row-even .dash-slot:nth-child(2)        { --enter-delay: 500ms; }
-.dash-row-single .dash-slot:nth-child(1)      { --enter-delay: 540ms; }
+/* Shorter since the page shows one step at a time (2026-11-26): a step's
+   first card starts at once, the next ones follow, row by row. */
+.dash-row-trend .dash-slot:nth-child(1)       { --enter-delay: 80ms; }
+.dash-row-abc .dash-slot:nth-child(1)         { --enter-delay: 80ms; }
+.dash-row-abc .dash-slot:nth-child(2)         { --enter-delay: 170ms; }
+.dash-row-even .dash-slot:nth-child(1)        { --enter-delay: 260ms; }
+.dash-row-even .dash-slot:nth-child(2)        { --enter-delay: 340ms; }
+.dash-row-single .dash-slot:nth-child(1)      { --enter-delay: 340ms; }
+/* A second or third card inside one slot trails the first: the heatmap under
+   Sales vs Inventory, the suggested orders under the order's action card. */
+.dash-heat-row > .chart-widget { animation-delay: calc(var(--enter-delay, 0ms) + 140ms); }
+.dash-slot-body > :nth-child(2) { animation-delay: calc(var(--enter-delay, 0ms) + 120ms); }
+.dash-slot-body > :nth-child(3) { animation-delay: calc(var(--enter-delay, 0ms) + 220ms); }
 
 /* The type tag rides in with its card rather than sitting there first. */
 .dash-slot .dash-kind-row {
@@ -899,7 +906,9 @@
    card's .fc-answer), from the Technical Adviser's 2 Oct 2026 comments:
    every number's period and count date, the calendar adjustment awaiting
    his sign-off, and the accuracy answer in plain words (2026-10-22). */
-.dashboard-plain .chart-title-area p:not(.chart-placeholder-note):not(.chart-insight-synthetic):not(.chart-insight-reason):not(.section-lede):not(.keep-visible),
+/* The card's answer (ui/cardParts CardLede) stays: the mockup leads every card
+   with it (2026-11-27; it was hidden on Sales vs Inventory and the forecast). */
+.dashboard-plain .chart-title-area p:not(.chart-placeholder-note):not(.chart-insight-synthetic):not(.chart-insight-reason):not(.section-lede):not(.keep-visible):not(.card-lede),
 .dashboard-plain .portfolio-insight-strip,
 .dashboard-plain .fc-chart-sub,
 .dashboard-plain .alloc-answer:not(.alloc-answer-reason),
@@ -1462,4 +1471,309 @@
 
 .dash-toolbar .range-picker-btn {
   flex: none;
+}
+
+/* One finding per section, under its question (F9, 2026-11-09): what the
+   figures show and what that means, in a sentence. */
+.dash-finding {
+  margin: 0 0 12px;
+  max-width: 96ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-body);
+}
+
+.dash-finding-summary {
+  margin: 0 0 14px;
+  font-weight: 500;
+}
+
+/* ── The section chips and the controls row (2026-11-25/26; DashboardSteps) ──
+   The toolbar holds two rows now: the original chips, then the controls. */
+.dash-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+}
+/* The chips keep their own width, as they did beside the date range. */
+.dash-toolbar .dash-section-nav { align-self: flex-start; }
+/* The toolbar is two rows now, so a jump to a card leaves room for both. */
+.dash-section-anchor,
+#idle-stock {
+  scroll-margin-top: calc(var(--topbar-h, 0px) + 8.5rem);
+}
+
+/* ── The mockup pass (2026-11-27). Audrey: match the mockup's KPI cards,
+   graphs and page; she chose the mockup's headings and card frames, and kept
+   the range button, restyled (DashboardSteps.css). Last in the file, and one
+   class more specific than the rules above, so these win wherever they meet. */
+
+/* The toolbar has no box of its own while it sits under the title, as in the
+   mockup. Pinned under the top bar it takes the card's white, so the cards
+   sliding under it never show through. Its padding never changes (a height
+   that changed as it pinned would make it jump); the side margins pull its
+   content back onto the cards' edge. */
+.dashboard .dash-toolbar {
+  margin: -0.5rem -12px -10px;
+  padding: 10px 12px;
+  gap: 14px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.dashboard .dash-toolbar.is-stuck {
+  background-color: var(--color-surface, #fff);
+  border-color: #E7EBF0;
+  box-shadow: var(--shadow-card);
+}
+
+/* The section heading: the kind of question as a small eyebrow, then the
+   question, its key words in the italic serif accent (Newsreader, as in the
+   mockup). No accent bar, no rule, no tag at the end of the line. */
+.dashboard .dash-slot .dash-kind-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.dashboard .dash-slot .dash-kind-row::before { content: none; display: none; }
+.dashboard .dash-slot .dash-kind-row .dash-kind {
+  align-self: flex-start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.dashboard .dash-slot .dash-real-only { letter-spacing: 0.02em; text-transform: none; }
+.dashboard .dash-slot .dash-question {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #0F172A;
+}
+.dashboard .dash-slot .dash-question .title-accent,
+.dashboard .dash-section-title .title-accent {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+  background: none;
+  color: #C74E3D;
+  -webkit-text-fill-color: currentColor;
+}
+
+/* The mockup's small circled "i" is in ui/cardParts.css (every page uses it). */
+.dashboard .dash-question .dash-info-i { vertical-align: 0.3em; }
+
+/* Two cards side by side under one question (Top products; the 3-week rule
+   beside the stock with no sale), stacked where the row is narrow, as the
+   mockup's grid does. Both cards run to the taller one's height. */
+.dash-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+.dash-pair.is-single { grid-template-columns: minmax(0, 1fr); }
+.dash-pair-item { display: flex; flex-direction: column; min-width: 0; }
+.dashboard .dash-pair > .chart-widget,
+.dashboard .dash-pair-item > .chart-widget {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+}
+.dash-pair > :nth-child(2),
+.dash-pair > .dash-pair-item:nth-child(2) > .chart-widget { animation-delay: calc(var(--enter-delay, 0ms) + 90ms); }
+.dashboard .dash-slot-body { gap: 20px; }
+
+/* Card frames, as the mockup's .card: white, a hairline border, 16px corners,
+   a soft two-step shadow, and no accent line along the top. */
+.dashboard .dashboard-body .chart-widget {
+  border: 1px solid #E7EBF0;
+  border-radius: 16px;
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+  padding: 20px 22px;
+}
+.dashboard .dashboard-body .chart-widget::before { content: none; display: none; }
+.dashboard .dashboard-body .chart-widget:hover {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 14px 34px rgba(15, 23, 42, 0.09);
+}
+/* Card titles: 17px bold navy, the whole title in one ink (no accent word). */
+.dashboard .dashboard-body .chart-widget .chart-header h4,
+.dashboard .dashboard-body .chart-widget .needs-data-card h4 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0F172A;
+}
+.dashboard .dashboard-body .chart-widget .chart-header h4 .title-accent {
+  font: inherit;
+  background: none;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}
+.dashboard .dashboard-body .card-lede-num { font-size: 30px; }
+
+/* The summary tiles: the mockup's grid (200px columns, 14px apart) and card. */
+.dashboard .kpi-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.dashboard .kpi-tiles .kpi-tile {
+  min-height: 150px;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.15s ease;
+}
+.dashboard .kpi-tiles .kpi-tile:hover { border-color: #C7D2FE; }
+.dashboard .kpi-tiles .kpi-tile.is-danger,
+.dashboard .kpi-tiles .kpi-tile.is-danger:hover { border-color: #F5C2C0; }
+.dashboard .kpi-tiles .kpi-tile-label { font-size: 11px; }
+.kpi-tile-label-end { white-space: nowrap; }
+.dashboard .kpi-tiles .kpi-tile-unit { font-size: 16px; }
+.dashboard .kpi-tiles .kpi-tile-visual { min-height: 30px; }
+.dashboard .kpi-tiles .kpi-tile-spark { display: block; overflow: visible; }
+.dashboard .kpi-tiles .kpi-tile-bar,
+.dashboard .kpi-tiles .kpi-tile-split-bar { height: 8px; }
+
+/* The card's switches as the mockup's pills (Sales & stock / Weeks of cover):
+   one pill each, the chosen one lavender. */
+.dashboard .chart-widget-svs .chart-view-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.dashboard .chart-widget-svs .chart-view-toggle button {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background-color: #fff;
+  box-shadow: none;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dashboard .chart-widget-svs .chart-view-toggle button:hover:not(.active) { border-color: #94A3B8; color: #0F172A; }
+.dashboard .chart-widget-svs .chart-view-toggle button.active {
+  background-color: #EEF0FF;
+  border-color: #5B5FEF;
+  color: #3730A3;
+}
+
+/* Sales vs Inventory: the mockup's year line under the months (a hairline
+   over each year, its number centred), its lavender month wash, and the
+   change row as a bordered panel with a small uppercase title. */
+.dashboard .svs-year-band { gap: 4px; margin-top: 4px; }
+.dashboard .svs-year-band span {
+  padding: 3px 0 0;
+  border-top: 1px solid #DDE3EB;
+  border-radius: 0;
+  background: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8792A2;
+}
+.dashboard .svs-month-highlight { background-color: rgba(91, 95, 239, 0.08); }
+.dashboard .chart-widget-svs .svs-strips {
+  margin: 12px 0 0;
+  padding: 8px 0 10px;
+  border: 1px solid #E7EBF0;
+  border-radius: 10px;
+  box-shadow: none;
+  background: #fff;
+}
+.dashboard .chart-widget-svs .svs-strips-head { padding: 0 10px 6px; }
+.dashboard .chart-widget-svs .svs-strips-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.dashboard .chart-widget-svs .svs-legend .legend-item { font-size: 12.5px; color: #475569; }
+.dashboard .chart-widget-svs .svs-legend .svs-swatch { width: 12px; height: 12px; border-radius: 3px; }
+
+/* The forecast card's header row: the title and its grey SKU tag at the left,
+   the unit ("pieces") at the far right, as in the mockup. */
+.pf-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.pf-head-row h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+}
+.dashboard .pf-card .chart-title-area { flex: 1 1 auto; min-width: 0; }
+.pf-head-row h4 { flex: 0 1 auto; }
+.pf-unit { margin-left: auto; padding-top: 3px; font-size: 12px; color: #64748B; }
+
+/* The notes strip above the tiles takes no room when it has nothing to say
+   (it left an empty 28px gap under the controls). */
+.dashboard .dash-top:empty { display: none; }
+
+/* The action card's link as the mockup's lavender pill ("Review in Reorder"). */
+.dashboard .action-card-action .band-link {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #5B5FEF;
+  border-radius: 999px;
+  background: #EEF0FF;
+  color: #3730A3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.dashboard .action-card-action .band-link:hover { background: #E0E4FF; text-decoration: none; }
+.dashboard .pf-card .pf-sku-badge {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+@media (max-width: 1024px) {
+  .dashboard .dash-slot .dash-question { font-size: 23px; }
+}
+@media (max-width: 600px) {
+  .dashboard .dash-slot .dash-question { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard .dash-toolbar,
+  .dashboard .kpi-tiles .kpi-tile { transition: none; }
 }

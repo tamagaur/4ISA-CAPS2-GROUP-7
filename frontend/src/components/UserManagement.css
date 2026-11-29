@@ -552,3 +552,46 @@
 .user-mgmt-invite-expired.badge-dot::before {
   background-color: #D92D20;
 }
+
+/* ── The mockup pass (2026-11-30, Audrey: match the mockup's User Management).
+   Last in the file, so these win where they meet. ────────────────────────── */
+
+.user-mgmt-page .user-mgmt-content { display: flex; flex-direction: column; gap: 20px; }
+.user-mgmt-page .user-mgmt-content > * { margin-top: 0; margin-bottom: 0; }
+
+/* The table card in the mockup's raised frame, its title plain and 17px. */
+.user-mgmt-page .ui-card {
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  border-radius: 16px;
+  background-image: var(--card-surface);
+  box-shadow: var(--shadow-card);
+}
+.user-mgmt-page .ui-card::before { content: none; display: none; }
+.user-mgmt-page .ui-card-label { font-size: 17px; font-weight: 700; color: #0F172A; }
+
+/* The mockup's small-capitals heads, no grey band. */
+.user-mgmt-page .user-mgmt-table thead th {
+  padding: 10px 22px;
+  background: none;
+  border-bottom: 1px solid #E7EBF0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.user-mgmt-page .user-mgmt-table td { padding: 12px 22px; border-top: 1px solid #EEF1F5; font-size: 13.5px; }
+.user-mgmt-page .user-mgmt-table tbody tr:first-child td { border-top: 0; }
+
+/* Person: the name, the email under it. */
+.user-mgmt-person { display: flex; flex-direction: column; min-width: 0; }
+.user-mgmt-page .user-mgmt-name { font-weight: 600; color: #0F172A; line-height: 1.35; }
+.user-mgmt-email { font-size: 12.5px; color: #64748B; overflow-wrap: anywhere; }
+.user-mgmt-page .user-mgmt-avatar { flex: 0 0 auto; }
+
+/* Last sign-in, with the day the account was made under it. */
+.user-mgmt-joined { display: block; margin-top: 2px; font-size: 12px; color: #8792A2; }
+
+/* The row's buttons stay on one line at the right. */
+.user-mgmt-page .user-mgmt-actions-col { white-space: nowrap; text-align: right; }

@@ -435,6 +435,8 @@ from backend.routers.recommendations import select_one as _recommendation_select
 from backend.routers.recommendations import _present as _recommendation_present
 from backend.routers.recommendations import _to_item as _to_recommendation_item
 from backend.routers.recommendations import whole_units
+from backend.routers.recommendations import not_planned as _recommendation_not_planned
+from backend.act_now import act_now_groups, act_now_sort_key
 from backend.stock_status import CRITICAL, NO_DATA, URGENCY_RANK, URGENT
 from backend.stock_units import STOCK_COUNTS_SQL, opening_period, stock_counts
 from backend.response_cache import cached
@@ -686,15 +688,15 @@ def _annual_sales(db: Session, scope: str, mode: str) -> dict:
     scaled up: a year with fewer than 12 months on record is the sum of
     the months it has, and `months` says how many.
 
-    Fixed like the allocation card: it does not follow the date range.
-    Fiscal year = calendar year, as on that card ("FY 2026 sales, Jan-Feb").
-
-    years[]: {year, sales, months, first_month, last_month,
-    synthetic_months}. `sales` is null (never 0) for a year in the window
-    with no month on record. `synthetic_months` are the months counted in
-    `sales` that are not SSM's own figures (_not_real_sales_months); the
-    card must mark them. earlier_years: years with sales that fall before
-    the window, so the card can say they exist."""
+    The API returns the same calendar-year series regardless of the selected
+    range; the dashboard selects the range-end year for its card and target
+    band. Each year's allocation_levels applies the existing per-principal
+    target rule to that year's recorded sales; combined-principal targets
+    are withheld. `comparison` is available only when the exact recorded
+    months also exist in the prior year. `synthetic_months` are the months
+    counted in `sales` that are not SSM's own figures
+    (_not_real_sales_months); the card must mark them. earlier_years: years
+    with sales that fall before the window, so the chart can say they exist."""
     out: dict = {"years": [], "window_years": ANNUAL_SALES_YEARS, "earlier_years": [], "blocked_reason": None}
     span = marts.sales_month_span(db, scope)
     if span is None:
@@ -714,13 +716,27 @@ def _annual_sales(db: Session, scope: str, mode: str) -> dict:
     start_year = end_year - ANNUAL_SALES_YEARS + 1
     for year in range(start_year, end_year + 1):
         months = [p for p in counted if p.startswith(f"{year:04d}-")]
+        sales_total = round(sum(by_period[p] for p in months), 2) if months else None
+        comparison_periods = [f"{year - 1:04d}-{period[5:7]}" for period in months]
+        comparison = None
+        if comparison_periods and all(by_period.get(period) is not None for period in comparison_periods):
+            comparison = {
+                "sales": round(sum(by_period[period] for period in comparison_periods), 2),
+                "months": len(comparison_periods),
+                "label": str(year - 1) if len(months) == 12 else f"same months in {year - 1}",
+            }
         out["years"].append({
             "year": year,
-            "sales": round(sum(by_period[p] for p in months), 2) if months else None,
+            "sales": sales_total,
             "months": len(months),
             "first_month": months[0] if months else None,
             "last_month": months[-1] if months else None,
+            "comparison": comparison,
             "synthetic_months": [p for p in months if p in not_real],
+            "allocation_levels": (
+                allocation_levels(sales_total, unit="pesos", basis_months=len(months))
+                if scope != "all" and sales_total is not None and sales_total > 0 else []
+            ),
         })
     out["earlier_years"] = sorted({int(p[:4]) for p in counted if int(p[:4]) < start_year})
     return out
@@ -2345,15 +2361,24 @@ def get_dashboard(
         stock_counts(db, rp_stock_period, sorted({r["principal"] for r in rp_rows}), cycle=lp_cycle, run=lp_run)
         if lp_cycle is not None else []
     )
-    # Within an urgency, highest priority first — the Reorder page's own
-    # ranking (revenue share x units below the reorder point). Urgency alone
+    # Out of stock first (adviser feedback, 2026-11-17: stock-outs outrank low
+    # stock), then urgency, then the Reorder page's own ranking within an
+    # urgency (revenue share x units below the reorder point). Urgency alone
     # left the order to the query, so the card showed an arbitrary five of
-    # the 183 CRITICAL rows (2026-09-29).
-    rp_items_sorted = sorted(
-        rp_items,
-        key=lambda it: (_URGENCY_RANK.get(it.urgency, 99), -(it.priority_score or 0)),
-    )
+    # the 183 CRITICAL rows (2026-09-29). backend/act_now.act_now_sort_key.
+    rp_items_sorted = sorted(rp_items, key=act_now_sort_key)
     rp_open_sorted = [it for it in rp_items_sorted if it.status == "pending"]
+    # Top sellers outside the plan, for the Act Now count's out-of-stock-but-
+    # not-planned group (the Reorder page reads the same list from GET
+    # /recommendations). Real data only, and only with a plan to be outside of.
+    rp_not_planned = (
+        _recommendation_not_planned(
+            db, lp_cycle, None if scope == "all" else scope,
+            abc_periods=_cycle_abc_periods(db, scope, lp_cycle),
+            review_flag_present=_recommendation_present(db)["review_flag"],
+        )
+        if mode == REAL and lp_cycle is not None else []
+    )
 
     reorder_preview = {
         # The five to act on first: open (pending) rows only. Every count and total below is the plan
@@ -2371,6 +2396,21 @@ def get_dashboard(
         # count reads as 0 on hand, as the LP treats it, and is ranked like
         # any other (recommendations._to_item, backend/stock_status.py).
         "no_data_count": sum(1 for it in rp_items if it.urgency == NO_DATA),
+        # In the plan and missing from the opening count (read as 0 on hand):
+        # out of stock. Counted over the whole plan, like critical_count.
+        "out_of_stock_count": sum(1 for it in rp_items if it.stock_not_in_count),
+        # The out-of-stock rows inside critical_count / urgent_count / no_data_count,
+        # so the card can show Out of stock as its own part first and the parts still
+        # add up to the plan (frontend utils/kpiMath.urgencyParts).
+        "out_of_stock_by_urgency": {
+            "critical": sum(1 for it in rp_items if it.stock_not_in_count and it.urgency == CRITICAL),
+            "urgent": sum(1 for it in rp_items if it.stock_not_in_count and it.urgency == URGENT),
+            "no_data": sum(1 for it in rp_items if it.stock_not_in_count and it.urgency == NO_DATA),
+        },
+        # The one high-priority list (backend/act_now.py): out of stock first,
+        # then below target, then out of stock but not in the plan. Undecided
+        # rows only, as on the Reorder page's Act Now card.
+        "act_now": act_now_groups(rp_items, rp_not_planned),
         # Whole units per row, summed over the PLAN (pending + accepted + dismissed, at q_i) — the Reorder
         # page's own total, so the two screens agree before and after a decision (they differed by 123.6
         # units 2026-09-29, and by one accepted row's pieces until 2026-10-23). A row the planner accepted at a

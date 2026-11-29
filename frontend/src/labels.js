@@ -84,6 +84,18 @@ export const STOCK_STATUS_LABEL = {
   'ON HAND': 'Has stock',
 };
 export const OUT_OF_STOCK = 'Out of stock';
+// OUT_OF_STOCK above is a COUNTED 0. A product missing from the stock count
+// that opens the plan (GET /recommendations stock_not_in_count; Unilever only,
+// whose count never lists a zero) is read as 0 by the plan, but nobody counted
+// that 0, so it says so (adviser feedback, 2026-11-09). Not STOCK_STATUS_LABEL
+// ['NO DATA'] above either: that one is the ABC page's, judged on the latest
+// count and covering Del Monte too, whose count does list zeros.
+export const OUT_OF_STOCK_NOT_COUNTED = 'Out of stock (not counted)';
+// The Reorder page's Act Now groups and their filter: in the plan and below target
+// stock (Critical or Urgent, which keep their badges and "Could run out" / "Running
+// low" above their meanings); a top seller outside the plan to order by hand.
+export const BELOW_TARGET = 'Below target';
+export const MANUAL_ORDER = 'Manual order';
 // No target stock + not in the stock count, together.
 export const CANT_CHECK_YET = 'Can’t check yet';
 
@@ -126,7 +138,7 @@ export const GLOSSARY = [
   { plain: 'Top sellers / Middle sellers / Low sellers (chips: Top / Middle / Low)', technical: 'ABC Class A / B / C', where: 'Dashboard, ABC Classification, Products, Sales forecast, Reorder Recommendations' },
   { plain: 'Most likely between X and Y', technical: '~90% prediction interval (forecast ± 1.645 × holdout RMSE)', where: 'Sales forecast, Dashboard forecast card, Category Trends' },
   { plain: 'Reliable enough to use for ordering / Not reliable enough yet / Not checked yet', technical: 'MASE below 1 / 1 or more / no MASE (lag-1 naive baseline)', where: 'Sales forecast, Dashboard, ABC Classification, Reorder Recommendations' },
-  { plain: 'Usually off by about X%', technical: 'WAPE; for one product, summed absolute miss ÷ summed forecast', where: 'Sales forecast, the accuracy card on SKU Forecast (no product picked)' },
+  { plain: 'Usually off by about X%', technical: 'WAPE; for one product, summed absolute miss ÷ summed forecast', where: 'Sales forecast: a product’s details, and the “How close the forecasts were” card' },
   { plain: 'Lasts about X weeks', technical: 'Weeks of cover / stock cover / days of cover ÷ 7', where: 'Dashboard, Reorder Recommendations, ABC Classification, Sales forecast' },
   { plain: 'Keep at least', technical: 'Safety stock (ss_i)', where: 'Reorder Recommendations, Sales forecast, Dashboard' },
   { plain: 'Could run out', technical: 'Stock below safety stock', where: 'Dashboard Below safety stock card, ABC Classification stock status' },
@@ -134,6 +146,7 @@ export const GLOSSARY = [
   { plain: 'Order up to', technical: 'Target stock / order-up-to level (rop_i)', where: 'Reorder Recommendations, ABC Classification, Products' },
   { plain: "SSM's 3-week rule", technical: 'Policy cover target (POLICY_COVER_WEEKS = 3)', where: 'Dashboard, Reorder Recommendations' },
   { plain: 'CRITICAL / URGENT / PLANNED / NO DATA (hover: order now / order soon / can wait / stock can’t be read)', technical: 'Order-plan urgency: below safety stock / below target stock / at or above target stock / no usable pack size', where: 'Reorder Recommendations, Dashboard, Sales forecast' },
+  { plain: 'Below Target Stock / Other Planned Orders / Zero Suggested Quantity', technical: 'Current plan groups: below target / not flagged below target / suggested quantity is 0', where: 'Dashboard Reorder Recommendations card and Reorder page' },
   { plain: 'Sample data', technical: 'Synthetic / generated / placeholder / demonstration data (is_demo, demo schema, X-Data-Mode: preview)', where: 'Top bar switch, banner, every chart that draws it' },
   { plain: 'not yet confirmed by SSM', technical: 'Placeholder cost and capacity inputs to the LP', where: 'Dashboard order-plan card, Reorder Recommendations' },
   { plain: 'To be confirmed (badge)', technical: 'A team-adopted rule not confirmed by SSM or the adviser (e.g. MASE below 1, DEC-46)', where: 'Reference Guide, ABC Classification' },

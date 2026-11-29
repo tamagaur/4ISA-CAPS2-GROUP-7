@@ -375,3 +375,21 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* While GET /batch/status is read (DataUpload.jsx): what the page waits for,
+   and the shape of its steps in the mockup's raised cards. */
+.du-loading { display: flex; flex-direction: column; gap: var(--card-gap); }
+.du-loading-note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; line-height: 1.5; color: #475569; }
+.du-skeleton { display: flex; flex-direction: column; gap: var(--card-gap); }
+.du-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  border-radius: 16px;
+  background-image: var(--card-surface);
+  box-shadow: var(--shadow-card);
+}
+.du-skeleton-card.is-flow { flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; padding: 16px 22px; }

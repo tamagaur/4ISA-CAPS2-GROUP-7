@@ -413,3 +413,169 @@
 .audit-table td {
   font-variant-numeric: tabular-nums;
 }
+
+/* ── The mockup pass (2026-11-30, Audrey: match the mockup's Audit Log).
+   Last in the file, so these win where they meet. ────────────────────────── */
+
+.audit-page .audit-content { gap: 20px; }
+.audit-page .audit-content > * { margin-top: 0; margin-bottom: 0; }
+
+/* The period, beside the title. */
+.audit-period { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #475569; }
+.audit-period select {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #D5DCE6;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  color: #0F172A;
+}
+.audit-period select:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+
+/* Cards in the mockup's raised frame. */
+.audit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 22px;
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  border-radius: 16px;
+  background-image: var(--card-surface);
+  box-shadow: var(--shadow-card);
+  box-sizing: border-box;
+}
+.audit-card > * { margin-top: 0; margin-bottom: 0; }
+.audit-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.audit-card-title { margin: 0; font-size: 17px; font-weight: 700; color: #0F172A; }
+.audit-card-hint { font-size: 13px; color: #334155; }
+.audit-card-note { font-size: 13px; line-height: 1.5; color: #64748B; }
+
+/* Activity per day: the bars, the count axis at the left, the days under them. */
+.audit-activity-frame { position: relative; height: 150px; padding-left: 64px; }
+.audit-activity-bars { height: 100%; display: grid; gap: 3px; align-items: end; border-bottom: 1px solid #CBD5E1; }
+.audit-activity-col { height: 100%; display: flex; align-items: flex-end; }
+.audit-activity-bar { display: block; width: 100%; min-height: 0; border-radius: 4px 4px 0 0; background: #A5B4FC; transition: background-color 0.15s ease; }
+.audit-activity-bar.is-busiest { background: #5B5FEF; }
+.audit-activity-bar.is-hover { background: #3730A3; }
+.audit-axis-tick {
+  position: absolute;
+  left: 20px;
+  width: 38px;
+  transform: translateY(-50%);
+  text-align: right;
+  font-size: 11.5px;
+  color: #8792A2;
+  font-variant-numeric: tabular-nums;
+}
+.audit-axis-title { font-size: 11px; font-weight: 600; color: #8792A2; }
+.audit-axis-title.is-y {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  writing-mode: vertical-rl;
+  transform: translateY(-50%) rotate(180deg);
+  white-space: nowrap;
+}
+.audit-activity-x {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-left: 64px;
+  font-size: 11.5px;
+  color: #64748B;
+}
+
+/* The log's tools: search, the kinds as pills, Export CSV at the far right. */
+.audit-log-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.audit-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  color: #64748B;
+  box-sizing: border-box;
+}
+.audit-search:focus-within { border-color: #5B5FEF; }
+.audit-search input { flex: 1 1 auto; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13px; color: #0F172A; }
+.audit-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.audit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.audit-pill:hover:not(:disabled) { border-color: #94A3B8; color: #0F172A; }
+.audit-pill.is-on { background: #EEF0FF; border-color: #5B5FEF; color: #3730A3; }
+.audit-pill:disabled { cursor: default; color: #94A3B8; }
+.audit-pill:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.audit-export { margin-left: auto; }
+
+/* The tables, flat inside their cards, with the mockup's small-capitals heads. */
+.audit-page .audit-card .audit-table-wrapper { margin: 0 -22px; border: 0; border-radius: 0; box-shadow: none; }
+.audit-page .audit-card .audit-table thead th {
+  padding: 10px 22px;
+  background: none;
+  border-bottom: 1px solid #E7EBF0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.audit-page .audit-card .audit-table td { padding: 12px 22px; border-top: 1px solid #EEF1F5; font-size: 13.5px; }
+.audit-page .audit-card .audit-table tbody tr:first-child td { border-top: 0; }
+.audit-log-table .audit-timestamp-cell { color: #64748B; white-space: nowrap; }
+/* Fixed columns, so a long name (a refused sign-in is logged under a hashed
+   address) wraps in its own column and Detail keeps its room. */
+@media (min-width: 641px) {
+  .audit-log-table { table-layout: fixed; }
+  .audit-log-table thead th:nth-child(1) { width: 170px; }
+  .audit-log-table thead th:nth-child(2) { width: 24%; }
+  .audit-log-table thead th:nth-child(3) { width: 21%; }
+}
+.audit-log-table td { overflow-wrap: anywhere; }
+.audit-log-table .audit-user-name { overflow-wrap: anywhere; }
+.audit-log-table .audit-kind-tag { white-space: normal; }
+.audit-page .audit-load-more { display: flex; justify-content: center; padding: 4px 0 0; border: 0; background: none; }
+
+/* What kind of entry: the mockup's coloured tags. */
+.audit-kind-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.audit-kind-tag.is-decision { background: #E6F4EC; color: #1F7A4A; }
+.audit-kind-tag.is-data { background: #EEF0FF; color: #3730A3; }
+.audit-kind-tag.is-account { background: #F1ECFD; color: #4C2FA8; }
+.audit-kind-tag.is-signin { background: #F1F5F9; color: #334155; }
+.audit-kind-tag.is-warning { background: #FFF4DD; color: #8A5300; }
+.audit-kind-tag.is-removing { background: #FDECEC; color: #B42318; }
+
+@media (max-width: 640px) {
+  .audit-export { margin-left: 0; }
+  .audit-search { max-width: none; }
+  .audit-page .audit-card .audit-table-wrapper { margin: 0 -22px; }
+}

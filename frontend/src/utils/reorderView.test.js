@@ -5,10 +5,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, awaitsDecision, bulkSummary, casesCell, casesNote, filterRows, formatUpdatedAgo,
-  forecastsNoSales, isBelowTarget, isProjectedOpening, matchesSearch, noOrderReason, notPlannedByCover, notPlannedLede, notPlannedWhy, ordersNothing,
-  paramsWithView, parseView, planOrderCounts, projectedLabel,
-  projectedNote, provisionalDetail, revenueShareBasis, rowActions, splitBulkRows, tableTier, viewCounts,
+  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, actNowHeading, actNowNotInCountNote, actNowSummary, awaitsDecision,
+  bulkSummary, casesCell, casesNote, filterRows, formatUpdatedAgo, forecastsNoSales, isBelowTarget,
+  isProjectedOpening, matchesSearch, noOrderReason, notInCountVsActNow, notPlannedByCover, notPlannedLede,
+  notPlannedWhy, ordersNothing, paramsWithView, parseView, planOrderCounts, projectedLabel, actNowGroups,
+  checkManuallyNote, confirmLine, isActNow, likelyOutFirst, notPlannedLikelyOut, belowTargetHint,
+  projectedNote, provisionalDetail, recommendationReasons, revenueShareBasis, rowActions, splitBulkRows, tableTier, viewCounts,
 } from './reorderView.js';
 
 const source = (name) => readFileSync(new URL(`../components/${name}`, import.meta.url), 'utf8');
@@ -51,7 +53,8 @@ test('needs_review null (not assessed) is not listed as needing review', () => {
 });
 
 test('the counts are the same rows the filters list, whatever the search', () => {
-  assert.deepEqual(viewCounts(rows), { all: 5, critical: 2, urgent: 1, planned: 1, review: 2, not_in_count: 2 });
+  assert.deepEqual(viewCounts(rows), { all: 5, critical: 2, urgent: 1, planned: 1, review: 2, not_in_count: 2, below_target: 2,
+    review_later: 0, no_order: 1 });
 });
 
 test('filtering changes neither the rows nor their order', () => {
@@ -315,6 +318,27 @@ test('the reason follows why the row reached 0 pieces', () => {
   assert.match(noOrderReason(row(1, { orderQty: 0, shortUnits: 480 })), /allocation left nothing/);
 });
 
+test('recommendation reasons distinguish a safety-stock breach and a missing count', () => {
+  const reasons = recommendationReasons(row(1, {
+    stock: 4, safetyStock: 8, rop: 14, stockNotInCount: true, forecast: 6,
+    needsReview: true, reviewReasons: ['collapse'], shortUnits: 3,
+  }));
+  assert.ok(reasons.some((reason) => /missing from the opening stock count/.test(reason)));
+  assert.ok(reasons.some((reason) => /below safety stock/.test(reason)));
+  assert.ok(reasons.some((reason) => /allocation cut 3 pieces/.test(reason)));
+  assert.ok(reasons.some((reason) => /sales over the last 3 months/.test(reason)));
+  assert.ok(reasons.some((reason) => /allocated or committed stock is not supplied/.test(reason)));
+});
+
+test('recommendation reasons report a below-target stock level and unavailable inputs', () => {
+  const belowTarget = recommendationReasons(row(1, { stock: 10, safetyStock: 8, rop: 14, forecast: 7 }));
+  assert.ok(belowTarget.some((reason) => /below target stock/.test(reason)));
+
+  const unavailable = recommendationReasons(row(2, { stock: null, safetyStock: 8, rop: 14, forecast: null }));
+  assert.ok(unavailable.some((reason) => /cannot be determined/.test(reason)));
+  assert.ok(unavailable.some((reason) => /forecast is unavailable/.test(reason)));
+});
+
 // ── A plan that started from a projection ───────────────────────────────────
 
 test('only a projected opening is worded as one, and it names the count it started from', () => {
@@ -442,15 +466,134 @@ test('the provisional detail states what the run recorded, and only that', () =>
 
 // ── What is below target, what forecasts nothing, what the plan leaves out ───
 
-test('Act Now is every row below its target stock, however many that is', () => {
+test('the below-target group contains every row below its target stock', () => {
   const list = [
     row(1, { urgency: 'CRITICAL' }), row(2, { urgency: 'URGENT' }), row(3, { urgency: 'PLANNED' }), row(4, { urgency: 'NO DATA' }),
   ];
   assert.deepEqual(ids(list.filter(isBelowTarget)), [1, 2]);
   const page = source('ReorderRecommendations.jsx');
-  assert.ok(page.includes('rankedRows.filter(isBelowTarget)'));
+  assert.ok(page.includes('likelyOutFirst(rankedRows.filter(isActNow))'));
   assert.ok(!page.includes('ACT_NOW_COUNT'), 'no fixed length with no recorded basis');
   assert.ok(!source('Dashboard.jsx').includes('the 20 with'), 'the Dashboard describes the same rule');
+});
+
+// ── Act Now's figures (adviser feedback, 2026-11-09) ────────────────────────
+
+test('Act Now counts Critical and Urgent rows, and a row not in the stock count once', () => {
+  const list = [
+    row(1, { urgency: 'CRITICAL', stockNotInCount: true }),
+    row(2, { urgency: 'URGENT' }),
+    row(3, { urgency: 'CRITICAL' }),
+    row(4, { urgency: 'URGENT', stockNotInCount: true }),
+    row(5, { urgency: 'PLANNED', stockNotInCount: true }),
+    row(6, { urgency: 'NO DATA' }),
+  ];
+  const summary = actNowSummary(list);
+  assert.deepEqual(summary, { belowTarget: 4, open: 4, notInCountOpen: 2 });
+  // Not 4 + 3: a row both below target and missing from the count is one row.
+  const notInCount = list.filter((r) => r.stockNotInCount).length;
+  assert.notEqual(summary.open, summary.belowTarget + notInCount);
+});
+
+test('the adviser\'s case: 23 below target with 8 of them not in the count is 23, never 31', () => {
+  const list = [
+    ...Array.from({ length: 8 }, (_, i) => row(i + 1, { urgency: 'CRITICAL', stockNotInCount: true })),
+    ...Array.from({ length: 10 }, (_, i) => row(i + 9, { urgency: 'CRITICAL' })),
+    ...Array.from({ length: 5 }, (_, i) => row(i + 19, { urgency: 'URGENT' })),
+    ...Array.from({ length: 4 }, (_, i) => row(i + 24, { urgency: 'PLANNED' })),
+  ];
+  const summary = actNowSummary(list);
+  assert.deepEqual(summary, { belowTarget: 23, open: 23, notInCountOpen: 8 });
+  assert.equal(actNowNotInCountNote(summary.notInCountOpen), 'Of which 8 are not in the stock count (treated as 0).');
+  assert.equal(actNowHeading(summary), 'Act now — 23 SKUs below target stock, by revenue at risk');
+});
+
+test('a decided row leaves Act Now\'s open count but stays below target', () => {
+  const list = [
+    row(1, { urgency: 'CRITICAL', actionStatus: 'accepted' }),
+    row(2, { urgency: 'URGENT', actionStatus: 'dismissed', stockNotInCount: true }),
+    row(3, { urgency: 'CRITICAL' }),
+  ];
+  assert.deepEqual(actNowSummary(list), { belowTarget: 3, open: 1, notInCountOpen: 0 });
+});
+
+test('a row that orders nothing has no decision to make, so open leaves it out', () => {
+  const list = [
+    row(1, { urgency: 'CRITICAL', orderQty: 0 }),
+    row(2, { urgency: 'URGENT', orderQty: null }),
+    row(3, { urgency: 'CRITICAL', orderQty: 100, planQty: 0 }),
+    row(4, { urgency: 'CRITICAL', orderQty: 0, stockNotInCount: true }),
+  ];
+  assert.deepEqual(actNowSummary(list), { belowTarget: 4, open: 0, notInCountOpen: 0 });
+});
+
+test('open is never more than belowTarget, and notInCountOpen never more than open', () => {
+  const list = [];
+  ['CRITICAL', 'URGENT', 'PLANNED', 'NO DATA'].forEach((urgency) => {
+    [null, 'accepted', 'dismissed'].forEach((actionStatus) => {
+      [0, 96].forEach((orderQty) => {
+        [true, false].forEach((stockNotInCount) => {
+          list.push(row(list.length + 1, { urgency, actionStatus, orderQty, stockNotInCount }));
+        });
+      });
+    });
+  });
+  for (let n = 0; n <= list.length; n += 1) {
+    const { belowTarget, open, notInCountOpen } = actNowSummary(list.slice(0, n));
+    assert.ok(open <= belowTarget, `open ${open} > belowTarget ${belowTarget} over ${n} rows`);
+    assert.ok(notInCountOpen <= open, `notInCountOpen ${notInCountOpen} > open ${open} over ${n} rows`);
+  }
+  assert.deepEqual(actNowSummary(list), { belowTarget: 24, open: 4, notInCountOpen: 2 });
+});
+
+test('the Act Now heading helper words each count', () => {
+  assert.equal(actNowHeading({ belowTarget: 23, open: 23 }), 'Act now — 23 SKUs below target stock, by revenue at risk');
+  assert.equal(
+    actNowHeading({ belowTarget: 23, open: 18 }),
+    'Act now — 23 SKUs below target stock, by revenue at risk, 18 still to decide',
+  );
+  assert.equal(actNowHeading({ belowTarget: 1, open: 1 }), 'Act now — 1 SKU below target stock, by revenue at risk');
+  assert.equal(actNowHeading({ belowTarget: 0, open: 0 }), 'Act now — no SKU is below its target stock');
+});
+
+// The page's Act Now: since the mockup pass (2026-11-25, table and tiles 2026-11-28)
+// the alert, the Act now tile and the numbered Act now card, in place of
+// tfibasanc's card (merge of 2026-11-20). Still one set of groups from
+// actNowGroups, never a count the page works out on its own.
+test('the Act Now tile and card are read from actNowGroups', () => {
+  const page = source('ReorderRecommendations.jsx');
+  assert.ok(page.includes('const actNow = actNowGroups(rankedRows, meta?.notPlanned || []);'));
+  assert.ok(page.includes('value={actNow.total.toLocaleString()}'), 'the Act now tile');
+  assert.ok(page.includes('const actRows = [...actNow.orderFirst, ...actNow.orderNow];'), 'the numbered Act now card');
+  assert.ok(!page.includes('topRows.filter(awaitsDecision)'), 'no count of its own');
+});
+
+test('the Act Now note names the SKUs not in the stock count, and says nothing when there are none', () => {
+  assert.equal(actNowNotInCountNote(0), null);
+  assert.equal(actNowNotInCountNote(1), 'Of which 1 is not in the stock count (treated as 0).');
+  assert.equal(actNowNotInCountNote(8), 'Of which 8 are not in the stock count (treated as 0).');
+});
+
+test('the Not in Stock Count card says how many Act Now already counts', () => {
+  assert.equal(notInCountVsActNow(8, 8).context, 'all in Act Now');
+  assert.equal(notInCountVsActNow(1, 1).context, 'in Act Now');
+  assert.equal(notInCountVsActNow(8, 6).context, '6 in Act Now');
+  assert.equal(notInCountVsActNow(3, 0).context, 'none in Act Now');
+  assert.deepEqual(notInCountVsActNow(0, 0), { context: null, tip: null });
+  assert.match(notInCountVsActNow(8, 6).tip, /^6 of the 8 are below target stock/);
+});
+
+test('every not-in-count marker wears the critical red, none the amber', () => {
+  const css = source('ReorderRecommendations.css');
+  const block = (text, selector) => text.slice(text.indexOf(`${selector} {`), text.indexOf('}', text.indexOf(`${selector} {`)));
+  assert.ok(block(css, '.reorder-count-flag').includes('var(--color-severity-critical-bg)'));
+  assert.ok(block(css, '.reorder-bulk-warning').includes('var(--color-severity-critical-bg)'));
+  // The Act Now card's out-of-stock tile is its deepest red (adviser feedback, 2026-11-17).
+  assert.ok(css.includes('.reorder-actnow-tile.is-first { --tile-tone: var(--actnow-first); }'));
+  assert.ok(!/#C77A0A/i.test(css), 'the old amber accent is gone');
+  assert.ok(block(source('ReorderReviewDrawer.css'), '.reorder-drawer-warning.is-critical').includes('var(--color-severity-critical-bg)'));
+  assert.ok(source('ReorderReviewDrawer.jsx').includes('<Warning tone="critical">'));
+  assert.ok(source('ReorderNotPlanned.jsx').includes('className="reorder-count-flag"'));
 });
 
 test('a row forecast to sell nothing stays out of Accept all, under its own reason', () => {
@@ -523,4 +666,115 @@ test('the not-planned list offers no quantity and no decision', () => {
   });
   const page = source('ReorderRecommendations.jsx');
   assert.ok(page.includes("view === 'all' && meta?.notPlanned?.length > 0"));
+});
+
+// ── Likely out of stock (adviser feedback, 2026-11-09) ──────────────────────
+
+test('within Act Now, likely out of stock comes first and the rest keep their order', () => {
+  const list = [row(1), row(2, { stockNotInCount: true }), row(3), row(4, { stockNotInCount: true })];
+  assert.deepEqual(ids(likelyOutFirst(list)), [2, 4, 1, 3]);
+  assert.deepEqual(ids(list), [1, 2, 3, 4]); // the list it was given is left as it came
+});
+
+const notPlannedRow = (sku, reason, notInCount = true) => ({ sku_id: sku, reason, stock_not_in_count: notInCount });
+
+test('Act Now: three groups in priority order, each SKU counted once, the total their sum', () => {
+  const plan = [
+    row(1, { sku: 'P1', urgency: 'CRITICAL', stockNotInCount: true }),
+    row(2, { sku: 'P2', urgency: 'CRITICAL' }),
+    row(3, { sku: 'P3', urgency: 'URGENT' }),
+    row(4, { sku: 'P4', urgency: 'PLANNED' }),
+    row(5, { sku: 'P5', urgency: 'URGENT', stockNotInCount: true, actionStatus: 'ACCEPTED' }), // decided
+    row(6, { sku: 'P6', urgency: 'PLANNED', stockNotInCount: true }), // likely out, not below target: still order first
+  ];
+  const notPlanned = [
+    notPlannedRow('N1', 'mase_gate'),
+    notPlannedRow('N2', 'insufficient_data'),
+    notPlannedRow('N3', 'mase_gate', false), // in the stock count: not here at all
+    notPlannedRow('N4', 'dead'),
+    notPlannedRow('P2', 'mase_gate'), // also in the plan: the plan's row counts, this one doesn't
+    notPlannedRow('N1', 'mase_gate'), // the same SKU twice
+  ];
+  const g = actNowGroups(plan, notPlanned);
+  assert.deepEqual(ids(g.orderFirst), [1, 6]);
+  assert.deepEqual(ids(g.orderNow), [2, 3]);
+  assert.deepEqual(g.checkManually.map((i) => i.sku_id), ['N1', 'N2']);
+  assert.deepEqual(g.confirm.map((i) => i.sku_id), ['N4']);
+  assert.equal(g.total, 6);
+  const all = [...g.orderFirst.map((r) => r.sku), ...g.orderNow.map((r) => r.sku), ...g.checkManually.map((i) => i.sku_id),
+    ...g.confirm.map((i) => i.sku_id)];
+  assert.equal(new Set(all).size, all.length, 'no SKU in two groups');
+});
+
+test('Act Now goes down as the plan rows are decided, and reaches 0', () => {
+  const plan = [row(1, { urgency: 'CRITICAL', stockNotInCount: true }), row(2, { urgency: 'URGENT' })];
+  assert.equal(actNowGroups(plan).total, 2);
+  assert.equal(actNowGroups(plan.map((r) => ({ ...r, actionStatus: 'DISMISSED' }))).total, 0);
+  // The table's filter still lists every likely-out-of-stock row, decided or not.
+  assert.deepEqual(ids(filterRows([{ ...plan[0], actionStatus: 'ACCEPTED' }], { view: 'not_in_count' })), [1]);
+  assert.ok(source('ReorderActNowCard.jsx').includes('No top sellers need action right now.'));
+});
+
+test('the second row filter lists below-target rows that are in the stock count', () => {
+  assert.deepEqual(ids(filterRows(rows, { view: 'below_target' })), [2, 3]);
+  assert.equal(parseView(new URLSearchParams('view=below_target')), 'below_target');
+});
+
+test('Act Now notes and the grey line, from the rows own figures and reasons', () => {
+  assert.equal(belowTargetHint([row(1, { urgency: 'CRITICAL' }), row(2, { urgency: 'URGENT' }), row(3, { urgency: 'CRITICAL' })]),
+    'Below target stock. 2 critical, 1 urgent.');
+  assert.equal(belowTargetHint([]), 'Below target stock.');
+  assert.equal(checkManuallyNote([notPlannedRow('A', 'mase_gate')]), 'Not in the plan. Forecast not reliable yet.');
+  assert.equal(checkManuallyNote([notPlannedRow('A', 'mase_gate'), notPlannedRow('B', 'insufficient_data')]),
+    'Not in the plan. 1 forecast not reliable yet, 1 too little sales history.');
+  const dead = ['A', 'B', 'C', 'D'].map((sku) => notPlannedRow(sku, 'dead'));
+  assert.equal(confirmLine(dead), '4 more top sellers may be discontinued: not in the count, no sale in 6 months. Confirm with SSM');
+  assert.equal(confirmLine([notPlannedRow('A', 'dead')]),
+    '1 more top seller may be discontinued: not in the count, no sale in 6 months. Confirm with SSM');
+  assert.equal(confirmLine([]), null);
+  assert.deepEqual(notPlannedLikelyOut(dead).length, 4);
+});
+
+test('one label for a product missing from the stock count, wherever it is shown', () => {
+  ['ReorderRecommendations.jsx', 'ReorderNotPlanned.jsx', 'ReorderTableControls.jsx', 'ReorderReviewDrawer.jsx',
+    'SKUForecast.jsx', 'Charts.jsx', 'DataDictionary.jsx'].forEach((name) => {
+    const text = source(name);
+    assert.ok(text.includes('OUT_OF_STOCK_NOT_COUNTED'), name);
+    assert.ok(!/Not in (the )?stock count['<]|>Not in count<|LIKELY_OUT_OF_STOCK|ikely out of stock['<`]/.test(text), name);
+  });
+  // A counted 0 keeps its own label.
+  const labels = readFileSync(new URL('../labels.js', import.meta.url), 'utf8');
+  assert.ok(labels.includes("export const OUT_OF_STOCK = 'Out of stock';"));
+  assert.ok(labels.includes("export const OUT_OF_STOCK_NOT_COUNTED = 'Out of stock (not counted)';"));
+});
+
+// The tiles under the alert (2026-11-28; the strip under the old Act Now card before)
+// open the table on their rows; No order needed is in the table's Filter menu.
+test('the tiles filter the table to the rest of the plan, every row in one of its two views', () => {
+  const list = [
+    row(1, { urgency: 'CRITICAL', stockNotInCount: true }),
+    row(2, { urgency: 'URGENT' }),
+    row(3, { urgency: 'PLANNED', orderQty: 50 }),
+    row(4, { urgency: 'PLANNED', orderQty: 0 }),
+    row(5, { urgency: 'PLANNED', orderQty: 12, actionStatus: 'ACCEPTED' }), // decided: still listed
+  ];
+  assert.deepEqual(ids(filterRows(list, { view: 'review_later' })), [3, 5]);
+  assert.deepEqual(ids(filterRows(list, { view: 'no_order' })), [4]);
+  assert.deepEqual(ids(list.filter((r) => !isActNow(r))), [3, 4, 5]);
+  const page = source('ReorderRecommendations.jsx');
+  ["filterFromActNow('review_later')", "filterFromActNow('below_target')", "filterFromActNow('not_in_count')", 'onOpen={showWholePlan}'].forEach((call) => {
+    assert.ok(page.includes(call), call);
+  });
+  assert.ok(source('ReorderTableControls.jsx').includes("{ view: 'no_order', label: 'No order needed' }"), 'No order needed, in the Filter menu');
+  assert.ok(!page.includes('<KPICard'), 'the old KPI cards are gone');
+});
+
+test('the Act Now tiles: their labels, chips and links, and Manual order in the not-planned list', () => {
+  const card = source('ReorderActNowCard.jsx');
+  ["'Order ready · do first'", "'Order ready'", 'chip: MANUAL_ORDER', 'label: BELOW_TARGET',
+    "'Not in the stock count, so treated as 0.'", "onFilterTable('not_in_count')", "onFilterTable('below_target')",
+    "onOpenNotPlanned('checkManually')", "onOpenNotPlanned('confirm')"].forEach((part) => {
+    assert.ok(card.includes(part), part);
+  });
+  assert.ok(source('ReorderNotPlanned.jsx').includes('{MANUAL_ORDER}'));
 });

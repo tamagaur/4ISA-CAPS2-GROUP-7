@@ -1215,3 +1215,82 @@
     transform: none !important;
   }
 }
+
+/* ── The mockup pass (2026-11-30, Audrey: match the mockup's Data Management).
+   Styles only: every step, button, check and dialog works as before. Last in
+   the file, so these win where they meet. ──────────────────────────────── */
+
+/* The page header says what the panel is, so the panel's own title steps
+   back; its live status line (visually hidden, role=status) stays. The
+   processing month becomes the mockup's status badge. */
+.mb-overview { justify-content: flex-start; gap: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.mb-head > .mb-tile,
+.mb-head .mb-title,
+.mb-head .mb-small { display: none; }
+.mb-head { flex: 0 0 auto; }
+.mb-month {
+  gap: 8px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #EEF0FF;
+  box-shadow: none;
+  color: #3730A3;
+}
+.mb-month svg { color: #3730A3; }
+.mb-month > span { flex-direction: row; align-items: baseline; gap: 6px; }
+.mb-month-label { font-size: 12.5px; font-weight: 600; color: #3730A3; }
+.mb-month strong { font-size: 13px; font-weight: 800; color: #3730A3; }
+
+/* The stages as the mockup's numbered marks: grey to come, indigo now, green done. */
+.mb-flow {
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  border-radius: 16px;
+  background-image: var(--card-surface);
+  box-shadow: var(--shadow-card);
+}
+.mb-flow-dot { width: 26px; height: 26px; font-size: 12px; font-weight: 800; background: #F1F5F9; color: #64748B; border-color: transparent; }
+.mb-flow-step.is-current { border-color: #C7D2FE; background-color: #EEF0FF; color: #3730A3; }
+.mb-flow-step.is-current .mb-flow-dot { background: #5B5FEF; color: #fff; border-color: #5B5FEF; box-shadow: 0 3px 8px -2px rgba(91, 95, 239, 0.5); }
+.mb-flow-step.is-current .mb-flow-detail { color: #4338CA; }
+.mb-flow-step.is-done .mb-flow-dot { background: #36A66B; color: #fff; border-color: #36A66B; }
+
+/* Each step in the mockup's raised card, with a plain 17px title, one under
+   another in their order (two columns left Run the month mostly empty beside
+   the checks). */
+.mb-step {
+  gap: 14px;
+  padding: 20px 22px;
+  border: var(--card-border);
+  border-bottom-color: rgba(17, 26, 53, 0.16);
+  border-radius: 16px;
+  background-image: var(--card-surface);
+  box-shadow: var(--shadow-card);
+}
+.mb-step-head > .mb-tile { display: none; }
+.mb-step-title h4 { font-size: 17px; font-weight: 700; color: #0F172A; }
+
+/* The file slot as the mockup's drop area: a dashed, pale panel. */
+.mb-file {
+  border: 2px dashed #CBD5E1;
+  border-radius: 14px;
+  background: #F8FAFC;
+  box-shadow: none;
+}
+.mb-file.is-refused { border-color: #F5C2C0; background: #FEF3F2; }
+
+/* Buttons with the mockup's rounder corners; Roll back in the mockup's danger outline. */
+.mb-steps .btn,
+.mb-close-btn { border-radius: 10px; }
+.mb-rollback-btn.btn-secondary { border-color: #F5C2C0; color: #B42318; background: #fff; }
+.mb-rollback-btn.btn-secondary:hover:not(:disabled) { border-color: #B42318; background: #FEF3F2; color: #B42318; }
+
+/* Loaded months: the table with the mockup's small-capitals heads. */
+.mb-step-loaded .mb-table th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+}

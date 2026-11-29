@@ -3,7 +3,7 @@
 // way on every page (2026-10-20): the Reorder page's uppercase pill with its
 // dot and colours (index.css .pill-*), the backend's own word as its text,
 // and what to do in the hover. Used by Reorder Recommendations, the Sales
-// forecast page and the Dashboard (Pending reorders card, Suggested orders).
+// forecast page and the Dashboard (Reorder Recommendations card, Suggested orders).
 
 // The pill's class for an urgency, as the Reorder page has always drawn it.
 export function getUrgencyBadge(urgency) {

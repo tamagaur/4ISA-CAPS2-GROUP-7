@@ -1125,6 +1125,15 @@
   color: var(--color-text-subtle);
 }
 
+/* "sample data" under a class badge set in a sample-data month
+   (2026-11-09): on the face, not only in the cell's hover. */
+.abc-cat-sample {
+  display: block;
+  font-size: 0.79rem;
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
 /* Arriving from the Dashboard's class link scrolls here: leave room for the
    sticky top bar so the filters stay in view above the table. */
 .abc-cat-toggle-group {
@@ -1531,3 +1540,168 @@
     height: 12px;
   }
 }
+
+/* ── The mockup pass (2026-11-28, Audrey: match the mockup's ABC page).
+   Last in the file, so these win where they meet. ────────────────────────── */
+
+/* "Rank by" and its two views as the mockup's pills. */
+.abc-rank-by { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.abc-rank-by-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.abc-page .segmented.abc-basis-switch,
+.abc-page .abc-cat-toggle-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.abc-page .abc-basis-switch .segmented-item,
+.abc-page .abc-cat-toggle-btn {
+  height: auto;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #D5DCE6;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: none;
+  color: #334155;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.abc-page .abc-basis-switch .segmented-item:hover,
+.abc-page .abc-cat-toggle-btn:hover { border-color: #94A3B8; background: #fff; color: #0F172A; }
+.abc-page .abc-basis-switch .segmented-item.is-active,
+.abc-page .abc-cat-toggle-btn.active {
+  border-color: #5B5FEF;
+  background: #EEF0FF;
+  color: #3730A3;
+  box-shadow: none;
+}
+
+/* Cards in the mockup's frame, with no accent line along the top. */
+.abc-page .ui-card {
+  border: 1px solid #E7EBF0;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+.abc-page .ui-card::before,
+.abc-page .card-accent-top::before { content: none; display: none; }
+
+/* Section questions as the mockup's headings: no rule, the accent in italic serif. */
+.abc-page .section-heading-rule { display: none; }
+.abc-page .section-heading-question { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #0F172A; }
+.abc-page .section-heading-question .title-accent {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+  background: none;
+  color: #C74E3D;
+  -webkit-text-fill-color: currentColor;
+}
+.abc-page .ui-card .section-card-title .title-accent,
+.abc-page .ui-card h3 .title-accent,
+.abc-page .ui-card h4 .title-accent {
+  font: inherit;
+  background: none;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}
+
+/* The curve beside the stock check; stacked where the row is narrow. */
+.abc-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.abc-pair > .ui-section { display: flex; flex-direction: column; min-width: 0; }
+.abc-pair > .ui-section > .ui-card { flex: 1 1 auto; }
+
+/* How concentrated are sales? */
+.abc-concentration { display: flex; flex-direction: column; gap: 10px; }
+.abc-conc-plot-wrap { position: relative; padding: 4px 0 26px 58px; }
+.abc-conc-plot {
+  position: relative;
+  height: 240px;
+  border-left: 1px solid #CBD5E1;
+  border-bottom: 1px solid #CBD5E1;
+}
+.abc-conc-zone { position: absolute; top: 0; bottom: 0; left: 0; }
+.abc-conc-zone.is-a { background: rgba(118, 41, 94, 0.08); }
+.abc-conc-zone.is-b { background: rgba(169, 87, 154, 0.06); }
+.abc-conc-zone-label {
+  position: absolute;
+  bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.abc-conc-zone-label.is-a { color: #76295E; }
+.abc-conc-zone-label.is-b { color: #8E3F80; }
+.abc-conc-zone-label.is-c { color: #8E4A7E; }
+.abc-conc-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.abc-conc-equal { stroke: #CBD5E1; stroke-width: 1; stroke-dasharray: 4 4; fill: none; }
+.abc-conc-line { stroke: #475569; stroke-width: 3; stroke-linejoin: round; fill: none; }
+.abc-conc-guide { stroke: #76295E; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.abc-conc-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #76295E;
+}
+.abc-conc-note { position: absolute; font-size: 12px; font-weight: 700; color: #76295E; white-space: nowrap; }
+.abc-conc-y { position: absolute; left: -40px; width: 34px; transform: translateY(-50%); text-align: right; font-size: 11px; color: #8792A2; }
+.abc-conc-y.is-mark { font-weight: 700; color: #76295E; }
+.abc-conc-x { position: absolute; left: 58px; right: 0; bottom: 0; text-align: center; font-size: 11px; font-weight: 600; color: #8792A2; }
+/* The y axis title, read bottom to top beside the ticks (the charts' axis-title look). */
+.abc-conc-title-y {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 26px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8792A2;
+  white-space: nowrap;
+}
+
+/* The stock check in the mockup's colours: red, amber, a pale green. */
+.abc-page .abc-stock-bar-fill.is-critical { background-color: #D92D20; }
+.abc-page .abc-stock-bar-fill.is-warning { background-color: #F0B44C; }
+.abc-page .abc-stock-bar-fill.is-success { background-color: #8CC9A3; }
+
+/* The product table's heads in the mockup's type. */
+.abc-page .abc-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+.abc-page .abc-table .abc-th-sub { text-transform: none; letter-spacing: 0; font-weight: 500; }
+/* In the half-width card beside the curve, the counts take less room so the
+   bars keep a readable length. */
+.abc-pair .abc-stock-table { --abc-stock-cols: 8rem minmax(90px, 1fr) 4.5rem 6rem; }
+.abc-pair .abc-stock-head,
+.abc-pair .abc-stock-row { column-gap: 10px; }
+.abc-pair .abc-stock-head .abc-stock-num,
+.abc-pair .abc-stock-head-sub { white-space: normal; }
