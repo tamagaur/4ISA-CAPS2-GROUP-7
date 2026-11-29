@@ -65,6 +65,8 @@ MEMORY AND PLATFORM (2026-11-29, Render $7 plan = 512 MB / 0.5 CPU; local copy o
      is unlocked for this code.
   CLEAN-UP: the two code copies that tests/forecasting/test_router.py found (it scans every .py file under the repo) moved out of the tree, to
      C:\Users\kyuan\infra_capacity_2026-11-29_copies\ (repo\, the recon's copy, also holds its stopped Postgres data; wcode\).
+  CHECK: scripts/check.sh --full GREEN against live (2,947 passed, 18 skipped, 0 failed of 2,965, equal to the Chapter 4 pin). An earlier run failed
+     once on mem/snap.py's session-level read only (that test scans local/ too); snap.py now uses SET TRANSACTION READ ONLY.
 
 FIFTH BRIEF (2026-11-29, forecast + intervals + LP formulation; offline only, no database read or write (Yuan running the month-load test), local/prescriptive_sweep_2026-11-25/ g1_forecast,
   g2_intervals, g3_lp, g4_carried; prereg.md addenda 2 and 3 hashed 07:19 and 07:22 UTC before scoring, fork addenda hashed in their folders; frozen harness unchanged; plan 115 / 330,212 unchanged).
