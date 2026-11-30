@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-18 (close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -13,10 +13,451 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988. A re-plan rewrites the cycle's rows in place: lp_run 9's row values
    are in backups/full_backup_20261113T075729Z, its three products that left in reports/lp_runs/retired_2026-03-01_20261113T080859Z.csv
    (git-ignored).)
-  Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
+  Next migration: 0083 (ledger ends at 0081, 82 rows; written and NOT applied on live: 0082 (0082_month_upload_and_batch_run: the Data Management
+  page's uploaded files and run timing; tested on local copies only; Yuan applies it, docs/RUNBOOK_MONTH_LOAD_RENDER.md step 1b); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
-THEA-DASHBOARDEDITS (2026-11-29, Audrey's frontend branch; 39ca13e pushed to tamagaur that evening; not merged into kelvin-be yet; no database write).
+DISK HYGIENE (2026-11-30, night; rules for every session, so files stop piling up; the measurement and what was archived: docs/archive/INDEX.md).
+  WHERE THINGS GO: database backups in backups/ (git-ignored), kept by docs/DATA_GOVERNANCE.md section 5 (Kelvin, 2026-11-30): the 3 most
+     recent database backups, plus the latest database backup of each of the last 6 calendar months, plus every folder an applied migration
+     cites as a rollback point (0014, 0016, 0064, 0077); delete the rest after a new backup verifies. Also kept, outside that rule: the backup
+     scripts/optin_run.py restores for check.sh --optin (full_backup_20261102T170343Z), the 2 backups STATE.md and the Chapter 4 scripts
+     cite (full_backup_20261113T075729Z, full_backup_20261111T142748Z), and items that are not database backups (patches, exports, loose
+     files: section 5 LEAVE). Profiler dumps, table
+     snapshots, page screenshots, rehearsal and script outputs in local/<topic>_<YYYY-MM-DD>/ (git-ignored), never the repo root; once a result
+     is written into STATE.md or a docs/ record, delete the bulk (table snapshots, browser profiles) in the same session. VM images, their
+     downloads and their tools outside the repository, in C:\Users\kyuan\vm\ (tests/forecasting/test_router.py scans every .py file under the
+     repo, and one folder is one deletion); only their results go under local/. Local scratch databases: drop a rehearsal copy (DROP DATABASE on
+     127.0.0.1:55432, never by deleting files) once its record is written; ssm_check stays (check.sh reads it).
+  REBUILDING THE TOOLS: the venv is NOT reproduced by requirements.txt (2026-11-30: unpinned dependencies drifted, e.g. python-dateutil 2.9.0
+     to 4.0.0, and the old venv held cryptography 50.0.1 against the 46.0.3 pin plus 15 packages the file does not list); the exact 83-package
+     list of this machine is local/disk_hygiene_2026-11-30/freeze_before.txt, rebuilt with `py -3.13 -m venv .venv` then
+     `.venv\Scripts\python -m pip install -r local/disk_hygiene_2026-11-30/freeze_before.txt` (that list alone; it holds every package, and
+     in one call with requirements.txt the two cryptography versions conflict).
+     The frontend: `cd frontend && npm ci` (the lockfile; the old node_modules held 11 top-level packages newer than the lockfile).
+  DONE 2026-11-30: group A (venv, node_modules, dist, caches, 917 MB) deleted and rebuilt, check.sh --fast GREEN on the local copy (9 of 9,
+     109 s, 0 egress attempts); git gc 71,570 to 62,561 KB. Groups C and D listed in docs/archive/INDEX.md.
+  DELETED 2026-11-30 (Kelvin approved): the 31 table snapshots (mem/snaps, 2,743 MB), the Chrome profile of the screenshots (149 MB), 9
+     local databases (ssm_rehearsal, ssm_http_rehearsal, ssm_spike, ssm_gate, ssm_grain, ssm_bundle, ssm_ui, ssm_deconly, ssm_gateonly, by
+     DROP DATABASE; local/pg_throwaway 4,886 to 1,935 MB; the two rehearsals re-create their copy on their next run), 65 backups outside
+     section 5 (816.5 MB; 45 items left in backups/), and outside the project infra_capacity_2026-11-29_copies (1,810 MB), ms-playwright
+     (1,296 MB) and the 9 old checkouts (8 worktrees by `git worktree remove`, their branches kept, and dsd-clean-clone; each was clean, with
+     its HEAD on a team or newrepo branch). Records of all of them: docs/archive/. KEPT until after the live load of 2026-12-01: the VM disk and
+     tools (local/infra_capacity_2026-11-29/vm), the npm and pip caches. Kept: ssm_check, ssm_challenger, ssm_local, ssm_practice, local/walk,
+     local/worktree_ignored.
+
+TWO BUTTONS, STAGE TIMING, LOCAL CHECKS (2026-11-30, evening; Kelvin's run-through brief; no live write, no Render/Vercel/Supabase change; plan
+  115 / 330,212 unchanged; migration 0082 written and tested locally, NOT applied on live).
+  RECON (live mode before this): one file per month (Unilever sales per product; the stock count must already be in the database, returns and the
+     sales register are not read); POST /batch/files replaced the month's one file; it waited on the API server's disk (local/monthly_batch/uploads,
+     emptied by every Render restart); a validation file on disk was required; POST /batch/run -> demo_session load -> run_month. Timing: job start
+     and end only, in memory.
+  TWO BUTTONS (backend/routers/monthly_batch.py live mode, frontend MonthFiles.jsx): Upload files = one request per file, any time, any number;
+     each file checked by scripts/month_inputs check (demo_session.check_file plus its product list) and kept beside the others; same name
+     replaces; a product already in another file of the month is refused (409 batch_file_overlaps); Remove per file (DELETE /batch/files/{id});
+     GET /batch/files lists them. Run analytics loads one file as it is, several combined (scripts/month_inputs combine: product-code order,
+     refused on a repeated product or two months). Check the Files Again re-checks every file. Required files: one (sales per product).
+  GATES (backend/month_calendar.py, clock injected as monthly_batch.CLOCK): Run analytics refused (checklist + 409 batch_month_not_ready) while a
+     required file is missing (named) or the month is open in Asia/Manila (with the date it becomes available); uploading while open is allowed with
+     a note. Reminder from 10 days before the month's last day until every file is uploaded. tests/backend/test_month_calendar.py (12).
+  STAGE TIMING (analytics/stage_clock.py, markers printed only when SSM_STAGE_CLOCK=1, which the API sets for its jobs; backend/batch_timing.py
+     builds the table): validation (API checks + the load's file check), rollback point, orders accepted, sales rows, ABC (+ its write), forecast
+     (+ XGBoost time inside its calls, forecast write, summary refresh), LP (+ safety stock inputs, solve and rounding, plan write, summary refresh),
+     final summary refresh, review, total; database writes and summary tables summed. On GET /batch/job while running, kept per run (GET /batch/runs),
+     shown under step 3 with earlier loads for comparison. Screenshots of the page on a local API and copy: local/page_shot_20261130/ (git-ignored).
+  STORAGE (backend/month_store.py): migration 0082 (public.month_upload, public.batch_run; row-level security; both in demo_revert.EXCLUDED_TABLES,
+     so a rollback keeps uploads and run records) when applied, else the server's disk (the page warns). 0082 applied, re-applied (no-op) and
+     rehearsed (--rehearse, rolled back) on a restore of the Mumbai dump of 2026-11-30, then dropped. Apply step: docs/RUNBOOK_MONTH_LOAD_RENDER.md 1b.
+  OUTPUTS IDENTICAL: old code (6187fd0) and new code (stage clock on) each loaded March then April on a fresh restore of
+     full_backup_20261117T083516Z; every table equal except forecast_result.model_params.run and lp_run code_version/inputs, which record the
+     commit (6187fd0 vs 6187fd0+dirty) and the write time; 0 numeric differences (local/identity_check_20261130/, snap.py of the memory pass).
+  RE-REHEARSED: scripts.month_load_rehearsal 11 of 11 EXACT, attestation rewritten (closure 101 files: + analytics/stage_clock.py, + scripts/
+     month_inputs.py as an entry point); every step's plan and tables changed equal the attestation of that morning (March 131 / 1,016,754, April
+     138 / 985,960). HTTP rehearsal (0082 applied to its copy, March always uploaded as TWO files in two requests, second half first): 11 of 11 EXACT
+     against that attestation (= the single-file tables); first load 139 s (forecast 61 s, of which XGBoost 6 s; LP 43 s; summary tables 63 s;
+     database writes 13 s); 11 runs kept through 4 rollbacks. Evidence local/http_rehearsal/20261130T192732/.
+  CHECKS LOCAL BY DEFAULT: scripts/check.sh reads ssm_check (127.0.0.1:55432, python -m scripts.check_copy make: restored from
+     backups/mumbai_4schemas_20261130T094630Z.dump, 64 tables, 650,827 rows) unless --live; every Python process runs inside scripts/egress_fence
+     (sitecustomize on PYTHONPATH: refuses and records any socket or psycopg2 connection beyond this machine), the last step fails on any attempt.
+     Both rehearsal drivers run inside the fence too. Confirmed: 0 attempts in every run of the day (check.sh, both rehearsals, the identity check).
+     tests/invariants/test_g now allows a migration file newer than the ledger only when this file names it after "written and NOT applied on live".
+  TESTS: 3,018 collected before (all still run on the local copy), 3,064 after (+46: stage_clock 4, batch_timing 7, month_calendar 12, month_store
+     9, month_files_routes 9, month_inputs 5); frontend monthFiles.test.js (7). Re-pinned: routes 97 -> 100, sign-in 87 -> 90, named permission 72 -> 75.
+  CHECK: scripts/check.sh --full GREEN against the LOCAL COPY ssm_check (3,046 passed, 18 skipped, 0 failed of 3,064; 14 of 14 steps, 553 s);
+     26 Python processes inside the fence, 0 attempts; an OS-level watch of TCP connections (Get-NetTCPConnection every 0.5 s, 539 polls) saw
+     0 connections to a remote port 5432 or 6543. Not run against live today (check.sh --live is the explicit flag).
+  SIDE FINDINGS (not fixed): the three summary-table refreshes take 52-63 s of a 139-146 s load locally, the largest stage; the pinned-figure
+     and metric scripts still print "live matches" when they read the local copy (check.sh's own lines name the database read).
+  RUNBOOK: docs/RUNBOOK_MONTH_LOAD_RENDER.md (1b migration, 5.1-5.3 two buttons, 6b record the first live load's stage timing as the benchmark).
+
+MEMORY PASS (2026-11-30, Kelvin's brief "cut peak memory, no change to any result"; no live write; plan 115 / 330,212 unchanged; evidence
+  local/infra_capacity_2026-11-29/mem/ (runner vm/vmrun.py, profiler vm/prof/sitecustomize.py, stages vm/stages.py, pairs startpair_*.out), git-ignored).
+  TEST BED: the QEMU Debian VM (WHPX, 16 vCPU) with Docker; each load in ONE container with the API (started, warmed with 11 pages, polled every
+     2 s) capped at 512 MB / 0.5 CPU, cold page cache. QEMU's user network wedged twice under the database relay (guest: "No route to host"),
+     so the database moved INTO the VM: Postgres 17 container pgdb (SSL on, the API requires it), outside the measured container, restored from
+     a dump of ssm_rehearsal at the start state (= backups/full_backup_20261117T083516Z, 115 / 330,212). A date column moves with the calendar
+     (public.expected_receipt.expected_on = decision day + lead time), so the baseline was taken the same day as the changes.
+  BASELINE (c9c9b6d, 512 MB): March 170.5 s, April 196.3 s; memory.peak 512.1 / 512.1 (the limit: page cache); docker-stats working set 432.7 /
+     430.2; anon 329.2 / 328.4, kernel about 15. The peak sits in the forecast process (126-135 MB anon through XGBoost, its forecast writes and
+     its mart refresh) beside the API (169 MB after the pages: Category Trends loaded scipy.stats, +21 MB, never released) and the two parents.
+     Three biggest stages (working set): mart refresh inside the forecast 429-431, forecast database writes 428-431, XGBoost 428-431.
+  KEPT (0 tables differ, both loads, every run): (1) analytics/theil.py, a numpy copy of scipy.stats.theilslopes (scipy 1.14.1) with the one
+     normal quantile as a literal and norm.cdf as scipy.special.ndtr; Category Trends and traits.trend_stats use it, so scipy.stats is never
+     imported (tests/test_theil.py: bit for bit against scipy). (2) the rehearsal gate in a child process (python -m scripts.demo_rehearsal
+     --check) from scripts/demo_session.py and, cached once, from monthly_batch.live_blocked: importing demo_rehearsal computed the load closure
+     in-process and kept it (demo_session 17 -> 13 MB; on Render the API too).
+  AFTER (512 MB): March 178.7 s, April 180.6 s (+4.8%, -8.0%); anon 314.0 / 308.7; working set 424.7 / 420.7; April never touched the limit
+     (memory.events max 0). Per stage (March, working set before -> after): forecast stages 429 -> 421, LP 424 -> 398, ABC 373 -> 343, accepting
+     orders 364 -> 335. UNDER A HARD CAP: 400 MB: both loads finish, 0 tables differ (March 162.7 s, April 82.9 s; unmodified code also finishes:
+     194.9 / 189.7 s). 350 MB: both finish, 0 differ (97.4 / 86.3 s, the limit hit 2,072 / 2,391 times; unmodified 113.6 / 150.4 s, hit 83,846 /
+     156,593 times). Durations at 0.5 CPU vary run to run (72-196 s for the same load).
+  BAR (peak <= 400 MB): met as a hard cap (the load runs inside 400 MB with nothing killed and every table identical). NOT met as the
+     512-limit working set (421-427): page cache the kernel keeps while there is room, not memory the load needs. Render's meter: UNVERIFIED.
+  NOT USED: malloc arena cap (MALLOC_ARENA_MAX=2: API 169.3 vs 169.7) and a fixed mmap/trim threshold (431.9 vs 429.7): no gain; lazy pandas in
+     the API (the ABC, FSN, Pareto and Category Trends routes use it per request); blocking pandas' eager pyarrow import in the stages (about 13
+     MB a process, but it changes pandas' optional-dependency state); lazy imports in run_month (about 3 MB, its SQL constants are module-level);
+     a smaller XGBoost matrix (it adds about 7 MB; nthread is already 1); COPY/batched writes (writes are not the peak).
+  RE-REHEARSED: scripts.month_load_rehearsal on full_backup_20261117T083516Z, 11 of 11 EXACT, Windows plans unchanged (March 131 / 1,016,754;
+     April 138 / 985,960); docs/MONTH_LOAD_REHEARSAL.json rewritten for this code. Linux plans unchanged (132 / 1,031,430; 136 / 904,680).
+  CHECK: scripts/check.sh --full GREEN against live (3,000 passed, 18 skipped, 0 failed of 3,018; re-pinned on purpose: +7 theil, +1 gate test).
+
+DATA MANAGEMENT AND SUMMARY V2 (2026-11-30, Kelvin's run-through brief; no live write: load and rollback only on ssm_http_rehearsal, a restore of
+  backups/full_backup_20261117T083516Z on 127.0.0.1:55432; live read only by scripts.chapter_figures --write and check.sh, in READ ONLY transactions;
+  no forecast, safety stock, target, LP or rounding code touched, no file of the 98-file load closure edited, so docs/MONTH_LOAD_REHEARSAL.json stays valid;
+  plan 115 / 330,212 unchanged).
+  NOT FOUND ON RENDER: b9e2be4 (thea-dashboardedits, 2026-11-06) mounted /batch only when MONTHLY_BATCH_ENABLED=true AND the database was the local
+     throwaway server (b9e2be4 backend/main.py:151, backend/routers/monthly_batch.py:77-81), so on Render every Data Management call got FastAPI's bare
+     404 and the page printed "Not Found". kelvin-be mounts it always (backend/main.py). VITE_API_URL is read the same way on both (frontend/src/auth.js);
+     only vite.config.js changed (the build now refuses without it). Route table: docs/RUNBOOK_MONTH_LOAD_RENDER.md, appendix.
+  HOW A LOAD RUNS: already a background job (POST /batch/run and /batch/rollback answer 202, the page polls GET /batch/job every 2 s); nothing converted.
+     Longest single request on the copy: POST /batch/validate 1.57 s; GET /batch/status 1.1-1.5 s (about 15 s on live, recorded 2026-11-29). The children
+     the API waits on time out at 120 s with a 504 and a sentence.
+  FIXED (readable errors): frontend/src/utils/batchErrors.js (bare 404 -> "older build, redeploy from kelvin-be"; FastAPI 422 lists as text; gateway pages;
+     no answer; one full stop, the status screen read "Ask an admin.."), used by api/monthlyBatch.js and DataUpload.jsx; backend: a crashed file check
+     said "The batch status could not be read." (502), now its own sentence and code batch_file_check_failed. Tests: frontend batchErrors.test.js (11),
+     tests/backend/test_data_management_errors.py (8: wrong month, a file dated another month 409, duplicate month, malformed file, file type,
+     missing permission on status/run/rollback, crashed check). Refusal status codes unchanged (wrong and duplicate month are 422 batch_file_not_usable).
+  REHEARSED OVER HTTP: python -m scripts.month_load_http_rehearsal --backup backups/full_backup_20261117T083516Z (new; the scripted rehearsal's
+     eleven steps, its fingerprint functions imported, every load and rollback through POST /batch/files, /validate, /run, /rollback and GET /batch/job
+     on a local API process): 11 of 11 EXACT against docs/MONTH_LOAD_REHEARSAL.json. Loads 148 / 154 / 102 / 231 / 102 / 143 s (job time), plans
+     131 / 1,016,754 then 138 / 985,960, tables changed 15 / 14 as attested; rollbacks 31-33 s, each equal to its fingerprint, back to 115 / 330,212;
+     crash during the ABC then rollback exact; May refused at upload (422, no stock count) with nothing changed. Peak Windows working set of the API
+     tree 536.1 MB (not Render's measure; the Linux cgroup figures are MEMORY AND PLATFORM below). Evidence local/http_rehearsal/20261130T020008/.
+  SUMMARY V2 (new routes, nothing existing changed; docs/API_SUMMARY_V2.md): GET /summary/v2/comparison (any range vs the previous period of equal
+     length and the same months a year earlier, change absolute and %, total/category/product, pieces or pesos with the price basis named; Del Monte
+     pesos by category with pieces_available false; all = combined only when both have a value) and GET /summary/v2/stock-lines (per planning month:
+     the opening count, SSM's rule = 3 x forecast pieces / 4.3482, the target = planning_mart.target_stock). Every number {value, unit, period, reason};
+     null always has a reason, never 0. Routes 95 -> 97. tests/backend/test_summary_v2.py (26).
+     The fixed comparison: the Sales & stock card's "stock value up 56.2% from Sep 2025 to Feb 2026" (frontend Dashboard.jsx svsLede, first vs last
+     counted month of the range; Unilever stock at cost 29,825,670 -> 46,576,779) is reproduced by stock_change_within_range. 37.2 is UNTRACEABLE
+     (settle: a screenshot or the label of the card that shows it; no code or file holds it as a dashboard figure).
+     Past targets: NOT stored. planning_mart holds a run-keyed plan for 2026-03 only (115 rows, LP run 10; the 179 older rows have no lp_run_key and
+     target = order, the degenerate LP of 2026-09), so earlier months answer not_stored_for_this_month. The backtest's monthly plan exists only in
+     git-ignored local/prescriptive_sweep_2026-11-25/; serving it needs a product x month table loaded by a migration plus a loader. Past rule values
+     use the as-served backtest forecast already in mart.accuracy_mart (run 21). March 2026 from the live plan: rule 791,209, target 888,137 pieces.
+     Local times (TestClient, local Postgres): 12-month product comparison 0.17 s pieces / 0.70 s pesos (2.0 / 2.5 MB before gzip); 13-month product
+     stock-lines 0.11 s (0.8 MB); total level 0.04-0.5 s. Not measured on Render.
+  MODEL COMPARISON DATA (read only, nothing built): the 17-model bake-off figure reads reports/model_bakeoff_unilever_tierA_allmetrics.csv (per product,
+     6-month errors, no months) and the block figure reads reports/experiment_artifacts/cells_all.csv (aggregated); neither is in the database. The
+     database holds per product x month only the served forecast and MA3 (mart.accuracy_mart) and one challenger (forecast_challenger, read by no route).
+     A per-product multi-model view needs candidate_search_tierA_preds.csv.gz loaded into a long (product, month, model) table by migration first.
+  TESTS: pytest collected 2,976 before this run (confirmed by collecting without the two new files), 3,010 after (+34); re-pinned by
+     python -m scripts.chapter_figures --write (routes 97, sign-in 87, named permission 72, collected 3,010 / 3,004 clean clone, passed 2,992 / 2,983).
+  SIDE FINDINGS (not fixed): svsLede does not skip the flagged 2026-02 count, kpi_trend does; HeroKpis.jsx is imported nowhere.
+  CHECK: scripts/check.sh --full GREEN against live (2,992 passed, 18 skipped, 0 failed of 3,010; 13 of 13 steps; manuscript 193 agree, 72 on record).
+     The first run was RED on one cause: tests/invariants/test_i's route table lacked the two new routes (it also asks them against live in
+     --full); added, then the one re-run above.
+  RUNBOOK for the live load: docs/RUNBOOK_MONTH_LOAD_RENDER.md.
+
+MANUSCRIPT PACK (2026-11-29, Kelvin's brief; live read only in READ ONLY transactions, no live write; no manuscript file edited; plan 115 / 330,212
+  read on live before and after). Pack: git-ignored local/manuscript_pack_2026-11-29/ (README lists every draft and the chapter location it replaces).
+  1 AUDIT of every number in our Chapter 4 and 5 (PDFs of 2026-11-29; seven read-only section audits): 760 rows, 474 match, 231 stale, 37 wrong,
+     18 untraceable; 96 of the 286 non-matching carry a central claim (plan still LP run 6's 109 / 435,988; accuracy still run 10's "about 40%" and
+     "109 of 175, median MASE 0.827"; policy comparison "-22.6% / +14.1%, redistributes stock"; LP called a weighted sum; "90% agreed with SSM";
+     "3 tests fail"). The 72 held checks recomputed from live: 265 statements, 72 disagree, identical to docs/MANUSCRIPT_HELD_CHECKS.json.
+  2 GAP LIST from the reference chapters' headings and caption types only (no text, number or finding of theirs in the pack): 14 gaps, 11 with
+     real evidence here (assumptions table, same-basis policy run, bootstrap intervals, shortage scenarios, full metric table, band calibration,
+     memory test, month load, error attribution).
+  3 DRAFTS D-01 to D-14 and 4 CHAPTER 5 in full, every figure with population, window, interval and source. Re-verified for them: LP binding
+     re-derived offline with the audit's own code (pack evidence/lp_binding.out: 5 stages Optimal, all duals 0, 25% of the 1,307,963 allocation,
+     cover slack PHP 5.25M, 330,212 / 64 rows after rounding); 127 alternatives, 0 pass Holm, 70 differ significantly, all in the losing direction
+     (holm4.out, h_results.md:88).
+  4 FIGURES: reports/figures/colour/ (committed): a-q redrawn from live by scripts/manuscript_figures.py's own functions in Okabe-Ito colours,
+     300 dpi PNG + SVG; new r (plan vs rule), s (metrics by population), t (shortage), u (band coverage), v (Holm). Generator
+     reports/figures/colour/make_colour_figures.py (--new-only redraws r-v offline). The committed reports/figures/*.png, FIGURES.md and
+     docs/MANUSCRIPT_TABLE_DATA are unchanged.
+  SIDE FINDING (not fixed, scripts/ out of scope): scripts/manuscript_figures.py fig_o types "(+19.7%)" on the target bar; live is +12.3%
+     (888,137 / 791,209), so the committed fig_o PNG shows the manuscript's value. The colour copy writes the live value.
+  CONTRADICTIONS LOGGED: weights move up to 40 products (LP AUDIT 3) vs 42 (g3_lp/results.md section 12, used); case-pack rounding raises 62
+     (LP AUDIT 7) vs 64 rows (database q_i above q_i_before_pack_rounding); docs/ACCURACY_AS_SERVED.md:77 says the calendar factor raises the
+     median error, its own table shows 38.55% -> 36.37%.
+
+MEMORY AND PLATFORM (2026-11-29, Render $7 plan = 512 MB / 0.5 CPU; local copy only, no live write; evidence local/infra_capacity_2026-11-29/mem/,
+  git-ignored; plan 115 / 330,212 unchanged).
+  TEST BED: Docker and WSL need admin, which this machine lacks, so: QEMU (WHPX) Debian 12 VM (kernel 6.1, cgroup v2), Docker 20.10, image = python:3.13-slim + requirements.txt.
+     The API (uvicorn, warmed with 11 page GETs, polled every 2 s) runs in the same container as `demo_session load`; the database is the local copy on
+     the Windows host. Measured from the container's own cgroup: memory.peak, memory.stat (anon; docker-stats = current - inactive_file), memory.events.
+     With a cold page cache (a fresh container), memory.peak rises to whatever limit is set: page cache is reclaimable, so anon, docker-stats and a run
+     under a hard limit are the measures.
+  BEFORE (code at 20eadd8), 0.5 CPU:
+     4 vCPUs, warm cache, 512 MiB: memory.peak 509.3, anon 496.0. Anon by process: API 188, demo_session 139 (it imported the backend for the accept
+     step and held it for the whole load), forecast 156, ABC 88, LP 88.
+     16 vCPUs, cold cache, 512 MiB: STALLED in the forecast. Anon 500 MiB; the limit hit 1,215,710 times; 558 s kernel CPU against 41 s user; stopped
+     at 1,213 s; nothing killed. This replaces the recon's Windows estimate of 645 MB.
+  FIVE CUTS (outputs identical, below):
+     (1) demo_session runs the accept step in a child process (`accept-waiting`).
+     (2) analytics/forecasting/decomposition.py imports statsmodels inside its functions.
+     (3) analytics/segmentation/traits.py and category_trend.py import scipy.stats inside their functions.
+     (4) run_baseline_forecast drops main's demand frames before the write step re-fetches them.
+     (5) backend/main.py sets OPENBLAS_NUM_THREADS=1 unless it is already set; the load inherits it through monthly_batch.plain_env.
+     Guarded by assertions folded into tests/test_demo_session.py and tests/forecasting/test_challenger.py (the collected test count is unchanged).
+  AFTER, 16 vCPUs, cold cache:
+     512 MiB / 0.5 CPU, three runs: docker-stats 423.1 / 423.7 / 430.0, anon 318.0 / 319.4 / 320.5, 131.6 / 98.7 / 143.0 s, no process killed.
+     Hard 450 MiB limit: finishes, peak 450.2, docker-stats 400.4, 117 s.
+     0.1 CPU: 412.9 s; the API first answers after 29 s.
+     Every run: plan 132 / 1,031,430, and every table equals the Linux reference (timestamps and the random ABC run id excluded). Not measured:
+     Render's CPU speed and the network to Supabase.
+  PLATFORM: Render will show 132 / 1,031,430 after March, not the rehearsed 131 / 1,016,754.
+     The same code plans 131 / 1,016,754 on Windows (unchanged by the five cuts: every table equal) and 132 / 1,031,430 on Linux. All 97 differing
+     forecasts are XGBoost + MA3 (long bin); MA3 and TSB are identical.
+     Cause, isolated with mem/vm/probe_xgb.py:
+     - Training X and y are bit-identical on both platforms.
+     - With subsample = colsample_bytree = 1, the trained model is bit-identical.
+     - With either sampling on, the models differ from the first tree. So XGBoost 3.4.1 draws different samples for seed 20260921 in its Windows
+       build and its Linux build. Not threads (nthread = 1), BLAS, float order, inputs or versions. Why the draws differ is UNVERIFIED (the C++
+       standard library's distributions are implementation-defined).
+     Render installs the only Linux x86-64 wheel of 3.4.1 (manylinux_2_28_x86_64, GCC 10.3.1), the build that gave 132 / 1,031,430 in every run
+     (4 and 16 vCPUs, 0.5 and 0.1 CPU). Render's hosts are x86-64 per a Render community answer (no official page found). It does not matter:
+     the aarch64 Linux wheel (manylinux_2_28_aarch64, run under emulation) trains models bit-identical to the x86-64 Linux wheel on all three probe
+     training sets. The Windows build differs on all three.
+     Making the platforms agree would change the Windows result (sampling off, or sampling done outside XGBoost), so it was not done.
+     docs/DEPLOY_AND_TEST_2026-11-13.md rows 5, 7, 8 now give both: Render 1,099,201 forecast pieces, 132 products, no order 33, 99 ordering.
+     Every other "after March" cell is identical on both.
+     The rehearsal record stays the Windows run (its loads read 131 / 1,016,754).
+  WINDOWS CHECK: March loaded on Windows with the five cuts gives 131 / 1,016,754, and every table equals the load made by the original code
+     (timestamps, the recorded commit and the ABC run id excluded).
+  RE-REHEARSED: scripts.month_load_rehearsal on full_backup_20261117T083516Z, 11 of 11 steps EXACT: March 131 / 1,016,754; April 138 / 985,960;
+     every rollback back to 115 / 330,212; crash mid-run and the refused third month exact. docs/MONTH_LOAD_REHEARSAL.json rewritten, so live loading
+     is unlocked for this code.
+  CLEAN-UP: the two code copies that tests/forecasting/test_router.py found (it scans every .py file under the repo) moved out of the tree, to
+     C:\Users\kyuan\infra_capacity_2026-11-29_copies\ (repo\, the recon's copy, also holds its stopped Postgres data; wcode\).
+  CHECK: scripts/check.sh --full GREEN against live (2,947 passed, 18 skipped, 0 failed of 2,965, equal to the Chapter 4 pin). An earlier run failed
+     once on mem/snap.py's session-level read only (that test scans local/ too); snap.py now uses SET TRANSACTION READ ONLY.
+
+INVENTORY BRIEF (2026-11-29, eighth brief; offline only, no database connection, frozen harness unchanged, local/prescriptive_sweep_2026-11-25/inventory/ results.md;
+  plan 115 / 330,212 read from backup 20261117T083516Z). Population: Unilever, the 115 planned products, bar rows (run 21 backtest, >= 6 earlier errors); TEST Sep 2025-Feb 2026
+  (508 product-months), AUDIT Mar 2025-Feb 2026 (985); served minus SSM's rule read ex-VAT (k_i = 3 (p_i/1.12)/c_i weeks of pieces); 95% product bootstrap, 10,000 resamples.
+  REPRODUCED: +3.7% / +5.1% (all product-months, no rounding); equal service -1.22 / -1.65 / -1.59M exactly (plan curve vs the pieces rule). SDG 12 1,253,794 piece-months
+     TRACED to run 16 (company calendar) vs run 21 (product calendar), max(0, F + SS - A) on 310 Tier A products: a forecast change, not plan vs rule. Its PHP 14.60M difference
+     reproduces (cost from counts to 2026-02); the levels 260.16M / 245.56M do not (UNRESOLVED, settle: the 2026-11-13 script).
+  1 STOCK at cost: AUDIT +0.27M/mo (+3.2% [-1.5, +7.7]); TEST +0.76M (+8.9% [+1.5, +17.5]); pieces +7.5% / +20.3% (the extra stock is cheaper pieces); weeks of cover ex VAT
+     3.16 vs 3.06 (AUDIT), 3.68 vs 3.38 (TEST); peak equal on AUDIT, +0.96M on TEST.
+  2 SERVICE: fill +0.63 pp [+0.17, +1.17] AUDIT, +1.21 pp TEST; lost sales at cost -39.9% [-58.3, -24.4] AUDIT, -57.3% TEST; stock-out product-months not distinguishable
+     (38 vs 43); modelled stock-out days -71 [-125, -27] AUDIT.
+  3 EXCESS (need = the month's actual demand + the rule's buffer on it): plan +521k piece-months AUDIT [+51k, +1,095k], +0.22M/mo at cost (n.s.); TEST +0.63M/mo. Dead or slow
+     stock: 10 product-months under both, identical.
+  4 WHERE: the plan does NOT move stock from over- to understocked products; it adds stock where the rule is already above its buffer (+0.39M/mo AUDIT, +0.58M TEST),
+     mostly fast movers; lost sales fall in both groups. ABC split uninformative (all 115 Tier A as of 2026-02).
+  5 EQUAL SERVICE: at the served setting the rule needs PHP 3.17M/mo more [0.76, 7.88] AUDIT, 7.50M [0.53, 11.27] TEST for the plan's fill (4.2 / 5.9 weeks): holds on both.
+     Along the plan rule's curve at the rule's fill: -1.60M [-2.37, -0.60] AUDIT, -1.53M [-2.65, +0.12] TEST: NOT on both (by lost sales, a sensitivity, both).
+  6 TURNOVER: 16.6 vs 17.0 a year AUDIT (n.s.), 14.3 vs 15.4 TEST (-1.16 [-2.12, -0.15]); SSM observed 13.7 / 12.6 a year (not same basis: real counts, region UNVERIFIED).
+  7 SDG 12 RECOMPUTED (served vs rule, carried stock): the plan leaves MORE: +750k piece-months AUDIT [+31k, +1,627k], +PHP 3.24M at cost [-1.41, +8.46]; TEST +866k, +4.58M.
+  8 HEADLINE: about as much stock as the rule (+3.2%, -1.5% to +7.7%), 40% fewer lost sales (24% to 58%); the rule needs at least PHP 0.76M a month more stock for the
+     plan's fill rate. Not proven: real deliveries, Del Monte, products outside the 115, costs SSM has not confirmed.
+
+FIFTH BRIEF (2026-11-29, forecast + intervals + LP formulation; offline only, no database read or write (Yuan running the month-load test), local/prescriptive_sweep_2026-11-25/ g1_forecast,
+  g2_intervals, g3_lp, g4_carried; prereg.md addenda 2 and 3 hashed 07:19 and 07:22 UTC before scoring, fork addenda hashed in their folders; frozen harness unchanged; plan 115 / 330,212 unchanged).
+  ANSWER: weights move a plan only when a ceiling binds AND the cover rule is met (live inputs at 90-25% of need: up to 42 products); in every shortage cell-month (208) the cover rule is
+     short and its stage fixes the mix, so no weight moves anything; no forecast or scoring candidate passed; the one existing band (forecast +- 1.645 x holdout RMSE, one month ahead,
+     no cone, stored for 2026-03 only) rebuilt from run 21's errors covers 86.7% at "90%" on the 115 and 82.5% [80.7, 84.2] on the 218 (Mar 2025-Feb 2026): too narrow on the 218.
+  CACHE CHECK: run 21 rows in local/q2.pkl reproduce the card exactly (WAPE 31.95%, median MAPE 38.70% over 218 / 1,839, MASE 0.718 over 190). BLOCKED read: run 21 before 2025-03 for
+     products outside the 115 (query in prereg addendum 2), so forecast settings were chosen on the 115's TRAIN and scored on TEST on the 115 and the 218.
+  1-2 ERROR MAP (218, Mar 2025-Feb 2026): steady months 77.7% of rows, 80.7% of pooled abs error, WAPE ceiling 25.8 pp; collapse 3.3% of rows but 61.1% of summed APE (MAPE ceiling 4.2 pp);
+     launch 33.0% of summed APE (6.5 pp); after last sale 2.3% of pooled error (0.7 pp); bonus packs 19.3% of rows, 71.4% of summed APE (10.7 pp). Pooled WAPE is a steady, regular-product
+     problem; MAPE is collapse, launch and bonus months. Handover claims: perfect-average 37.4% vs 38.7% and near-zero flag 38.7 -> 32.4% REPRODUCE; December "7.5% of error from 7.7% of
+     months" and "55% of after-last-sale error in the first month" do NOT (6.84% from 9.06%; 61.6%); the seasonal rule's "0.003 near-miss" has no file.
+  3-4 CANDIDATES (6 win tests): own-product seasonal (two bases), pooled month index, conditional month rule, retirement, decline: none wins; seasonal and conditional rules raise TEST WAPE on
+     the 218 by 0.8-1.6 pp (intervals > 0). The 115 cannot select a retirement rule (chosen live with hindsight: rules with k >= 3 fire on 0 TRAIN rows). Descriptive on the 218: k = 3/4/5
+     recover 0.01-0.09 pp WAPE ("at most 0.2" holds); k = 1 no-sale stop 0.23 (AUDIT) / 0.49 (TEST), untestable until the blocked read. Lower forecasts always gave lower or equal orders.
+  5 SCORING RULES (reporting, not candidates): anything knowable before the month moves median MAPE 38.70% -> 38.19% at most; the card's 32.42% needs the window's own actuals; hindsight 36.29%.
+  6-10 INTERVALS: Z = 1.28 / 90% traces to a manuscript sentence ("confirmed by SSM procurement mgmt", params.py:254, LP_READINESS.md:103); the SSM meeting record has no service level
+     (settles: a scribe note or SSM in writing). No band method is within 3 points at 50/80/90% on both populations; feeding a band into safety stock (2 tests) raises lost sales.
+     Proposed defence figure: "the stated 90% range held the actual in 82.5% of 1,762 product-months (200 of the 218, Mar 2025-Feb 2026)", beside MAPE/WAPE, never as accuracy.
+  11-14 LP: lexicographic (preemptive) goal programming, five stages, the weighted sum a last tie-break. Cost and service conflict only with a ceiling binding and cover slack (16 efficient
+     plans at 90% of need; default weights near the cheap end); storage never trades (flat cost). On the plan's own stock path the 103% allocation binds in 3 of 14 months (2025-04, 2025-06,
+     2026-02). Wrong-way orders: 0 of 345 (live), 0 of 6,390 per shortage cell, 1 of 6,390 on the served path (product 495, 2025-04: a lower forecast cleared the cover shortfall, the
+     weights took over, its order rose 5 packs).
+  15 a: PHP 48M matches Unilever monthly GSV without VAT net of returns (47.75M, 2023-01..2025-12, SSIS workbooks); 36M is 48 x 3/4, not a held stock (SSM held 1.9-2.7 weeks on every
+     basis); Del Monte not summed. b: stock intervals now on all three readings (g4_carried/results15b.out). c: cover-stage variants (32 tests) none win; removing the stage doubles lost
+     sales under shortage. d: bonus "29.6% WAPE" and "22% stock-out" not in any file; bonus WAPE 29.8% TEST on the 115, month-end count 0 in 20.6%; bonus-only Z inert.
+  HOLM: 115 candidates to date; one nominal win (2e), not surviving. At B = 2,000 the bootstrap floor 0.0005 now exceeds 0.05 / 115: no candidate can pass Holm without more resamples.
+  FIXED (outside the closure, no figure moved): Charts.jsx LP tooltip (said costlier SKUs are always cut first, and called the 8-day layer SSM's 3-week rule); CLAUDE.md, ARCHITECTURE.md,
+     BACKEND_GUIDE.md say the weights act only when the cover rule is met. NOT FIXED (closure): lp.py docstring lines 61-68 omit the cover stage's precedence; params.py:254 says SSM confirmed 90%.
+
+SWEEP FOLLOW-UPS (2026-11-25, fourth brief; offline in local/prescriptive_sweep_2026-11-25/ f11_highs, f12_vat, f13_shortobj, recon_5_6; no database write, no closure file, plan 115 / 330,212
+  unchanged; prereg.md addendum hashed 12:33 UTC before items 3 and 4 were scored; same frozen harness).
+  1 COMMITTED a17b669 (the sweep block).
+  2 HIGHS (scipy.optimize.linprog, method highs) on lp_run 10's rebuilt inputs, stage by stage with production's holds: all 5 stages Optimal, no retry (CBC needed its retry at stage 3).
+     All 115 products within 0.01 piece of CBC before rounding (largest 0.0095, sku 64985759); after production rounding both give 330,212 pieces, 64 rows, 0 products different.
+  3 VAT AND UNITS. On one basis: the LP (forecast, stock, need, allocation in pieces; cost c_i = GSV per case without VAT / pack; the cover rule pesos at that cost on both sides; the revenue
+     weight a share of VAT-inclusive pesos, so the basis cancels), the policy card (pieces; pesos at last purchase price on both sides), the dashboard policy_comparison block (pieces),
+     kpis.weeks_of_cover for Unilever (pieces since freeze package 1a), and every backtest of the audit and the sweeps (pieces; pesos at cost on both sides). MIXED: the Dashboard's "Weeks
+     of stock" view (frontend/src/utils/periodComparison.js:131 via Charts.jsx weeksOfStock) divides month-end stock at last purchase price (GSV, no VAT) by the month's sales at selling
+     price (VAT-inclusive for Unilever) and draws SSM's 3-week line beside it; on the 115 planned products in 2025 that ratio reads 9.2% fewer weeks than the same ratio in pieces (sales
+     pesos / the same pieces at cost = 1.101). Del Monte's weeks of cover stays in pesos (stock at cost / ex-VAT sales), labelled. Not fixed (frontend, outside this brief's scope).
+     SSM's own rule is stated in pesos (PHP 48M x 3 / 4 = 36M), basis unknown. Rescored (TEST / AUDIT bar population as served; audit basis): read in pieces, served vs rule lost sales
+     -56.4% / -38.1% / -34.0%, stock +7.4% / +1.8% / +3.7%; read as stock at cost covering VAT-inclusive sales (k = 3 p/c, median 3.33 weeks) -46.5% [-76.4, -17.4] / -22.0% [-43.4, +0.3] /
+     -21.5%, stock -2.1% / -7.6% [-12.0, -3.4] / -5.6%; read ex-VAT (median 2.97 weeks) -57.3% / -39.9% / -35.7%, stock +8.9% / +3.2% / +5.1%. The direction holds under every reading;
+     the 34% is the pieces reading, 21.5% under the mixed one, where the plan also holds less stock.
+  4 SHORTAGE-MODE OBJECTIVE (8 cells of family 1, reference the production LP): 4a service weight 0.35-0.95: the five give identical pooled TRAIN results (lost 761.656M, stock 5.717M/mo),
+     so 0.35 was chosen and the candidate is the LP itself (inert). One month (2025-10, 20%, R 5, stock 0): without the cover stage the shortage plan orders 7 products at PHP 5.44 a piece,
+     with it 69 at PHP 29.51. 4b lost sales at cost as the whole objective (scenario LP): TEST lost -3.9 to -4.4M against the LP (intervals < 0) but stock +1.4 to +3.6M/mo (intervals > 0):
+     no win; against greedy, lost -0.07 to +0.83, stock -0.24 to +0.05: it reproduces greedy, extra stock included. 4c the LP with greedy's cut order as tie-break: equal to the LP
+     (lost -0.04 to +0.03M, p 0.78-0.99). No variant matches greedy's lost sales without its extra stock (0 of 16): in this model the lower lost sales at cost and the extra stock come together.
+     HOLM over 74 candidates: still one nominal win (2e, p 0.005), not surviving.
+  5 SHORTAGE EVIDENCE (subagent, recon_5_6/): no file shows ordered against served between a principal and SSM, or an allocation cut. Del Monte purchase files are invoice pesos without
+     quantity; Unilever SOH "PO Qty" is unverified (DEC-34; 1,644,300 pieces on the 2026-03-02 count); the SSIS RAW DATA return codes show "Stock not available" on 318 outlet lines in 27
+     of 36 months (GSV -PHP 338,260, about 0.02% of PHP 1.719B), SSM-to-outlet, cause not stated. Settles: principal delivery records (ordered vs delivered per line) or Unilever's case-fill
+     report. Supply shortage remains a scenario, not an observation.
+  6 "38 OF 46" TRACED (correcting the line below that calls it unverified): docs/CHAPTER4_MOVED_FIGURES_2026-11-11.md:291, backend/marts.py:1197 and this file (commit d623b9b, 2026-11-15),
+     computed by the git-ignored local/q5.py from local/q2.pkl (marts.accuracy_rows_query, Mar 2025-Feb 2026, read 2026-11-15); recomputed without a database: 46 low months (actual > 0 and
+     < 5% of the 12-month mean) in 39 products, 93.6% of the sum of percentage errors; 38 not preceded by a low month in the window. Definition, not collapse: 4 of the 38 are the product's
+     first row in the window, and 11 are back at 5% or more the next month. "That nothing computed from the earlier months can see" is computed by nothing.
+
+PRESCRIPTIVE SWEEP (2026-11-25, third brief; offline, git-ignored local/prescriptive_sweep_2026-11-25/; no database write except READ ONLY pulls, no closure file, plan 115 / 330,212
+  unchanged; appended family by family). Population on every figure below: Unilever, the 115 planned products of lp_run 10 (Tier A as of 2026-02), product-months with a backtest row
+  (run 21) and >= 6 earlier errors; TEST 2025-09..2026-02 (508 product-months), AUDIT 2025-03..2026-02 (985); 95% product bootstrap, 2,000 resamples; reference = the served plan's rule.
+  0 FROZEN: harness/simx.py + bar.py, sha256 e4d0c1e8... and 8319a1af... (HASHES.txt, written 2026-11-25 11:25 UTC before any family was scored); reproduces the follow-up sweep exactly
+     (repro.out). prereg.md lists every family, grid, window and primary measure. TRAIN starts 2024-07 because no product-month has 6 earlier backtest errors before then (0 of them;
+     the backtest begins 2024-01): widening to 2024-01 adds nothing. BLOCKED before scoring: greedy-by-margin and the newsvendor fractile (recorded price 1.07-1.12 x purchase price;
+     sales VAT-inclusive, purchase price GSV without VAT, so 99% of products show margin <= 0; settles: SSM's net purchase cost per SKU and both VAT bases; the holding cost is the 0.50 placeholder).
+  1 SUPPLY SHORTAGE (ceiling = production allocation rule at 10/15/20/25% of the active products' prior-year pieces / 12; review 5 and 21 days; 8 cells; reference = the production staged
+     LP; 1,040 LP stage solves all Optimal, 190 of them after lp.solve_lp's retry). TEST, challenger minus LP, lost sales at cost (PHP M over 6 months) / stock (M per month):
+     proportional rationing +21.2 to +27.4 (all intervals > 0) / -0.73 to -0.87; equal weeks of cover +21.2 to +26.4 / -0.84 to -0.94; greedy lost-at-cost per piece -4.0 to -4.8
+     (intervals < 0, AUDIT agrees -8.3 to -11.6) / +1.37 to +3.88 (intervals > 0). The LP beats both naive rations by about half the lost sales; greedy loses less at cost but holds more
+     stock, which the bar forbids: no challenger wins (24 tests). Review 5 vs 21 days changes nothing under this shortage (only the demand layer is filled). LP TEST lost sales at cost:
+     PHP 31.1M (10%) to 22.4M (25%) against 0.38M unconstrained.
+  2 POLICY FAMILIES (TEST, candidate minus served; stock M/mo, fill pp, lost sales at cost PHP M over 6 months; TRAIN-chosen setting):
+     2a per-product cover (k_i, theta 0.547): stock +0.08 [-1.79, +2.24], fill -3.05 [-5.24, -0.74], lost +0.90 [+0.10, +1.86]: LOSER (overfits 14 months per product).
+     2c empirical error quantile (alpha 0.98): stock -0.13 [-0.62, +0.46], fill -1.11 [-2.05, -0.02], lost +0.19 [-0.35, +0.66]: no win.
+     2d gamma / lognormal for intermittent products: INERT, 6 product-months of the 115 qualify (>= 30% zero months), the candidate equals the served plan.
+     2e (s,S) minimum order 0.1 x forecast: stock -0.005 [-0.011, -0.001] (-0.05%), fill -0.000 [-0.000, +0.000], lost +0.002 [+0.000, +0.007]; AUDIT stock -0.003: NOMINAL WIN under the
+        bar (p 0.005), worth about PHP 5,000 a month, and it does NOT survive Holm (see the end of this block).
+  3 BUDGETED ALLOCATION (A = F + z sigma, equal fractile = greedy marginal under normal errors; z 1.5 chosen on TRAIN for both): 3a sigma from forecast error: stock -1.18 [-1.81, -0.59],
+     fill -1.19 [-2.06, -0.25], lost +0.42 [+0.12, +0.80]: LOSER (a cheaper, worse point). 3b sigma from demand: stock -0.04 [-0.72, +0.70], fill +0.11 [-0.55, +0.94], lost -0.04
+     [-0.30, +0.19], AUDIT stock -0.54 [-0.97, -0.13] with lost +0.18: no win.
+  5 END OF LIFE (subagent, f5_eol/): of 12 signal x action settings the rule chose "no order after a zero-sale month" (fires on 4 TRAIN product-months); TEST stock -0.156 [-0.393, +0.000],
+     fill equal, lost +0.002: no win (p 0.095). The successor signal fires on 227 TRAIN product-months and costs 7.9M to 37.5M of lost sales on TRAIN. On TRAIN 7 product-months sold < 5% of
+     their 12-month mean, 6 of them the first month of their run, 1 caught by any signal; the brief's "38 of 46" was called untraced here; it is traced in SWEEP FOLLOW-UPS item 6 above (a different population: the card's 1,839 months).
+  6 ROBUSTNESS (degradation of the same policy, TEST then AUDIT, lost sales at cost PHP M): count error +-10%: served +0.058 / +0.045, 3-week rule +0.092 / +0.099; delivery lag U{0,2,3,5,10}
+     days: served +1.117 / +2.923 (least on AUDIT of 8 policies), rule +1.662 / +3.543; supplier fill U(0.8, 1.0): served +0.287 / +1.059 (least on AUDIT), rule +0.499 / +1.386. Every
+     policy loses stock under short fill (about -1.3M a month). The served plan is the most robust or within 0.06M of it in all six cells; nothing is markedly more robust.
+  7 REVIEW CADENCE: BLOCKED (monthly harness; Unilever SKU sales are monthly only, DEC-03; settles: weekly SKU sales or a sub-month simulation, which would be a new harness). The
+     scored substitute, a per-product target window of 5 or 10 days, picked 5 for all 115 on TRAIN: identical to the served plan.
+  10a SAFETY STOCK FOLLOWS THE LEVEL FOR EVERY PRODUCT (production option "all"): stock -1.02 [-1.69, -0.50], fill -1.09 [-2.29, -0.13], lost +0.38 [+0.09, +0.80]: LOSER (a cheaper, worse point).
+  8 FRONTIER (f8_frontier/frontier_table.md, frontier.png; TEST and AUDIT): the served rule's curve (x m) lies below the 3-week rule's curve (k weeks); at the rule's stock the served curve loses
+     about half as much. Each family's best against the served curve at the same stock (point estimates, post hoc, no interval): 3b -0.049M TEST / -0.120M AUDIT, 5 -0.024 / -0.043,
+     2e +0.001 / +0.001; all others above it (2a +0.91 / +0.21, 2c +0.17 / +0.38, 3a +0.18 / +0.14, 10a +0.19 / +0.07). 3b's position was not pre-registered as a test and is not a result.
+  9 COMBINATIONS: none (only 2e won, and only nominally).
+  4 INTEGER CASE PACKS (subagent, f4_milp/; MILP with integer packs, production layers then least overshoot at cost, vs the LP + production rounding, the 8 cells of 1): no win in any
+     cell with either solver. TEST lost sales at cost, MILP minus LP: HiGHS (scipy.optimize.milp, every one of 832 stage solves proven Optimal) +17.4 to +21.2 PHP M (all intervals > 0),
+     stock -0.39 to -0.70 M/mo; CBC +20.3 to +27.6, with 56 of 208 months left without a plan (time limit, preprocessing off). The MILP spends the ceiling on cheaper products (about PHP 15-26
+     per piece ordered against 24-47), and its shortage plan is not unique (CBC and HiGHS reach equal stage optima with 32-68 products ordered differently). Live inputs: the MILP gives
+     the served plan exactly (330,212 pieces, 64 rows, 0 products different). DEFECT FOUND: the CBC 2.10.3 bundled with PuLP 2.9.0, called as PULP_CBC_CMD(msg=False), returns a wrong
+     answer labelled Optimal on this MILP (live stage 3: -175,311.996 against the true -175,320.498, f4_milp/debug_cbc3.out); the production LP has no integer variables and is not
+     affected. CBC could not be confirmed against HiGHS on 5 instance-solver chains (3 failures each); settles: a newer CBC, a longer limit, or a third solver.
+  HOLM AND THE COUNT: 50 candidates scored on TEST with a win test (family 1: 24; 2: 5; 3: 2; 4: 16, both solvers counted; 5: 1; 7: 1; 10a: 1). Nominal wins under the bar: 1, 2e
+     (p 0.005), which does NOT survive Holm (it would need p <= 0.05/29 at its rank behind the 21 smaller p values). Bootstrap p values floor at 1/2,000 = 0.0005, so Holm over 50 can pass
+     only p values at that floor. VERDICT OF THE SWEEP: nothing beats the served plan under the bar. Under shortage the production LP beats proportional rationing, equal weeks of cover and the
+     integer MILP by PHP 17-27M of lost sales at cost (TEST); greedy lost-at-cost loses less (PHP 4.0-4.8M) but holds PHP 1.4-3.9M a month more stock. The harness's bar.paired returns
+     p = 2.0 when every draw is exactly 0 (capped at 1 in holm.py; the frozen file was not edited). Not proven: real deliveries, Del Monte, products outside the 115.
+
+LP VARIANTS AND THE VALUE CLAIM (2026-11-25, second brief; offline experiments on the pickled READ ONLY pulls of the audit: no database write, no closure file, plan 115 / 330,212 unchanged;
+  scripts and logs: git-ignored local/lp_variants_2026-11-25/; they need products.pkl and bt.pkl from local/lp_audit_2026-11-25/ beside them). Settings chosen on 2024-07..2025-08 (TRAIN) only, scored once on
+  2025-09..2026-02 (TEST, 508 product-months); 115 planned products, same backtest forecasts and demand, start stock 0 at 2024-01, case packs rounded up as served, 95% product bootstrap, 2,000 resamples.
+  0 COMMITTED c0ca983 (the audit's changes). check.sh --full GREEN against live, 732 s: suite 2,905 passed + 18 opt-in skipped = 2,923 collected (invariants excluded), invariants 42 passed: 2,947 passed,
+     18 skipped, 0 failed of 2,965. The handover's 2,902 is the suite before the 3 new tests (2,905), its 2,962 the whole run before them: the +3 re-pin is right, and chapter_totals confirmed it from the run.
+  1 SEVEN DAYS (plan rule vs 3-week rule, audit window 2025-03..2026-02, 1,138 product-months): R5 L2 = 7 days holds -5.7% stock [-10.1, -1.6], fill +0.43 pp [+0.03, +0.91], lost sales -18.6% [-32.7, -5.6]
+     (PHP 2.85M against 3.50M); stockout product-months 4.75% against 4.83% (not distinguishable). TEST: stock -2.0% [-9.0, +6.2], fill +0.89 pp [-0.14, +2.18], lost -41.0% [-70.0, -8.0]; TRAIN: stock -12.3%,
+     fill +0.04 pp, lost -9.2% [-20.6, +18.6]. At 8 days (as served): +3.7% stock [-0.7, +8.1], fill +0.63 pp [+0.22, +1.14], lost -34.0% [-47.6, -23.5]; TEST +7.5% stock [+0.1, +16.2], lost -55.9% [-83.8, -31.3].
+     The service advantage survives at 7 days on lost sales (audit, TEST), less on fill. The plan never loses to the rule on lost sales at 7 or 8 days.
+  2 EQUAL STOCK. LP variant: per month a scenario LP (PuLP/CBC, 2 stages: min lost sales at cost s.t. expected month-end stock <= kappa x what the 3-week rule would hold from the same state, then min stock)
+     on each product's last <=12 forecast errors; all 2,000 stage solves Optimal, none retried or non-optimal. kappa 1.022 chosen on TRAIN (of 4 variants: absolute or relative errors, 12 or 24 months; relative
+     much worse). It LOSES: against the plan rule at the same TRAIN stock, lost sales +43% [+11, +115] (TRAIN), fill -0.81 pp [-1.57, -0.03] (TEST); against the 3-week rule its lost sales are -47% [-82, +57]
+     on TEST (not distinguishable), stockout share +3.9 pp [+1.9, +5.8] on TRAIN. Calibrating stock on TRAIN does not give equal stock on TEST (plan rule +11%), so the same-window comparison is the plan rule
+     read along its own curve against the rule's point (nothing tuned): lost sales at the rule's stock -36.2% [-45.4, -22.2] TRAIN, -44.0% [-72.6, -19.1] TEST, -34.4% [-51.1, -20.9] audit window.
+  3 EQUAL SERVICE. Plan rule scaled to the rule's fill, stock at the rule's own fill rate: -14.1% = PHP -1.22M a month [-1.96, -0.56] TRAIN; -19.1% = -1.65M [-2.44, -0.60] audit window; TEST -18.4% = -1.59M
+     [-2.75, +0.07]. With the multiplier fixed on TRAIN (0.878): TEST stock -4.8% [-11.4, +2.9], fill +0.76 pp [-0.22, +1.93], lost -34.6% [-61.3, +0.4]. The LP cannot reach the rule's fill (kappa 1.8, the top of
+     its range, gives 99.02% against 99.37%). "Capital freed" is a same-basis claim on TRAIN and the audit window (intervals exclude 0) and NOT on the held-out 6 months by the bar (interval reaches zero); and
+     it is true of the plan rule turned down to about 0.88 (about R+L 7 days), not of the plan as served (+3.7% stock audit, +7.5% TEST).
+  4 REFINEMENTS vs the plan as served (TEST; stock, lost sales, leftover piece-months; 95% intervals): 4a sigma from forecast error: stock -0.58M/mo [-1.08, -0.19], fill -0.84 pp, lost +0.26M [+0.04, +0.54]
+     LOSER (raises lost sales). 4b case-pack threshold, theta 0.75 chosen on TRAIN of {0, .25, .5, .75, 1}: stock -0.107M/mo (-1.2%), lost +0.015M [+0.005, +0.026], leftover -0.047M [-0.059, -0.035]: raises lost
+     sales, no gain against the plan curve (-0.003M [-0.016, +0.009]): LOSER; always-up against always-down is worth about 1.5% of stock. 4c promo taper: recon 21 promo-named products of the 115, 11 closed waves in
+     9 products, median length 4, last month / previous median 0.091 and 5 of 11 at or under 0.06 (the "6%" is not in the repo, only partly supported, 11 waves); taper (wave month 6, 0.5 x forecast, chosen on TRAIN,
+     milder always better) lost sales +4.18M [+1.24, +7.92], fill -2.32 pp: LOSER. 4d ABC class: BLOCKED, every one of the 2,130 product-months with a backtest forecast is Tier A (B and C products have no
+     backtest row the month after); a split of Tier A by revenue share chose equal Z on TRAIN: no gain. Nothing in 4 passes the bar.
+  5 DELIVERY LAG (a share of the month's demand falls before the order lands: 0, 3, 5, 10 business days of 21.7; eligible population). Plan as served vs the rule, lost sales, audit window: -38.1%, -30.9%, -22.3%,
+     -13.3% (all intervals exclude 0). Plan rule at the rule's stock, lost sales: -34.4%, -27.6% [-36.5, -18.2], -19.4% [-26.9, -9.4], -11.9% [-17.3, -5.0]; at the rule's fill, stock: -19.1%, -11.8% [-17.8, -4.8],
+     -8.8% [-14.2, -1.7], -7.8% [-12.7, -2.0]. One ranking changes: the 7-day configuration against the rule on lost sales goes -19.1% [-39.2, +0.9] (no lag), -9.2%, -2.6%, then +1.7% at 10 days, and TRAIN +13.7%
+     [+2.4, +33.4] at 10 days: 7 days only works if delivery is 2 days or less. The as-served plan stays ahead at every lag; the edge shrinks with lag.
+  6 SHORTLIST: ship none. LP equal-stock variant, 4a-4d: fail the bar. The one setting that clears it against the 3-week rule on TEST (R5 L2: lost -41% [-70, -8], stock -2.0% n.s.) raises lost sales against the plan as
+     served (TEST PHP 0.509M against 0.377M), changes lead_days in analytics/params.py PLACEHOLDERS (INSIDE the 98-file closure: a 25-minute re-rehearsal, a re-plan that moves 115 / 330,212, so the NUMERIC GATE stops
+     it), would move manuscript figures m, n (Tables 4.2.19 / 4.2.20) and o (policy comparison) and every plan pin, and rests on SSM's "2 to 3 days" read as 2. The defensible claim today: at identical stock the plan rule
+     loses 34% to 44% fewer sales (intervals exclude 0 in all windows); stock freed is directional (-12% to -19% at equal service), not proven on the held-out months.
+  NOT PROVEN: real deliveries (the lag is a share of a month, orders are one monthly lump), a binding supplier ceiling (none binds), Del Monte (no product-level data), products outside the 115 (chosen with 2026-02
+     hindsight), months with no backtest row (their sales are not simulated), cost at last purchase price. Pickles in the local folder are this harness's own output, not external data.
+
+LP AUDIT (2026-11-25, Kelvin's brief; live read only in READ ONLY transactions: no database write, plan 115 / 330,212 unchanged; the inputs of lp_run 10 were
+  rebuilt with scripts/run_lp's own functions and re-solved offline: 115 rows, 330,212 pieces after pack rounding, 64 rows above 0, equal to live). Scripts and logs: git-ignored local/lp_audit_2026-11-25/.
+  1 SOLVES: yes, to a proven optimum, but trivially. All variables are continuous (a plain LP, no gap or branching), CBC 2.10.3 with no time or iteration limit set, every stage Optimal;
+     the first stage presolves to an empty problem (0 iterations). The third fill stage returns Infeasible on its first attempt (the holds are tighter than round-off) and is Optimal only after
+     solve_lp's retry loosens the holds to 1e-7 of the value (0.02 piece); solver status, stage values and the retry are not recorded in lp_run (msg=False). The solution is unique: min and max of
+     four random linear objectives over the held set all return the plan to 0.01 piece.
+  2 BINDING: nothing binds but the per-product bounds. Supplier ceiling 1,307,963 pieces, plan 330,212 (25.2% used, slack 977,751); warehouse 3,816,842, used 2,608,145 (68.3%); soft cover rule
+     needs PHP 8,861,503 of month-end stock, plan holds 14,166,261 (slack 59.9%); all three duals 0. All 137 layer variables sit at their upper bound, so Q_i = max(0, F_i + T_i - S_i) exactly
+     (a closed-form order-up-to rule); the LP adds nothing a spreadsheet formula does not. The ceiling would bind only below 25.7% allocation (103% is the default), or with monthly review (R=21 days:
+     1,225,598 pieces, R=21 L=5: 1,307,960 = the ceiling). The warehouse figure is the whole warehouse's peak count (812 SKUs, 3,800,930 pieces at 2026-02) set against the stock of the 115 planned
+     SKUs alone (2,277,933, 60%): inert by construction.
+  3 WEIGHTS: at the live inputs 66 weight combinations (simplex grid step 0.1, corners included) and storage cost 0 to 500 change 0 products (max 0.015 piece). Where something binds (ceiling at 90%,
+     75%, 50%, 25% of need) the weights move up to 40 products, up to 22% of the pieces, up to PHP 1.1M at cost (small weight changes move almost none). The storage cost's LEVEL never matters (every product has the same 0.50, so the storage
+     term is the same per piece; only w2/w1 orders the cuts): the PHP 0.50 placeholder carries no weight. Test: tests/test_lp_audit_properties.py.
+  4 OBJECTIVE: each term is divided by its value at full fill, so all three read 1.0 there (no unit mixing); but per piece the cost rate runs 0.20x to 11.5x its average and the revenue-share rate 0.03x to
+     2.7x (variance 1.19 against 0.055), so when a ceiling binds the cost term decides the cuts and the 0.35 service weight is a minor voice; storage is a constant. The service weight is the SKU's
+     annual revenue SHARE per piece, not its price per piece.
+  5 INPUTS (T_i = F_i x 8/5/4.345 + SS_i, SS_i = 1.28 x sigma_d x sqrt(8)): plan moves most with the stock count (x0.9: +33.1% pieces; x0.8: +68.4%), the review/lead window (R5 L2 -12.7%, L5 +33.8%,
+     R10 +84.3%, R21 +271.2%), sigma (x0.5 -32.9%, x2 +108%), Z (80% -23.1%, 95% +29.6%, 99% +87.5%), forecast +/-10% (-21.9%, +32.2%). No effect: allocation 103/105/108%, warehouse 2.7M, storage cost,
+     weights, cover weeks. Confirmed by SSM: none of the numbers. Stated by SSM in the meeting of 2026-09-29: weekly orders, 2 to 3 days delivery, the 103/105/108% allocation, "3 weeks of sales in
+     stock". Z=1.28 is recorded as SSM's 90% (params.py cites the manuscript; no scribe note in the repo). Assumptions: weights (asserted, in no scribe note), storage 0.50, warehouse 3,816,842 (a floor),
+     allocation level 103%, cover rule aggregate, R5 L3, sigma scaled from monthly by independence, cost per piece (stock file, 115 of 115 products priced, last price), stock count (Ilocos Sur counts vs
+     La Union sales, unverified), the 8 planned SKUs missing from the count (counted as 0).
+  6 VALUE CLAIM (same-basis backtest, 115 planned products, Mar 2025-Feb 2026, same backtest forecasts, same demand, start stock 0 at Jan 2024, instant monthly delivery as the LP assumes, run 21):
+     the plan rule does NOT hold less stock than a literal 3-week rule: month-end stock PHP 10.25M against 9.89M (+3.7%, 95% by products -0.9% to +7.9%), average on hand +2.5%. It serves better: fill rate
+     99.25% against 98.62%, product-months with a stockout 3.95% against 4.83%, lost sales PHP 2.31M against 3.50M at cost (-34%, interval -48% to -23%). At equal stock (rule at 3.13 weeks) the
+     gain is lost sales -29% and the stockout share equal. The sign is set by the placeholder window: R5 L2 (7 days) holds 5.7% LESS month-end with fill 99.05%, R5 L3 holds 3.7% MORE, R5 L5 (10 days)
+     22% more. The card's two numbers reproduce on the 115 (cycle 2026-03, cost per piece): target against 3 weeks +12.0%; (safety stock + one week) against 3 weeks -8.0%. SSM's observed stock on
+     these products is higher than either policy: month-end PHP 11.71M, 3.89 weeks at cost (5.0 weeks pooled in pieces; median product-month 2.59; per product p10 1.3, p90 7.5), month-end count 0 in 10.8% of
+     product-months against 3.95% simulated: observed practice is not a uniform 3 weeks, and the plan rule would have held 12.4% less than observed (not a same-basis comparison). SSM's rule, in the
+     only record of it (reports/LP_CLIENT_ALIGNMENT_PLAN_2026-09-29.md section 1), is "keep 3 weeks of sales in stock" in the warehouse: total stock, not safety stock; CLAUDE.md, README and
+     ARCHITECTURE said "safety stock" and now say what the record says.
+  7 EDGES (synthetic mutations of the live inputs): zero need orders 0 and solves; infeasible (warehouse under stock on hand) returns None, run_lp writes nothing and exits 2, so the PREVIOUS plan stays
+     on screen with nothing marking the failed re-plan (UNVERIFIED how run_month shows that exit); no cost: placeholder 33.48 (none used live); cap binding hard: plan cut, the soft cover shortfall is
+     computed but no endpoint serves it (grep of backend/ finds no reader of cover_short or allocation_binds); one product with 1000x revenue weight: handled; one product forecast 50M: the plan orders
+     the ceiling, 11 rows, cover shortfall PHP 5.95 billion unseen. Case-pack rounding raises 62 of 115 orders above need by 3,720 pieces in all (1.14% of need), 0 rounded to 0. The app's weights chart
+     already says they only matter when supply is short.
+  FIXED (outside the closure, 2026-11-25): README, ARCHITECTURE and CLAUDE.md state SSM's rule as the record has it (total stock); tests/test_lp_audit_properties.py (3 tests); Chapter 4 test totals re-pinned
+     by hand for them (2962 / 2956 / 2944 / 2935 -> 2965 / 2959 / 2947 / 2938; pytest --collect-only reads 2965).
+  NOT FIXED (inside the 98-file closure, a 25-minute re-rehearsal each): record solver status, stage values and the retry in lp_run.model (needs a live write path change); make the warehouse capacity
+     the planned products' share; a robust hold tolerance. None would mislead at the defence if the answers above are the ones given.
+MERGE INTO KELVIN-BE (2026-11-29, no database write; plan 115 / 330,212 unchanged): team/thea-dashboardedits 39ca13e merged into kelvin-be by git merge
+  (merge base f647865; brings Audrey's redesign, Maica's e4cf396 and tfibasanc's backend/act_now.py). One conflict, this file: both sections kept. One fix on top:
+  backend/routers/dashboard.py imported recommendations._present twice; the duplicate line removed. Her backend files (auth.py, dashboard.py, act_now.py) are
+  outside the 98-file load closure, so docs/MONTH_LOAD_REHEARSAL.json stays valid (tests/test_demo_rehearsal.py passed). Checked once on the merged tree:
+  278 backend tests passed (auth, dashboard, act_now, decisions, demo_rehearsal, demo_session, challenger, lp_audit_properties); frontend 299/299, build OK,
+  oxlint exit 0; check.sh --fast GREEN against live (8 of 8, 135 s). pytest collects 2976 against the Chapter 4 pin 2965: NOT re-pinned (check.sh --full's
+  totals step fails until a re-pin on purpose: python -m scripts.chapter_figures --write). check.sh --full not run.
+  Then bb2c3f4 (Audrey, pushed during this merge; frontend and this file only) merged on top: one conflict, her header line in this file, her dates taken.
+  It also fixes tests/test_stated_behaviour_text.py, which fails on 39ca13e alone (3 MASE sentences; not in check.sh --fast, so the first merge commit carries it).
+THEA-DASHBOARDEDITS (2026-11-29, Audrey's frontend branch; 39ca13e pushed to tamagaur that evening; 39ca13e and bb2c3f4 merged into kelvin-be 2026-11-29, entry above; no database write).
   Every menu page restyled to the 2026-11-25 mockup (Account & settings: its "Version A"). For the API: POST /auth/logout gained everywhere=true
   (admins only, 403 otherwise): sessions.revoke_user_sessions for the caller's account plus the audit entry "Signed Out Everywhere"; an option, not a
   route, so routes_total stays 95 (chapter_figures --verify OK on 2026-11-29). Sign out after inactivity is browser-only (frontend/src/inactivity.js; per browser, default 60 min, Off allowed).

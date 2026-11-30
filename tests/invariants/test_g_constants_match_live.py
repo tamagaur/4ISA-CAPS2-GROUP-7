@@ -76,12 +76,19 @@ def test_state_md_plan_note_is_the_live_plan(live_plan):
 
 
 def test_state_md_next_migration_follows_the_live_ledger_and_the_files(sql):
-    """CLAUDE.md sends every session to STATE.md for the next free migration number; a wrong one collides."""
+    """CLAUDE.md sends every session to STATE.md for the next free migration number; a wrong one collides. A migration file newer than the
+    ledger is allowed only when STATE.md names it as written and not applied (2026-11-30: 0082 is written for Yuan to apply, never by a
+    session), so an unapplied file nobody declared still fails."""
     m = _found(r"Next migration: (\d{4}) \(ledger ends at (\d{4}), (\d+) rows", STATE, "STATE.md")
     ledger = sql("SELECT COUNT(*) AS n, MAX(filename) AS last FROM schema_migrations")[0]
     files = sorted(p.name for p in (REPO / "analytics" / "db" / "migrations").glob("[0-9][0-9][0-9][0-9]_*.sql"))
     assert (m[2], int(m[3])) == (ledger["last"][:4], ledger["n"]), f"STATE.md's ledger {m[2]} / {m[3]} rows != live {ledger}"
-    assert files[-1] == ledger["last"], f"the newest migration file {files[-1]} is not the last applied on live ({ledger['last']})"
+    pending = re.search(r"written and NOT applied on live: ([0-9, ]+)", STATE)
+    declared = {n.strip() for n in pending.group(1).split(",") if n.strip()} if pending else set()
+    newer = [f for f in files if f > ledger["last"]]
+    assert {f[:4] for f in newer} == declared, (f"migration files newer than the last applied on live ({ledger['last']}): {newer}; "
+                                                f"STATE.md declares as written and not applied: {sorted(declared)}")
+    assert ledger["last"] in files
     assert int(m[1]) == int(files[-1][:4]) + 1
 
 

@@ -45,7 +45,9 @@ def cmd_env(full: bool = False) -> int:
     except Exception as exc:
         print(f"FAIL: SUPABASE_DB_URL is set but the database is not reachable: {type(exc).__name__}: {str(exc)[:160]}")
         return 1
-    print("live database configured and reachable (read-only probe)")
+    from urllib.parse import urlparse
+    u = urlparse(os.environ["SUPABASE_DB_URL"])
+    print(f"database configured and reachable (read-only probe): {u.hostname}{u.path}")
     return 0
 
 

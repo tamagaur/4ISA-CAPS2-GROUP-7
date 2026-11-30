@@ -30,11 +30,13 @@ REASONS = {
     "row_balance": ("The row counts did not add up.", "Run the check again. If it repeats, keep the technical log."),
     "fingerprint_unsigned": ("This file has not been approved yet.", "Approve the file."),
     "error": ("This file could not be read.", "Check the file and upload it again. The technical log has the cause."),
+    # An uploaded file that no longer passes when the files are checked again (backend/routers/monthly_batch._validate_live, 2026-11-30).
+    "file_not_usable": ("This file does not pass the checks now.", "Read why, then upload a corrected file under the same name or remove it."),
 }
 UNKNOWN_REASON = ("This file did not pass the checks.", "Check the file and upload it again. The technical log has the cause.")
 # Only these details are written for people. An `error` detail can carry an exception's own text, so it stays in the technical log.
 SHOWN_DETAILS = {"layout_changed", "missing_file", "shrink_guard", "validation_failed", "validation_warning", "unmapped_column",
-                 "key_conflict_other_slice", "partial_month"}
+                 "key_conflict_other_slice", "partial_month", "file_not_usable"}
 TABLES = {"unilever_sku_demand_fact": "Sales per product", "inventory_fact": "Stock count"}
 
 # The steps run_month prints (scripts/run_month.py plan_steps), in the order they run.
@@ -315,6 +317,28 @@ def for_loaded_month(checklist: dict) -> dict:
     if workflow == "action_required" and not blockers:
         workflow = "ready_to_run"
     elif workflow == "ready_to_run" and blockers:
+        workflow = "action_required"
+    return {**checklist, "checks": checks, "can_run": not blockers, "workflow": workflow,
+            "status": "running" if checklist["status"] == "running" else "blocked" if blockers else "ready",
+            "summary": {key: sum(1 for c in checks if c["status"] == key) for key in (PASSED, FAILED, WARNING, NOT_CHECKED)}}
+
+
+def with_month_gate(checklist: dict, gate: dict) -> dict:
+    """A live month's checklist with the two conditions of Run analytics added (2026-11-30, backend/month_calendar.state): every required file
+    uploaded, and the month closed (Asia/Manila). Either failing blocks the run, with the reason the page shows under the button."""
+    checks = [c for c in checklist["checks"] if c["id"] not in ("files_complete", "month_closed")]
+    blocked = {b["code"]: b["message"] for b in gate["run_blocked"]}
+    if "files_missing" in blocked:
+        checks.append(_check("files_complete", "Every required file uploaded", FAILED, blocked["files_missing"], action="Upload files", action_id="upload"))
+    else:
+        checks.append(_check("files_complete", "Every required file uploaded", PASSED, f"{gate['uploaded']} of {gate['total']} required files uploaded."))
+    if "month_open" in blocked:
+        checks.append(_check("month_closed", "Month closed", FAILED, blocked["month_open"]))
+    else:
+        checks.append(_check("month_closed", "Month closed", PASSED, f"The month closed on {gate['closes_on']} ({gate['timezone']} time)."))
+    blockers = [c for c in checks if c["blocking"] and c["status"] in (FAILED, NOT_CHECKED)]
+    workflow = checklist["workflow"]
+    if workflow == "ready_to_run" and blockers:
         workflow = "action_required"
     return {**checklist, "checks": checks, "can_run": not blockers, "workflow": workflow,
             "status": "running" if checklist["status"] == "running" else "blocked" if blockers else "ready",

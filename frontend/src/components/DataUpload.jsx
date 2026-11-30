@@ -5,6 +5,7 @@ import { LoadingStatus, SkeletonLine } from './Skeleton';
 import EmptyState from './ui/EmptyState';
 import MonthlyBatchPanel from './MonthlyBatchPanel';
 import { getBatchAvailable } from '../api/monthlyBatch';
+import { endSentence } from '../utils/batchErrors';
 import './DataUpload.css';
 
 // Data Management is Monthly Data Processing (backend/routers/monthly_batch.py): the one way a month's sales get into the system. Until the server
@@ -57,7 +58,7 @@ const DataUpload = () => {
         {batch?.error && (
           <EmptyState icon={Database} title="Could not read monthly processing" tone="error" role="alert"
             actions={<button type="button" className="btn btn-secondary" onClick={() => { setBatch(undefined); setAttempt((a) => a + 1); }}>Try again</button>}>
-            The server did not answer the status of monthly processing: {batch.error}. Nothing was loaded or changed.
+            {endSentence(batch.error)}{/Nothing was loaded or changed\.$/.test(batch.error.trim()) ? '' : ' Nothing was loaded or changed.'}
           </EmptyState>
         )}
         {batch === null && (

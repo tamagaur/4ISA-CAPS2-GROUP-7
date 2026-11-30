@@ -17,7 +17,8 @@ unless all of them match. After the commit it reads the order plan (rows and pie
 exist) and, when this returns the system to its original state, runs the pinned-figure check (scripts.snapshot_published_figures --verify). The
 checkpoints are dropped only if all of that passed. A failure keeps them and exits non-zero: nothing is hidden.
 
-WHAT IS NOT PUT BACK (demo_revert.EXCLUDED_TABLES): app.audit_log (append-only by trigger), app.user_session, app.auth_token. Everything else a person saved
+WHAT IS NOT PUT BACK (demo_revert.EXCLUDED_TABLES): app.audit_log (append-only by trigger), app.user_session, app.auth_token, and (migration 0082)
+the uploaded files public.month_upload and the run records public.batch_run. Everything else a person saved
 after the checkpoint, decisions on the Reorder page included, is put back: that is what "exactly as it was" means.
 
 THE GATE. On a database that is not this machine's throwaway server, load and rollback need --target-public AND an attestation for THIS code
@@ -40,8 +41,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from analytics import demo_session as ds  # noqa: E402
+from analytics import stage_clock  # noqa: E402
 from analytics.month_file import read_month_file  # noqa: E402
-from scripts import demo_rehearsal, demo_revert  # noqa: E402
+from scripts import demo_revert  # noqa: E402
 
 PRINCIPAL = "unilever"
 RESULT_FILE = REPO / "local" / "month_rollback_last.json"          # git-ignored
@@ -94,9 +96,22 @@ def gate(is_local: bool, target_public: bool) -> None:
         return
     if not target_public:
         raise SystemExit("REFUSED: this is not the local throwaway server; pass --target-public")
-    passed, why = demo_rehearsal.ok()
+    passed, why = rehearsal_check()
     if not passed:
         raise SystemExit(f"REFUSED: {why}")
+
+
+def rehearsal_check() -> tuple[bool, str]:
+    """scripts/demo_rehearsal.ok(), asked in a child process (2026-11-30, memory): importing demo_rehearsal computes the load's whole import
+    closure, and what that took stayed in this process for the rest of the load. The answer is the same function's; a check that cannot run refuses."""
+    done = subprocess.run([sys.executable, "-m", "scripts.demo_rehearsal", "--check"], cwd=REPO, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", env={**os.environ, "PYTHONUTF8": "1"})
+    try:
+        got = json.loads(done.stdout.strip().splitlines()[-1])
+        return bool(got["passed"]), str(got["why"])
+    except (IndexError, ValueError, KeyError, TypeError):
+        tail = (done.stderr.strip().splitlines() or ["no output"])[-1][:200]
+        return False, f"the rehearsal check could not run ({tail})"
 
 
 # ---------------------------------------------------------------------------------------------------------------- the file
@@ -197,10 +212,26 @@ def take_checkpoint(conn, month: str, by: str, cycle, baseline: tuple[int, int])
     say("load", f"rollback point saved: {copied} tables copied, {len(manifest)} fingerprinted ({schema})")
 
 
+ACCEPT_REFUSED_EXIT = 3    # the accept-waiting child's exit code when a row the guards refuse was left pending
+
+
 def accept_waiting(by: str, cycle: str, month: str) -> int:
+    """Runs _accept_waiting_here in a child process and returns non-zero when a row was left pending. A child, because accepting goes through the
+    backend's own decision code (backend.routers.recommendations), and importing it held about 120 MB in this process for the rest of the load: on
+    Linux at 512 MB that put the load plus the API at 509 MB during the forecast (2026-11-29, local/infra_capacity_2026-11-29/mem). The child exits
+    when the accepting is done and returns that memory. Same function, same rows, same order, same output; an unexpected failure still stops the load."""
+    sys.stdout.flush()
+    cmd = [sys.executable, "-m", "scripts.demo_session", "accept-waiting", "--by", by, "--cycle", cycle, "--month", month]
+    rc = subprocess.run(cmd, cwd=REPO, env=dict(os.environ)).returncode
+    if rc in (0, ACCEPT_REFUSED_EXIT):
+        return int(rc == ACCEPT_REFUSED_EXIT)
+    raise RuntimeError(f"accepting the waiting orders of the {cycle[:7]} plan stopped (exit {rc}); the load stops here")
+
+
+def _accept_waiting_here(by: str, cycle: str, month: str) -> int:
     """Accepts every pending ordering row of `cycle`, through recommendations.decide_row: the one place a decision is written, with its guards, its
     planning-mart copy and its receipt ledger. The monthly batch refuses to plan the next month while such a row waits. Rolling the month back puts
-    every one of these back."""
+    every one of these back. Returns how many rows were left pending. Runs in the child accept_waiting starts."""
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
 
@@ -271,6 +302,7 @@ def mark(conn, month: str, **fields) -> None:
 def load_month(args) -> int:
     conn, is_local = connect()
     try:
+        stage_clock.begin("validation")
         gate(is_local, args.target_public)
         path = Path(args.file)
         checked = check_file(conn, path)
@@ -296,12 +328,16 @@ def load_month(args) -> int:
         if waiting and not args.accept_waiting:
             raise SystemExit(f"REFUSED: {waiting} orders of the {month} plan still await a decision. Decide them on the Reorder page, or choose to accept them at the "
                              "recommended quantity as part of this load")
+        stage_clock.end("validation")
         say("load", f"running: {month} ({len(rows)} products, read from {checked['basis']}); the {month} plan is {baseline[0]} rows / {baseline[1]:,} pieces")
         if not resume:
-            take_checkpoint(conn, month, args.by, cycle, baseline)
+            with stage_clock.stage("rollback_point", kind="write"):
+                take_checkpoint(conn, month, args.by, cycle, baseline)
         else:
             say("load", f"{month} was started earlier: its rollback point is kept, the load continues")
-        if waiting and accept_waiting(args.by, f"{cycle:%Y-%m-%d}", month):
+        with stage_clock.stage("accept_orders", kind="write"):
+            refused_waiting = bool(waiting) and bool(accept_waiting(args.by, f"{cycle:%Y-%m-%d}", month))
+        if refused_waiting:
             mark(conn, month, state="failed", note="some waiting orders could not be accepted")
             raise SystemExit("REFUSED: some waiting orders could not be accepted, so the month was not loaded. Roll it back, or decide them on the Reorder page")
         cur = conn.cursor()
@@ -320,7 +356,8 @@ def load_month(args) -> int:
                                  "Roll the month back to load a different file, or upload the same file to continue")
             say("load", f"{have} sales rows for {month} are already written")
         else:
-            n = write_rows(conn, rows, month)
+            with stage_clock.stage("sales_rows", kind="write"):
+                n = write_rows(conn, rows, month)
             say("load", f"{n} sales rows for {month} written, every one is_demo = true and labelled {ds.TAG}: generated, not SSM's")
         mark(conn, month, state="taken", file_name=path.name if len(path.name) < 120 else path.name[:120], file_basis=checked["basis"], sales_rows=len(rows))
     finally:
@@ -463,8 +500,9 @@ def rollback_month(conn, month: str, by: str, is_local: bool, target_public: boo
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["status", "check-file", "load", "rollback"])
+    ap.add_argument("cmd", choices=["status", "check-file", "load", "rollback", "accept-waiting"])   # accept-waiting: load's own child, not for people
     ap.add_argument("--by", default="system")
+    ap.add_argument("--cycle", help=argparse.SUPPRESS)
     ap.add_argument("--file")
     ap.add_argument("--month")
     ap.add_argument("--calendar-factor", default="on", choices=["on", "off"])
@@ -474,6 +512,10 @@ def main(argv=None) -> int:
     ap.add_argument("--target-public", action="store_true", help="allow a write to a database that is not the local throwaway server")
     ap.add_argument("--url-env", default="SUPABASE_DB_URL")
     args = ap.parse_args(argv)
+    if args.cmd == "accept-waiting":
+        if not (args.cycle and args.month):
+            raise SystemExit("accept-waiting is started by load, with --cycle and --month")
+        return ACCEPT_REFUSED_EXIT if _accept_waiting_here(args.by, args.cycle, args.month) else 0
     if args.cmd == "load":
         if not args.file:
             raise SystemExit("--file is required")

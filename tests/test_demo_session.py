@@ -173,11 +173,30 @@ def test_revert_never_reassigns_the_hook_it_was_given():
 
 # ---- the loader
 
-def test_the_loader_writes_only_labelled_rows_and_the_window_opens_with_the_checkpoint():
+def test_the_loader_writes_only_labelled_rows_and_the_window_opens_with_the_checkpoint(monkeypatch):
     src = Path(cli.__file__).read_text(encoding="utf-8")
     assert "ds.TAG, ds.TAG, True" in src                       # _src_file, _src_sheet, is_demo = true
     assert src.index("take_checkpoint(conn, month") < src.index("write_rows(conn, rows, month)")      # a way back exists before any row is written
     assert src.index("accept_waiting(args.by") < src.index("write_rows(conn, rows, month)")
+    # The accepting runs in its own child (`demo_session accept-waiting`), so the backend's decision code it imports (about 120 MB) leaves
+    # with it instead of staying in the load's process to the end (2026-11-29, local/infra_capacity_2026-11-29/mem). Its exit code says
+    # whether a row was left pending; any other exit stops the load.
+    import inspect
+    calls, codes = [], [0, cli.ACCEPT_REFUSED_EXIT, 1]
+    monkeypatch.setattr(cli.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or SimpleNamespace(returncode=codes[len(calls) - 1]))
+    assert cli.accept_waiting("admin@x", "2026-03-01", "2026-03") == 0
+    assert calls[0][1:5] == ["-m", "scripts.demo_session", "accept-waiting", "--by"]
+    assert calls[0][calls[0].index("--cycle") + 1] == "2026-03-01" and calls[0][calls[0].index("--month") + 1] == "2026-03"
+    assert cli.accept_waiting("admin@x", "2026-03-01", "2026-03") == 1
+    with pytest.raises(RuntimeError, match="stopped"):
+        cli.accept_waiting("admin@x", "2026-03-01", "2026-03")
+    assert "import " not in inspect.getsource(cli.accept_waiting).split('"""')[-1]       # the parent imports nothing of the backend
+    with pytest.raises(SystemExit, match="started by load"):
+        cli.main(["accept-waiting", "--by", "admin@x"])
+    seen = []
+    monkeypatch.setattr(cli, "_accept_waiting_here", lambda by, cycle, month: seen.append((by, cycle, month)) or 2)
+    assert cli.main(["accept-waiting", "--by", "admin@x", "--cycle", "2026-03-01", "--month", "2026-03"]) == cli.ACCEPT_REFUSED_EXIT
+    assert seen == [("admin@x", "2026-03-01", "2026-03")]
 
 
 def test_a_month_that_did_not_finish_is_finished_or_rolled_back_before_another_starts():
@@ -191,11 +210,21 @@ def test_a_write_off_the_throwaway_server_needs_the_flag_and_an_attestation_of_t
     cli.gate(True, False)                                                                  # this machine's server: always
     with pytest.raises(SystemExit, match="--target-public"):
         cli.gate(False, False)
-    monkeypatch.setattr(demo_rehearsal, "ok", lambda: (False, "the load and rollback code changed after its rehearsal"))
+    monkeypatch.setattr(cli, "rehearsal_check", lambda: (False, "the load and rollback code changed after its rehearsal"))
     with pytest.raises(SystemExit, match="changed after its rehearsal"):
         cli.gate(False, True)
-    monkeypatch.setattr(demo_rehearsal, "ok", lambda: (True, ""))
+    monkeypatch.setattr(cli, "rehearsal_check", lambda: (True, ""))
     cli.gate(False, True)
+
+
+def test_the_gate_asks_demo_rehearsal_in_a_child_process_and_gets_its_answer():
+    """2026-11-30: the check runs as `python -m scripts.demo_rehearsal --check`, so the import closure it computes never stays in the load's
+    memory; its answer is demo_rehearsal.ok()'s on this machine, and scripts/demo_session.py does not import demo_rehearsal at all."""
+    import ast
+    assert cli.rehearsal_check() == demo_rehearsal.ok()
+    tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
+    imported = {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    assert "demo_rehearsal" not in imported and "scripts.demo_rehearsal" not in imported
 
 
 def test_the_attestation_counts_only_for_the_code_it_was_made_on_and_covers_every_step(monkeypatch, tmp_path):

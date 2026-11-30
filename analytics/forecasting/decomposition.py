@@ -37,10 +37,12 @@ Pure functions, no DB.
 from __future__ import annotations
 
 import numpy as np
-from statsmodels.tsa.seasonal import STL
-from statsmodels.tsa.stattools import acf
 
 from analytics.params import YEARLY_ACF_MIN_MONTHS, YEARLY_ACF_Z
+
+# statsmodels (STL, acf) is imported inside the two functions that use it, not here: backend/routers/decomposition.py imports this module when the
+# API starts, and statsmodels held about 32 MB in the API process from then on, whether or not anyone opened the decomposition panel
+# (2026-11-29, measured in a 512 MB Linux container: local/infra_capacity_2026-11-29/mem). The functions compute exactly as before.
 
 PERIOD = 12
 LABEL_REPEATS = "Repeats yearly"
@@ -84,6 +86,7 @@ def yearly_pattern(values: list[float]) -> dict:
     out["acf_bound"] = round(float(bound), 3)
     if np.nanstd(y) <= 0:
         return {**out, "label": LABEL_NO_PATTERN, "repeats_yearly": False}
+    from statsmodels.tsa.stattools import acf
     r12 = float(acf(y, nlags=PERIOD, fft=False, missing="conservative")[PERIOD])
     repeats = bool(r12 > bound)
     return {**out, "label": LABEL_REPEATS if repeats else LABEL_NO_PATTERN,
@@ -125,6 +128,7 @@ def stl_summary(periods: list[str], values: list[float]) -> dict:
             "months": int(len(y)),
         }
 
+    from statsmodels.tsa.seasonal import STL
     fit = STL(y, period=PERIOD, robust=True).fit()
     trend, seasonal, resid = np.asarray(fit.trend), np.asarray(fit.seasonal), np.asarray(fit.resid)
 

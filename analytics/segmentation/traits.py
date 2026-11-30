@@ -19,10 +19,12 @@ array without NaN gives exactly the values it always did.
 from __future__ import annotations
 
 import numpy as np
-from scipy import stats
 
 from analytics.params import SBC_ADI_CUT
 
+# scipy.stats is not imported (2026-11-30): the slope comes from analytics/theil.py and the normal tail from scipy.special.ndtr, the same floats
+# as scipy.stats.theilslopes and norm.cdf (tests/test_theil.py). This module runs in the forecast, the FSN code and the API, where scipy.stats
+# stayed resident once imported (2026-11-29/30, measured in a 512 MB Linux container: local/infra_capacity_2026-11-29/mem).
 MANN_KENDALL_ALPHA = 0.05
 RESTART_GAP_MONTHS = 3
 
@@ -131,14 +133,15 @@ def trend_stats(qty: np.ndarray, alpha: float = MANN_KENDALL_ALPHA) -> tuple[str
     var_s = n * (n - 1) * (2 * n + 5) / 18.0
     if var_s <= 0:
         return "none", None, None
-    slope = float(stats.theilslopes(qty, months)[0])
+    from analytics.theil import norm_sf2, theilslopes
+    slope = float(theilslopes(qty, months)[0])
     if s > 0:
         z = (s - 1) / np.sqrt(var_s)
     elif s < 0:
         z = (s + 1) / np.sqrt(var_s)
     else:
         return "none", 1.0, slope
-    p = float(2 * (1 - stats.norm.cdf(abs(z))))
+    p = norm_sf2(abs(z))
     if p >= alpha:
         return "none", p, slope
     return ("up" if z > 0 else "down"), p, slope

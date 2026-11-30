@@ -8,7 +8,7 @@
 
 ## 1. Purpose & scope
 
-The **Decision Support Dashboard (DSD)** — always "DSD", never "DSS" — replaces San San Marketing's (SSM) blanket three-week safety-stock rule with data-driven replenishment recommendations for an FMCG distributor in Urdaneta, Pangasinan.
+The **Decision Support Dashboard (DSD)** — always "DSD", never "DSS" — replaces San San Marketing's (SSM) blanket "keep three weeks of sales in stock" rule (about total stock, not a separate safety stock: Sir Abe, 2026-09-29; reports/LP_CLIENT_ALIGNMENT_PLAN_2026-09-29.md section 1) with data-driven replenishment recommendations for an FMCG distributor in Urdaneta, Pangasinan.
 
 - **In scope:** Unilever Philippines and Del Monte Philippines only.
 - **Out of scope (permanent):** Magnolia. Any Magnolia record found in the raw data is quarantined and flagged, never loaded.
@@ -229,7 +229,7 @@ Rename/map columns · resolve vocab A/B/C to canonical fields · dedup or choose
   - **Transform QC gate (must pass before Load):** 0 config lookup errors; every staged sheet accounted for (promoted / demoted / rejected-with-reason — zero silent skips); dedup uniqueness tests pass; row counts reconcile to Extract QC totals; deterministic re-run. As of 2026-08 this is backed by real code (`transform_driver.py`, see (6) above) rather than only a documented checklist.
 - **Load / Warehouse:** Supabase/Postgres. Transaction mart (invoice grain) + product mart (SKU grain) per DEC-02. Idempotent upserts on natural keys; money `NUMERIC(14,2)`; codes TEXT.
   - **Gating rule:** Supabase project setup, DDL (`schema.sql`), and `Date_Dimension` seeding are **parallel-safe** and may proceed now — they depend only on the schema, not on Transform. The Load run itself is **hard-gated** on the Transform QC gate above; running Load first would crash on unmapped doc_types or persist misaligned data. Load evidence required: idempotency proof (second run inserts 0 rows), FK integrity, and a spot-check provenance walk-back curated → staging → source cell.
-- **Analytics:** ABC/Pareto → MA3 / TSB / XGBoost+MA3 forecast (analytics/forecasting/router.py; SARIMA retired) → safety stock & target stock → staged LP (PuLP/CBC; w₁=0.45 purchase cost, w₂=0.35 revenue-weighted share of need met, w₃=0.20 storage, a tie-break when a ceiling binds; no spoilage term). Results stored as `Forecast_Result`, `LP_Recommendation`.
+- **Analytics:** ABC/Pareto → MA3 / TSB / XGBoost+MA3 forecast (analytics/forecasting/router.py; SARIMA retired) → safety stock & target stock → staged LP (PuLP/CBC; w₁=0.45 purchase cost, w₂=0.35 revenue-weighted share of need met, w₃=0.20 storage, a tie-break when a ceiling binds and the cover rule is met; when the cover rule is short its stage decides the mix and the weights move nothing; no spoilage term). Results stored as `Forecast_Result`, `LP_Recommendation`.
 - **Serving:** FastAPI backend, Next.js + Tailwind dashboard.
 
 ---

@@ -21,8 +21,15 @@ default dev-server origins for staging/prod.
 """
 from __future__ import annotations
 
-import logging
 import os
+
+# One BLAS thread, set before anything here imports numpy: OpenBLAS starts one thread per visible core in every process that loads numpy or
+# scipy, and a hosted container can see many more cores than it may use (Render's 0.5 CPU plan). In a 512 MB Linux container this API and the
+# month load it starts (its children inherit the environment, monthly_batch.plain_env) held about 10 MB less with it, and the load wrote the same
+# rows to the last digit (2026-11-29, local/infra_capacity_2026-11-29/mem). A value set in the environment wins.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
+import logging
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -46,7 +53,7 @@ from backend.startup_checks import validate_secrets
 from backend.routers import (
     abc, audit_log, auth, category_trends, dashboard, dashboard_range, data_mode, decomposition, demo, forecast, fsn,
     inventory, monthly_batch, notifications, pareto, permissions, policy_comparison, recommendations, reorder_approval, reorder_requests,
-    segment, sku, two_factor, users,
+    segment, sku, summary_v2, two_factor, users,
 )
 
 logger = logging.getLogger(__name__)
@@ -157,6 +164,7 @@ app.include_router(decomposition.router)
 app.include_router(category_trends.router)
 app.include_router(data_mode.router)
 app.include_router(demo.router)
+app.include_router(summary_v2.router)   # 2026-11-30: the rebuilt Summary page's routes (docs/API_SUMMARY_V2.md)
 # Always mounted (2026-11-06): Data Management is the one way in, and who may load or roll back a month is decided by permissions, not by a startup flag.
 # The practice mode (MONTHLY_BATCH_ENABLED on the local throwaway server) is unchanged; see backend/routers/monthly_batch.py.
 app.include_router(monthly_batch.router)

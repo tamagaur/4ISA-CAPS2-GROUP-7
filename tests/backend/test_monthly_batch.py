@@ -770,7 +770,7 @@ def test_a_live_load_refuses_the_calendar_factor_off(monkeypatch, tmp_path):
                                                                  "decisions": {"unresolved": 0, "cycle": "2026-02"}}, None))
     monkeypatch.setattr(mb, "audit_event", lambda *a, **k: None)
     started = []
-    monkeypatch.setattr(mb.JOB, "start", lambda kind, cmd, month, *a: started.append(cmd))
+    monkeypatch.setattr(mb.JOB, "start", lambda kind, cmd, month, *a, **k: started.append(cmd))
     monkeypatch.setattr(mb.JOB, "state", lambda: {"id": "j"})
     user = TokenPayload(1, "a@x", "admin", "A")
     with pytest.raises(mb.ApiError) as err:
