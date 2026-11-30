@@ -34,7 +34,7 @@ def test_a_tag_cannot_carry_sql(tag):
 
 
 def test_evidence_tables_are_the_only_exclusions():
-    assert dr.EXCLUDED_TABLES == {"app.audit_log", "app.user_session", "app.auth_token"}
+    assert dr.EXCLUDED_TABLES == {"app.audit_log", "app.user_session", "app.auth_token", "public.month_upload", "public.batch_run"}
 
 
 def test_the_schemas_covered_are_all_the_ones_the_app_writes():

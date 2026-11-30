@@ -38,10 +38,12 @@ Pure function, no DB.
 from __future__ import annotations
 
 import numpy as np
-from scipy import stats
 
 from analytics.segmentation.traits import MANN_KENDALL_ALPHA, trend_stats
 
+# scipy.stats is not imported at all (2026-11-30): the Theil-Sen slope comes from analytics/theil.py, a numpy copy of scipy's that gives the same
+# floats (tests/test_theil.py). This module runs in the API process (Category Trends router), where scipy.stats stayed resident once the page was
+# opened (21 MB anonymous memory measured in a 512 MB Linux container, 2026-11-30; local/infra_capacity_2026-11-29/mem).
 TREND_WINDOW_MONTHS = 24
 PROJECTION_MONTHS = 12
 MIN_POINTS = 12
@@ -108,7 +110,8 @@ def project_category(values: list[float]) -> dict:
         }
 
     x = np.arange(n, dtype=float)
-    slope, intercept, lo, hi = stats.theilslopes(y, x, SLOPE_CONFIDENCE)
+    from analytics.theil import theilslopes
+    slope, intercept, lo, hi = theilslopes(y, x, SLOPE_CONFIDENCE)
     direction, mk_p, _ = trend_stats(y)
     label = {"up": "growing", "down": "declining"}.get(direction, "flat")
     lo_line, hi_line = _line(lo, y, x), _line(hi, y, x)

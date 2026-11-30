@@ -51,7 +51,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from analytics import demo_session  # noqa: E402
+from analytics import demo_session, stage_clock  # noqa: E402
 from analytics.params import abc_method  # noqa: E402
 from scripts import close_cycle  # noqa: E402
 from scripts.close_cycle import PRINCIPAL, cycle_params, parse_cycle, transaction  # noqa: E402
@@ -247,7 +247,9 @@ def run_steps(steps: list[Step], runner, read_checks, out=print) -> int:
             out(f"[{step.name}] already done, skipped")
             continue
         out(f"[{step.name}] running")
+        stage_clock.begin(step.name)
         rc = runner(step.cmd)
+        stage_clock.end(step.name, ok=rc == 0)
         if rc:
             out(f"[{step.name}] exited {rc}: batch stopped. Fix it and run the same command again; finished steps are skipped.")
             return rc
@@ -405,6 +407,11 @@ def _feedback(args) -> int:
 
 
 def _review(args, params: dict) -> int:
+    with stage_clock.stage("review"):
+        return _review_lines(args, params)
+
+
+def _review_lines(args, params: dict) -> int:
     new = _plan(params, params["next_cycle"])
     print("\nREVIEW BEFORE CLOSING")
     for line in plan_comparison(args.month, _plan(params, params["cycle"]), new) + count_lines(_counts(params)):

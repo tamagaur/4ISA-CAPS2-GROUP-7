@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # scripts/check.sh - the project's one check command.
 #
-#   scripts/check.sh --fast   (target < 90 s; run constantly)
+#   scripts/check.sh --fast [--live]   (target < 90 s; run constantly)
+#   scripts/check.sh --full [--live]
+#
+# WHICH DATABASE (2026-11-30). By default every check reads the LOCAL COPY ssm_check on the throwaway server (127.0.0.1:55432), restored from
+# the newest backup by `python -m scripts.check_copy make`, and never live: every Python process runs inside scripts/egress_fence, which refuses
+# and records any connection beyond this machine, and the last step fails if one was tried. `--live` reads live instead (the .env's
+# SUPABASE_DB_URL), as every run did before 2026-11-30. The tests that run are the same either way; only the database they read differs.
+#
 #       backend lint, frontend lint, the pinned-figure verification, the six pinned evaluation metrics against live
 #       (scripts.evaluation_metrics --verify), the Chapter 4 code figures
 #       (docs/CHAPTER4_CODE_FIGURES.json: route count and sign-in split, @cached GET routes, opt-in list size), the figure-provenance
@@ -23,7 +30,9 @@
 set -u
 
 MODE="${1:-}"
-case "$MODE" in --fast|--full|--optin) ;; *) echo "usage: scripts/check.sh --fast | --full | --optin"; exit 2 ;; esac
+case "$MODE" in --fast|--full|--optin) ;; *) echo "usage: scripts/check.sh --fast | --full | --optin   [--live]"; exit 2 ;; esac
+LIVE=0
+case "${2:-}" in --live) LIVE=1 ;; "") ;; *) echo "usage: scripts/check.sh --fast | --full | --optin   [--live]"; exit 2 ;; esac
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -34,6 +43,12 @@ export PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1
 if [ "$MODE" = "--optin" ]; then "$PY" -m scripts.optin_run; exit $?; fi    # before anything below can read live
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+if [ "$LIVE" -eq 0 ]; then
+  # The local copy, under every database variable, with the fence on in every Python process (scripts/egress_fence). No local copy: FAIL, never live.
+  CHECK_URL="$("$PY" -m scripts.check_copy url)" || { echo "FAIL: no local copy to check against. Run: python -m scripts.local_pg start; python -m scripts.check_copy make   (or pass --live)"; exit 1; }
+  eval "$("$PY" -m scripts.egress_fence exports "$CHECK_URL")" || { echo "FAIL: could not switch the egress fence on"; exit 1; }
+  echo "    local copy: $("$PY" -m scripts.check_copy describe)"
+fi
 NAMES=(); RESULTS=(); TIMES=()
 START_ALL=$SECONDS
 
@@ -113,23 +128,26 @@ frontend_build(){
 }
 
 ENV_ARGS=(); [ "$MODE" = "--full" ] && ENV_ARGS=(--full)
-step "live database configured and reachable, required variables set" "$PY" scripts/check_helpers.py env "${ENV_ARGS[@]}"
+step "database configured and reachable (the local copy unless --live), required variables set" "$PY" scripts/check_helpers.py env "${ENV_ARGS[@]}"
 TARGET="$("$PY" scripts/check_helpers.py target 2>/dev/null || echo "unknown target")"
 echo "    database read by every live check: $TARGET"
 step "backend lint (ruff, correctness rules)" lint_backend
 step "frontend lint (oxlint, errors)" lint_frontend
 step "pinned figures reproduce" pinned
-step "six evaluation metrics equal the pinned set (live)" evaluation
+step "six evaluation metrics equal the pinned set (the database read)" evaluation
 step "Chapter 4 code figures (routes, sign-in split, cached GETs, opt-in list)" chapter_static
 step "figure provenance (every figure dated, checked, a definition or marked UNTRACEABLE)" provenance
 step "cross-endpoint invariants (tests/invariants)" invariants
 if [ "$MODE" = "--full" ]; then
   step "whole pytest suite (skips fail)" full_suite
   step "Chapter 4 pytest totals (collected, skipped, failed)" chapter_totals
-  step "manuscript statements against live (disagreements on record are listed, never passed)" manuscript
+  step "manuscript statements against the database read (disagreements on record are listed, never passed)" manuscript
   step "frontend unit tests (node --test)" frontend_tests
   step "frontend production build" frontend_build
 fi
+
+# Last: no process of this run connected beyond this machine (a default run only; --live reads live on purpose).
+[ "$LIVE" -eq 0 ] && step "no connection beyond this machine (scripts/egress_fence)" "$PY" -m scripts.egress_fence report
 
 ELAPSED=$((SECONDS - START_ALL))
 echo; echo "================ check.sh $MODE"

@@ -69,16 +69,27 @@ the fifth needs its authenticator app while `MFA_ENABLED` is on). The first requ
 (84 s measured 2026-11-05); the login page says "the server is waking up" after 4 s. Every figure below was read from the API on
 2026-11-13: "now" from live, "after March" from a restored copy of live with the March file loaded (section 4).
 
+**After March, Render shows the Linux figures (2026-11-29).** A load computed on Linux gives 132 rows / 1,031,430 pieces; the same load computed
+on Windows gives 131 / 1,016,754 (the rehearsal machine, docs/MONTH_LOAD_REHEARSAL.json). Rows 5, 7 and 8 differ, and nothing else does.
+The cause is XGBoost's row and column sampling (`subsample` / `colsample_bytree` 0.8, seed 20260921). The same xgboost 3.4.1 draws
+different samples in its Windows build and in its Linux build. On both machines the training inputs were bit-identical, and with
+sampling switched off the trained models were bit-identical too. Render installs the only Linux x86-64 wheel of 3.4.1
+(`manylinux_2_28_x86_64`, GCC 10.3.1), the build that gave 132 / 1,031,430 in every Linux run (local/infra_capacity_2026-11-29/mem). The ARM
+Linux wheel trains the same models bit for bit, so the CPU architecture of Render's hosts does not change this.
+The one extra row is a product with no order: its XGBoost + MA3 holdout error passes the plan's MASE < 1 entry test on Linux and not on Windows.
+The "now" column is unaffected: those rows were computed earlier and are only read. **If Render shows 131 / 1,016,754, its build is not
+the one described here: report it.**
+
 | # | Do | Expect now | Expect after loading March |
 |---|---|---|---|
 | 1 | Sign in | The Dashboard. If the server is cold, "Reading which months have data…" first; on a failure a message and Try again, never a page on a guessed month (new 2026-11-13). | Same |
 | 2 | Top bar | No banner. Range Mar 2025 – Feb 2026. | Banner on every page: "Sales for March 2026 is generated: SSM has not sent that month…". Range Apr 2025 – Mar 2026. |
 | 3 | Dashboard, Unilever: sales | Latest month Feb 2026 ₱27,914,343.91; 12 months ₱391,113,139.25 (28,081,480 pcs) | Mar 2026 ₱27,509,282.50; 12 months ₱384,708,516.42; March marked generated |
 | 4 | Stock card | Feb 2026, counted 2 Mar 2026: ₱46,576,778.51, flagged "unusually high … pending SSM confirmation"; weeks of cover 7.06 | Mar 2026, counted 6 Apr 2026 (a real count): ₱22,700,825.83; weeks of cover 3.28 |
-| 5 | Forecast card | "The Mar 2026 forecast is 1,146,783 pieces — 17.2% above the 978,202 pieces sold in Feb 2026"; calendar adjustment ×0.8739 to ×1.2413 over 115 products | "The Apr 2026 forecast is 1,082,882 pieces — 8.6% above the 997,511 pieces sold in Mar 2026"; ×0.7501 to ×1.0990 |
+| 5 | Forecast card | "The Mar 2026 forecast is 1,146,783 pieces — 17.2% above the 978,202 pieces sold in Feb 2026"; calendar adjustment ×0.8739 to ×1.2413 over 115 products | On Render (Linux): "The Apr 2026 forecast is 1,099,201 pieces — 8.6% above the 1,012,284 pieces sold in Mar 2026"; ×0.7501 to ×1.0990. (On Windows: 1,082,882 and 997,511) |
 | 6 | Forecast error card (SKU Forecast, no product picked; corrected 2026-11-17, read from live that day) | The line reads, in order: "Tier A, Mar 2025 – Feb 2026: Company-total WAPE, all 233 scored products (pesos): **8.5%** · Pooled product WAPE, the same 233 scored products (pieces, near-zero ones included): **32.0%** · MAPE, 179 Tier A products with no near-zero month (typical product): **32.4%** (**31.8%** leaving out stock-limited months) · MAPE, all 218 Tier A products that sold in the window, the 39 near-zero ones included: **38.7%** · 39 near-zero Tier A products scored in pieces instead (MAE **4,241**, RMSE **10,676**, those 39 only) · MASE, plan entry test on the latest forecast, not this range: **115 of 175** forecast products with a MASE under 1 (median 0.76)". Every percentage has one decimal (until 2026-11-17 the two WAPEs showed 9% and 32%). Below it: "Products in the order plan, Mar 2025 – Feb 2026: MAPE, 100 of the 115 products in the Mar 2026 order plan (LP run 10) with no near-zero month (typical product): **27.2%**, against 32.4% for all 179 above. Of the other 15 planned products, 14 have a near-zero month, 1 has no scored month in this window. Backtest errors on past months, not the plan's quantities." | Default range: "Forecast error withheld: sales for March 2026 is generated… A date range ending before March 2026 shows the real months' error." Pick Mar 2025 – Feb 2026 (measured 2026-11-17 on ssm_rehearsal, the restored copy with March loaded, through the whole app on the current code, read-only): the two WAPEs and the MAPE figures as now: **8.5%** / **32.0%** over 233; **32.4%** over 179 (**31.8%** leaving out stock-limited months); **38.7%** over 218; 39 near-zero (MAE 4,280, RMSE 10,696: measured on the copy before 2026-11-17 on raw net pieces; since then a net-negative month counts as 0 sold, live 4,241 / 10,676; not re-measured on the copy). **MASE line: withheld by design**: the answer carries the April forecast's entry test with passed, scored and median all empty and the reason "Forecast error withheld: sales for March 2026 is generated…". The card shows it as "· MASE, plan entry test on the latest forecast, not this range: **withheld**", and its "?" gives that reason (fixed 2026-11-17; until then the card called `median_mase.toFixed` on the empty entry and SKU Forecast showed "Something went wrong on this page"). **Order-plan line**: "Products in the order plan, Mar 2025 – Feb 2026: MAPE, 105 of the 131 products in the Apr 2026 order plan (LP run 11) with no near-zero month (typical product): **28.7%**, against 32.4% for all 179 above. Of the other 26 planned products, 14 have a near-zero month, 12 have no scored month in this window. Backtest errors on past months, not the plan's quantities." (LP run 11 is the copy's number; live shows its own next run number.) |
-| 7 | Reorder preview | 115 products, 330,212 pcs; act now 20, review later 44, no order 51 | 131 products, 1,016,754 pcs; act now 88, review later 11, no order 32 |
-| 8 | Reorder page | Cycle Mar 2026; 115 rows, 64 with an order, 330,212 pcs; weights "Purchase cost 45%, Need met (by sales value) 35%, Storage 20%"; opening stock = the count of 2 Mar 2026 | Cycle Apr 2026; 131 rows, 99 with an order, 1,016,754 pcs; opening stock = the count of 6 Apr 2026 |
+| 7 | Reorder preview | 115 products, 330,212 pcs; act now 20, review later 44, no order 51 | On Render (Linux): 132 products, 1,031,430 pcs; act now 88, review later 11, no order 33. (On Windows: 131, 1,016,754, no order 32) |
+| 8 | Reorder page | Cycle Mar 2026; 115 rows, 64 with an order, 330,212 pcs; weights "Purchase cost 45%, Need met (by sales value) 35%, Storage 20%"; opening stock = the count of 2 Mar 2026 | Cycle Apr 2026; on Render (Linux) 132 rows, 99 with an order, 1,031,430 pcs (on Windows 131 rows, 99, 1,016,754); opening stock = the count of 6 Apr 2026 |
 | 9 | Open one row's review drawer | Same three weight labels; the 90% service level appears with the safety stock, not with a weight | Same |
 | 10 | ABC page, Unilever | Feb 2026: A 189, B 230, C 672 | Mar 2026: A 191, B 232, C 660 |
 | 11 | ABC page, Del Monte | Note reads "82 sub-categories became 5 categories" | Same |
@@ -97,6 +108,11 @@ more. Not caused by the generated sales.
 - Data Management > Monthly Data Processing: upload `local/demo/demo_march_sales.csv` (git-ignored, on the machine that made it:
   `python -m scripts.make_demo_sales_file --month 2026-03`; the same file as the rehearsal's), choose calendar factor **On**, and accept
   the waiting orders when asked. Another file, factor Off, or not accepting gives other numbers than section 3.
-- The load took 170 s on a local copy. On Render it has not been timed, and the free instance's memory has not been measured
-  against the forecast and the plan; a dry run there (load, then Roll back) before the audience settles both.
+- The load took 170 s on a local copy. **Memory (2026-11-29).** Measured in a Linux Docker container with the API running
+  beside the load, against a local database: Debian 12 VM, 16 visible cores, cold page cache.
+  - At 512 MiB / 0.5 CPU, Render's $7 plan, it finishes: docker-stats peak 423-430 MiB, anon peak 318-321 MiB, no process killed, 99-143 s.
+  - It also finishes under a hard 450 MiB limit (117 s).
+  - At 0.1 CPU, the Free plan's share, it took 413 s, and the API first answered after 29 s.
+  - Before that day's changes (kelvin-be 20eadd8 and earlier), the same container stalled in the forecast. Anonymous memory reached 500 MiB, and the run was stopped at 20 minutes.
+  - Render's CPU speed and the network to Supabase were not measured: a dry run there (load, then Roll back) before the audience settles both.
 - Roll back (admin only) returns live to 115 rows / 330,212 pieces and the Feb 2026 range, proven on the copy 2026-11-13.

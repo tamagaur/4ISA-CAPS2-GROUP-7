@@ -31,6 +31,7 @@ ENTRY_POINTS = (
     "scripts/demo_revert.py",
     "scripts/demo_rehearsal.py",
     "scripts/run_month.py",           # what a load runs (ABC, forecast, LP, marts, as child processes)
+    "scripts/month_inputs.py",        # 2026-11-30: checks each uploaded file and combines several into the one file the load reads
 )
 LEGACY_FILES = (
     "analytics/demo_session.py", "analytics/month_file.py", "analytics/forecasting/practice_switch.py", "scripts/demo_session.py",
@@ -137,3 +138,13 @@ def ok() -> tuple[bool, str]:
     if found.get("code_hash") != code_hash():
         return False, "the load and rollback code changed after its rehearsal: rehearse it again on a restored copy"
     return True, ""
+
+
+if __name__ == "__main__":
+    # `python -m scripts.demo_rehearsal --check` (2026-11-30): the gate's answer as one JSON line, asked in a child process by scripts/demo_session.py
+    # and backend/routers/monthly_batch.py so the import closure computed above never stays in a load's or the API's memory.
+    import sys
+    if sys.argv[1:] != ["--check"]:
+        sys.exit("usage: python -m scripts.demo_rehearsal --check")
+    passed, why = ok()
+    print(json.dumps({"passed": passed, "why": why}))

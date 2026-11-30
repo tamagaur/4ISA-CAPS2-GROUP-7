@@ -436,7 +436,6 @@ from backend.routers.recommendations import select_one as _recommendation_select
 from backend.routers.recommendations import _present as _recommendation_present
 from backend.routers.recommendations import _to_item as _to_recommendation_item
 from backend.routers.recommendations import whole_units
-from backend.routers.recommendations import _present as _recommendation_present
 from backend.routers.recommendations import not_planned as _recommendation_not_planned
 from backend.act_now import act_now_groups, act_now_sort_key
 from backend.stock_status import CRITICAL, NO_DATA, URGENCY_RANK, URGENT

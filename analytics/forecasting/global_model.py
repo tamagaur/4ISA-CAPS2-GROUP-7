@@ -31,7 +31,11 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
+from analytics import stage_clock
 from analytics.params import XGB_NTHREAD
+
+# The seconds spent inside XGBoost's training and prediction, for the load's stage table (analytics/stage_clock.py; off unless the API asks).
+XGBOOST = stage_clock.Span("xgboost")
 
 PLACEHOLDER_ATTR = "placeholder_months"  # series.attrs key marking is_demo months (see with_placeholder)
 MISSING_ATTR = "missing_quantity_months"  # series.attrs key marking blank-quantity months (see with_missing)
@@ -166,7 +170,8 @@ class GlobalForecaster:
             X, y = training_rows(self.pool, before=target_month, allow_placeholder=self.allow_placeholder)
             booster = None
             if len(y) >= MIN_TRAINING_ROWS:
-                booster = xgb.train(PARAMS, xgb.DMatrix(X, label=y), num_boost_round=NUM_ROUNDS)
+                with XGBOOST.time():
+                    booster = xgb.train(PARAMS, xgb.DMatrix(X, label=y), num_boost_round=NUM_ROUNDS)
             self._cache[target_month] = (booster, int(len(y)))
         return self._cache[target_month]
 
@@ -183,7 +188,8 @@ class GlobalForecaster:
         feats, scale = build_features(history, target_month)
         if feats is None:
             return None, n_rows, "xgb_no_forecast: last-6-month mean is not positive"
-        value = float(booster.predict(xgb.DMatrix(feats.reshape(1, -1)))[0]) * scale
+        with XGBOOST.time():
+            value = float(booster.predict(xgb.DMatrix(feats.reshape(1, -1)))[0]) * scale
         if not np.isfinite(value):
             return None, n_rows, "xgb_no_forecast: non-finite prediction"
         return value, n_rows, None

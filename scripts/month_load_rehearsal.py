@@ -117,6 +117,13 @@ def main() -> int:
     url = local_pg.local_url(db=DB)
     if "127.0.0.1" not in url or f"/{DB}" not in url:
         raise SystemExit("REFUSED: the rehearsal runs only on ssm_rehearsal on 127.0.0.1")
+    # 2026-11-30: this process and every child run inside scripts/egress_fence, so the rehearsal cannot reach live even by a variable the .env fills in.
+    from scripts.egress_fence import attempts, pin_here
+    evidence = REPO / "local" / "month_load_rehearsal" / time.strftime("%Y%m%dT%H%M%S")
+    evidence.mkdir(parents=True, exist_ok=True)
+    pin_here(url, evidence / "egress_refused.log", evidence / "egress_processes.log")
+    import atexit
+    atexit.register(lambda: say(f"fence: {len(attempts(evidence / 'egress_refused.log'))} connection(s) beyond this machine refused ({evidence})"))
     say(f"restoring {args.backup} into {DB}")
     bad = local_pg.restore(Path(args.backup), db=DB)
     if bad:

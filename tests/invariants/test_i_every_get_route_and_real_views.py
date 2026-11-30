@@ -22,6 +22,11 @@ NOT_ASKED = {
     "/batch/job": "spawns a child process with its own live connection",
     "/batch/checklist": "spawns a child process with its own live connection",
     "/batch/feedback": "spawns a child process with its own live connection",
+    # 2026-11-30: the month's uploaded files and the run records are read through backend/month_store.py on the API's own engine, outside this
+    # read-only transaction, and /batch/files asks the month in play from a child process. tests/backend/test_month_files_routes.py and the
+    # HTTP rehearsal (scripts/month_load_http_rehearsal.py) cover them.
+    "/batch/files": "reads the month in play through a child process and the files through its own connection",
+    "/batch/runs": "reads the run records through its own connection (backend/month_store.py)",
 }
 # Declared non-200 answers on live, with why.
 DECLARED = {
@@ -87,6 +92,8 @@ def _paths(sql, plan) -> dict[str, str]:
         "/segment": f"/segment?sku={sku}",
         "/sku": "/sku",
         "/status": "/status",
+        "/summary/v2/comparison": "/summary/v2/comparison?principal=unilever&level=category",
+        "/summary/v2/stock-lines": "/summary/v2/stock-lines?principal=unilever&level=category",
         "/users": "/users",
     }
 

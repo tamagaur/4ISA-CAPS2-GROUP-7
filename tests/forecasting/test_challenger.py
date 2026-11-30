@@ -93,6 +93,22 @@ def test_nothing_served_imports_the_challenger_or_the_rule():
     hits = [str(p.relative_to(REPO)) for p in served if p.exists()
             and any(pat.search(line) and ("import" in line) for line in p.read_text(encoding="utf-8").splitlines())]
     assert hits == []
+    # Nor do the API and the load steps load statsmodels or scipy.stats when they start: those are imported inside the functions that use them
+    # (STL, acf, theilslopes). At module level they held about 32 MB in the API and about 30 MB in every load step, and the API sets one BLAS
+    # thread unless the environment says otherwise (2026-11-29: the load plus the API now fit a hard 450 MB limit in a Linux container).
+    import json
+    import os
+    import subprocess
+    import sys
+    env = {**os.environ, "SUPABASE_DB_URL": "postgresql://nobody@127.0.0.1:1/none", "JWT_SECRET_KEY": "x" * 48, "PYTHONUTF8": "1"}
+    env.pop("OPENBLAS_NUM_THREADS", None)
+    code = ("import importlib, json, os, sys; [importlib.import_module(m) for m in sys.argv[1:]]; print(json.dumps({'mods': sorted(m for m in sys.modules "
+            "if m.split('.')[0] == 'statsmodels' or m == 'scipy.stats'), 'blas': os.environ.get('OPENBLAS_NUM_THREADS')}))")
+    for modules, blas in ((["backend.main"], "1"), (["scripts.run_baseline_forecast", "backend.routers.recommendations",
+                                                    "analytics.classification.orchestrate_abc"], None)):
+        out = subprocess.run([sys.executable, "-c", code, *modules], cwd=REPO, env=env, capture_output=True, text=True, timeout=300)
+        assert out.returncode == 0, out.stderr[-2000:]
+        assert json.loads(out.stdout.strip().splitlines()[-1]) == {"mods": [], "blas": blas}, modules
 
 
 # --- selection rule --------------------------------------------------------------------------------------------

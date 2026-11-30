@@ -121,3 +121,15 @@ def no_generated_sales_in_whatever_database_the_environment_names(monkeypatch):
     suite would fail for a reason that is not in the code under test (found 2026-11-06). A test of the label asks for its own labels (_demo_app)."""
     from backend import practice_copy
     monkeypatch.setattr(practice_copy, "demo_labels", lambda now=None: ([], []))
+
+
+@pytest.fixture(autouse=True)
+def month_files_on_the_test_disk(monkeypatch, tmp_path_factory):
+    """backend/routers/monthly_batch.store() asks the database SUPABASE_DB_URL names whether migration 0082's tables exist. The batch tests name a made-up
+    live address (they must never connect to it), so every backend test keeps a month's files and run records on a temporary disk folder instead
+    (2026-11-30). The database store has its own tests (tests/backend/test_month_store.py), on SQLite."""
+    from backend.routers import monthly_batch
+    monkeypatch.setattr(monthly_batch, "_db_tables", lambda: False)
+    runs = tmp_path_factory.mktemp("batch_runs")
+    monkeypatch.setattr(monthly_batch, "RUNS", runs / "runs")
+    monkeypatch.setattr(monthly_batch, "RUN_INPUTS", runs / "inputs")
