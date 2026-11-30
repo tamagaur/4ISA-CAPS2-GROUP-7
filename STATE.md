@@ -18,9 +18,12 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
 DISK HYGIENE (2026-11-30, night; rules for every session, so files stop piling up; the measurement and what was archived: docs/archive/INDEX.md).
-  WHERE THINGS GO: database backups in backups/ (git-ignored); keep at most TWO full backups (full_backup_* folders or .dump files) plus the
-     folders an applied migration cites as a rollback point, and delete the oldest after a new one verifies (stricter than
-     docs/DATA_GOVERNANCE.md section 5, which keeps 3 plus one a month: which rule stands is the team's decision). Profiler dumps, table
+  WHERE THINGS GO: database backups in backups/ (git-ignored), kept by docs/DATA_GOVERNANCE.md section 5 (Kelvin, 2026-11-30): the 3 most
+     recent database backups, plus the latest database backup of each of the last 6 calendar months, plus every folder an applied migration
+     cites as a rollback point (0014, 0016, 0064, 0077); delete the rest after a new backup verifies. Also kept, outside that rule: the backup
+     scripts/optin_run.py restores for check.sh --optin (full_backup_20261102T170343Z), the 2 backups STATE.md and the Chapter 4 scripts
+     cite (full_backup_20261113T075729Z, full_backup_20261111T142748Z), and items that are not database backups (patches, exports, loose
+     files: section 5 LEAVE). Profiler dumps, table
      snapshots, page screenshots, rehearsal and script outputs in local/<topic>_<YYYY-MM-DD>/ (git-ignored), never the repo root; once a result
      is written into STATE.md or a docs/ record, delete the bulk (table snapshots, browser profiles) in the same session. VM images, their
      downloads and their tools outside the repository, in C:\Users\kyuan\vm\ (tests/forecasting/test_router.py scans every .py file under the
@@ -33,8 +36,15 @@ DISK HYGIENE (2026-11-30, night; rules for every session, so files stop piling u
      in one call with requirements.txt the two cryptography versions conflict).
      The frontend: `cd frontend && npm ci` (the lockfile; the old node_modules held 11 top-level packages newer than the lockfile).
   DONE 2026-11-30: group A (venv, node_modules, dist, caches, 917 MB) deleted and rebuilt, check.sh --fast GREEN on the local copy (9 of 9,
-     109 s, 0 egress attempts); git gc 71,570 to 62,561 KB. Group C (18,701 MB with the copies outside the project) and D listed in
-     docs/archive/INDEX.md, NOT deleted: waiting on Yuan.
+     109 s, 0 egress attempts); git gc 71,570 to 62,561 KB. Groups C and D listed in docs/archive/INDEX.md.
+  DELETED 2026-11-30 (Kelvin approved): the 31 table snapshots (mem/snaps, 2,743 MB), the Chrome profile of the screenshots (149 MB), 9
+     local databases (ssm_rehearsal, ssm_http_rehearsal, ssm_spike, ssm_gate, ssm_grain, ssm_bundle, ssm_ui, ssm_deconly, ssm_gateonly, by
+     DROP DATABASE; local/pg_throwaway 4,886 to 1,935 MB; the two rehearsals re-create their copy on their next run), 65 backups outside
+     section 5 (816.5 MB; 45 items left in backups/), and outside the project infra_capacity_2026-11-29_copies (1,810 MB), ms-playwright
+     (1,296 MB) and the 9 old checkouts (8 worktrees by `git worktree remove`, their branches kept, and dsd-clean-clone; each was clean, with
+     its HEAD on a team or newrepo branch). Records of all of them: docs/archive/. KEPT until after the live load of 2026-12-01: the VM disk and
+     tools (local/infra_capacity_2026-11-29/vm), the npm and pip caches. Kept: ssm_check, ssm_challenger, ssm_local, ssm_practice, local/walk,
+     local/worktree_ignored.
 
 TWO BUTTONS, STAGE TIMING, LOCAL CHECKS (2026-11-30, evening; Kelvin's run-through brief; no live write, no Render/Vercel/Supabase change; plan
   115 / 330,212 unchanged; migration 0082 written and tested locally, NOT applied on live).
