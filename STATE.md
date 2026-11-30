@@ -20,6 +20,17 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+MERGE OF THE DASHBOARD-TABS WORK INTO KELVIN-BE (2026-12-01, about 00:45 Manila; Yuan's option 1; no live write; plan 115 / 330,212 on ssm_check).
+  team/thea-dashboardedits moved to a84ae68 while 0082 was being applied (e1319f9, tamagaur: dashboard tabs, backend/dashboard_pieces.py,
+     abc_pieces.py, forecast_breakdown.py and changes to the dashboard, dashboard_range, pareto, abc and sku routers; a84ae68 merges 833ed1b into it).
+     Merged into kelvin-be with git merge (bc08571), no conflicts; STATE.md keeps both sides. None of its files is in the month-load closure and
+     docs/MONTH_LOAD_REHEARSAL.json is the same blob on both, so the attestation stays valid.
+  ROUTES: no route added (routes_total 100, 90 need sign-in, 10 public, 75 a named permission: chapter_figures --verify OK on the merge).
+  FIXES THE MERGE NEEDED: figure provenance flagged DashboardPieces.jsx's 0.82 inside a calc() string; now HIST_BAR_MAX_SHARE / HIST_BASELINE_PX
+     beside the other constants (the CSS max-height and padding-bottom; output unchanged). The pytest totals moved by e1319f9's 19 tests (18
+     functions, one run for two scopes): tests_collected_with_real_data 3,064 to 3,083 and the three figures derived from it, re-pinned with
+     chapter_figures --write --junit from a local-copy run (42 + 3,023 passed, 18 opt-in skips); no other pin changed.
+
 MERGE INTO THEA-DASHBOARDEDITS (2026-11-30, late night; Yuan's brief, which authorised committing to thea-dashboardedits for this merge only; no
   live write, 0082 still NOT applied, no Render/Vercel/Supabase change; plan 115 / 330,212 on the local copy ssm_check, unchanged).
   DIVERGENCE: merge base bb2c3f4. team/thea-dashboardedits had 1 commit kelvin-be lacked (29e9fa1, Audrey, 2026-11-30 02:35 +0800: chart zones

@@ -34,6 +34,9 @@ const AXIS_TICK = { fontSize: 11.5, fill: '#8792A2' };
 const SOLD = '#18A6B5';
 const SOLD_BEFORE = '#A8DDE3';
 const STOCK = '#3B5BA9';
+// The 3-month average line sits on the same scale as the bars: .viz-hist-bar's max-height and .viz-hist's padding-bottom (ui/viz.css).
+const HIST_BAR_MAX_SHARE = 0.82;
+const HIST_BASELINE_PX = 18;
 const RULE = '#0F172A';
 
 // The kit's dots (a ringed dot on the line's last point and on a month with no neighbour), plus the dots that say
@@ -575,7 +578,7 @@ export const ForecastRecipe = ({ byProduct }) => {
             <span className="viz-hist-month">{monthOf(h.period).slice(0, 3)}</span>
           </span>
         ))}
-        {ex.parts.ma3 != null && <span className="viz-hist-avg" style={{ bottom: `calc(${(ex.parts.ma3 / maxH) * 100}% * 0.82 + 18px)` }}><em>3-month average {pcs(ex.parts.ma3)}</em></span>}
+        {ex.parts.ma3 != null && <span className="viz-hist-avg" style={{ bottom: `calc(${(ex.parts.ma3 / maxH) * 100}% * ${HIST_BAR_MAX_SHARE} + ${HIST_BASELINE_PX}px)` }}><em>3-month average {pcs(ex.parts.ma3)}</em></span>}
       </div>
       <div className="viz-legend">
         <span><i className="is-recent" />The last 3 months (the 3-month average)</span>
