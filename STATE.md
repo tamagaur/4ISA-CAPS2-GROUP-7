@@ -17,6 +17,21 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   page's uploaded files and run timing; tested on local copies only; Yuan applies it, docs/RUNBOOK_MONTH_LOAD_RENDER.md step 1b); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+MERGE INTO THEA-DASHBOARDEDITS (2026-11-30, late night; Yuan's brief, which authorised committing to thea-dashboardedits for this merge only; no
+  live write, 0082 still NOT applied, no Render/Vercel/Supabase change; plan 115 / 330,212 on the local copy ssm_check, unchanged).
+  DIVERGENCE: merge base bb2c3f4. team/thea-dashboardedits had 1 commit kelvin-be lacked (29e9fa1, Audrey, 2026-11-30 02:35 +0800: chart zones
+     below the areas, ZONE_Z_INDEX, the 2026-11-29 consultation note, entry "Chart zones" below); kelvin-be had 16 (Kelvin, 2026-11-25 to 11-30).
+     Files changed on both sides: STATE.md and frontend/src/components/Charts.jsx, in different places.
+  MERGE: kelvin-be merged into thea-dashboardedits with git merge (60b840a), no conflicts. The result differs from kelvin-be only in 29e9fa1's six
+     files (STATE.md and five frontend files); backend/, analytics/ and scripts/ are identical to kelvin-be and none of the six is among the 101
+     files of scripts/demo_rehearsal.FILES, so docs/MONTH_LOAD_REHEARSAL.json stays valid and the HTTP rehearsal was not re-run.
+  /BATCH: all 14 paths (the 11 of that morning plus files list, file removal and runs) answer 401 without a token when the app is imported with a
+     non-local database URL and no MONTHLY_BATCH_ENABLED (mode() = live, practice gate off): mounted always, so b9e2be4's local-only mount is not back.
+  ONE TEST FIX: tests/test_stage_clock.py compared Span's "s", rounded to the millisecond, with the unrounded start/end window and failed 4 runs in 8
+     (pre-existing on kelvin-be); its margin is now half a millisecond (15 of 15 pass). analytics/stage_clock.py unchanged.
+  CHECKS: frontend build passes; check.sh --full on the local copy, first run: 3003 passed, 18 opt-in skips, 1 failed (that test), so RED; re-run
+     after the fix GREEN, 14 of 14 checks, 548 s, 0 connections beyond the machine (local/check_runs/20261130T235024). Not a check of live.
+
 DISK HYGIENE (2026-11-30, night; rules for every session, so files stop piling up; the measurement and what was archived: docs/archive/INDEX.md).
   WHERE THINGS GO: database backups in backups/ (git-ignored), kept by docs/DATA_GOVERNANCE.md section 5 (Kelvin, 2026-11-30): the 3 most
      recent database backups, plus the latest database backup of each of the last 6 calendar months, plus every folder an applied migration

@@ -50,4 +50,6 @@ def test_a_span_is_reported_once_when_the_process_exits_with_the_calls_counted()
     lines = out.splitlines()
     assert lines[0] == "done" and len(lines) == 2
     span = json.loads(lines[1][len(stage_clock.MARK):])
-    assert span["e"] == "span" and span["k"] == "xgboost" and span["n"] == 3 and 0.03 <= span["s"] <= span["end"] - span["start"] + 1e-6
+    # "s" is rounded to the millisecond (analytics/stage_clock.py, Span) and start/end are not, so "s" may sit up to half a millisecond above
+    # the window when the calls fill almost all of it (failed 4 runs in 8 with a 1e-6 margin, 2026-11-30).
+    assert span["e"] == "span" and span["k"] == "xgboost" and span["n"] == 3 and 0.03 <= span["s"] <= span["end"] - span["start"] + 0.0005 + 1e-9
