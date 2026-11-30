@@ -16,8 +16,8 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   Next migration: 0083 (ledger ends at 0082, 83 rows; 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
   16:10:06 UTC), applied by a session on Yuan's authorisation exactly as docs/RUNBOOK_MONTH_LOAD_RENDER.md 1b (1b.1 rehearsal rolled back, then 1b.2)
   after backup full_backup_20261130T160701Z (RESULT: PASS): public.month_upload and public.batch_run, row-level security on, 0 rows each; nothing
-  else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was restored from
-  the dump of 2026-11-30 09:46 UTC, before 0082, so check.sh without --live fails this line until the copy is remade from a later backup; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
+  else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was then
+  restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
 MERGE INTO THEA-DASHBOARDEDITS (2026-11-30, late night; Yuan's brief, which authorised committing to thea-dashboardedits for this merge only; no
@@ -40,7 +40,8 @@ DISK HYGIENE (2026-11-30, night; rules for every session, so files stop piling u
      recent database backups, plus the latest database backup of each of the last 6 calendar months, plus every folder an applied migration
      cites as a rollback point (0014, 0016, 0064, 0077); delete the rest after a new backup verifies. Also kept, outside that rule: the backup
      scripts/optin_run.py restores for check.sh --optin (full_backup_20261102T170343Z), the 2 backups STATE.md and the Chapter 4 scripts
-     cite (full_backup_20261113T075729Z, full_backup_20261111T142748Z), and items that are not database backups (patches, exports, loose
+     cite (full_backup_20261113T075729Z, full_backup_20261111T142748Z), full_backup_20261130T163346Z (taken 2026-12-01 00:33 Manila after 0082: the
+     pre-load backup of the live March load, Kelvin, 2026-12-01), and items that are not database backups (patches, exports, loose
      files: section 5 LEAVE). Profiler dumps, table
      snapshots, page screenshots, rehearsal and script outputs in local/<topic>_<YYYY-MM-DD>/ (git-ignored), never the repo root; once a result
      is written into STATE.md or a docs/ record, delete the bulk (table snapshots, browser profiles) in the same session. VM images, their
@@ -95,7 +96,8 @@ TWO BUTTONS, STAGE TIMING, LOCAL CHECKS (2026-11-30, evening; Kelvin's run-throu
      against that attestation (= the single-file tables); first load 139 s (forecast 61 s, of which XGBoost 6 s; LP 43 s; summary tables 63 s;
      database writes 13 s); 11 runs kept through 4 rollbacks. Evidence local/http_rehearsal/20261130T192732/.
   CHECKS LOCAL BY DEFAULT: scripts/check.sh reads ssm_check (127.0.0.1:55432, python -m scripts.check_copy make: restored from
-     backups/mumbai_4schemas_20261130T094630Z.dump, 64 tables, 650,827 rows) unless --live; every Python process runs inside scripts/egress_fence
+     backups/mumbai_4schemas_20261130T094630Z.dump, 64 tables, 650,827 rows; since 2026-12-01 from full_backup_20261130T163346Z, 66 tables,
+     650,820 rows, see the migration line) unless --live; every Python process runs inside scripts/egress_fence
      (sitecustomize on PYTHONPATH: refuses and records any socket or psycopg2 connection beyond this machine), the last step fails on any attempt.
      Both rehearsal drivers run inside the fence too. Confirmed: 0 attempts in every run of the day (check.sh, both rehearsals, the identity check).
      tests/invariants/test_g now allows a migration file newer than the ledger only when this file names it after "written and NOT applied on live".
