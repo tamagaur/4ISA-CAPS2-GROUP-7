@@ -12,6 +12,13 @@ imported, not copied), but every load and rollback goes through a real API proce
 Each step is compared with docs/MONTH_LOAD_REHEARSAL.json: a load must reach the attested plan and change the attested number of tables; a rollback must
 equal the fingerprint it rolls back to exactly. The crash step kills the load's child process while the ABC runs, as the scripted rehearsal does.
 
+SINCE 2026-11-30 (the two buttons): March is always uploaded as TWO files in two separate requests (its rows split alternately, the second half sent
+first), so every March load also proves that separate uploads, combined by Run analytics, give the tables the scripted rehearsal's single file gave
+(the attested plan and number of tables changed, and exact rollbacks). Pending migrations are applied to the restored copy first (0082: the uploads and
+the run records are then kept in the database, as on live once Yuan applies it; --no-pending-migrations keeps the server-disk fallback instead).
+Each load's stage timing (GET /batch/job) and, at the end, GET /batch/runs and GET /batch/files are saved as evidence. The driver and every process it
+starts run inside scripts/egress_fence: a connection beyond this machine is refused and recorded, and the summary counts them.
+
 It never writes the attestation, and it refuses any database but ssm_http_rehearsal on 127.0.0.1:55432. The API process gets that URL in all three
 database variables (SUPABASE_DB_URL, SUPABASE_DIRECT_URL, DATABASE_URL) so the repo's .env, which names live, cannot fill one in. Its sign-in is a
 user_session row opened on the copy for an admin account and a token signed with a key made for this run (user_session is outside the fingerprint, as
@@ -40,6 +47,7 @@ import psycopg2  # noqa: E402
 
 from scripts import local_pg  # noqa: E402
 from scripts import month_load_rehearsal as mlr  # noqa: E402
+from scripts.egress_fence import attempts as fence_attempts, pin_here  # noqa: E402
 
 DB = "ssm_http_rehearsal"
 MARCH, APRIL, MAY = mlr.MARCH, mlr.APRIL, mlr.MAY
@@ -198,12 +206,14 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--steps", choices=["all", "four"], default="all")
     ap.add_argument("--no-restore", action="store_true", help="reuse ssm_http_rehearsal as it is (it must be at the starting plan)")
+    ap.add_argument("--no-pending-migrations", action="store_true", help="do not apply pending migrations to the copy (files and runs then stay on disk)")
     args = ap.parse_args()
     url = local_pg.local_url(db=DB)
     if "127.0.0.1" not in url or f"/{DB}" not in url:
         raise SystemExit(f"REFUSED: this rehearsal runs only on {DB} on 127.0.0.1")
     out = REPO / "local" / "http_rehearsal" / time.strftime("%Y%m%dT%H%M%S")
     out.mkdir(parents=True, exist_ok=True)
+    pin_here(url, out / "egress_refused.log", out / "egress_processes.log")      # this process and every child: the copy only, the fence on
     attested = json.loads(PROOF.read_text(encoding="utf-8"))["steps"]
 
     if not args.no_restore:
@@ -213,6 +223,13 @@ def main() -> int:
         if bad:
             raise SystemExit(f"REFUSED: the restore does not match its manifest: {bad}")
         say(f"restored in {time.monotonic() - t0:.0f} s")
+    if not args.no_pending_migrations:
+        done = subprocess.run([sys.executable, "-m", "scripts.run_canonical_load", "--schema", "public", "--target-public", "--schema-only"], cwd=REPO,
+                              env=mlr.child_env(url), capture_output=True, text=True, encoding="utf-8", errors="replace")
+        applied = [ln.strip() for ln in done.stdout.splitlines() if ln.strip().startswith("applied ")]
+        if done.returncode:
+            raise SystemExit(f"the pending migrations did not apply: {done.stdout[-600:]} {done.stderr[-600:]}")
+        say(f"pending migrations applied to the copy: {applied or 'none'}")
     files = {}
     for month in (MARCH, APRIL, MAY):
         f = REPO / "local" / "demo" / f"http_rehearsal_sales_{month}.csv"
@@ -220,6 +237,19 @@ def main() -> int:
                           env=mlr.child_env(url)).returncode:
             raise SystemExit(f"could not make the {month} file")
         files[month] = str(f)
+    # March in two parts, its rows taken alternately; the second part is uploaded first (scripts/month_inputs.py sorts the combined rows by product).
+    import csv
+    with open(files[MARCH], newline="", encoding="utf-8") as fh:
+        rows = list(csv.reader(fh))
+    parts = []
+    for i in (1, 2):
+        part = REPO / "local" / "demo" / f"http_rehearsal_sales_{MARCH}_part{i}.csv"
+        with open(part, "w", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerows([rows[0]] + rows[i::2])
+        parts.append(str(part))
+    uploads = {MARCH: [parts[1], parts[0]], APRIL: [files[APRIL]], MAY: [files[MAY]]}
+    say(f"March is uploaded as {len(uploads[MARCH])} files ({', '.join(Path(x).name for x in uploads[MARCH])}), "
+        f"{len(rows) - 1} rows in all; April and May as one file each")
 
     f0 = mlr.fingerprint_all(url)
     start = mlr.plan_of(url)
@@ -240,13 +270,18 @@ def main() -> int:
         (out / "steps.json").write_text(json.dumps(steps, indent=2, default=str), encoding="utf-8")
         return exact
 
+    def upload_month(month: str, label: str) -> list[tuple[int, dict]]:
+        """Upload files: one request per file, as the page sends them."""
+        return [api.call("POST", "/batch/files", files={"file": f}, fields={"month": month, "kind": "sales"}, label=label) for f in uploads[month]]
+
     def http_load(name: str, month: str) -> tuple[bool, dict]:
-        """The page's load: upload, validate, checklist, run, poll. Returns (started and finished with exit 0, timings)."""
+        """The page's load: upload (one request per file), validate, checklist, run, poll. Returns (started and finished with exit 0, timings)."""
         t = {}
-        code, up = api.call("POST", "/batch/files", files={"file": files[month]}, fields={"month": month, "kind": "sales"}, label=name)
-        t["upload"] = {"status": code, "code": up.get("code"), "detail": up.get("detail")}
-        if code != 201:
+        answers = upload_month(month, name)
+        t["upload"] = [{"status": c, "code": u.get("code"), "detail": u.get("detail"), "file": (u.get("file") or {}).get("name")} for c, u in answers]
+        if any(c != 201 for c, _ in answers):
             return False, t
+        t["files_listed"] = [f["name"] for f in api.call("GET", f"/batch/files?month={month}", label=name)[1].get("files", [])]
         code, val = api.call("POST", "/batch/validate", {"month": month}, label=name)
         t["validate"] = {"status": code}
         code, chk = api.call("GET", f"/batch/checklist?month={month}", label=name)
@@ -257,7 +292,9 @@ def main() -> int:
             return False, t
         job = api.wait_job(name)
         t["job"] = {"status": job["status"], "exit_code": job["exit_code"], "seconds": job["wall_seconds"], "failed_stage": job.get("failed_stage"),
-                    "stages": [s.get("name") or s.get("key") for s in job.get("steps") or []]}
+                    "stages": [s.get("name") or s.get("key") for s in job.get("steps") or []],
+                    "timing_totals": (job.get("timing") or {}).get("totals")}
+        (out / f"timing_{name}.json").write_text(json.dumps(job.get("timing"), indent=2), encoding="utf-8")
         return job["status"] == "done", t
 
     def load(name: str, month: str) -> bool:
@@ -292,7 +329,7 @@ def main() -> int:
 
     def third() -> bool:
         """May over HTTP: the upload is refused (no stock count to open the plan from) before anything is written."""
-        code, up = api.call("POST", "/batch/files", files={"file": files[MAY]}, fields={"month": MAY, "kind": "sales"}, label="third_month_refused")
+        (code, up), = upload_month(MAY, "third_month_refused")
         after = mlr.fingerprint_all(url)
         diff = mlr.differences(state["f"], after)
         months = [m["month"] for m in mlr.plan_of(url)["loaded"]]
@@ -303,7 +340,7 @@ def main() -> int:
 
     def crash() -> bool:
         """A load killed during the ABC: the month reads 'taken', April is refused until it is settled, and the rollback restores F0 exactly."""
-        code, up = api.call("POST", "/batch/files", files={"file": files[MARCH]}, fields={"month": MARCH, "kind": "sales"}, label="crash")
+        upload_month(MARCH, "crash")
         api.call("POST", "/batch/validate", {"month": MARCH}, label="crash")
         code, run = api.call("POST", "/batch/run", {"month": MARCH, "calendar_factor": "on", "accept_waiting": True}, label="crash")
         if code != 202:
@@ -326,7 +363,7 @@ def main() -> int:
         job = api.wait_job("crash")
         status = mlr.plan_of(url)
         unfinished = [(m["month"], m["state"]) for m in status["loaded"]]
-        code_apr, up_apr = api.call("POST", "/batch/files", files={"file": files[APRIL]}, fields={"month": APRIL, "kind": "sales"}, label="crash")
+        (code_apr, up_apr), = upload_month(APRIL, "crash")
         said = up_apr.get("detail") or ""
         rb_code, _ = api.call("POST", "/batch/rollback", {"month": MARCH, "confirm": True}, label="crash")
         rb = api.wait_job("crash") if rb_code == 202 else {"status": "not started"}
@@ -364,12 +401,22 @@ def main() -> int:
                 say("STOPPED at the first inexact step.")
                 break
     finally:
+        for path, name in (("/batch/runs?limit=50", "runs.json"), (f"/batch/files?month={MARCH}", f"files_{MARCH}.json"),
+                           (f"/batch/files?month={APRIL}", f"files_{APRIL}.json")):
+            try:
+                (out / name).write_text(json.dumps(api.call("GET", path, label="evidence")[1], indent=2), encoding="utf-8")
+            except Exception as exc:  # noqa: BLE001 - evidence only; the steps above are the result
+                say(f"could not save {name}: {exc}")
         api.stop()
+        refused = fence_attempts(out / "egress_refused.log")
         summary = {"database": f"127.0.0.1/{DB}", "backup": Path(args.backup).name, "exact": sum(1 for s in steps.values() if s["exact"]),
+                   "march_uploaded_as": [Path(x).name for x in uploads[MARCH]], "pending_migrations_applied": not args.no_pending_migrations,
+                   "connections_refused_by_the_fence": refused,
                    "of": len(sequence), "steps": steps, "requests": api.requests,
                    "longest_request": max(api.requests, key=lambda r: r["seconds"]) if api.requests else None,
                    "memory_peak_mb_windows_working_set": round(api.mem_peak_mb, 1), "memory_peak_at": api.mem_peak_at}
         (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
+        say(f"fence: {len(refused)} connection(s) beyond this machine refused")
         say(f"{summary['exact']} of {summary['of']} steps exact; longest request {summary['longest_request']}; "
             f"peak working set of the API tree {summary['memory_peak_mb_windows_working_set']} MB; evidence {out}")
     return 0 if ok else 1

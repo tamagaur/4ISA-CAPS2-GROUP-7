@@ -336,7 +336,7 @@ def _routes():
 # /dashboard/error-decomposition/{product,aggregate,concentration} reads (2026-10-23); 72 when the two branches met (2026-10-24), this branch adding
 # GET /dashboard/stock-detail (the lists behind the stock cards, 2026-10-19) and POST /auth/change-password
 # (My profile's Change password, 2026-10-20). Change it when a route is added or removed.
-ROUTE_COUNT = 97  # 2026-11-30: +2, GET /summary/v2/comparison and /summary/v2/stock-lines (backend/routers/summary_v2.py); was 95; 2026-11-06: +11, backend/routers/monthly_batch.py is always mounted (Data Management is the one way in); was 84; 2026-10-28: +8, backend/routers/reorder_requests.py; +3, backend/routers/notifications.py; 2026-11-02: +1 GET /inventory/receipt-signals (Main-BE) when Main-FE was merged
+ROUTE_COUNT = 100  # 2026-11-30 (the two buttons): +3, GET /batch/files, DELETE /batch/files/{file_id}, GET /batch/runs; was 97; 2026-11-30: +2, GET /summary/v2/comparison and /summary/v2/stock-lines (backend/routers/summary_v2.py); was 95; 2026-11-06: +11, backend/routers/monthly_batch.py is always mounted (Data Management is the one way in); was 84; 2026-10-28: +8, backend/routers/reorder_requests.py; +3, backend/routers/notifications.py; 2026-11-02: +1 GET /inventory/receipt-signals (Main-BE) when Main-FE was merged
 
 
 def test_the_walk_finds_every_route():
@@ -394,7 +394,9 @@ NEW_ROUTES = {
               # which is data.rollback (admin only). A staff preset opens none of them.
               ("GET", "/batch/status"), ("GET", "/batch/checklist"), ("GET", "/batch/job"), ("GET", "/batch/feedback"), ("POST", "/batch/files"),
               ("POST", "/batch/validate"), ("POST", "/batch/signoff"), ("POST", "/batch/practice-month"), ("POST", "/batch/run"),
-              ("POST", "/batch/rollback"), ("POST", "/batch/close")}
+              ("POST", "/batch/rollback"), ("POST", "/batch/close"),
+              # 2026-11-30, the two buttons: the file list, removing a file and the run records, all upload.run (off for staff).
+              ("GET", "/batch/files"), ("DELETE", "/batch/files/{file_id:path}"), ("GET", "/batch/runs")}
 
 
 def test_the_staff_preset_opens_exactly_what_staff_could_open_before():

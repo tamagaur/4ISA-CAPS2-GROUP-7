@@ -17,7 +17,8 @@ unless all of them match. After the commit it reads the order plan (rows and pie
 exist) and, when this returns the system to its original state, runs the pinned-figure check (scripts.snapshot_published_figures --verify). The
 checkpoints are dropped only if all of that passed. A failure keeps them and exits non-zero: nothing is hidden.
 
-WHAT IS NOT PUT BACK (demo_revert.EXCLUDED_TABLES): app.audit_log (append-only by trigger), app.user_session, app.auth_token. Everything else a person saved
+WHAT IS NOT PUT BACK (demo_revert.EXCLUDED_TABLES): app.audit_log (append-only by trigger), app.user_session, app.auth_token, and (migration 0082)
+the uploaded files public.month_upload and the run records public.batch_run. Everything else a person saved
 after the checkpoint, decisions on the Reorder page included, is put back: that is what "exactly as it was" means.
 
 THE GATE. On a database that is not this machine's throwaway server, load and rollback need --target-public AND an attestation for THIS code
@@ -40,6 +41,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from analytics import demo_session as ds  # noqa: E402
+from analytics import stage_clock  # noqa: E402
 from analytics.month_file import read_month_file  # noqa: E402
 from scripts import demo_revert  # noqa: E402
 
@@ -300,6 +302,7 @@ def mark(conn, month: str, **fields) -> None:
 def load_month(args) -> int:
     conn, is_local = connect()
     try:
+        stage_clock.begin("validation")
         gate(is_local, args.target_public)
         path = Path(args.file)
         checked = check_file(conn, path)
@@ -325,12 +328,16 @@ def load_month(args) -> int:
         if waiting and not args.accept_waiting:
             raise SystemExit(f"REFUSED: {waiting} orders of the {month} plan still await a decision. Decide them on the Reorder page, or choose to accept them at the "
                              "recommended quantity as part of this load")
+        stage_clock.end("validation")
         say("load", f"running: {month} ({len(rows)} products, read from {checked['basis']}); the {month} plan is {baseline[0]} rows / {baseline[1]:,} pieces")
         if not resume:
-            take_checkpoint(conn, month, args.by, cycle, baseline)
+            with stage_clock.stage("rollback_point", kind="write"):
+                take_checkpoint(conn, month, args.by, cycle, baseline)
         else:
             say("load", f"{month} was started earlier: its rollback point is kept, the load continues")
-        if waiting and accept_waiting(args.by, f"{cycle:%Y-%m-%d}", month):
+        with stage_clock.stage("accept_orders", kind="write"):
+            refused_waiting = bool(waiting) and bool(accept_waiting(args.by, f"{cycle:%Y-%m-%d}", month))
+        if refused_waiting:
             mark(conn, month, state="failed", note="some waiting orders could not be accepted")
             raise SystemExit("REFUSED: some waiting orders could not be accepted, so the month was not loaded. Roll it back, or decide them on the Reorder page")
         cur = conn.cursor()
@@ -349,7 +356,8 @@ def load_month(args) -> int:
                                  "Roll the month back to load a different file, or upload the same file to continue")
             say("load", f"{have} sales rows for {month} are already written")
         else:
-            n = write_rows(conn, rows, month)
+            with stage_clock.stage("sales_rows", kind="write"):
+                n = write_rows(conn, rows, month)
             say("load", f"{n} sales rows for {month} written, every one is_demo = true and labelled {ds.TAG}: generated, not SSM's")
         mark(conn, month, state="taken", file_name=path.name if len(path.name) < 120 else path.name[:120], file_basis=checked["basis"], sales_rows=len(rows))
     finally:

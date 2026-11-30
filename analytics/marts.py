@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import re
 
+from analytics import stage_clock
+
 from analytics.params import (
     DEAD_SKU_MONTHS,
     PLACEHOLDERS,
@@ -105,11 +107,12 @@ def refresh_marts_cursor(cur, trigger: str, schema: str | None = "public", mart_
     if reason is not None:
         print(f"[marts] refresh skipped: {reason}")
         return None
-    cur.execute(f"SELECT {mart}.refresh(%(trigger)s, %(idle_months)s, %(partial)s, %(low_weeks)s, %(avg_months)s, %(avg_min_months)s)", refresh_params(trigger))
-    counts = cur.fetchone()[0]
-    print(f"[marts] refreshed ({trigger}): {counts}")
-    planning = refresh_planning_cursor(cur, trigger, schema, mart_schema)
-    decomposition = refresh_error_decomposition_cursor(cur, trigger, schema, mart_schema)
+    with stage_clock.stage("summary_tables", kind="summary"):
+        cur.execute(f"SELECT {mart}.refresh(%(trigger)s, %(idle_months)s, %(partial)s, %(low_weeks)s, %(avg_months)s, %(avg_min_months)s)", refresh_params(trigger))
+        counts = cur.fetchone()[0]
+        print(f"[marts] refreshed ({trigger}): {counts}")
+        planning = refresh_planning_cursor(cur, trigger, schema, mart_schema)
+        decomposition = refresh_error_decomposition_cursor(cur, trigger, schema, mart_schema)
     return {**counts, **(planning or {}), **(decomposition or {})}
 
 

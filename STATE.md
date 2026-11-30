@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-30 (memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -13,8 +13,53 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988. A re-plan rewrites the cycle's rows in place: lp_run 9's row values
    are in backups/full_backup_20261113T075729Z, its three products that left in reports/lp_runs/retired_2026-03-01_20261113T080859Z.csv
    (git-ignored).)
-  Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
+  Next migration: 0083 (ledger ends at 0081, 82 rows; written and NOT applied on live: 0082 (0082_month_upload_and_batch_run: the Data Management
+  page's uploaded files and run timing; tested on local copies only; Yuan applies it, docs/RUNBOOK_MONTH_LOAD_RENDER.md step 1b); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+TWO BUTTONS, STAGE TIMING, LOCAL CHECKS (2026-11-30, evening; Kelvin's run-through brief; no live write, no Render/Vercel/Supabase change; plan
+  115 / 330,212 unchanged; migration 0082 written and tested locally, NOT applied on live).
+  RECON (live mode before this): one file per month (Unilever sales per product; the stock count must already be in the database, returns and the
+     sales register are not read); POST /batch/files replaced the month's one file; it waited on the API server's disk (local/monthly_batch/uploads,
+     emptied by every Render restart); a validation file on disk was required; POST /batch/run -> demo_session load -> run_month. Timing: job start
+     and end only, in memory.
+  TWO BUTTONS (backend/routers/monthly_batch.py live mode, frontend MonthFiles.jsx): Upload files = one request per file, any time, any number;
+     each file checked by scripts/month_inputs check (demo_session.check_file plus its product list) and kept beside the others; same name
+     replaces; a product already in another file of the month is refused (409 batch_file_overlaps); Remove per file (DELETE /batch/files/{id});
+     GET /batch/files lists them. Run analytics loads one file as it is, several combined (scripts/month_inputs combine: product-code order,
+     refused on a repeated product or two months). Check the Files Again re-checks every file. Required files: one (sales per product).
+  GATES (backend/month_calendar.py, clock injected as monthly_batch.CLOCK): Run analytics refused (checklist + 409 batch_month_not_ready) while a
+     required file is missing (named) or the month is open in Asia/Manila (with the date it becomes available); uploading while open is allowed with
+     a note. Reminder from 10 days before the month's last day until every file is uploaded. tests/backend/test_month_calendar.py (12).
+  STAGE TIMING (analytics/stage_clock.py, markers printed only when SSM_STAGE_CLOCK=1, which the API sets for its jobs; backend/batch_timing.py
+     builds the table): validation (API checks + the load's file check), rollback point, orders accepted, sales rows, ABC (+ its write), forecast
+     (+ XGBoost time inside its calls, forecast write, summary refresh), LP (+ safety stock inputs, solve and rounding, plan write, summary refresh),
+     final summary refresh, review, total; database writes and summary tables summed. On GET /batch/job while running, kept per run (GET /batch/runs),
+     shown under step 3 with earlier loads for comparison. Screenshots of the page on a local API and copy: local/page_shot_20261130/ (git-ignored).
+  STORAGE (backend/month_store.py): migration 0082 (public.month_upload, public.batch_run; row-level security; both in demo_revert.EXCLUDED_TABLES,
+     so a rollback keeps uploads and run records) when applied, else the server's disk (the page warns). 0082 applied, re-applied (no-op) and
+     rehearsed (--rehearse, rolled back) on a restore of the Mumbai dump of 2026-11-30, then dropped. Apply step: docs/RUNBOOK_MONTH_LOAD_RENDER.md 1b.
+  OUTPUTS IDENTICAL: old code (6187fd0) and new code (stage clock on) each loaded March then April on a fresh restore of
+     full_backup_20261117T083516Z; every table equal except forecast_result.model_params.run and lp_run code_version/inputs, which record the
+     commit (6187fd0 vs 6187fd0+dirty) and the write time; 0 numeric differences (local/identity_check_20261130/, snap.py of the memory pass).
+  RE-REHEARSED: scripts.month_load_rehearsal 11 of 11 EXACT, attestation rewritten (closure 101 files: + analytics/stage_clock.py, + scripts/
+     month_inputs.py as an entry point); every step's plan and tables changed equal the attestation of that morning (March 131 / 1,016,754, April
+     138 / 985,960). HTTP rehearsal (0082 applied to its copy, March always uploaded as TWO files in two requests, second half first): 11 of 11 EXACT
+     against that attestation (= the single-file tables); first load 139 s (forecast 61 s, of which XGBoost 6 s; LP 43 s; summary tables 63 s;
+     database writes 13 s); 11 runs kept through 4 rollbacks. Evidence local/http_rehearsal/20261130T192732/.
+  CHECKS LOCAL BY DEFAULT: scripts/check.sh reads ssm_check (127.0.0.1:55432, python -m scripts.check_copy make: restored from
+     backups/mumbai_4schemas_20261130T094630Z.dump, 64 tables, 650,827 rows) unless --live; every Python process runs inside scripts/egress_fence
+     (sitecustomize on PYTHONPATH: refuses and records any socket or psycopg2 connection beyond this machine), the last step fails on any attempt.
+     Both rehearsal drivers run inside the fence too. Confirmed: 0 attempts in every run of the day (check.sh, both rehearsals, the identity check).
+     tests/invariants/test_g now allows a migration file newer than the ledger only when this file names it after "written and NOT applied on live".
+  TESTS: 3,018 collected before (all still run on the local copy), 3,064 after (+46: stage_clock 4, batch_timing 7, month_calendar 12, month_store
+     9, month_files_routes 9, month_inputs 5); frontend monthFiles.test.js (7). Re-pinned: routes 97 -> 100, sign-in 87 -> 90, named permission 72 -> 75.
+  CHECK: scripts/check.sh --full GREEN against the LOCAL COPY ssm_check (3,046 passed, 18 skipped, 0 failed of 3,064; 14 of 14 steps, 553 s);
+     26 Python processes inside the fence, 0 attempts; an OS-level watch of TCP connections (Get-NetTCPConnection every 0.5 s, 539 polls) saw
+     0 connections to a remote port 5432 or 6543. Not run against live today (check.sh --live is the explicit flag).
+  SIDE FINDINGS (not fixed): the three summary-table refreshes take 52-63 s of a 139-146 s load locally, the largest stage; the pinned-figure
+     and metric scripts still print "live matches" when they read the local copy (check.sh's own lines name the database read).
+  RUNBOOK: docs/RUNBOOK_MONTH_LOAD_RENDER.md (1b migration, 5.1-5.3 two buttons, 6b record the first live load's stage timing as the benchmark).
 
 MEMORY PASS (2026-11-30, Kelvin's brief "cut peak memory, no change to any result"; no live write; plan 115 / 330,212 unchanged; evidence
   local/infra_capacity_2026-11-29/mem/ (runner vm/vmrun.py, profiler vm/prof/sitecustomize.py, stages vm/stages.py, pairs startpair_*.out), git-ignored).

@@ -55,6 +55,7 @@ import pandas as pd
 from sqlalchemy import Engine, MetaData, Table, create_engine, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from analytics import stage_clock
 from analytics.classification.abc import classify_abc
 from analytics.config import get_settings
 from analytics.params import TIER_A_BASIS_WINDOW_MONTHS, TIER_A_NEW_PRODUCT_WINDOW_MONTHS
@@ -401,7 +402,7 @@ def _upsert_abc_classification(
         }
         for row in tiered_df.itertuples()
     ]
-    with engine.begin() as conn:
+    with stage_clock.stage("abc_write", kind="write"), engine.begin() as conn:
         stmt = pg_insert(abc_table).values(records)
         stmt = stmt.on_conflict_do_update(
             index_elements=["product_key", "classification_period", "method"],

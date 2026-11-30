@@ -27,6 +27,21 @@ Every step says what to click or type and how to tell whether it worked. If a st
 The load also saves its own rollback point inside the database (schema `demo_revert_m202603`) before it writes anything. That is what the page's
 Roll back button restores. The backup in 1.1 is for the case where the page itself cannot be used.
 
+## 1b. Supabase: apply migration 0082 (added 2026-11-30; Yuan, after 1.1)
+
+0082 adds two tables, `month_upload` (the files uploaded on the Data Management page) and `batch_run` (each load's stage timing). Without them the page
+still works, but it keeps the files and the timing on Render's own disk, which Render empties on every restart or redeploy, and the page says so in an
+orange note. Additive only: 2 tables created, no row of any other table touched. Tested 2026-11-30 on a local restore of that morning's Mumbai dump
+(applied, applied again as a no-op, rehearsed); never applied to live by a session.
+
+| # | Do | Worked |
+|---|---|---|
+| 1b.1 | On the machine with the live `.env`, in the repo folder, at THE COMMIT: `python -m scripts.run_canonical_load --schema public --target-public --schema-only --rehearse --lock-timeout-ms 5000 --statement-timeout-ms 60000` | It lists `applied (uncommitted) ...0082_month_upload_and_batch_run.sql` and ends `ROLLBACK complete. 'public' is UNCHANGED. No schema_migrations row written.` |
+| 1b.2 | The same without `--rehearse` and the two timeouts: `python -m scripts.run_canonical_load --schema public --target-public --schema-only` | It lists `skipped ...` for 0001 to 0081, then `applied ...0082_month_upload_and_batch_run.sql`, then `--schema-only: 'public' is migrated. No loads. Exiting.` |
+| 1b.3 | Tell Kelvin it is applied | He updates STATE.md's migration line (0082 moves from "written and NOT applied" to the ledger: 83 rows) in the next commit; until then `check.sh --live` fails that one line, by design |
+
+If 1b is skipped, everything below still works; files uploaded before a Render restart must then be uploaded again.
+
 ## 2. Render: deploy the backend from kelvin-be
 
 | # | Do | Worked |
@@ -56,15 +71,22 @@ Roll back button restores. The backup in 1.1 is for the case where the page itse
 | 4.1 | Click **Data Management** in the menu | "Loading monthly processing..." for up to about 15 s, then the Monthly Data Processing panel. **Not** "Not Found" |
 | 4.2 | Read the panel's top | No orange "Loading is switched off on this server" note. That note means the month-load attestation does not match the deployed code: stop (see stop signs) |
 | 4.3 | Look at the processing month and Loaded months | Processing month **March 2026**; Loaded months: none |
+| 4.3b | Look at step 1, **Upload files** | No orange note "Uploaded files are kept on this server only until it restarts" (that note means 1b was not applied: fine, but upload and run on the same day). An orange reminder at the top, "March 2026 closed on 31 March 2026: 0 of 1 files uploaded", is expected until the file is in |
 | 4.4 | Open Reorder in another tab | Cycle Mar 2026, 115 rows, 330,212 pieces (the plan before the load) |
 
 ## 5. The live load, step by step
 
 | # | Do | Worked |
 |---|---|---|
-| 5.1 | Data Management > Sales per product > **Choose file** > pick the file of step 0.2 | Within about 30 s the slot shows the file name, "709 products for 2026-03, read from its calendar_month column". A refusal shows "<file> was not accepted." and the reason in words (wrong month, already loaded, a malformed file): nothing was changed; fix the file and choose it again |
-| 5.2 | **Run Validation** | The checklist turns green except the step that needs decisions; it names "64 orders of the 2026-03 plan still await a decision" |
-| 5.3 | Under the checklist, choose Calendar factor **On** (the only choice live accepts), then **Run the Month**. In the dialog, check it reads "Calendar factor: On (as the live forecast)", tick **Accept the 64 orders that still wait for a decision, at the recommended quantity.**, then **Confirm and Run** | The dialog closes; the steps start and show elapsed time |
+The page has two buttons since 2026-11-30: **Upload files** (step 1, any time, as often as needed) and **Run analytics** (step 3). They are used
+separately: uploading never loads anything; only Run analytics does.
+
+| # | Do | Worked |
+|---|---|---|
+| 5.1 | Step 1 > **Upload files** > pick the file of step 0.2 (one file, or several files that together make the month, in one go or in several uploads) | Within about 30 s per file the list under the button shows each file: its name, when and by whom it was uploaded, and its check: **Passed**, "709 products for March 2026" (for one whole file). Under the list: "Every required file for March 2026 is uploaded (1 of 1)". The reminder at the top disappears. A refusal shows "<file> was not accepted." and the reason in words (wrong month, already loaded, a product already in another uploaded file, a malformed file): nothing was changed |
+| 5.1b | (Only if a file was wrong) Upload the corrected file **under the same name** (it replaces the old one), or press **Remove** beside the wrong file | The list shows the right files only |
+| 5.2 | (Optional) Step 2 > **Check the Files Again** | Every file is read and checked against the database again; each row's check is updated. The checklist turns green except the step that needs decisions; it names "64 orders of the 2026-03 plan still await a decision" |
+| 5.3 | Step 3: choose Calendar factor **On** (the only choice live accepts), then **Run analytics**. In the dialog, check it reads "Calendar factor: On (as the live forecast)", tick **Accept the 64 orders that still wait for a decision, at the recommended quantity.**, then **Confirm and Run** | The dialog closes; the steps start and show elapsed time; a "Stage timing so far" table appears under the step and grows as stages finish. If **Run analytics** is greyed out, the lines under it say why: a required file still missing (named), the month not closed yet (with the date it becomes available, Asia/Manila time), the calendar factor not chosen |
 | 5.4 | Wait. Do not reload or click anything else. Watch Render > the service > **Logs** and **Metrics** | See "What normal looks like" below |
 | 5.5 | When the steps finish | The panel says the month is loaded; Loaded months lists **March 2026** with a Roll back button; a banner appears on every page: "Generated sales. Sales for March 2026 is generated: SSM has not sent that month..." |
 | 5.6 | Reorder page | Cycle **Apr 2026**. On Render (Linux) expect **132 rows / 1,031,430 pieces** (the Windows rehearsal gave 131 / 1,016,754; the one-row difference is XGBoost's sampling, STATE.md MEMORY AND PLATFORM). Anything else: report it before using it |
@@ -96,6 +118,41 @@ Roll back button restores. The backup in 1.1 is for the case where the page itse
 Rolling back March also removes any month loaded after it (the dialog says so). Decisions made on the Reorder page after the load are put back too;
 the Audit Log keeps their entries.
 
+## 6b. After the first live load: record the stage timing as the benchmark (added 2026-11-30)
+
+Every load and rollback started from the page records when each stage started and ended. The table is under step 3 ("Stage timing of the last
+load"), and the earlier loads are listed under it ("Earlier loads, for comparison"). The first load on Render is the first time these stages
+are timed on Render and Supabase. Keep it as the benchmark later loads are compared with.
+
+| # | Do | Worked |
+|---|---|---|
+| 6b.1 | Right after 5.5, on Data Management, scroll to step 3 > **Stage timing of the last load** | A table: one row per stage with its start, end and duration, then Total, Database writes (all), Summary tables (all) and Not in any stage |
+| 6b.2 | Save it twice: a screenshot of the table, and the same figures from the API: in the browser, while signed in, open `https://fourisa-caps2-group-7.onrender.com/batch/runs?limit=1` (or ask Kelvin to fetch it with the token) and save the page as `benchmark_first_live_load.json` | The JSON's `runs[0].timing.rows` are the rows of the table; `storage` says `database` (1b applied) or `server_disk` |
+| 6b.3 | Send both to Kelvin for STATE.md | The benchmark is on record with its date and THE COMMIT |
+
+**How to read the table.**
+- Rows run in time order. An indented row ran inside the step above it, in another process. Example: the forecast writes its rows and
+  refreshes the summary tables itself, and the LP refreshes them again.
+- **Validation** has two rows: the page's checks before the run starts, and the load re-reading its file before it writes anything.
+- **Database writes** rows are the writes: the rollback point, the accepted orders, the sales rows, the classification rows, the forecast
+  rows and the plan rows. "Database writes, all" is their sum.
+- **Summary tables refreshed** appears three times (inside the forecast, inside the LP, and at the end). "Summary tables, all" is their sum.
+- **XGBoost** is the time spent inside XGBoost's training and prediction, summed over its calls (the row says how many). Its start and end
+  are the first and last call, so its duration is shorter than end minus start: the routing of other products runs between the calls.
+- **Not in any stage** is start-up of the processes and the reads between stages.
+- **Total** is the whole job, from the page's checks to the last line.
+
+**What the local rehearsal measured (2026-11-30, Windows, local Postgres; not Render).** These are for comparison only.
+
+| Load | Total | Forecast | of which XGBoost | LP step | Summary tables, all | Database writes, all |
+|---|---|---|---|---|---|---|
+| March (first load of the copy) | 139 s | 61 s | 6 s | 43 s | 63 s | 13 s |
+| April (the rehearsal's last load) | 146 s | 45 s | 6 s | 63 s | 52 s | 16 s |
+
+Totals across the eleven loads and rollbacks: March loads 103 to 139 s, April loads 146 to 232 s, rollbacks 24 to 36 s (evidence
+`local/http_rehearsal/20261130T192732/runs.json`, git-ignored). On Render expect longer: 0.5 CPU, and every query crosses the network to
+Supabase.
+
 ## 7. Stop signs: abort, and what to do
 
 | You see | Meaning | Do |
@@ -103,7 +160,9 @@ the Audit Log keeps their entries.
 | `/health` shows a commit other than THE COMMIT, or `unknown` | Render runs another build | Do not load. Redeploy (2.6). If it repeats, check the branch (2.1) |
 | Data Management says "This server has no monthly processing (it answered "Not Found")..." | The backend is an older build without `/batch` (what happened on b9e2be4) | Do not load. Redeploy the backend from kelvin-be |
 | "Loading is switched off on this server: ..." | The attestation (`docs/MONTH_LOAD_REHEARSAL.json`) does not match the deployed code | Do not load. Tell Kelvin; it needs a rehearsal on a restored copy (about 25 minutes) |
-| The upload is refused | The file is for another month, is already loaded, or cannot be read: nothing changed | Read the reason; fix the file; do not force anything |
+| The upload is refused | The file is for another month, is already loaded, holds a product another uploaded file holds, or cannot be read: nothing changed | Read the reason; fix the file; do not force anything |
+| **Run analytics** stays greyed out | The lines under it say why (a file missing, the month not closed, the calendar factor not chosen) | Do what the line says. Never work around a "has not closed yet": the month's sales are incomplete until then |
+| An upload worked yesterday and today the list is empty | Render restarted, and 1b was not applied (files were on its disk) | Upload again; apply 1b when Yuan can |
 | Steps stop with a red failed stage | The load stopped partway; the month reads "started, not finished" | Do not load another month. Roll back March (6.1); it returns to the state before the load. Keep the screen text for Kelvin |
 | No stage change for 20 minutes, or an "Out of memory" event on Render, or Render restarts the service (Events: "Instance failed" / a new "Deploy live" during the load) | Stalled or killed | Wait 2 minutes, reload Data Management. If it shows March "started, not finished": Roll back March. If the page cannot roll back, stop and call Kelvin; the full backup of step 1 is the last resort (restoring it is a destructive step: never without Yuan and Kelvin agreeing) |
 | After the load, the Reorder page shows neither 132 / 1,031,430 nor 131 / 1,016,754 | A different result from any rehearsal | Do not present it. Roll back and report |
@@ -118,7 +177,7 @@ untested, because none exists yet.
 
 ## Appendix: every request the Data Management page makes (traced 2026-11-30 on kelvin-be)
 
-All 11 `/batch` paths exist on kelvin-be (`backend/routers/monthly_batch.py`, mounted always at `backend/main.py`). Every one needs `upload.run`, except
+All 11 `/batch` paths of 2026-11-30 morning (14 since the two buttons, the same day) exist on kelvin-be (`backend/routers/monthly_batch.py`, mounted always at `backend/main.py`). Every one needs `upload.run`, except
 the rollback, which needs `data.rollback` (admins only). On b9e2be4, the commit Render was deploying, the router was mounted only when
 `MONTHLY_BATCH_ENABLED=true` AND the database was the local throwaway server (`backend/main.py:151` there), so on Render every path below answered
 FastAPI's bare 404 "Not Found". That is what the page showed.
@@ -128,7 +187,10 @@ FastAPI's bare 404 "Not Found". That is what the page showed.
 | Open the page; "Try again" | GET /batch/status | `monthly_batch.status` → `_live_status` (child: `scripts.demo_session status`, `scripts.batch_status`) | nothing |
 | Panel opens; after each action | GET /batch/checklist | `checklist` → `checklist_for` | nothing |
 | While a step runs (every 2 s) | GET /batch/job | `job` | nothing |
-| Choose file / Replace (sales) | POST /batch/files | `upload_file` → `_live_upload` (child: `demo_session check-file`) | `app.audit_log`; the file under git-ignored `local/monthly_batch/uploads/` |
+| Upload files (one request per chosen file) | POST /batch/files | `upload_file` → `_live_upload` (child: `scripts.month_inputs check`, which runs `demo_session.check_file`) | `app.audit_log`; the file in `public.month_upload` (0082 applied) or under git-ignored `local/monthly_batch/uploads/` on the server's disk |
+| The file list, the missing files, the reminder (added 2026-11-30) | GET /batch/files | `list_files` → `month_files` | nothing |
+| Remove beside a file (added 2026-11-30) | DELETE /batch/files/{id}?month= | `remove_file` | the file removed; `app.audit_log` |
+| Stage timing, earlier loads (added 2026-11-30) | GET /batch/runs | `runs` → `month_store.runs` | nothing (each run is recorded when its job ends, in `public.batch_run` or `local/monthly_batch/runs/`) |
 | Run Validation | POST /batch/validate | `validate` → `_validate_live` (child: `demo_session check-file`) | `app.audit_log`; a validation note under `local/monthly_batch/validation/` |
 | Run the Month → Confirm and Run | POST /batch/run | `run` → `_run_live` → child `scripts.demo_session load --target-public [--accept-waiting]` | rollback-point schema `demo_revert_m<YYYYMM>`; accepted orders (`lp_recommendation`, `mart.planning_mart`, `expected_receipt`); `unilever_sku_demand_fact` (is_demo rows); then `scripts.run_month`: `abc_classification`, `forecast_result`, `mart.forecast_run`, `lp_recommendation` (safety stock `ss_i`, target `rop_i`, order `q_i`), `lp_run`, every `mart.*` table; `app.audit_log` |
 | Roll back <month> → Yes, roll back | POST /batch/rollback | `rollback` → child `demo_session rollback --yes --target-public` | every changed table in app, public, mart and demo restored from the rollback point in one transaction (not `audit_log`, `user_session`, `auth_token`); the point dropped; `app.audit_log` |

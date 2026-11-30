@@ -7,13 +7,16 @@ import SectionLede from './ui/SectionLede';
 import EmptyState from './ui/EmptyState';
 import MonthlyChecklist from './MonthlyChecklist';
 import LoadedMonths from './LoadedMonths';
+import MonthFiles from './MonthFiles';
+import StageTiming from './StageTiming';
 import { ApproveFileDialog, PendingDecisionsDialog, RollbackDialog, RunConfirmDialog } from './MonthlyBatchDialogs';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { invalidateCache } from '../api/cache';
 import {
-  closeBatch, generatePracticeMonth, getBatchChecklist, getBatchFeedback, getBatchJob, getBatchStatus, rollbackMonth, runBatch, signoffBatch, uploadBatchFile, validateBatch,
+  closeBatch, generatePracticeMonth, getBatchChecklist, getBatchFeedback, getBatchJob, getBatchRuns, getBatchStatus, removeBatchFile, rollbackMonth, runBatch, signoffBatch, uploadBatchFile, validateBatch,
 } from '../api/monthlyBatch';
+import { canRunAnalytics, runReasons } from '../utils/monthFiles';
 import {
   batchStage, canRun, decisionsBlocked, durationText, elapsedText, fileRefusals, formatBytes, formatWhen, monthName, planChange, processingFacts, removedWith, reorderPath, runHint, runningStage, runTracker, STEP_STATE, WORKFLOW, workflowStages,
 } from '../utils/monthlyBatchSteps';
@@ -385,6 +388,8 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
   const [rejected, setRejected] = useState({});   // { sales | count: { name, message } }
   const [rollbackTarget, setRollbackTarget] = useState(null);
   const [lostJob, setLostJob] = useState(null);     // a job this page saw running that the server no longer knows (it restarted), { kind, month }
+  const [rejectedFiles, setRejectedFiles] = useState([]);   // live: files an upload turned away, each with its reason
+  const [runs, setRuns] = useState([]);                     // live: the newest runs with their stage timing (GET /batch/runs)
   const followed = useRef(null);                      // the running job being followed: { kind, month }
   const uploadStep = useRef(null);
   const live = status.mode === 'live';             // the database the pages read: months are loaded and rolled back, not closed
@@ -403,6 +408,17 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
     setChecklist(list);
     return list;
   }, [initialStatus.mode]);
+
+  // The earlier runs, for the timing comparison: read when the page opens and again whenever a job ends.
+  const readRuns = useCallback(async () => {
+    if (initialStatus.mode !== 'live') return;
+    try {
+      setRuns((await getBatchRuns(10)).runs || []);
+    } catch {
+      setRuns([]);      // the comparison is a reading aid: a failure to read it never blocks the page
+    }
+  }, [initialStatus.mode]);
+  useEffect(() => { readRuns(); }, [readRuns]);
 
   useEffect(() => {
     let current = true;
@@ -451,6 +467,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
         if (next.status !== 'running') {
           clearInterval(timer);
           setFeedback(null);
+          readRuns();
           const list = await refresh(month);
           if (next.kind === 'validate' && decisionsBlocked(list)) setDialog('decisions');
           if (live && ['plan', 'rollback'].includes(next.kind || followed.current?.kind)) {
@@ -464,7 +481,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
       }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [job?.status, month, refresh, live]);
+  }, [job?.status, month, refresh, live, readRuns]);
 
   useEffect(() => {
     if (live || (stage !== 'review' && stage !== 'closed')) return undefined;
@@ -482,6 +499,26 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
     } catch (e) {
       setRejected((current) => ({ ...current, [kind]: { name: file.name, message: e.message } }));
     }
+    await refresh(month);
+  });
+
+  // Live: every chosen file is sent on its own and checked on its own; one turned away does not stop the others.
+  const pickMany = (files) => act(async () => {
+    const turnedAway = [];
+    for (const file of files) {
+      try {
+        await uploadBatchFile(month, 'sales', file);
+      } catch (e) {
+        turnedAway.push({ name: file.name, message: e.message });
+      }
+    }
+    setRejectedFiles(turnedAway);
+    await refresh(month);
+  });
+
+  const removeFile = (file) => act(async () => {
+    setRejectedFiles([]);
+    await removeBatchFile(month, file.id);
     await refresh(month);
   });
 
@@ -549,6 +586,16 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
   const planWritten = finished && checklist?.workflow !== 'failed';
   // A loaded month has no stock count of its own to load, so that node is left out of its progress.
   const nodes = runTracker(checklist, job).filter((node) => !(live && node.id === 'count_loaded'));
+  const monthFiles = live ? (checklist?.month_files ?? status.month_files) : null;
+  const reasons = live ? runReasons(checklist, calendarFactor, monthFiles) : [];
+  const runAllowed = live ? canRunAnalytics(checklist, calendarFactor, monthFiles) : canRun(checklist, calendarFactor);
+  // The job this server ran last, else (after a restart, when the server's memory is empty) the newest load kept in the run records.
+  const jobTiming = live && ['plan', 'rollback'].includes(job?.kind) ? job.timing : null;
+  const lastLoad = live ? runs.find((r) => r.kind === 'plan') : null;
+  const shownTiming = jobTiming ?? lastLoad?.timing ?? null;
+  const timingTitle = jobTiming
+    ? (job?.status === 'running' ? 'Stage timing so far' : `Stage timing of the last ${job?.kind === 'rollback' ? 'rollback' : 'load'}`)
+    : `Stage timing of the last load (${monthName(lastLoad?.month)}, ${formatWhen(lastLoad?.started_at) || 'time not recorded'})`;
 
   return (
     <section className="mb-panel" aria-label="Monthly Data Processing">
@@ -558,6 +605,12 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
             <p className="ui-note is-warning mb-note-raised" role="note">
               <AlertTriangle size={16} aria-hidden="true" />
               <span><strong>Loading is switched off on this server.</strong> {status.blocked}</span>
+            </p>
+          )}
+          {monthFiles?.reminder && (
+            <p className="ui-note is-warning mb-note-raised mb-reminder" role="status">
+              <CalendarDays size={16} aria-hidden="true" />
+              <span><strong>{monthFiles.reminder}</strong></span>
             </p>
           )}
           {generatedMonths.length > 0 && (
@@ -615,13 +668,15 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
           <li className="mb-step mb-step-upload" ref={uploadStep}>
             <StepHead
               icon={Upload}
-              title="1. Upload monthly data"
+              title={live ? '1. Upload files' : '1. Upload monthly data'}
               lede={live
-                ? 'Unilever sales per product for one month. The month is read from inside the file, never from its name. Del Monte has no per-product sales, so it has no file here.'
+                ? 'Unilever sales per product for one month, in one file or several. The month is read from inside each file, never from its name. Del Monte has no per-product sales, so it has no file here.'
                 : 'Unilever only: sales per product and stock count for the processing month. Del Monte has no per-product sales, so it has no file here.'}
             />
             {status.checks.sales_loaded ? (
               <p className="mb-done"><CheckCircle2 size={16} aria-hidden="true" /> {month} sales are in the database.</p>
+            ) : live ? (
+              <MonthFiles monthFiles={monthFiles} disabled={inputsLocked} onUpload={pickMany} onRemove={removeFile} rejected={rejectedFiles} />
             ) : (
               <div className="mb-files">
                 <FileSlot label="Sales per product" hint={live ? `The sales file for ${monthName(month)}` : 'The Unilever sales-per-SKU file'} file={status.files.sales} disabled={inputsLocked} onPick={pick('sales')} rejected={rejected.sales} refusals={fileRefusals(checklist, 'Sales per product')} />
@@ -661,7 +716,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
                 onClick={validate}
               >
                 {validating ? <Loader2 className="mb-spin" size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
-                {validating ? 'Validating' : (checklist?.validated ? 'Run Validation Again' : 'Run Validation')}
+                {validating ? 'Validating' : (live ? 'Check the Files Again' : (checklist?.validated ? 'Run Validation Again' : 'Run Validation'))}
               </button>
             </StepHead>
             <MonthlyChecklist checklist={checklist} onAction={onCheckAction} busy={inputsLocked} />
@@ -670,9 +725,9 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
           <li className="mb-step mb-step-run">
             <StepHead
               icon={Play}
-              title="3. Run the month"
+              title={live ? '3. Run analytics' : '3. Run the month'}
               lede={live
-                ? `Saves a way back, loads the file, then updates ABC, the forecast and the order plan for ${status.next_month}.`
+                ? `Saves a way back, loads every uploaded file of the month, then updates ABC, the forecast and the order plan for ${status.next_month}.`
                 : `Loads any files, then updates ABC, the forecast and the order plan for ${status.next_month}. It stops before anything is closed.`}
             />
             <div className="mb-run">
@@ -694,13 +749,18 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
                     <button
                       type="button"
                       className="btn btn-primary mb-run-btn"
-                      disabled={inputsLocked || !canRun(checklist, calendarFactor)}
+                      disabled={inputsLocked || !runAllowed}
                       onClick={() => setDialog('run')}
                     >
                       {runningPlan ? <Loader2 className="mb-spin" size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-                      {runningPlan ? 'Running' : 'Run the Month'}
+                      {runningPlan ? 'Running' : (live ? 'Run analytics' : 'Run the Month')}
                     </button>
-                    {hint && <p className="mb-run-gate"><Lock size={14} aria-hidden="true" /> {hint}</p>}
+                    {!live && hint && <p className="mb-run-gate"><Lock size={14} aria-hidden="true" /> {hint}</p>}
+                    {live && reasons.length > 0 && (
+                      <ul className="mb-run-gate mb-run-reasons" aria-label="Why Run analytics is not available">
+                        {reasons.map((r) => <li key={r}><Lock size={14} aria-hidden="true" /> {r}</li>)}
+                      </ul>
+                    )}
                   </>
                 )}
               </div>
@@ -710,6 +770,13 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
               </div>
             </div>
             <JobOutput job={job} />
+            {live && (
+              <StageTiming
+                timing={shownTiming}
+                title={timingTitle}
+                runs={runs}
+              />
+            )}
           </li>
 
           {live && (

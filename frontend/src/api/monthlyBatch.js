@@ -97,3 +97,19 @@ export const closeBatch = (month, calendarFactor, expectPlanPieces) => post(
   { month, calendar_factor: calendarFactor, expect_plan_pieces: expectPlanPieces },
   'Could not close the month.',
 );
+
+// The live page's file list for a month: the files, what is missing, why Run analytics cannot start, and the reminder (2026-11-30).
+export async function listBatchFiles(month) {
+  const query = month ? `?month=${encodeURIComponent(month)}` : '';
+  return readJson(await apiFetch(`/batch/files${query}`), 'Could not read the uploaded files.');
+}
+
+export async function removeBatchFile(month, fileId) {
+  const path = `/batch/files/${fileId.split('/').map(encodeURIComponent).join('/')}?month=${encodeURIComponent(month)}`;
+  return readJson(await apiFetch(path, { method: 'DELETE' }), 'The file could not be removed.');
+}
+
+// The newest loads and rollbacks with their stage timing, newest first.
+export async function getBatchRuns(limit = 10) {
+  return readJson(await apiFetch(`/batch/runs?limit=${limit}`), 'Could not read the earlier runs.');
+}

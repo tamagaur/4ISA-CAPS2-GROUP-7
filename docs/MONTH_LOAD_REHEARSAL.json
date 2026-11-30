@@ -1,9 +1,9 @@
 {
   "passed": true,
-  "code_hash": "339cbff315a98b8a1aadb3c225981ccd1b41dba7e7c72266f07fc6fc8c2197c4",
+  "code_hash": "094993401d80033bf2809502a45e769e42cec01254f37a9912aa96c19b498ba8",
   "target": "127.0.0.1/ssm_rehearsal",
   "backup": "full_backup_20261117T083516Z",
-  "when": "2026-11-30T09:04:32.520397+00:00",
+  "when": "2026-11-30T11:27:04.530311+00:00",
   "plan_start": [
     115,
     330212
@@ -12,7 +12,7 @@
     "load_first": {
       "exact": true,
       "exit": 0,
-      "seconds": 114,
+      "seconds": 100,
       "tables_changed": 15,
       "loaded": [
         "2026-03"
@@ -26,7 +26,7 @@
     "load_second": {
       "exact": true,
       "exit": 0,
-      "seconds": 68,
+      "seconds": 155,
       "tables_changed": 14,
       "loaded": [
         "2026-03",
@@ -41,7 +41,7 @@
     "rollback_second": {
       "exact": true,
       "exit": 0,
-      "seconds": 25,
+      "seconds": 33,
       "differences": [],
       "plan": {
         "rows": 131,
@@ -55,7 +55,7 @@
     "rollback_first": {
       "exact": true,
       "exit": 0,
-      "seconds": 18,
+      "seconds": 35,
       "differences": [],
       "plan": {
         "rows": 115,
@@ -67,7 +67,7 @@
     "load_first_again": {
       "exact": true,
       "exit": 0,
-      "seconds": 53,
+      "seconds": 108,
       "tables_changed": 15,
       "loaded": [
         "2026-03"
@@ -81,7 +81,7 @@
     "load_second_again": {
       "exact": true,
       "exit": 0,
-      "seconds": 74,
+      "seconds": 247,
       "tables_changed": 14,
       "loaded": [
         "2026-03",
@@ -96,7 +96,7 @@
     "rollback_first_with_second_loaded": {
       "exact": true,
       "exit": 0,
-      "seconds": 33,
+      "seconds": 34,
       "differences": [],
       "plan": {
         "rows": 115,
@@ -108,7 +108,7 @@
     "load_first_third": {
       "exact": true,
       "exit": 0,
-      "seconds": 75,
+      "seconds": 107,
       "tables_changed": 15,
       "loaded": [
         "2026-03"
@@ -122,7 +122,7 @@
     "load_second_third": {
       "exact": true,
       "exit": 0,
-      "seconds": 113,
+      "seconds": 154,
       "tables_changed": 14,
       "loaded": [
         "2026-03",
@@ -161,7 +161,7 @@
         "rows": 115,
         "pieces": 330212
       },
-      "seconds": 14
+      "seconds": 20
     }
   }
 }

@@ -41,6 +41,7 @@ from dotenv import load_dotenv
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from scripts.report_target import PRACTICE_MARKER, report_path
+from analytics import stage_clock
 from scripts.run_guards import stale_abc_refusal
 from analytics.forecasting.split import train_holdout_split
 from analytics.classification.fsn import no_sale_in_last_months
@@ -1223,6 +1224,8 @@ def _write_forecast_result(cur, df, calendar: bool = False):
     prev_autocommit = conn.autocommit
     conn.autocommit = False
     counts = {"ok": 0, "insufficient_data": 0, "dead_sku": 0, "skipped_no_demand": 0, "flagged_retired": 0}
+    stage_clock.begin("forecast_write", kind="write")
+    written = False
     try:
         # --- a run writes its own cycle only. Rows of an earlier cycle are never touched, even for a
         #     product that has since left Tier A (a published figure may rest on them). A row of THIS
@@ -1343,12 +1346,14 @@ def _write_forecast_result(cur, df, calendar: bool = False):
                 counts["dead_sku"] += 1
 
         conn.commit()
+        written = True
     except Exception:
         conn.rollback()
         logger.error("--write: transaction rolled back, nothing written.")
         raise
     finally:
         conn.autocommit = prev_autocommit
+        stage_clock.end("forecast_write", ok=written)
 
     total = counts["ok"] + counts["insufficient_data"] + counts["dead_sku"]
     print(f"--write: committed {total} rows at {planning_date} — "

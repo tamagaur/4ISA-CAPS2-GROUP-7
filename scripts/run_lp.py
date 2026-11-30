@@ -143,6 +143,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from analytics.etl.granularity import business_days_in_month, resolve_delmonte_category_grain, resolve_unilever_sku_grain
 from analytics.allocation import basis_year, monthly_allocation
+from analytics import stage_clock
 from analytics.config import long_read_db_url
 from scripts.report_target import PRACTICE_MARKER, is_practice_target, report_path
 from scripts.run_guards import cycles_with_a_plan, stale_abc_refusal
@@ -847,6 +848,7 @@ def plan_cycle(products: list[ProductInput], args: argparse.Namespace, planning_
             revenue_weight=max(p.prior_year_revenue, 0.0) / revenue_total if revenue_total > 0 else 1.0,
         ))
     allocation = allocation_ceilings(products, args.allocation_pct)
+    stage_clock.begin("lp_solve")
     model = build_lp_model(
         skus, warehouse_capacity=args.warehouse_capacity, supplier_ceilings=allocation,
         min_cover_weeks=args.target_weeks if args.cover_rule == "aggregate" else None,
@@ -865,6 +867,7 @@ def plan_cycle(products: list[ProductInput], args: argparse.Namespace, planning_
         orders, audit = round_to_case_packs(
             skus, before, {p.sku_id: p.pack_size for p in products}, args.warehouse_capacity, allocation)
         slacks_after = constraint_slacks(skus, orders, args.warehouse_capacity, allocation)
+    stage_clock.end("lp_solve", ok=orders is not None)
     return CyclePlan(
         products=products, skus=skus, allocation=allocation, orders=orders,
         infeasible_reasons=[] if orders is not None else _diagnose_infeasibility(skus, args.warehouse_capacity),
@@ -1599,6 +1602,7 @@ def main():
         gated_out[reason] = gated_out.get(reason, 0) + 1
         logger.warning(f"  {sku_id} ({principal}): gated out — {reason}.")
 
+    stage_clock.begin("safety_stock")
     for planning_cycle_date in sorted(candidates_df["forecast_date"].unique()):
         cycle_df = candidates_df[candidates_df["forecast_date"] == planning_cycle_date]
         stock_period = opening_period(planning_cycle_date)
@@ -1661,6 +1665,7 @@ def main():
                 logger.warning(f"  {row.sku_id} ({row.principal}): not in the opening stock count ({stock_period}) "
                                "— counted as 0 on hand.")
             products_by_cycle.setdefault(planning_cycle_date, []).append(product)
+    stage_clock.end("safety_stock")
 
     # ---- Step D: one LP per planning cycle -------------------------------
     rows_written = 0
@@ -1697,6 +1702,7 @@ def main():
 
         cycle_written = cycle_kept = 0
         total_ss_by_cycle[planning_cycle_date] = sum(s.safety_stock for s in plan.skus)
+        stage_clock.begin("lp_write", kind="write")
         with cycle_transaction(cur, args.dry_run):
             # The run's record commits with the rows that point at it: a cycle
             # rolled back (e.g. a retire count mismatch) leaves no lp_run row.
@@ -1731,6 +1737,7 @@ def main():
                                f"{', '.join(refused_by_cycle[planning_cycle_date])} refused for want of an opening "
                                "stock count, so no pending row in this cycle is retired.")
                 retired_by_cycle[planning_cycle_date] = (0, None)
+        stage_clock.end("lp_write")
         rows_written += cycle_written
         rows_kept_decided += cycle_kept
         verb = "would be upserted" if args.dry_run else "upserted into LP_Recommendation (status='pending')"

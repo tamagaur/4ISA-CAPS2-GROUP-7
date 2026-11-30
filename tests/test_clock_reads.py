@@ -26,6 +26,9 @@ ALLOWED = {
     ("backend/expected_receipts.py", "::date +"):
         "expected_on = the order's UTC date + lead days: a day early against the Philippine calendar for an order accepted "
         "00:00-08:00 there. Inside the month-load closure (docs/MONTH_LOAD_REHEARSAL.json), so not edited.",
+    ("backend/month_calendar.py", "datetime.now("):
+        "manila_now() reads the date IN Asia/Manila (ZoneInfo, else a fixed UTC+8: Manila keeps no daylight saving), so a month closes at "
+        "Philippine midnight; the routes read it through monthly_batch.CLOCK, which tests replace (2026-11-30).",
     ("backend/routers/recommendations.py", "utcnow()"):
         "decided_at as a naive UTC value into a timestamptz column: right while the session time zone is UTC (live: UTC). "
         "Inside the month-load closure, so not edited; the other writers use an aware UTC time.",

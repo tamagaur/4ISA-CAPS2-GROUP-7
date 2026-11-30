@@ -1,0 +1,97 @@
+"""The stage table of a month load (backend/batch_timing.py, 2026-11-30): stages from several processes put in order and under the step that ran
+them, XGBoost's summed seconds, the database-write and summary-table totals, and a stage still running."""
+from __future__ import annotations
+
+import json
+
+from analytics.stage_clock import MARK
+from backend import batch_timing as bt
+
+
+def ev(e, k, t, p=1, **kw):
+    return {"e": e, "k": k, "t": t, "p": p, **kw}
+
+
+def load_events():
+    """A load as its processes would print it: times in seconds from 1000."""
+    return [
+        ev("start", "check_before_run", 1000, p="api"), ev("end", "check_before_run", 1002, p="api"),
+        ev("start", "validation", 1003), ev("end", "validation", 1005),
+        ev("start", "rollback_point", 1005, kind="write"), ev("end", "rollback_point", 1020),
+        ev("start", "accept_orders", 1020, kind="write"), ev("end", "accept_orders", 1024),
+        ev("start", "sales_rows", 1024, kind="write"), ev("end", "sales_rows", 1025),
+        ev("start", "abc", 1026, p=2), ev("start", "abc_write", 1030, p=3, kind="write"), ev("end", "abc_write", 1031, p=3), ev("end", "abc", 1032, p=2),
+        ev("start", "forecast", 1032, p=2),
+        {"e": "span", "k": "xgboost", "start": 1040, "end": 1090, "s": 31.5, "n": 400, "p": 4},
+        ev("start", "forecast_write", 1091, p=4, kind="write"), ev("end", "forecast_write", 1095, p=4),
+        ev("start", "summary_tables", 1095, p=4, kind="summary"), ev("end", "summary_tables", 1105, p=4),
+        ev("end", "forecast", 1106, p=2),
+        ev("start", "lp", 1106, p=2), ev("start", "safety_stock", 1110, p=5), ev("end", "safety_stock", 1112, p=5),
+        ev("start", "lp_solve", 1112, p=5), ev("end", "lp_solve", 1114, p=5),
+        ev("start", "lp_write", 1114, p=5, kind="write"), ev("end", "lp_write", 1116, p=5),
+        ev("start", "summary_tables", 1116, p=5, kind="summary"), ev("end", "summary_tables", 1126, p=5),
+        ev("end", "lp", 1127, p=2),
+        ev("start", "summary_tables", 1127, p=2, kind="summary"), ev("end", "summary_tables", 1137, p=2),
+        ev("start", "review", 1137, p=2), ev("end", "review", 1139, p=2),
+    ]
+
+
+def test_every_stage_of_a_load_is_a_row_in_order_with_its_substages_under_the_step_that_ran_them():
+    table = bt.build(load_events(), started_at=1000, finished_at=1140)
+    rows = [(r["level"], r["key"], r["parent"]) for r in table["rows"]]
+    assert rows == [
+        (0, "check_before_run", None), (0, "validation", None), (0, "rollback_point", None), (0, "accept_orders", None), (0, "sales_rows", None),
+        (0, "abc", None), (1, "abc_write", "abc"),
+        (0, "forecast", None), (1, "xgboost", "forecast"), (1, "forecast_write", "forecast"), (1, "summary_tables", "forecast"),
+        (0, "lp", None), (1, "safety_stock", "lp"), (1, "lp_solve", "lp"), (1, "lp_write", "lp"), (1, "summary_tables", "lp"),
+        (0, "summary_tables", None), (0, "review", None),
+    ]
+    by = {(r["key"], r["parent"]): r for r in table["rows"]}
+    assert by[("forecast", None)]["seconds"] == 74 and by[("rollback_point", None)]["seconds"] == 15
+    assert all(r["state"] == "done" and r["started_at"] and r["finished_at"] for r in table["rows"])
+
+
+def test_xgboost_reports_the_time_spent_inside_it_not_its_first_to_last_call():
+    row = next(r for r in bt.build(load_events(), 1000, 1140)["rows"] if r["key"] == "xgboost")
+    assert row["seconds"] == 31.5 and row["count"] == 400
+    assert row["started_at"].startswith("1970-01-01T00:17:20") and row["finished_at"].startswith("1970-01-01T00:18:10")
+
+
+def test_the_totals_are_the_job_span_every_write_summed_every_refresh_summed_and_what_no_stage_covers():
+    totals = bt.build(load_events(), started_at=1000, finished_at=1140)["totals"]
+    assert totals["total_seconds"] == 140
+    assert totals["database_writes_seconds"] == 15 + 4 + 1 + 1 + 4 + 2      # rollback point, orders, sales, ABC, forecast, plan
+    assert totals["summary_tables_seconds"] == 30
+    tops = 2 + 2 + 15 + 4 + 1 + 6 + 74 + 21 + 10 + 2
+    assert totals["not_in_a_stage_seconds"] == 140 - tops and totals["finished"] is True
+
+
+def test_a_stage_still_running_shows_how_long_so_far_and_a_stage_that_never_ended_after_the_job_did_is_stopped():
+    events = [ev("start", "validation", 1000), ev("end", "validation", 1001), ev("start", "forecast", 1001, p=2)]
+    running = bt.build(events, started_at=1000, now=1031)
+    forecast = next(r for r in running["rows"] if r["key"] == "forecast")
+    assert forecast["state"] == "running" and forecast["seconds"] == 30 and forecast["finished_at"] is None
+    assert running["totals"]["finished"] is False and running["totals"]["total_seconds"] == 31
+    stopped = next(r for r in bt.build(events, started_at=1000, finished_at=1050)["rows"] if r["key"] == "forecast")
+    assert stopped["state"] == "stopped" and stopped["seconds"] == 49 and stopped["finished_at"] is None   # open at the job's end
+
+
+def test_a_key_seen_twice_under_one_step_is_one_row_with_the_seconds_summed():
+    events = [ev("start", "lp", 0, p=1), ev("start", "lp_solve", 1, p=2), ev("end", "lp_solve", 3, p=2),
+              ev("start", "lp_solve", 4, p=2), ev("end", "lp_solve", 9, p=2), ev("end", "lp", 10, p=1)]
+    solve = next(r for r in bt.build(events, 0, 10)["rows"] if r["key"] == "lp_solve")
+    assert solve["seconds"] == 7 and solve["count"] == 2
+
+
+def test_a_marker_line_is_read_even_behind_a_prefix_and_anything_else_is_not_a_marker():
+    line = "[computed on generated sales] " + MARK + json.dumps(ev("start", "forecast_write", 5.0, kind="write"))
+    assert bt.parse_mark(line)["k"] == "forecast_write"
+    assert bt.parse_mark("[abc] running") is None
+    assert bt.parse_mark(MARK + "{not json") is None
+    assert bt.parse_mark(MARK + json.dumps({"e": "start"})) is None
+
+
+def test_the_job_start_and_end_may_be_iso_text():
+    table = bt.build([ev("start", "abc", 1_700_000_001.0), ev("end", "abc", 1_700_000_011.0)],
+                     started_at="2023-11-14T22:13:20+00:00", finished_at="2023-11-14T22:13:40+00:00")
+    assert table["totals"]["total_seconds"] == 20 and table["rows"][0]["seconds"] == 10

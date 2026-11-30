@@ -12,7 +12,8 @@ revert puts back exactly the rows that differ, whichever table they are in.
 
 What it does NOT put back (EXCLUDED_TABLES). Append-only evidence: app.audit_log (a trigger already forbids update and delete) and
 the sign-in records app.user_session and app.auth_token. A person signing in during the demonstration, and the revert's own audit
-entry, stay on record. Everything else, including etl_load_event and the notifications a run raises, is put back.
+entry, stay on record. Since 2026-11-30 also public.month_upload and public.batch_run (migration 0082): the files uploaded for a month
+and the record of each run. Everything else, including etl_load_event and the notifications a run raises, is put back.
 
 The target. A database on 127.0.0.1 is always allowed. Any other host (live) needs --target-public AND a proof file,
 local/demo_revert_proof.json, written by scripts/demo_revert_proof.py after it restored a backup, ran a month, reverted, and
@@ -40,7 +41,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 SCHEMAS = ("app", "public", "mart", "demo")
-EXCLUDED_TABLES = {"app.audit_log", "app.user_session", "app.auth_token"}
+# Also left alone (2026-11-30, migration 0082): the files people uploaded for a month and the record of each run, with its stage timing. A
+# rollback undoes what a load computed; it does not take back a file someone uploaded or erase the record that the load ran.
+EXCLUDED_TABLES = {"app.audit_log", "app.user_session", "app.auth_token", "public.month_upload", "public.batch_run"}
 PROOF_FILE = REPO / "local" / "demo_revert_proof.json"
 # Large tables a month of sales never touches. A snapshot FINGERPRINTS them (so a rollback still proves they are as they were) but does not copy
 # them, which halves what a checkpoint costs in storage. Used by scripts/demo_session.py only; the full proof (scripts/demo_revert_proof.py) and

@@ -31,6 +31,7 @@ ENTRY_POINTS = (
     "scripts/demo_revert.py",
     "scripts/demo_rehearsal.py",
     "scripts/run_month.py",           # what a load runs (ABC, forecast, LP, marts, as child processes)
+    "scripts/month_inputs.py",        # 2026-11-30: checks each uploaded file and combines several into the one file the load reads
 )
 LEGACY_FILES = (
     "analytics/demo_session.py", "analytics/month_file.py", "analytics/forecasting/practice_switch.py", "scripts/demo_session.py",
