@@ -66,7 +66,7 @@ const RangePicker = ({ localValue, onLocalChange, onReset, minMonths, realOnly =
   }, [open]);
   useEffect(() => { setOpen(false); }, [appliedKey]);
 
-  const isDefault = activeQuick?.key === defaultCalendarKey && outlet.compare === COMPARE_MODES.YEAR;
+  const isDefault = activeQuick?.key === defaultCalendarKey && outlet.compare === COMPARE_MODES.BOTH;
   const applyQuick = (q) => (isLocal ? onLocalChange(q.range) : outlet.applyPreset(q.range, q.key));
   const renderQuickRange = (q) => (
     <button

@@ -1777,3 +1777,117 @@
   .dashboard .dash-toolbar,
   .dashboard .kpi-tiles .kpi-tile { transition: none; }
 }
+
+/* ── One build per tab (2026-11-30) ─────────────────────────────────────
+   The tiles enter like every card (chart-card-enter, replayed through
+   data-enter-cycle), left to right; the tab's cards follow them, so a tab
+   fills top-down in one sequence. The tab renders only once its requests
+   have settled (Dashboard.jsx tabReady), so nothing pops in after this. */
+.dashboard .kpi-tiles .kpi-tile {
+  animation: var(--anim-card-enter, chart-card-enter) var(--chart-card-duration) var(--chart-draw-ease) both;
+}
+.dashboard .kpi-tiles .kpi-tile:nth-child(2) { animation-delay: 40ms; }
+.dashboard .kpi-tiles .kpi-tile:nth-child(3) { animation-delay: 80ms; }
+.dashboard .kpi-tiles .kpi-tile:nth-child(4) { animation-delay: 120ms; }
+.dashboard .kpi-tiles .kpi-tile:nth-child(n + 5) { animation-delay: 160ms; }
+/* A tab with tiles: its first card starts as the last tile does. */
+.dashboard-body .kpi-tiles ~ .dash-row-trend .dash-slot:nth-child(1) { --enter-delay: 160ms; }
+/* The placeholder never animates: it is replaced, not built. */
+.dash-tab-skeleton .kpi-tile,
+.dash-tab-skeleton .chart-widget,
+.dash-tab-skeleton .dash-kind-row { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard .kpi-tiles .kpi-tile { animation: none; }
+}
+
+/* ── The Dashboard's cards in pieces (2026-11-30, DashboardPieces.jsx; the revised mockup) ── */
+.pieces-card { display: flex; flex-direction: column; gap: 12px; }
+.pieces-tag { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #F1F5F9; color: #334155; margin-left: 6px; vertical-align: middle; }
+.card-lede-plain { margin: 0; font-size: 14px; color: #475569; line-height: 1.5; }
+.card-lede-plain strong { color: #0F172A; }
+.pieces-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.pieces-read > div { border: 1px solid; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: #475569; }
+.pieces-read b { font-size: 13px; }
+.pieces-read .is-goal { border-color: #C7E6D3; background: #F3FAF6; } .pieces-read .is-goal b { color: #1F7A4A; }
+.pieces-read .is-above { border-color: #BFD3EA; background: #F4F8FD; } .pieces-read .is-above b { color: #1E4E8C; }
+.pieces-read .is-below { border-color: #F5C2C0; background: #FEF6F5; } .pieces-read .is-below b { color: #B42318; }
+.pieces-axis { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
+.pieces-chart { width: 100%; }
+.pieces-strip { border: 1px solid #E7EBF0; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.pieces-strip-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); text-align: center; font-size: 12px; font-weight: 700; }
+.pieces-strip-row.is-above { color: #1E4E8C; } .pieces-strip-row.is-below { color: #B42318; }
+.pieces-strip-note { font-size: 12px; color: #475569; }
+.pieces-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: #475569; }
+.pieces-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.pieces-legend i.is-dash { height: 2px; background: repeating-linear-gradient(90deg, #0F172A 0 5px, transparent 5px 9px); vertical-align: 3px; }
+.pieces-tip { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 10px 30px rgba(15,23,42,.14); padding: 10px 12px; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; min-width: 230px; }
+.pieces-tip span { display: flex; justify-content: space-between; gap: 12px; color: #475569; }
+.pieces-tip-warn { color: #8A5300 !important; }
+.pieces-pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.pieces-pill { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border: 1px solid #D5DCE6; background: #fff; color: #334155; border-radius: 999px; padding: 0 13px; min-height: 32px; cursor: pointer; align-self: flex-start; }
+.pieces-pill.is-on { background: #EEF0FF; border-color: #5B5FEF; color: #3730A3; }
+.pieces-pill:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.pieces-fast { display: flex; gap: 20px; flex-wrap: wrap; align-items: stretch; }
+.pieces-fast-chart { flex: 3 1 420px; min-width: 0; }
+.pieces-formulas { flex: 2 1 260px; display: flex; flex-direction: column; gap: 10px; }
+.pieces-formulas > div { border: 1px solid #E7EBF0; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #334155; }
+.pieces-formulas code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; background: #F4F6FA; border-radius: 8px; padding: 5px 8px; }
+.pieces-formula-note, .pieces-foot { font-size: 12px; color: #64748B; margin: 0; }
+.pieces-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 14px; align-items: center; font-size: 13px; }
+.pieces-table.is-forecast { grid-template-columns: minmax(0, 1fr) auto auto auto; margin-top: 10px; }
+.pieces-table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.pieces-table-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pieces-table-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pieces-table-name > i { display: block; height: 6px; border-radius: 999px; background: #76295E; }
+.pieces-table-name > i.is-muted, .pieces-table-name.is-muted { background: none; color: #64748B; }
+.pieces-table-name > i.is-muted { background: #CBD5E1; }
+.pieces-table-total { font-weight: 700; border-top: 1px solid #E2E8F0; padding-top: 6px; }
+.pieces-forecast-details { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.pieces-steps { border: 1px solid #E7EBF0; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.pieces-view-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.dash-pair-equal { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: stretch; }
+.dash-pair-equal > * { min-width: 0; }
+
+/* The Summary heading over the tiles (2026-11-30, the mockup's "Where things stand"). */
+.dash-summary-head { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 12px; }
+.dash-summary-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748B; }
+.dash-summary-head h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: #0F172A; }
+/* The tiles as the mockup draws them: the foot sits at the bottom, so tiles of one row line up. */
+.dashboard .kpi-tiles .kpi-tile { display: flex; flex-direction: column; }
+.dashboard .kpi-tiles .kpi-tile-foot { margin-top: auto; padding-top: 10px; }
+
+/* "In pesos · What is that stock worth?" (2026-11-30, the mockup): a sub-heading, then two cards of one height. */
+.dash-subhead { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 2px; }
+.dash-subhead h3 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: #0F172A; }
+.dash-pair-equal .dash-pair-item { display: flex; }
+.dash-pair-equal .dash-pair-item > .chart-widget, .dash-pair-equal > .chart-widget { flex: 1; height: 100%; margin: 0; }
+.pieces-table-name > i.is-top { background: #3B5BA9; }
+.pieces-table-name > i.is-rest { background: #93A6D6; }
+.pieces-axis-x { display: block; text-align: center; margin-top: 2px; }
+
+/* Readability pass on the Summary's tables and formula boxes (2026-11-30): bold column names, larger figures. */
+.pieces-th { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0F172A; padding-bottom: 6px; border-bottom: 1px solid #E2E8F0; }
+.pieces-th.is-num { text-align: right; }
+.pieces-table { font-size: 14px; row-gap: 10px; }
+.pieces-table .is-num { font-size: 15.5px; color: #1E293B; }
+.pieces-table .is-num b { font-size: 16px; color: #0F172A; }
+.pieces-table-name > span { font-size: 14px; color: #0F172A; }
+.pieces-formulas > div { font-size: 14px; }
+.pieces-formulas code { font-size: 13.5px; }
+.pieces-formulas .cell-label { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0F172A; }
+.pieces-formula-missing { color: #64748B; font-size: 13px; }
+.pieces-foot { font-size: 12.5px; line-height: 1.5; }
+.dash-summary-problem { margin: 2px 0 0; max-width: 880px; font-size: 14.5px; line-height: 1.5; color: #475569; }
+.pf-selective { font-size: 13px; color: #475569; margin: 4px 0 0; }
+
+/* Could the extra stock spoil? and the inputs boxes (2026-11-30, the adviser's 0:24-0:27 and 0:52 / 0:03 comments). */
+.pieces-shelf-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+.pieces-shelf-split > div { border: 1px solid; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #475569; }
+.pieces-shelf-split b { font-size: 13.5px; }
+.pieces-shelf-split .is-expiring { border-color: #F2D49B; background: #FFFBF2; } .pieces-shelf-split .is-expiring b { color: #8A5300; }
+.pieces-shelf-split .is-keeping { border-color: #BFD3EA; background: #F4F8FD; } .pieces-shelf-split .is-keeping b { color: #1E4E8C; }
+.pieces-table.is-shelf { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.pieces-table-name small { font-size: 12px; color: #64748B; }
+.pieces-inputs { border: 1px solid #E7EBF0; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+.pieces-inputs .cell-label { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0F172A; }
+.pieces-inputs ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #334155; line-height: 1.5; }

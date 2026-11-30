@@ -95,7 +95,7 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
       <>
         <div className="heat-stage" ref={stageRef} onMouseLeave={close}>
           <div className="heat-wrap">
-            <div className={`heat-grid${focus ? ' is-focusing' : ''}`} role="group" aria-label="Sales by month and year">
+            <div className={`heat-grid${focus ? ' is-focusing' : ''}`} role="group" aria-label="Sales by month and year, in pesos">
               <span aria-hidden="true" />
               {MONTHS.map((m) => <span key={m} className="heat-col" aria-hidden="true">{m}</span>)}
               {years.map((y, rowIndex) => (
@@ -167,7 +167,8 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
     <div className="chart-widget heat-card">
       <div className="chart-header">
         <div className="chart-title-area">
-          <h4>Sales by month and year</h4>
+          {/* The unit in the title (2026-11-30, adviser A4): this card stays in pesos. */}
+          <h4>Sales by month and year (₱)</h4>
         </div>
       </div>
       {!loading && !failed && busiest && (

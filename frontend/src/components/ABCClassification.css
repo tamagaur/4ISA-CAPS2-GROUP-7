@@ -1630,58 +1630,142 @@
 .abc-pair > .ui-section { display: flex; flex-direction: column; min-width: 0; }
 .abc-pair > .ui-section > .ui-card { flex: 1 1 auto; }
 
-/* How concentrated are sales? */
-.abc-concentration { display: flex; flex-direction: column; gap: 10px; }
-.abc-conc-plot-wrap { position: relative; padding: 4px 0 26px 58px; }
+/* How concentrated are sales? (2026-11-30, drawn as Kelvin's picture, the card kept beside the stock check): an icon tile
+   and a tag in the head, the curve over a soft fill, the cut points with callouts and coloured pills on their axes, the
+   tail in words, a legend with class dots, one card per class. These rules are the half-width card's; the
+   @container block below gives a wide card the picture's full arrangement. Class colours: A #E4572E, B #7A3FD1,
+   C #0E9AD6 (validated); text uses a darker step. */
+.abc-concentration { display: flex; flex-direction: column; gap: 12px; container-type: inline-size;
+  --conc-a: #E4572E; --conc-a-ink: #B93D17; --conc-b: #7A3FD1; --conc-b-ink: #6430B8; --conc-c: #0E9AD6; --conc-c-ink: #0A73A3; }
+.abc-conc-head { display: flex; align-items: flex-start; gap: 12px 14px; flex-wrap: wrap; }
+.abc-conc-icon { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 13px; background: #EEF0FF; color: #3730A3;
+  display: flex; align-items: center; justify-content: center; }
+.abc-conc-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.abc-conc-tag { flex: 0 0 auto; display: none; align-items: center; gap: 7px; border-radius: 999px; background: #EEF0FF;
+  color: #312E81; font-size: 12px; font-weight: 600; padding: 6px 12px; white-space: nowrap; order: 3; margin-left: 62px; }
+
+.abc-conc-plot-wrap { position: relative; padding: 10px 0 52px 66px; }
 .abc-conc-plot {
   position: relative;
-  height: 240px;
+  height: clamp(240px, 30cqw, 400px);
   border-left: 1px solid #CBD5E1;
   border-bottom: 1px solid #CBD5E1;
+  cursor: crosshair;
+  touch-action: pan-y;
 }
-.abc-conc-zone { position: absolute; top: 0; bottom: 0; left: 0; }
-.abc-conc-zone.is-a { background: rgba(118, 41, 94, 0.08); }
-.abc-conc-zone.is-b { background: rgba(169, 87, 154, 0.06); }
-.abc-conc-zone-label {
-  position: absolute;
-  bottom: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-.abc-conc-zone-label.is-a { color: #76295E; }
-.abc-conc-zone-label.is-b { color: #8E3F80; }
-.abc-conc-zone-label.is-c { color: #8E4A7E; }
-.abc-conc-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.abc-conc-equal { stroke: #CBD5E1; stroke-width: 1; stroke-dasharray: 4 4; fill: none; }
-.abc-conc-line { stroke: #475569; stroke-width: 3; stroke-linejoin: round; fill: none; }
-.abc-conc-guide { stroke: #76295E; stroke-width: 1.5; stroke-dasharray: 3 3; }
-.abc-conc-dot {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #76295E;
-}
-.abc-conc-note { position: absolute; font-size: 12px; font-weight: 700; color: #76295E; white-space: nowrap; }
-.abc-conc-y { position: absolute; left: -40px; width: 34px; transform: translateY(-50%); text-align: right; font-size: 11px; color: #8792A2; }
-.abc-conc-y.is-mark { font-weight: 700; color: #76295E; }
-.abc-conc-x { position: absolute; left: 58px; right: 0; bottom: 0; text-align: center; font-size: 11px; font-weight: 600; color: #8792A2; }
-/* The y axis title, read bottom to top beside the ticks (the charts' axis-title look). */
+.abc-conc-plot:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 6px; border-radius: 4px; }
+.abc-conc-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #E8ECF2; pointer-events: none; }
+.abc-conc-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.abc-conc-equal { stroke: #A5B4FC; stroke-width: 1.5; stroke-dasharray: 5 5; fill: none; }
+.abc-conc-line { stroke: #1E2559; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+.abc-conc-guide { stroke-width: 1.5; stroke-dasharray: 4 4; }
+.abc-conc-guide.is-a { stroke: var(--conc-a); }
+.abc-conc-guide.is-b { stroke: var(--conc-b); }
+.abc-conc-cross { stroke: #64748B; stroke-width: 1; }
+.abc-conc-dot { position: absolute; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border: 2.5px solid #fff; border-radius: 50%;
+  pointer-events: none; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); z-index: 1; }
+.abc-conc-dot.is-a { background: var(--conc-a); }
+.abc-conc-dot.is-b { background: var(--conc-b); }
+.abc-conc-dot.is-hover { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #0F172A; box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.12); }
+
+/* The callouts: white boxes with a hairline border, the class letter and the key figures in the class's ink. */
+.abc-conc-callout { position: absolute; box-sizing: border-box; background: #fff; border: 1px solid #E2E8F0; border-radius: 10px;
+  padding: 6px 10px; font-size: 12.5px; line-height: 1.4; color: #1E293B; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  pointer-events: none; z-index: 1; }
+.abc-conc-callout.is-a { border-color: #F8CDBD; left: var(--a-left-narrow); top: var(--a-top-narrow); max-width: var(--a-max-narrow); }
+.abc-conc-callout.is-b { border-color: #DCCDFB; left: var(--b-left-narrow); top: var(--b-top-narrow); max-width: var(--b-max-narrow); }
+.abc-conc-callout.is-c { border-color: #BFE3F6; }
+.abc-conc-wide-only { display: none; }
+.abc-conc-key-a { color: var(--conc-a-ink); }
+.abc-conc-key-b { color: var(--conc-b-ink); }
+.abc-conc-key-c { color: var(--conc-c-ink); }
+.abc-conc-pointer { position: absolute; pointer-events: none; width: 0; }
+.abc-conc-pointer.is-a { display: none; border-left: 1.5px solid var(--conc-a); }
+.abc-conc-pointer.is-b { display: none; border-left: 1.5px solid var(--conc-b); }
+
+/* The scale, and the marked values as pills on their axes. */
+.abc-conc-y { position: absolute; left: -48px; width: 38px; transform: translateY(-50%); text-align: right; font-size: 11.5px; color: #64748B;
+  font-variant-numeric: tabular-nums; pointer-events: none; }
+.abc-conc-xtick { position: absolute; top: calc(100% + 8px); transform: translateX(-50%); font-size: 11.5px; color: #64748B;
+  font-variant-numeric: tabular-nums; pointer-events: none; }
+.abc-conc-xtick.is-first { transform: none; }
+.abc-conc-xtick.is-last { transform: translateX(-100%); }
+.abc-conc-pill { position: absolute; border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 800; color: #fff;
+  font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; z-index: 1; }
+.abc-conc-pill.is-a { background: var(--conc-a); }
+.abc-conc-pill.is-b { background: var(--conc-b); }
+.abc-conc-pill.is-y { left: -50px; transform: translateY(-50%); }
+.abc-conc-pill.is-x { top: calc(100% + 5px); transform: translateX(-50%); }
+.abc-conc-x { position: absolute; left: 66px; right: 0; bottom: 2px; text-align: center; font-size: 12px; font-weight: 600; color: #475569; }
+/* The y axis title, read bottom to top beside the ticks. */
 .abc-conc-title-y {
   position: absolute;
   left: 0;
-  top: 4px;
-  bottom: 26px;
+  top: 10px;
+  bottom: 52px;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  color: #8792A2;
+  color: #475569;
   white-space: nowrap;
+}
+/* The crosshair's readout: the value first, then what it counts. */
+.abc-conc-readout { position: absolute; top: 8px; transform: translateX(10px); display: flex; flex-direction: column; gap: 2px;
+  background: #0F172A; color: #fff; border-radius: 8px; padding: 6px 10px; font-size: 12px; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18); z-index: 3; }
+.abc-conc-readout b { font-size: 14px; }
+.abc-conc-readout span { color: #CBD5E1; }
+.abc-conc-readout.is-left { transform: translateX(calc(-100% - 10px)); }
+
+/* The key under the chart. */
+.abc-conc-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; color: #334155; }
+.abc-conc-key { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.abc-conc-key.is-line { width: 20px; height: 0; border-top: 3px solid #1E2559; border-radius: 2px; }
+.abc-conc-key.is-equal { width: 20px; height: 0; border-top: 1.5px dashed #A5B4FC; }
+.abc-conc-key.is-dot { width: 10px; height: 10px; border-radius: 50%; }
+.abc-conc-key.is-dot.is-a { background: var(--conc-a); }
+.abc-conc-key.is-dot.is-b { background: var(--conc-b); }
+.abc-conc-key.is-dot.is-c { background: var(--conc-c); }
+
+/* One card per class: three small tiles in a half-width card. */
+.abc-conc-classes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.abc-conc-class { display: flex; flex-direction: column; gap: 6px; border: 1px solid; border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.abc-conc-class > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.abc-conc-class span { font-size: 12.5px; line-height: 1.35; color: #334155; }
+.abc-conc-class strong { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+.abc-conc-class strong em { font-style: normal; font-size: 13.5px; font-weight: 500; color: #334155; }
+.abc-conc-class-name { font-size: 14px; font-weight: 700; }
+.abc-conc-class.is-a { background: #FFF4EF; border-color: #F8CDBD; }
+.abc-conc-class.is-a svg, .abc-conc-class.is-a .abc-conc-class-name, .abc-conc-class.is-a strong { color: var(--conc-a-ink); }
+.abc-conc-class.is-b { background: #F6F2FF; border-color: #DCCDFB; }
+.abc-conc-class.is-b svg, .abc-conc-class.is-b .abc-conc-class-name, .abc-conc-class.is-b strong { color: var(--conc-b-ink); }
+.abc-conc-class.is-c { background: #EEF8FE; border-color: #BFE3F6; }
+.abc-conc-class.is-c svg, .abc-conc-class.is-c .abc-conc-class-name, .abc-conc-class.is-c strong { color: var(--conc-c-ink); }
+
+/* A wide card (the full row, or a large screen): the picture's arrangement, the callouts above the curve. */
+@container (min-width: 640px) {
+  .abc-conc-head { flex-wrap: nowrap; gap: 16px; }
+  .abc-conc-icon { width: 56px; height: 56px; border-radius: 14px; }
+  .abc-conc-titles .abc-card-title { font-size: 19px; }
+  .abc-conc-tag { display: inline-flex; order: 0; margin-left: 0; font-size: 13px; padding: 8px 14px; }
+  .abc-conc-legend { gap: 6px 18px; font-size: 13px; }
+  .abc-conc-plot-wrap { padding: 60px 0 56px 70px; }
+  .abc-conc-title-y { top: 60px; bottom: 56px; }
+  .abc-conc-x { left: 70px; }
+  .abc-conc-callout { font-size: 13.5px; padding: 8px 12px; }
+  .abc-conc-callout.is-a { left: var(--a-left-wide); top: auto; bottom: var(--a-bottom-wide); max-width: var(--a-max-wide); }
+  .abc-conc-callout.is-b { left: var(--b-left-wide); top: auto; bottom: var(--b-bottom-wide); max-width: var(--b-max-wide); }
+  .abc-conc-pointer.is-b { display: block; }
+  .abc-conc-wide-only { display: inline; }
+  .abc-conc-pointer.is-a { display: block; }
+  .abc-conc-classes { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .abc-conc-class { flex-direction: row; gap: 14px; padding: 14px 16px; }
+  .abc-conc-class span { font-size: 14px; }
+  .abc-conc-class strong { font-size: 26px; }
+  .abc-conc-class strong em { font-size: 16px; }
+  .abc-conc-class-name { font-size: 17px; }
 }
 
 /* The stock check in the mockup's colours: red, amber, a pale green. */

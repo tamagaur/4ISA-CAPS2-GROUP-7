@@ -36,6 +36,171 @@ THEA-DASHBOARDEDITS (2026-11-29, Audrey's frontend branch; 39ca13e pushed to tam
   docs/ADVISER_FEEDBACK_PLAN.md Part 3 (by phase, tab and feature; untracked), code facts and decisions in its Part 2; mockup row "Revised after
   the adviser's consultation" on the canvas artifact. New backend code goes in new modules called from dashboard.py, dashboard_range.py, pareto.py
   or abc.py: marts.py, stock_status.py and routers/recommendations.py are in the month-load closure. Nothing built yet.
+  DASHBOARD BUILD, first pass (2026-11-30, branch kelvin/dashboard-tabs from 29e9fa1; committed 2026-12-01 and merged with team thea-dashboardedits 833ed1b, then pushed there; plan docs/DASHBOARD_TAB_PLAN_2026-11-30.md,
+  untracked). Built: equal-months comparison (dashboard_range class-changes ends both windows at the principal's last real sales month; the
+  Sales tile's comparison via periodFilter.endAtLatest); compare mode 'both' (default); GET /dashboard gains location_caveat, pieces_summary
+  (new backend/dashboard_pieces.py, read only; skips counts flagged unusual) and safety_stock_exposure.below_pieces_short; reorder_preview rows
+  5 -> 8; class-changes items gain pieces and price per piece (marts.product_yoy, Unilever). Frontend: ViewBySelect, LocationCaveat,
+  changePill/changeVerdict (direction-aware tones), Summary tiles in pieces (Pieces sold, Stock on hand, Could run out with pieces short, To
+  order in pieces), section caveat, heatmap "(₱)", top-seller View by + price per piece, forecast headline "the sum of N products'
+  forecasts" + "How a model is picked" box, order card Need column + total footer + rules legend, and the order card's 3-week-rule wording
+  corrected (live lp_run 10 uses cover_rule aggregate: a whole-plan check, not each product's target). Held for decisions: D2b (stock chart
+  rule line, above/below, How far off, How fast, the stock tile's verdict), D3 (More than needed tile, money tied up), D7 (policy card).
+  Not built: 1.7 highlights in pieces, 3.1 class share in pieces (B5), 4.2 By product (B7), 4.3 miss strip, 4.5, 4.6. Checks 2026-11-30:
+  tests/backend 1421 passed / 1 failed (Audrey's rounding test, also fails on 29e9fa1) / 1 skipped; demo rehearsal + plan agreement 8 passed;
+  no closure file changed; frontend 303/303, build ok, oxlint 0 errors. Plan unchanged (order total read 330,212 pieces through the new code).
+  MOTION PASS (same branch, 2026-11-30): each Dashboard tab renders once every request it shows has settled (Dashboard.jsx
+  tabReady: versus, chartPart, class-changes, heat; 2.5 s cap, then the late card fills in as before), with a TabSkeleton until then, and
+  the entrance replay keys on the tab's data; KPI tiles now enter like the cards (staggered, then the highlights, then the tab's cards);
+  CHART_ANIM_DELAY / --chart-draw-delay 150 -> 280 ms so lines draw once the card has mostly risen. Every line is the monotone curve: six
+  type="linear" overrides removed (Charts.jsx, SKUForecast.jsx) and the hand-drawn SVG lines (tile sparklines, highlight trend, ABC
+  concentration curve) use utils/smoothPath (d3 curveMonotoneX, Recharts' own); sparklines and the highlight trend draw in (chart-draw-line).
+  Frontend 306 tests: 303 pass, 3 fail in ForecastErrorSummaryCard.test.js, which fail identically on clean 29e9fa1 (lucide useContext null,
+  environment; passed in one earlier run). Not seen in a browser by Claude.
+  TOP PRODUCTS LAYOUT (same branch, 2026-11-30): the top-seller rows show Pieces · Pesos · Price/pc as columns on one line (DivergingBars
+  `columns`), not a second line; Share by ABC class gains Pieces sold and Stock on hand (pieces) rows from the new GET /dashboard
+  abc_pieces_shares (dashboard_pieces.class_shares over the range Pareto's own pesos classes, D6: never re-ranked). Live 2026-11-30, Unilever,
+  Jan-Feb 2026: Class A 80.0% of pesos, 90.7% of pieces sold, 89.5% of stock pieces (Mar 2026 count). The forecast card's line is monotone
+  but a range with two months of sales draws straight segments (two points); the card follows the range by recorded design (dashboard.py).
+  DECISIONS (Kelvin, 2026-11-30, "use the mockup's defaults"; PENDING AUDREY'S CONFIRMATION, easy to change): D2b SSM's 3-week rule
+  in pieces = 3 x each product's pieces sold that month / weeks in the month for past months, 3 x the plan month's forecast for the plan;
+  D3 "More than needed" = on hand above the plan's own need (this month's forecast + target stock, lp.py need = F + T - S; the mockup's
+  wording), display only, stock_status.py unchanged; D7 the policy card on (SHOW_POLICY_CARD true): target stock against the rule (SSM's
+  minimum-vs-average answer still open).
+  DASHBOARD BUILD, second pass (same branch): GET /dashboard gains pieces_series (B2, dashboard_pieces.stock_rule_series:
+  sold, sold a year earlier, month-end stock, rule, above/below summed per product, never netted), plan_gaps (B3/B4: per plan product
+  need, rule, gaps, more than needed, could run out, money tied up at the count's last purchase price) and portfolio_forecast.by_product /
+  .movement (B7/B9, new backend/forecast_breakdown.py: stored method and stored value_before_calendar / calendar_factor). New
+  frontend/src/components/DashboardPieces.jsx: PiecesStockCard (View by: pesos = the old Sales vs Inventory card), HowFarOffCard,
+  HowFastCard, TiedUpCard, ForecastDetails. Summary: More than needed tile replaces Stock cover; the stock tile's verdict reads
+  above-rule pieces month on month. Stock with no sale moved to Sales & stock. Headlines skip a count flagged unusual (Feb 2026).
+  Live 2026-11-30, Unilever, Mar 2025 - Feb 2026: more than needed 46 of 115 plan products, 569,505 pcs, P4.19M tied up; could run out
+  15 (= Reorder's 15 critical; the Summary tile's own population is the range-end count's Tier A cohort, so it can differ); forecast by
+  product sums to 1,146,782.62 = the card's total; level 1,148,262.71 + calendar 29,999.50 + rules -31,479.59 = forecast. Not built:
+  the forecast-minus-actual strip (no stored backtest per past month in the served series), the model comparison dialog. Checks:
+  dashboard/pieces/range/permissions tests 304 passed, 1 failed (Audrey's rounding test); rehearsal + plan agreement 8 passed; no
+  closure file changed; frontend build ok, oxlint 0 errors, 303/306 (the 3 environment failures); the five new cards rendered from a
+  live payload. Not seen in a browser by Claude.
+  SUMMARY TILES AS THE MOCKUP (same branch, 2026-11-30): heading "Where things stand · <month>, the latest month / How far is our stock
+  from what each product needs?" on Summary; tiles without icon chips or inline charts; the pesos line is its own block under the value
+  (in the value row it sat beside "pcs" in the browser); comparison pills stacked one per line; Could run out reads the plan (plan_gaps:
+  products, pieces short, "N not in stock count · treated as 0 on hand", the plan's count named), so it equals Reorder's Critical and
+  How far off; To order is labelled with the plan month, "See each product · most urgent first" (the act-now split stays on Reorder).
+  LAYOUT (Kelvin, 2026-11-30): the new stock cards (pieces chart with its pesos view, How far off, How fast, Money tied up) are on
+  Summary under the tiles, section "Does our stock match what we sell?" (#dash-stock-need); Sales & stock is back to the Sales vs
+  Inventory Value chart, then Stock with no sale, then the heatmap. Summary's gate also waits on the chart's comparison part.
+  Then (same day, the mockup's "In pesos · What is that stock worth?"): Stock with no sale moved to Summary beside Money tied up, one
+  height (#idle-stock now maps to Summary in DashboardSteps); Sales & stock = Sales vs Inventory + heatmap. How far off uses the mockup's
+  three colours (blue above target, amber below target, red below safety stock; bar length = gap to the plan's need).
+  Readability pass (same day): How fast draws only up to the latest month with data, marks the flagged Feb 2026 count grey, and keeps
+  the turnover box with the reason when the month before is outside the range; Stock with no sale is now IdleStockTable (adviser G1:
+  "value of inventory", Pieces on hand and Value columns, as the mockup; the served list is the top items, so Others' pieces read "—"
+  unless every product is listed); bold column names and larger figures on both tables and the formula boxes.
+  One line design (same day): the new charts use the shared kit (ui/lineDesign.jsx SOLID_LINE / COMPARISON_LINE / LineShade / lineDots /
+  lineHoverDot, ChartZoom GRID_PROPS, 11.5px #8792A2 axis text); the Sales vs Inventory weeks-of-cover line moved onto SOLID_LINE.
+  A scan of every Recharts Line/Area found no other line off the kit (the rest are shaded bands). Meaningful dots stay (flagged count
+  grey, a month under the rule red), as the kit's own comment allows.
+  Date range minimum removed (Kelvin, 2026-11-30): MIN_RANGE_MONTHS 6 -> 1 in DashboardLayout.jsx and SKUForecast.jsx, and
+  DateFilter.jsx DEFAULT_MIN_RANGE_MONTHS 6 -> 1, so a 3-month (or 1-month) range can be picked. The adviser never asked for a
+  minimum (none in the 9 Nov or 29 Nov notes); the 6 was the team's own choice of 2026-09-11 (5bcefb8).
+  Sales vs Inventory chart (Kelvin, 2026-11-30, options 1 + 3): the chart fetches its own whole-range comparison (chartVersus /
+  chartFull in Dashboard.jsx), so a calendar year in progress shows last year's real bars in the months after the latest sales (the
+  equal-months fix had cut the overlay to Jan-Feb); the tiles keep the equal-months comparison. Months after the principal's latest
+  sales are shaded and labelled "Not yet happened · sales are loaded monthly" (ReferenceArea, latestPeriod prop). Nothing generated.
+  TRANSCRIPT AUDIT (2026-11-30, Group7_Consultation_Transcript_2026-11-29.pdf read in full by a subagent: about 150 adviser remarks,
+  T1-T151 with timestamps). Fixed in this audit: Sales vs Inventory lede no longer compares first vs last month (T43-T46); its title
+  follows the weeks view (T70-T71); Summary states the problem under its heading (T148); the forecast card says "selective modelling"
+  upfront (T115); the Summary forecast highlight says what its total sums (T105). Open, outside the Dashboard: status rules on the ABC
+  page / SKU Management / Reorder (T130), Reference Guide layout (T144), the model comparison on screen (T113-T116, optional per T120),
+  Category Trends pieces (T143, optional); on the Dashboard: per-product movement speed (T33), forecast-vs-actual on the Dashboard card
+  (T138; it exists on SKU Forecast).
+  DERIVED FOR THE ADVISER (2026-11-30): (1) "Could the extra stock spoil?" (T51/T56): SSM has no per-product spoilage (bad-order
+  returns are Del Monte only, no product column), so GET /dashboard shelf_life_risk splits the plan's products above SSM's rule by
+  category, food = expires (Condiments, Cooking Aids, Dressings, Scratch Cooking Aids), household/personal care = keeps. THE GROUPING
+  IS THE TEAM'S ASSUMPTION (Kelvin), pending SSM's shelf-life list; the card says so. Live: 20 food products above the rule, 46,312 pcs,
+  P1.81M; 71 keeping products, P9.69M. (2) "What goes into a forecast" (T7/T111) on the
+  Forecast tab and "What goes into the order plan" (T7) on What to order: definitions from router.py, global_model.py FEATURE_NAMES,
+  calendar.py, treatments.py and lp.py. Tests: dashboard/pieces/permissions 276 passed, 1 failed (Audrey's); rehearsal + plan 8 passed.
+  VISUAL EXPLAINERS (same day, Kelvin: "those are just texts"): Forecast tab: ModelMix (products per model, live 75 XGBoost+MA3 /
+  25 MA3 / 15 TSB = 115) and ForecastRecipe (pick a top product: its months-of-sales track picks the model, its last 12 months of
+  pieces with the 3-month average and the same month last year marked, then model values -> averaged -> calendar factor -> forecast,
+  all stored model_params; served as portfolio_forecast.by_product.model_mix / .examples). What to order: OrderRecipe (pick one of the
+  8 most urgent: the need stacked as demand + safety stock + rest of target, against on hand + order). The word lists fold under each.
+  Side note, not investigated: a plan order can sit slightly above F + T - S (one product 44 pieces above it; likely case rounding).
+  Resolved by reading the Reorder page's own method note: orders are rounded to whole cases (migration 0066), so that gap is rounding.
+  OTHER PAGES TO THE REVISED BOARDS (same branch, 2026-11-30; Reorder-v2, ABC-v2, SKUManagement-v2, Forecast-v2,
+  ReferenceGuide-v2). No new route; no closure file edited (rehearsal attestation passes); nothing written to the database.
+  Reorder: "What each status means" card above the table (PagePieces.jsx StatusRulesCard: the three zones drawn, a plan row worked
+  through, the location caveat from GET /sku's new location_caveat); the rule under every badge and on the Act now tile
+  (utils/statusRules.js, tested). ABC: "What the stock labels mean" card under the stock check (a top seller worked through; GET /abc
+  now serves safety_stock / target_stock with lp.view only, pieces_sold / pieces_share over the run's 12 months via backend/abc_pieces.py,
+  location_caveat); the rule under each label in the table; the brand chart has "View by" (Quantity default, GET /pareto now serves
+  pieces / pieces_share for Unilever; classes stay the pesos classes, D6) and a panel listing the clicked brand's products (Of brand /
+  Of all, shown only when the chart's 12 months are the ABC run's). SKU Management: Top sellers "View by" (Quantity ranks the run's
+  products by pieces sold, with their pesos class; Pesos is the Class A list as before). SKU Forecast: "How this product's forecast
+  was made" (stored model_params: months track, model values -> averaged -> calendar -> fading/succession -> forecast), "Forecast vs
+  actual, the tested months" (GET /dashboard/accuracy rows: actual and forecast lines, miss bars, WAPE, a "repeat last month" toggle
+  computed on the page from the same months), and "How the model compares on this product": ONLY the model used vs the 3-month
+  average (holdout_metrics_served wape / ma3_wape, one protocol). holdout_metrics_all_methods (MA3, SBA, naive) is NOT shown beside
+  them: run_baseline_forecast.evaluate_sku scores those as one forecast from the split, not rolling one step, so they do not compare.
+  Reference Guide: one word open at a time (grouped list, search, topic pills, "Most asked" chips, prev/next, technical details
+  folded), pictures that draw rules only (ReferenceVisuals.jsx), 5 new words for this session's cards (weeks of cover in pieces,
+  turnover, more than needed, shelf life, test error). Shared styles moved to components/ui/viz.css and the months track to
+  ui/ModelTrack.jsx. Checked 2026-11-30 on a top seller with 38 months of sales (XGBoost + MA3): the three cards render from its stored
+  figures, and its card states plainly where the model used scored above the 3-month average on its holdout. Brand pieces vs pesos share:
+  KNORR 33.1% vs 24.8%, LADY'S 3.8% vs 12.2%. Not done: Category Trends pieces switch (T143, optional; no revised board).
+  Checks: backend 1,435 passed, 1 failed (Audrey's class-shares rounding test, failing before); rehearsal attestation and plan
+  agreement pass; frontend 307 of 310 (the 3 ForecastErrorSummaryCard environment failures, failing before); lint and build pass;
+  figure provenance red only on scripts/make_demo_sales_file.py:37 (failing before).
+  ABC PAGE REBUILT TO BOTH ABC BOARDS (same day, Kelvin: "not built the way it is on the mockup"; checked against the live mockup's
+  project/ABC.dc.html and ABC-v2.dc.html and against local screenshots at 1440 px). Order now: eyebrow + title + "Rank by" row,
+  tiles, pair (How concentrated / Do the top sellers have enough stock?, titles inside the cards, the stock card as one stacked bar
+  per class: Class A by status, B and C "not checked"), "What the stock labels mean" full width (it had been put inside the right
+  column, leaving the curve's card half empty), "Top 10 products by sales" (was missing), "What drives sales: brands" (board
+  layout: picked brand's lede, bordered rows, product panel; a row's click also filters the table without scrolling), and
+  "Where does each product rank?" (class pills in the card head; columns Rank, Product, Class, Change, Sales, Share, Running share,
+  Stock status). GET /abc adds pesos_sold (12 months, mart pesos; within 0.013 pp of revenue_share over the top 15, read
+  2026-11-30), rank, previous_period/tier/rank (the month-before run, same method; live: 26 class changes, 34 newly ranked vs
+  Jan 2026) and pesos_basis, all for the current run's rows only: computing per old run had cost 27 queries (last_known view
+  6.7 s, now 3.1 s). Reorder's status card now draws only Reorder-v2's four cells. Kept against the board, on purpose: the label
+  for stock at or above target stays "Stocked enough" with "More than needed (Proposed)" beside it (D3 open with Audrey), and
+  Del Monte gets the curve full width with a note, as it has no stock count. Checks: ABC/SKU/Pareto tests 75 passed with the
+  rehearsal attestation; plan agreement 3 passed (run alone); frontend 310 of 310; lint and build pass.
+  CONCENTRATION CURVE, presentation (same day, Kelvin): 0-100% ticks on both axes with hairline gridlines, A/B/C as tinted bands,
+  both cut points marked from the served class summary (A: 81% of sales from 17% of products; A + B: 95% from 38%), the tail in
+  words (C: the other 62% of products, 5% of sales), a legend (curve, equal-sales diagonal, bands), a crosshair readout by pointer
+  or arrow keys (role slider), and height clamp(240px, 30cqw, 340px) so a full-width card is not flat. Frontend only. The three
+  ForecastErrorSummaryCard tests fail in some runs and pass in others (307 or 310 of 310); that card is not touched here.
+  Then REDRAWN to Kelvin's picture (same day): icon tile and "Share of products vs. share of sales" tag in the head, the curve
+  over a soft fill, A and B callouts floating above the curve with lines to their points, the 81% / 17% / 38% values as coloured
+  pills on the axes, the C callout, a legend with class dots, and three class cards (A: top 17% generate 81%; B worded "With A,
+  the top 38% generate 95%", since that figure is A and B together; C: the remaining 62% make 5%). Class colours A #E4572E,
+  B #7A3FD1, C #0E9AD6 passed the dataviz palette validator (the first blue tried, #2F7FE8, failed against the violet). The
+  ABC pair is now one column, so this card has the row's width; narrow cards hide the callouts. Same figures as before.
+  TAKEN BACK the same day (Kelvin: "the graph is so big, bring back the one before"), then, on his next ask ("put it back but
+  apply the improvement to that same card"), the picture's design is IN the half-width card beside the stock check: icon tile,
+  soft fill, coloured axis pills, A/B/C callouts, legend dots, three class tiles. Under 640px of card width (the laptop pair)
+  the A and B callouts sit just under their points and the "share of products vs share of sales" tag is hidden; at 640px or
+  more (the card alone on a row) the callouts float above the curve and the class cards lie flat, as in the picture.
+  STOCK CARD TO BOARD 1 (same day, Kelvin): lede "N% of Class A is below safety stock · M% more below target", one 30px bar
+  per class under "Class A / B / C" (B and C grey "Not checked: only top sellers get a target stock", as they have no plan
+  levels), legend "Below safety stock · Below target · At or above target · Can't check yet", count date and plan moved into
+  "How this is measured"; the hint line and "See what to order" link removed. Kept against the board: Class A's grey "Can't
+  check yet" part (46% of Class A has no target stock or is not in the count). The card keeps the board's spacing at its top;
+  on Kelvin's ask the two cards end level again: the stock card stretches to the curve card's height and its "How this is
+  measured" sits at the bottom, level with the curve card's (the space between its legend and that fold is left empty).
+  FULL AUDIT against the 29 Nov transcript (same day, end): every page read in the local app (headless Chrome, sign-in check
+  stubbed on a local-only port, read only). On screen and matching: problem-first Summary, pieces first, the 3-week rule in
+  pieces, how far off by product, speed as supporting (weeks of cover, turnover), money tied up, value of inventory, spoilage
+  split, last-month and same-month-last-year comparisons, separate pesos and weeks views, View by on top sellers and class
+  share, forecast by product and its drivers, selective modelling, per-product order, status rules (ABC, Reorder), brand drill,
+  SKU Forecast forecast vs actual (12 tested months), Reference Guide. Partly: turnover not in days; December stock-up not
+  explained; forecast inputs folded; forecast total not by brand; all-products model comparison off screen (Chapter 4).
+  Not done: Category Trends quantity view (optional). Not code: defense question-to-screen map, IREB, Dec 6 slot.
+  SKU FORECAST (same day, Kelvin: "where are the add ons"): they were there but below the tall chart card; that card now has
+  "More on this product" jump links, and "Forecast vs actual" takes the 12 tested months up to the month before the stored
+  forecast's (Mar 2025 - Feb 2026 today) from GET /dashboard/accuracy, whatever range the page shows (it showed 2 months on
+  the calendar-year default).
 
 CLOSE-IT-OUT RUN (2026-11-18, Kelvin's master prompt; live read only in READ ONLY transactions: no database write; plan 115 / 330,212 unchanged).
   THE BRIEF'S ERRORS. The tree was already clean and 7e75ed4 (with the 2959 pin) was already on team/kelvin-be, so item 1 had nothing to commit. "98 files a month load runs":

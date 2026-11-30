@@ -58,6 +58,24 @@ class ABCItem(BaseModel):
     # product is LP information). routers/abc.py's _no_target_reason.
     no_target_reason: str | None = None
     no_target_code: str | None = None
+    # The plan's safety stock and target stock for this product (2026-11-30: the stock labels' rule shown with a real
+    # product's figures, adviser 1:01:28). Only with lp.view, like the status that reads them; None otherwise.
+    safety_stock: float | None = None
+    target_stock: float | None = None
+    # Share of all Unilever pieces sold over the same 12 months as revenue_share (backend/abc_pieces.py, 0-1).
+    # The class stays the pesos class (D6). None for Del Monte (pesos only) and when no pieces were sold.
+    pieces_share: float | None = None
+    # The pieces themselves over those 12 months (Unilever; None otherwise), so a list can be ranked by quantity.
+    pieces_sold: float | None = None
+    # Pesos over the same 12 months (the mockup's Sales column and Top 10 card); revenue_share stays the run's own.
+    pesos_sold: float | None = None
+    # Its place in its run by revenue share (1 = best), and its class and place in the run a month before, same
+    # method (the mockup's Change column). Current-run rows only (backend/abc_pieces.py); None when carried forward,
+    # and previous_* None when the month before has no run (previous_period None) or did not rank it.
+    rank: int | None = None
+    previous_period: str | None = None
+    previous_tier: str | None = None
+    previous_rank: int | None = None
 
 
 class TierSummary(BaseModel):
@@ -143,3 +161,9 @@ class ABCResponse(BaseModel):
     # "Mar 2026 plan"). None without lp.view — the target stock itself is
     # withheld then — or when there is no current cycle.
     planning_cycle_date: datetime.date | None = None
+    # Where the stock and the sales come from, when they differ (backend/data_notes.COVER_CAVEATS, the text GET
+    # /dashboard serves as location_caveat), for the principals in the list; None when none has one (2026-11-30).
+    location_caveat: str | None = None
+    # The basis the items' pesos_sold is in (marts.PESOS_BASIS_LABEL, e.g. "selling price, VAT-inclusive"); None
+    # when there is none or more than one (2026-11-30).
+    pesos_basis: str | None = None

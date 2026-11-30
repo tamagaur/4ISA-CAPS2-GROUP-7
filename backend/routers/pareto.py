@@ -57,14 +57,16 @@ def _month_minus(period: str, months: int) -> str:
 # 2026-10-04), so "pesos > 0" keeps the old row-level "net_amount > 0" rule.
 _QUERIES = {
     ("unilever", "brand"): """
-        SELECT COALESCE(pd.brand, 'NO BRAND') AS name, SUM(s.pesos) AS revenue, COUNT(DISTINCT s.product_key) AS products
+        SELECT COALESCE(pd.brand, 'NO BRAND') AS name, SUM(s.pesos) AS revenue, COUNT(DISTINCT s.product_key) AS products,
+               SUM(CASE WHEN s.pieces_unit_confirmed THEN s.pieces END) AS pieces
         FROM {sales_mart} s JOIN Product_Dimension pd ON pd.product_key = s.product_key
         WHERE s.principal = 'unilever' AND s.level = 'product' AND {kind}
           AND s.period > :start AND s.period <= :end AND s.pesos > 0
         GROUP BY 1
     """,
     ("unilever", "category"): """
-        SELECT COALESCE(pd.category_path, 'UNCLASSIFIED') AS name, SUM(s.pesos) AS revenue, COUNT(DISTINCT s.product_key) AS products
+        SELECT COALESCE(pd.category_path, 'UNCLASSIFIED') AS name, SUM(s.pesos) AS revenue, COUNT(DISTINCT s.product_key) AS products,
+               SUM(CASE WHEN s.pieces_unit_confirmed THEN s.pieces END) AS pieces
         FROM {sales_mart} s JOIN Product_Dimension pd ON pd.product_key = s.product_key
         WHERE s.principal = 'unilever' AND s.level = 'product' AND {kind}
           AND s.period > :start AND s.period <= :end AND s.pesos > 0
@@ -100,12 +102,15 @@ def pareto_for(db: Session, principal: str, grain: str, period: str | None, mont
         {"start": _month_minus(end, months), "end": end},
     ).mappings().all()
     df = pd.DataFrame(
-        [{"sku_id": r["name"], "total_revenue": float(r["revenue"]), "products": int(r["products"])} for r in rows],
-        columns=["sku_id", "total_revenue", "products"],
+        [{"sku_id": r["name"], "total_revenue": float(r["revenue"]), "products": int(r["products"]),
+          "pieces": float(r["pieces"]) if r.get("pieces") is not None else None} for r in rows],
+        columns=["sku_id", "total_revenue", "products", "pieces"],
     )
     if df.empty:
         return {"principal": principal, "period": end, "rows": [], "blocked_reason": f"No positive revenue for {principal} in the window."}
-    ranked = classify_abc(df[["sku_id", "total_revenue"]]).merge(df[["sku_id", "products"]], on="sku_id")
+    ranked = classify_abc(df[["sku_id", "total_revenue"]]).merge(df[["sku_id", "products", "pieces"]], on="sku_id")
+    # Pieces beside pesos (2026-11-30, adviser 0:47:58 / 1:02:28): each row's share of the pieces, the ranking unchanged.
+    pieces_total = float(df["pieces"].dropna().clip(lower=0).sum()) if "pieces" in df else 0.0
     ranked = ranked.sort_values("total_revenue", ascending=False)
     return {
         "principal": principal,
@@ -119,6 +124,9 @@ def pareto_for(db: Session, principal: str, grain: str, period: str | None, mont
                 "cumulative_share": round(float(r.cumulative_share), 4),
                 "tier": r.tier,
                 "products": int(r.products),
+                "pieces": round(float(r.pieces), 2) if r.pieces == r.pieces and r.pieces is not None else None,
+                "pieces_share": (round(float(r.pieces) / pieces_total, 4)
+                                 if pieces_total > 0 and r.pieces == r.pieces and r.pieces is not None else None),
             }
             for r in ranked.itertuples()
         ],

@@ -875,3 +875,68 @@
   .dict-card { transition: none !important; }
   .dict-card:hover { transform: none; }
 }
+
+/* One word at a time (2026-11-30, ReferenceGuide-v2): the grouped list on the left, the open word on the right. */
+.dict-asked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dict-asked-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #64748B; margin-right: 4px; }
+.dict-chip { border: 1px solid #D5DCE6; border-radius: 999px; background: #fff; padding: 5px 12px; font: inherit; font-size: 13px; font-weight: 600; color: #334155; cursor: pointer; min-height: 32px; }
+.dict-chip:hover { border-color: #8B8EF5; color: #0F172A; }
+.dict-chip.is-active { background: #EEF0FF; border-color: #8B8EF5; color: #3730A3; }
+.dict-chip:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.dict-split { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.dict-list { position: sticky; top: 12px; max-height: calc(100vh - 140px); overflow: auto; display: flex; flex-direction: column; gap: 14px;
+  padding: 14px; border: var(--card-border); border-radius: 16px; background-image: var(--card-surface); box-shadow: var(--shadow-card); }
+.dict-list-group { display: flex; flex-direction: column; gap: 4px; }
+.dict-list-title { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #64748B; padding: 0 8px 2px; }
+.dict-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dict-list-item { width: 100%; text-align: left; border: 0; background: none; border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 14px; line-height: 1.35; color: #334155; cursor: pointer; }
+.dict-list-item:hover { background: #F1F5F9; color: #0F172A; }
+.dict-list-item.is-active { background: #EEF0FF; color: #312E81; font-weight: 700; box-shadow: inset 3px 0 0 #5B5FEF; }
+.dict-list-item:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 1px; }
+.dict-detail { min-width: 0; padding: 22px 26px; border: var(--card-border); border-radius: 16px; background-image: var(--card-surface); box-shadow: var(--shadow-card);
+  animation: motion-rise-in var(--motion-enter, 520ms) var(--motion-ease-out, ease-out) backwards; }
+.dict-word { display: flex; flex-direction: column; gap: 14px; }
+.dict-word-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.dict-word-term { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; color: #0F172A; }
+.dict-word-def { margin: 0; font-size: 16px; line-height: 1.55; color: #1E293B; }
+.dict-word-box { display: flex; flex-direction: column; gap: 6px; border: 1px solid #E7EBF0; border-radius: 12px; padding: 12px 14px; background: #FBFCFE; }
+.dict-word-box p { margin: 0; font-size: 14.5px; line-height: 1.6; color: #334155; }
+.dict-word-box-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #475569; }
+.dict-visual { display: flex; flex-direction: column; gap: 8px; border: 1px solid #E7EBF0; border-radius: 12px; padding: 12px 14px; background: #fff; }
+.dict-word .dict-tech p { font-size: 13.5px; line-height: 1.6; color: #475569; }
+.dict-word-nav { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #EEF1F5; padding-top: 12px; }
+.dict-word-step { display: inline-flex; align-items: center; gap: 6px; max-width: 48%; border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; color: #334155; cursor: pointer; }
+.dict-word-step span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dict-word-step:hover { border-color: #8B8EF5; color: #0F172A; }
+.dict-word-step.is-next { margin-left: auto; }
+@media (max-width: 900px) {
+  .dict-split { grid-template-columns: minmax(0, 1fr); }
+  .dict-list { position: static; max-height: 320px; }
+  .dict-detail { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .dict-detail { animation: none !important; } }
+
+/* The pictures (ReferenceVisuals.jsx): rules drawn, no figures. */
+.rv-caption { font-size: 13px; line-height: 1.5; color: #64748B; }
+.rv-weeks, .rv-layers-wrap, .rv-miss-wrap, .rv-abc-wrap { display: flex; flex-direction: column; gap: 6px; }
+.rv-weeks-bar { position: relative; display: flex; height: 32px; gap: 2px; margin-top: 22px; }
+.rv-zone { flex: 1 1 0; display: flex; align-items: center; justify-content: center; border-radius: 7px; font-size: 12.5px; font-weight: 700; }
+.rv-zone.is-under { background: #E8F0FB; color: #1E4E8C; }
+.rv-zone.is-over { background: #FFF4DD; color: #8A5300; }
+.rv-rule { position: absolute; top: -22px; bottom: -5px; width: 0; border-left: 2.5px dashed #0F172A; }
+.rv-rule b { position: absolute; top: 0; left: 6px; font-size: 12.5px; white-space: nowrap; color: #0F172A; }
+.rv-ticks { position: relative; height: 16px; font-size: 12px; color: #64748B; }
+.rv-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.rv-ticks span:first-child { transform: none; }
+.rv-ticks span:last-child { transform: translateX(-100%); }
+.rv-miss { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; height: 110px; }
+.rv-miss::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid #94A3B8; }
+.rv-miss-col { position: relative; }
+.rv-miss-bar { position: absolute; left: 20%; right: 20%; border-radius: 3px; }
+.rv-miss-bar.is-above { background: #E8A33D; }
+.rv-miss-bar.is-below { background: #C84040; }
+.rv-abc { display: flex; height: 30px; gap: 2px; }
+.rv-abc-seg { display: flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 12.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; }
+.rv-abc-seg.is-a { background: #76295E; }
+.rv-abc-seg.is-b { background: #A86A93; }
+.rv-abc-seg.is-c { background: #CBA8BF; color: #4F1A41; }

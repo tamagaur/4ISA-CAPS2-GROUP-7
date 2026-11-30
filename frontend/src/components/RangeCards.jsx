@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import SectionLede from './ui/SectionLede';
 import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
+import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
 import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, X } from 'lucide-react';
 import {
   Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -113,15 +114,17 @@ export const ProductListModal = ({
 // leadVisible: the lead states the card's periods or count date, so it stays
 // on the plain dashboard (Dashboard.css .keep-visible; Technical Adviser,
 // 2 Oct 2026: every number with its period).
-const CardShell = ({ title, lede, lead, leadVisible = false, scope, children, blocked, className = '' }) => (
+// `controls`: the header's top-right control (2026-11-30: the View by drop-down, adviser B2).
+const CardShell = ({ title, lede, lead, leadVisible = false, scope, children, blocked, className = '', controls = null }) => (
   <div className={`chart-widget${className ? ` ${className}` : ''}${blocked ? ' chart-widget-empty' : ''}`}>
-    <div className="chart-header">
+    <div className="chart-header card-head">
       <div className="chart-title-area">
         <h4>{title}</h4>
         {lede && <SectionLede>{lede}</SectionLede>}
         {lead && <p className={leadVisible ? 'keep-visible' : undefined}>{lead}</p>}
         {scope && <p className="chart-placeholder-note">{scope}</p>}
       </div>
+      {controls}
     </div>
     {children}
   </div>
@@ -1015,11 +1018,32 @@ const byChange = (items) => [...items].sort((a, b) => Math.abs(b.change_pesos ??
 // Both sides of a change list as one set of diverging bars, with the biggest
 // drop and rise as the headline. Only rows with a served change_pesos are
 // drawn (DivergingBars drops the rest); their count is said under the bars.
-const ChangeBars = ({ entered, left, onOpen }) => {
+// A change in pieces, signed, or "—" when a side has no pieces (never 0).
+const signedPiecesPcs = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+' : '−'}${Math.round(Math.abs(value)).toLocaleString()} pcs`);
+const signedPctText = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(1)}%`);
+
+// `view` (2026-11-30, adviser B1/B2: "price or quantity?"): the bars follow the
+// card's View by drop-down, pieces (change_pieces) or pesos (change_pesos); each
+// row also shows the other measures, so a fall in pesos can be read as volume or
+// price. Pieces are served for Unilever only (dashboard_range._with_pieces).
+const signedCount = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+' : '−'}${Math.round(Math.abs(value)).toLocaleString()}`);
+const toneOf = (value) => (isMissing(value) ? null : value >= 0 ? 'up' : 'down');
+
+const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
+  const byPieces = view === VIEW_BY.PIECES;
+  const format = byPieces ? signedPiecesPcs : signedPesos;
+  // The mockup's columns (2026-11-30): Pieces · Pesos · Price/pc on the row's own line, the measure the bars
+  // follow in bold. Only where pieces were served (Unilever); elsewhere the single pesos value stays.
+  const withPieces = [...entered, ...left].some((item) => 'change_pieces' in item);
   const row = (side) => (item) => ({
     key: `${side}-${item.sku_id || item.product_key || item.product_name || item.category_path}`,
     name: item.sku_id ? (item.product_name || item.category_path) : categoryLabel(item.product_name || item.category_path),
-    value: item.change_pesos,
+    value: byPieces ? item.change_pieces : item.change_pesos,
+    cells: withPieces ? [
+      { text: signedCount(item.change_pieces), on: byPieces, tone: toneOf(item.change_pieces) },
+      { text: signedPesos(item.change_pesos), on: !byPieces, tone: toneOf(item.change_pesos) },
+      { text: signedPctText(item.change_price_pct) },
+    ] : null,
     tag: side === 'entered' ? 'Joined' : 'Left',
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
   });
@@ -1041,7 +1065,7 @@ const ChangeBars = ({ entered, left, onOpen }) => {
   return (
     <>
       {lead ? (
-        <CardLede num={signedPesos(lead.value)}>
+        <CardLede num={format(lead.value)}>
           <strong>{lead.name}</strong>, {leadWords} ({lead.tag === 'Joined' ? 'joined' : 'left'} the top sellers)
         </CardLede>
       ) : valued.length > 0 && (
@@ -1051,16 +1075,20 @@ const ChangeBars = ({ entered, left, onOpen }) => {
       )}
       <DivergingBars
         items={items}
-        format={signedPesos}
+        format={format}
         sort={sort}
         onSortChange={setSort}
         preview={COMPACT_BARS}
-        upLabel="Sold more than a year earlier"
-        downLabel="Sold less"
-        ariaLabel="Changes in revenue of the products that joined or left the top sellers"
+        columns={withPieces ? ['Pieces', 'Pesos', 'Price/pc'] : null}
+        columnsLead={withPieces ? 'Product' : null}
+        upLabel={byPieces ? 'Sold more pieces than a year earlier' : 'Sold more than a year earlier'}
+        downLabel={byPieces ? 'Sold fewer pieces' : 'Sold less'}
+        ariaLabel={`Changes in ${byPieces ? 'pieces sold' : 'revenue'} of the products that joined or left the top sellers`}
       />
       {valued.length < items.length && (
-        <p className="range-note">{(items.length - valued.length).toLocaleString()} without a revenue change on both sides are not drawn.</p>
+        <p className="range-note">
+          {(items.length - valued.length).toLocaleString()} without a {byPieces ? 'pieces' : 'revenue'} figure on both sides are not drawn.
+        </p>
       )}
     </>
   );
@@ -1106,18 +1134,28 @@ const inClassFilter = (classFilter, side) => (item) => !classFilter || classFilt
   || (side === 'entered' ? item.compare_class === classFilter : item.class === classFilter);
 
 export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact = false, classFilter = null, onClearClassFilter = null }) => {
+  // The Dashboard's View by drop-down (2026-11-30, adviser B2), quantity first. Pieces exist only where the
+  // backend served them (Unilever, dashboard_range._with_pieces); anywhere else the card stays in pesos and says so.
+  const [view, setView] = useState(VIEW_BY.PIECES);
   if (!changes?.principals?.length) return null;
   const names = { unilever: 'Unilever', delmonte: 'Del Monte' };
   const multi = changes.principals.length > 1;
   const narrowed = classFilter && classFilter !== 'A';
+  const piecesServed = changes.principals.some((p) => p.pieces_basis);
+  const shownView = piecesServed ? view : VIEW_BY.PESOS;
   return (
     <CardShell
       title={classFilter ? `Changes in the top sellers · Class ${classFilter}` : 'Changes in the top sellers'}
       lede={compact ? null : 'Where changes happened'}
       // The order each list is in, said on the card (F4b, 2026-11-09): byChange below.
-      lead={compact ? `${changes.label} vs ${changes.compare_label}` : `${changes.label}, compared with ${changes.compare_label}. Each list starts with the biggest change in revenue.`
+      // "Same months, a year apart" with the months named (2026-11-30, adviser A5): the backend ends both windows
+      // at the last month with sales, so the label is the months actually compared.
+      lead={compact ? `Same months, a year apart: ${changes.label} vs ${changes.compare_label}` : `${changes.label}, compared with ${changes.compare_label}. Each list starts with the biggest change in revenue.`
         + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')}
       leadVisible
+      controls={compact ? (
+        <ViewBySelect value={shownView} onChange={setView} piecesUnavailable={!piecesServed} />
+      ) : null}
     >
       {classFilter && (
         <div className="range-class-filter" role="status">
@@ -1189,11 +1227,15 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                   // The Dashboard (2026-11-25 redesign): both sides as one set
                   // of bars from a zero line, each the product's served change
                   // in revenue, tagged Joined or Left, with a sort switch.
-                  <ChangeBars
-                    entered={(p.entered || []).filter(inClassFilter(classFilter, 'entered'))}
-                    left={(p.left || []).filter(inClassFilter(classFilter, 'left'))}
-                    onOpen={openRow}
-                  />
+                  <>
+                    {!p.pieces_basis && <p className="range-note">{names[p.principal] || p.principal} is shown in pesos only: its sales come without pieces.</p>}
+                    <ChangeBars
+                      entered={(p.entered || []).filter(inClassFilter(classFilter, 'entered'))}
+                      left={(p.left || []).filter(inClassFilter(classFilter, 'left'))}
+                      onOpen={openRow}
+                      view={p.pieces_basis ? shownView : VIEW_BY.PESOS}
+                    />
+                  </>
                 ) : (
                   <div className="pending-change-grid">
                     <ChangeList title={narrowed ? `Joined the top sellers from Class ${classFilter}` : 'Joined the top sellers'} tone="up" items={byChange((p.entered || []).filter(inClassFilter(classFilter, 'entered')))} noun={noun} onOpen={openRow} showClassMove={showClassMove} preview={LIST_PREVIEW} />
@@ -1203,7 +1245,10 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                 {compact ? (
                   <HowMeasured>
                     <p>{p.revenue_rule}</p>
-                    <p>Each bar is a product&apos;s change in revenue between {changes.compare_label} and {changes.label}, pesos at {p.pesos_basis}. Joined: entered the top sellers; Left: dropped out of them.</p>
+                    <p>Each bar is a product&apos;s change between {changes.compare_label} and {changes.label}: in pesos at {p.pesos_basis}, or in pieces when View by is Quantity. Joined: entered the top sellers; Left: dropped out of them.</p>
+                    {p.pieces_basis && (
+                      <p>Pieces: {p.pieces_basis}. Price per piece = pesos ÷ pieces for each period; its change is the newer price against the earlier one. A product with no pieces on a side has no price there, never one worked out from 0.</p>
+                    )}
                   </HowMeasured>
                 ) : <p className="range-source">{p.revenue_rule}</p>}
               </>

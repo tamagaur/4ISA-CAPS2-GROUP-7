@@ -463,6 +463,16 @@ class FakeSession:
         if "AS in_stock_count" in sql and "nop_cycle" in params:
             return FakeResult(getattr(self, "not_planned_rows", []))
 
+        # 2026-11-30, the Dashboard in pieces (backend/dashboard_pieces.py, backend/forecast_breakdown.py): reads whose
+        # own tests are in test_dashboard_pieces.py. Here they answer with no rows unless a test sets them, so the
+        # rest of the payload is tested as before.
+        if "FROM mart.sales_mart s" in sql and "s.level = 'product'" in sql:      # marts.product_sales
+            return FakeResult(getattr(self, "product_sales_rows", []))
+        if "fr.model_params->>'method' AS method" in sql:                         # forecast_breakdown names and models
+            return FakeResult(getattr(self, "forecast_name_rows", []))
+        if "split_part(category_path, '/', 1) AS category" in sql:              # dashboard_pieces shelf-life categories
+            return FakeResult(getattr(self, "category_rows", []))
+
         raise AssertionError(f"Unexpected query in FakeSession: {sql}")
 
     def close(self):
@@ -1035,6 +1045,9 @@ def test_portfolio_forecast_empty_when_nothing_passes_the_gate():
         "insight": None,
         # Nothing gated, so no calendar factor to report (2026-10-19).
         "calendar_adjustment": {"applied": False, "signed_off": False, "products": 0, "of_products": 0},
+        # Nothing gated, so nothing to open up by product or step (2026-11-30, forecast_breakdown).
+        "by_product": {"available": False, "rows": [], "others": None, "total": None},
+        "movement": {"available": False},
     }
 
 
@@ -1097,8 +1110,8 @@ def test_reorder_preview_top5_sorted_by_urgency_full_set_counts():
     with make_client(session) as c:
         resp = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"})
     preview = resp.json()["reorder_preview"]
-    assert len(preview["rows"]) == 5
-    assert all(r["urgency"] == "CRITICAL" for r in preview["rows"])
+    assert len(preview["rows"]) == 8  # the eight to act on first (2026-11-30, was five)
+    assert all(r["urgency"] == "CRITICAL" for r in preview["rows"][:5]), "the five Critical rows lead"
     assert preview["critical_count"] == 5
     assert preview["low_count"] == preview["urgent_count"] == 2
     assert preview["total_order_qty"] == pytest.approx(80.0)  # 8 rows x q_i=10, full set not just top 5
@@ -1753,7 +1766,7 @@ def test_reorder_preview_ranks_by_priority_within_an_urgency():
         resp = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"})
     preview = resp.json()["reorder_preview"]
     # priority = share x (100 - stock): 4 -> 4.5, 6 -> 2.8, 8 -> 1.8, 5 -> 1.6, 1 -> 1.0, 9 -> 0.095
-    assert [r["recommendation_key"] for r in preview["rows"]] == [4, 6, 8, 5, 1]
+    assert [r["recommendation_key"] for r in preview["rows"]] == [4, 6, 8, 5, 1, 9]  # all six fit in the eight shown (2026-11-30)
 
 
 

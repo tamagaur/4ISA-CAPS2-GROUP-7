@@ -31,7 +31,7 @@ import {
 } from '../utils/periodComparison';
 import { pesoTicks } from '../utils/pesoTicks';
 import { demandHighlights } from '../utils/forecastHighlights';
-import { OUT_OF_STOCK_NOT_COUNTED } from '../labels';
+import { COULD_RUN_OUT, OUT_OF_STOCK_NOT_COUNTED, RUNNING_LOW } from '../labels';
 import { reviewReasonsSentence } from '../utils/reviewReasons';
 import MonthTick, { monthName } from './MonthTick';
 import { Callout, CalloutLine, Callouts } from './ui/ChartParts';
@@ -152,14 +152,15 @@ export const CoverTrendWidget = ({ coverSeries = [], policyTarget = 3 }) => {
                   strokeDasharray="4 4"
                   label={{ value: `our rule: ${policyTarget} weeks`, position: 'insideTopRight', fontSize: 11, fill: STATUS_TIERS.loss }}
                 />
+                {/* The one line design (ui/lineDesign.jsx, 2026-11-30): the solid 3px line and its hover dot;
+                    its own dots keep their meaning. */}
                 <Area
-                  type="monotone"
+                  {...SOLID_LINE}
                   dataKey="weeks_of_cover"
                   stroke={CHART_COLORS.stockSeries}
                   fill="none"
-                  strokeWidth={2}
                   dot={seriesDot({ color: CHART_COLORS.stockSeries })}
-                  activeDot={{ r: 5 }}
+                  activeDot={lineHoverDot}
                   connectNulls={false}
                   {...chartAnim()}
                 />
@@ -792,6 +793,9 @@ export const SalesVsStockWidget = ({
   // The card's answer under its title (ui/cardParts CardLede): { num, text },
   // built by the Dashboard from these same served months. Null: no headline.
   lede = null,
+  // 'YYYY-MM': the latest month with sales for this principal. Months after it are shaded and labelled "not yet
+  // happened" (2026-11-30, Kelvin): a calendar year in progress shows why its own bars stop, beside last year's.
+  latestPeriod = null,
 }) => {
   const hasData = data.length > 0;
   const comparing = Boolean(compare);
@@ -1178,7 +1182,7 @@ export const SalesVsStockWidget = ({
     <Line
       key={key}
       {...(estimate || compared ? COMPARISON_LINE : SOLID_LINE)}
-      type="linear"
+      type="monotone"
       dataKey={estimate ? `${key}Line` : key}
       name={key}
       stroke={color}
@@ -1316,7 +1320,8 @@ export const SalesVsStockWidget = ({
             <h4>
               <InfoTip
                 label="About Sales vs Inventory Value"
-                trigger={<span>Sales vs Inventory Value (₱)<i className="dash-info-i" aria-hidden="true">i</i></span>}
+                // The title names the unit the axis shows (2026-11-30, adviser A4: a pesos title over a weeks axis).
+                trigger={<span>{weeksView ? 'Weeks of cover, by month (weeks)' : 'Sales vs Inventory Value (₱)'}<i className="dash-info-i" aria-hidden="true">i</i></span>}
                 triggerClassName="dash-tip-title"
                 className="dash-tip-wrap"
               >
@@ -1440,6 +1445,25 @@ export const SalesVsStockWidget = ({
                   {/* Horizontal gridlines only (GRID_PROPS): a value is read
                       across, a month is read down from its label. */}
                   <CartesianGrid {...GRID_PROPS} stroke="#EEF1F5" />
+                  {/* The months after the latest sales (2026-11-30): shaded and named, never drawn as zero. Last year's
+                      bars still stand in them, from SSM's real 2025 sales. */}
+                  {latestPeriod && (() => {
+                    const ahead = visibleRows.filter((r) => r.period > latestPeriod);
+                    return ahead.length > 0 ? (
+                      <ReferenceArea
+                        x1={ahead[0].period}
+                        x2={ahead[ahead.length - 1].period}
+                        fill="#F1F5F9"
+                        fillOpacity={0.9}
+                        stroke="none"
+                        zIndex={ZONE_Z_INDEX}
+                        label={{
+                          value: ahead.length > 2 ? 'NOT YET HAPPENED · SALES ARE LOADED MONTHLY' : 'NOT YET',
+                          position: 'insideTop', offset: 8, fontSize: 10.5, fontWeight: 700, fill: '#64748B',
+                        }}
+                      />
+                    ) : null;
+                  })()}
                   {/* scale="band": a view with no bars would otherwise run its months from
                       edge to edge, out of line with the panel and the highlight. */}
                   <XAxis
@@ -2929,13 +2953,20 @@ export const PortfolioForecastWidget = ({
               forecast, the same figure as the takeaways' "Next forecast". */}
           {hasData && highlights.next && (
             <CardLede num={`${formatCompactQty(highlights.next.value, 2)} pcs`}>
-              forecast for <strong>{formatMonth(highlights.next.period)}</strong>
+              {/* "Pieces of what?" (2026-11-30, adviser D1): the total names what it sums, from the served count. */}
+              {gatedSkuCount != null
+                ? <>the sum of {gatedSkuCount.toLocaleString()} products&apos; forecasts for <strong>{formatMonth(highlights.next.period)}</strong></>
+                : <>forecast for <strong>{formatMonth(highlights.next.period)}</strong></>}
               {highlights.next.low != null && highlights.next.high != null
                 ? ` · likely ${formatCompactQty(highlights.next.low, 2)} – ${formatCompactQty(highlights.next.high, 2)} pcs`
                 : ''}
             </CardLede>
           )}
           {hasData && forecastNote && <p className="chart-insight keep-visible">{forecastNote}</p>}
+          {/* Said upfront (adviser, 0:55:54: "upfront you're gonna tell that this graph is a champion model"), as a short
+              tag: the picture of it (how many products each model serves, and one product worked through) is under
+              the chart (DashboardPieces ModelMix / ForecastRecipe). */}
+          {hasData && <span className="pf-selective-tag">Selective modelling · one model per product</span>}
         </div>
       </div>
 
@@ -3058,7 +3089,7 @@ export const PortfolioForecastWidget = ({
                         beneath. The hovered month gets a dot. */}
                     <Area
                       {...SOLID_LINE}
-                      type="linear"
+                      type="monotone"
                       dataKey="actual"
                       name="Actual demand"
                       stroke={PF_ACTUAL}
@@ -3070,7 +3101,7 @@ export const PortfolioForecastWidget = ({
                     />
                     <Line
                       {...FORECAST_LINE}
-                      type="linear"
+                      type="monotone"
                       dataKey="forecast"
                       name="Forecast"
                       stroke={PF_FORECAST}
@@ -3124,6 +3155,17 @@ export const PortfolioForecastWidget = ({
         <div className="pf-evidence">
           {/* No "Models used" box (2026-11-28, Audrey: nothing written in): GET
               /dashboard does not serve which models the products use. */}
+          {/* How a model is picked (2026-11-30, adviser E2): the rule itself, a
+              definition, worded as analytics/forecasting/router.py:7-13 states it.
+              Change it only with that docstring. */}
+          <div className="pf-evidence-box">
+            <span className="pf-evidence-label">How a model is picked</span>
+            <span className="pf-evidence-value">By months of sales</span>
+            <span className="pf-evidence-sub">
+              3–11 months: 3-month average · 12–23: TSB · 24 or more: XGBoost and the 3-month average, averaged.
+              Fewer than 3: a provisional average.
+            </span>
+          </div>
           <div className="pf-evidence-box">
             <span className="pf-evidence-label">Tested on</span>
             <span className="pf-evidence-value">
@@ -3288,6 +3330,9 @@ export const ReorderRecommendationWidget = ({
   // /dashboard's policy_comparison.inputs_are_placeholders); the Reorder
   // page says so, and so does this card.
   inputsArePlaceholders = false,
+  // The plan's total order in pieces and how many products order (GET /dashboard reorder_preview), for the footer.
+  totalOrderQty = null,
+  orderCount = null,
 }) => {
   const hasData = rows.length > 0;
   const navigate = useNavigate();
@@ -3332,8 +3377,10 @@ export const ReorderRecommendationWidget = ({
               >
               <span className="chart-tip-line">
                 Each product is ordered up to its target stock, in layers: this month&apos;s demand, then safety stock,
-                then the rest of the target (SSM&apos;s 3-week rule). The priorities only matter when the supplier
-                allocation can&apos;t cover every order; then they decide which products come up short.
+                then the rest of the target (the sales expected over the review period and the delivery lead time).
+                SSM&apos;s 3-week rule is a separate check on the whole plan&apos;s stock, not each product&apos;s target.
+                The priorities only matter when the supplier allocation can&apos;t cover every order; then they decide
+                which products come up short.
               </span>
               {LP_PRIORITY_ROWS.map((p) => (
                 <span key={p.key} className="chart-tip-line">
@@ -3380,6 +3427,7 @@ export const ReorderRecommendationWidget = ({
                   <th role="columnheader">Urgency</th>
                   <th role="columnheader">Stock vs safety stock</th>
                   <th role="columnheader" className="reorder-mini-num">Stock (pieces)</th>
+                  <th role="columnheader" className="reorder-mini-num">Need, target (pieces)</th>
                   <th role="columnheader" className="reorder-mini-num">Order (pieces)</th>
                 </tr>
               </thead>
@@ -3455,13 +3503,33 @@ export const ReorderRecommendationWidget = ({
                         ? <span className="reorder-mini-nocount" title="Not in the cycle's opening stock count; the plan reads it as 0 on hand. Check the shelf before ordering.">{OUT_OF_STOCK_NOT_COUNTED}</span>
                         : r.stock != null ? formatUnits(r.stock) : '—'}
                     </td>
+                    <td role="cell" className="reorder-mini-qty" data-label="Need, target (pieces)">
+                      {r.target != null ? formatUnits(r.target) : '—'}
+                    </td>
                     <td role="cell" className="reorder-mini-qty" data-label="Order (pieces)">
                       {formatUnits(r.orderQty)}
                     </td>
                   </tr>
                 ))}
               </tbody>
+              {/* The total last (2026-11-30, adviser F1: never generalize across all products): the plan's own total,
+                  served, beside how many rows are shown. */}
+              {totalOrderQty != null && orderCount != null && (
+                <tfoot role="rowgroup">
+                  <tr role="row" className="reorder-mini-total">
+                    <td role="cell" colSpan={5}>
+                      Total, all {orderCount.toLocaleString()} products ({sortedRows.length.toLocaleString()} most urgent shown)
+                    </td>
+                    <td role="cell" className="reorder-mini-qty">{formatUnits(totalOrderQty)}</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
+            {/* The rule behind each urgency, beside it (2026-11-30, adviser H2), in labels.js's words. */}
+            <p className="reorder-mini-rules">
+              <span><strong>Critical</strong> = {COULD_RUN_OUT}: on hand below safety stock.</span>
+              <span><strong>Urgent</strong> = {RUNNING_LOW}: at or above safety stock, below target stock.</span>
+            </p>
             <div className="reorder-mini-legend" aria-hidden="true">
               <span><i style={{ background: '#334155' }} />Stock on hand</span>
               <span><i style={{ background: 'repeating-linear-gradient(135deg,#A5B4FC 0 4px,#C7D2FE 4px 8px)' }} />Suggested order</span>
@@ -3475,9 +3543,11 @@ export const ReorderRecommendationWidget = ({
               the cycle&apos;s opening stock count is read as 0 on hand and shown as out of stock.
             </p>
             <p>
-              Each product is ordered up to its target stock in layers: this month&apos;s demand, then safety stock, then the
-              rest of the target (SSM&apos;s 3-week rule). The priorities only decide who comes up short when the supplier
-              allocation can&apos;t cover every order.
+              Each product is ordered up to its target stock (the Need column) in layers: this month&apos;s demand, then
+              safety stock, then the rest of the target (the sales expected over the review period and the delivery lead
+              time). SSM&apos;s 3-week rule is a separate check on the whole plan&apos;s stock, valued at cost, not each
+              product&apos;s target. The priorities only decide who comes up short when the supplier allocation can&apos;t
+              cover every order.
               {inputsArePlaceholders ? ' Cost and capacity figures are placeholders until SSM confirms them.' : ''}
             </p>
             {(cycleLabel || runLabel) && (

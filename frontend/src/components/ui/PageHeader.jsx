@@ -8,10 +8,12 @@ import React from 'react';
 // Dashboard.css .dash-page-header) without touching the others. `icon` is an
 // optional tile before the title (the Reorder page's); without it nothing
 // renders, so every other page's header is unchanged.
-const PageHeader = ({ title, accent, subtitle, actions, children, className = '', icon }) => (
+// `eyebrow` (2026-11-30, the mockup's ABC board): a small upper-case line over the title; none, nothing renders.
+const PageHeader = ({ title, accent, subtitle, actions, children, className = '', icon, eyebrow = null }) => (
   <header className={`page-header${className ? ` ${className}` : ''}`}>
     {icon && <span className="page-header-icon" aria-hidden="true">{icon}</span>}
     <div className="page-header-text">
+      {eyebrow && <span className="page-header-eyebrow">{eyebrow}</span>}
       <h2 className="page-header-title">
         {title}
         {accent && <> <span className="page-title-accent">{accent}</span></>}

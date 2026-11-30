@@ -329,3 +329,41 @@
     font-size: 0.78rem;
   }
 }
+
+/* What drives sales: brands (2026-11-30, the ABC board added after 29 Nov): bordered rows beside the picked brand's
+   products. */
+.abcb-brands .abcb-toggle button { min-height: 32px; }
+.abcb-split { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.abcb-split > * { flex: 1 1 360px; min-width: 0; }
+.abcb-split.is-single > .abcb-split-main { flex-basis: 100%; }
+.abcb-split-main { display: flex; flex-direction: column; gap: 6px; }
+.abcb-axis { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
+.abcb-brand-rows { display: flex; flex-direction: column; gap: 6px; }
+.abcb-brand-row { font: inherit; width: 100%; display: grid; grid-template-columns: 130px minmax(0, 1fr) 54px; gap: 10px; align-items: center;
+  background: #fff; border: 1px solid #E7EBF0; border-radius: 10px; padding: 6px 10px; text-align: left; min-height: 40px; box-sizing: border-box;
+  cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.abcb-brand-row:hover { border-color: #D7AFCC; }
+.abcb-brand-row.is-on { background: #F8F1F6; border-color: #D7AFCC; }
+.abcb-brand-row:focus-visible { outline: 2px solid #76295E; outline-offset: 2px; }
+.abcb-brand-row.is-static { cursor: default; }
+.abcb-brand-row.is-static:hover { border-color: #E7EBF0; }
+.abcb-brand-name { font-size: 13px; font-weight: 600; color: #0F172A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abcb-brand-row.is-others .abcb-brand-name { color: #64748B; font-weight: 500; }
+.abcb-brand-track { height: 14px; background: #F1F5F9; border-radius: 999px; overflow: hidden; }
+.abcb-brand-bar { display: block; height: 100%; background: #76295E; border-radius: 999px; }
+.abcb-brand-bar.is-others { background: #CBD5E1; }
+.abcb-brand-share { font-size: 13px; text-align: right; color: #0F172A; }
+.abcb-hint { font-size: 12.5px; color: #475569; }
+.abcb-panel { border: 1px solid #E7EBF0; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
+.abcb-panel-title { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748B; }
+.abcb-panel-table { display: grid; grid-template-columns: minmax(0, 1fr) 70px 70px; gap: 6px 10px; font-size: 13px; align-items: center; }
+.abcb-panel-th { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748B; }
+.abcb-panel-table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.abcb-panel-table span.is-num { color: #475569; }
+.abcb-panel-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.abcb-panel-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #0F172A; }
+.abcb-panel-name > i { display: block; height: 6px; border-radius: 999px; background: #76295E; }
+.abcb-panel-name.is-muted > span { color: #64748B; }
+.abcb-panel-name.is-muted > i { background: #CBD5E1; }
+.abcb-panel .abcb-note { font-size: 13px; color: #64748B; margin: 0; }
+.abcb-panel-link { align-self: flex-start; font-weight: 700; }

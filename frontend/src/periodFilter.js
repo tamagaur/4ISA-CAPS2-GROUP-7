@@ -14,9 +14,12 @@ import { FIRST_DATA_YEAR } from './dataCoverage.js';
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export const COMPARE_MODES = { YEAR: 'year', PREVIOUS: 'previous', NONE: 'none' };
+// BOTH (2026-11-30, adviser A5): the summary tiles show the previous month AND the same month last year;
+// for whole ranges (the chart overlay, the comparison request) it compares like YEAR.
+export const COMPARE_MODES = { BOTH: 'both', YEAR: 'year', PREVIOUS: 'previous', NONE: 'none' };
 export const COMPARE_STORAGE_KEY = 'san2_compare_v1';
 export const COMPARE_OPTIONS = [
+  { value: COMPARE_MODES.BOTH, label: 'Previous month and same month last year' },
   { value: COMPARE_MODES.YEAR, label: 'Same months last year' },
   { value: COMPARE_MODES.PREVIOUS, label: 'Previous period' },
   { value: COMPARE_MODES.NONE, label: 'No comparison' },
@@ -47,13 +50,25 @@ export const rangeText = (range) => (range
   ? `${range.startMonth} ${range.startYear} – ${range.endMonth} ${range.endYear}`
   : '');
 
+// Equal months (2026-11-30, adviser A5): a range that runs past the principal's
+// latest month with sales (a calendar year still in progress, "Jan – Dec 2026"
+// with sales to Feb) ends at that month before anything is compared, so two
+// months are never set against twelve. `latest` is { month, year }; a range
+// already ending on or before it, or starting after it, is returned unchanged.
+export function endAtLatest(range, latest) {
+  if (!range || !latest) return range;
+  const last = ordinal(latest.month, latest.year);
+  if (ordinal(range.endMonth, range.endYear) <= last || ordinal(range.startMonth, range.startYear) > last) return range;
+  return { ...range, endMonth: latest.month, endYear: String(latest.year) };
+}
+
 // The range every comparison on the page is against, or null for 'none'.
 // `floor` is the first month any data exists ({ month, year }); a comparison
 // that would start before it is returned with `beforeData` set, so the page
 // says there is nothing to compare with instead of comparing with gaps.
 export function comparisonRange(range, compare, floor = { month: 'Jan', year: String(FIRST_DATA_YEAR) }) {
   if (!range || compare === COMPARE_MODES.NONE || !isValidCompare(compare)) return null;
-  const shift = compare === COMPARE_MODES.YEAR ? 12 : monthCount(range);
+  const shift = compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH ? 12 : monthCount(range);
   const start = fromOrdinal(ordinal(range.startMonth, range.startYear) - shift);
   const end = fromOrdinal(ordinal(range.endMonth, range.endYear) - shift);
   const out = { startMonth: start.month, startYear: start.year, endMonth: end.month, endYear: end.year };

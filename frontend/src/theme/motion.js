@@ -37,7 +37,7 @@ export const CHART_ANIM_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 // The card frame fades and rises first (chart-card-enter, index.css); the
 // marks start once it is mostly in, so the start of the draw is not spent
 // behind a transparent card.
-export const CHART_ANIM_DELAY = 150;
+export const CHART_ANIM_DELAY = 280;
 
 // Per-series stagger: on a chart with several series, each starts a little
 // after the one before, so the chart reads as one build instead of

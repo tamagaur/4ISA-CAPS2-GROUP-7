@@ -25,9 +25,12 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   animation: var(--anim-card-enter, chart-card-enter) var(--chart-card-duration) var(--chart-draw-ease) both;
 }
-.dash-hl:nth-child(2) { animation-delay: 70ms; }
-.dash-hl:nth-child(3) { animation-delay: 140ms; }
-.dash-hl:nth-child(4) { animation-delay: 210ms; }
+/* After the tiles above them (2026-11-30, one build per tab): the tiles take
+   0-160ms, so the highlights follow from 200ms, one after another. */
+.dash-hl:nth-child(1) { animation-delay: 200ms; }
+.dash-hl:nth-child(2) { animation-delay: 260ms; }
+.dash-hl:nth-child(3) { animation-delay: 320ms; }
+.dash-hl:nth-child(4) { animation-delay: 380ms; }
 .dash-hl:hover { border-color: #C7D2FE; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 14px 34px rgba(15, 23, 42, 0.09); }
 .dash-hl:focus-within { border-color: #5B5FEF; }
 

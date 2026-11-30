@@ -5,6 +5,8 @@ import { getABCClassification } from '../api/abc';
 import DateFilter from './DateFilter';
 import ProductName from './ProductName';
 import EmptyState from './ui/EmptyState';
+import { ClassBadge } from './ui/StatusBadge';
+import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
 import LoadError, { describeLoadError } from './ui/LoadError';
 import { LoadingStatus, SkeletonTable } from './Skeleton';
 import { tierBasisText } from './TierBasisLabel';
@@ -28,6 +30,12 @@ import './TopSellersByPeriod.css';
 // Rows shown per principal; the rest are on the ABC page.
 const SHOWN = 10;
 
+// View by (2026-11-30, the adviser's 1:00:49, "top sellers by quantity"; SKUManagement-v2): Quantity ranks the run's
+// products by the pieces they sold over its 12 months (GET /abc pieces_sold, Unilever only); Pesos is the Class A list
+// as before. Either way the class shown is the pesos class (D6) and both columns are served figures.
+const piecesText = (v) => (v == null ? '—' : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString());
+const shareText = (v) => (v == null ? '—' : `${(Number(v) * 100).toFixed(1)}%`);
+
 const TopSellersByPeriod = ({ principal }) => {
   // The month picked here ('YYYY-MM'), or null for the latest ranking.
   const [picked, setPicked] = useState(null);
@@ -36,6 +44,7 @@ const TopSellersByPeriod = ({ principal }) => {
   // `loadedFor` is the pick `data` answers (null = the latest).
   const [state, setState] = useState({ status: 'loading', data: null, error: null, loadedFor: undefined });
   const [attempt, setAttempt] = useState(0);
+  const [unit, setUnit] = useState(VIEW_BY.PIECES);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,8 +76,19 @@ const TopSellersByPeriod = ({ principal }) => {
   const sample = isCurrent && Object.values(periods).some((p) => isPlaceholderPeriod(p, data.data_mode?.placeholder));
 
   const topSellers = isCurrent ? (data.items || []).filter((item) => item.tier === 'A') : [];
+  const items = isCurrent ? data.items || [] : [];
+  // Quantity: every product the run ranked, by its pieces; a principal without pieces (Del Monte) keeps its Class A list.
+  const byPieces = (p) => items
+    .filter((item) => item.principal === p && item.pieces_sold != null)
+    .sort((a, b) => b.pieces_sold - a.pieces_sold);
   const groups = [...new Set(topSellers.map((item) => item.principal))]
-    .map((p) => ({ principal: p, rows: topSellers.filter((item) => item.principal === p) }));
+    .map((p) => {
+      const pieces = unit === VIEW_BY.PIECES ? byPieces(p) : [];
+      return pieces.length > 0
+        ? { principal: p, rows: pieces, byQuantity: true }
+        : { principal: p, rows: topSellers.filter((item) => item.principal === p), byQuantity: false };
+    });
+  const anyPieces = items.some((item) => item.pieces_sold != null);
   const hasDelMonte = groups.some((g) => g.principal === 'delmonte');
   const shownText = groups
     .map((g) => `${groups.length > 1 ? `${labelForPrincipal(g.principal)}: ` : ''}${Math.min(SHOWN, g.rows.length)} of ${g.rows.length.toLocaleString()}`)
@@ -81,10 +101,15 @@ const TopSellersByPeriod = ({ principal }) => {
           <span className="icon-tile" aria-hidden="true"><Award size={20} /></span>
           <div className="ui-card-head-text">
             <h3 id="tsp-title" className="section-lede ui-card-label">{heading}</h3>
-            <p className="tsp-sub">The ABC page&apos;s top sellers (Class A) for the month you pick.</p>
+            <p className="tsp-sub">
+              {unit === VIEW_BY.PIECES && anyPieces
+                ? 'The products that sold the most pieces over the ranking’s 12 months, with their class by pesos.'
+                : 'The ABC page’s top sellers (Class A) for the month you pick.'}
+            </p>
           </div>
           {shown && (
             <div className="tsp-controls">
+              <ViewBySelect value={unit} onChange={setUnit} piecesUnavailable={isCurrent && !anyPieces ? 'pesos only' : null} />
               <DateFilter
                 singleMonth
                 realOnly
@@ -151,11 +176,12 @@ const TopSellersByPeriod = ({ principal }) => {
             {groups.length > 1 && <p className="tsp-group-title">{labelForPrincipal(g.principal)}</p>}
             {/* The mockup's ranked list (2026-11-28): rank, name and the
                 share of sales GET /abc serves for it (revenue_share). */}
-            <div className="tsp-list-head" aria-hidden="true">
+            <div className={`tsp-list-head${isDelMonte ? ' is-pesos-only' : ''}`} aria-hidden="true">
               <span>{isDelMonte ? 'Category' : 'Product'}</span>
-              <span>Share of sales</span>
+              {!isDelMonte && <span className="tsp-col-num">Pieces</span>}
+              <span className="tsp-col-num">Pesos</span>
             </div>
-            <ol className="tsp-list" aria-label={`${labelForPrincipal(g.principal)}: ${heading}`}>
+            <ol className={`tsp-list${isDelMonte ? '' : ' has-pieces'}`} aria-label={`${labelForPrincipal(g.principal)}: ${g.byQuantity ? 'top sellers by pieces sold' : heading}`}>
               {g.rows.slice(0, SHOWN).map((item, i) => (
                 <li key={item.product_key ?? `${item.principal}:${item.sku_id}`} className="tsp-item">
                   <b className="tsp-rank">{i + 1}</b>
@@ -166,8 +192,14 @@ const TopSellersByPeriod = ({ principal }) => {
                     code={isDelMonte ? null : item.sku_id}
                     className="tsp-name"
                   />
-                  <span className="tsp-share" title="Its share of the principal's sales in this ranking">
-                    {item.revenue_share != null ? `${(Number(item.revenue_share) * 100).toFixed(1)}%` : '—'}
+                  {!isDelMonte && (
+                    <span className="tsp-share tsp-pieces" title={item.pieces_share != null ? `${shareText(item.pieces_share)} of the pieces sold in this ranking's 12 months` : undefined}>
+                      <b>{piecesText(item.pieces_sold)}</b>
+                      {g.byQuantity && item.tier && <ClassBadge tier={item.tier} title={`Class ${item.tier} by pesos`} />}
+                    </span>
+                  )}
+                  <span className="tsp-share" title="Its share of the principal's sales in pesos in this ranking">
+                    {shareText(item.revenue_share)}
                   </span>
                 </li>
               ))}
@@ -178,7 +210,7 @@ const TopSellersByPeriod = ({ principal }) => {
 
       {groups.length > 0 && (
         <div className="ui-card-foot tsp-foot">
-          <span>Showing {shownText} top sellers.</span>
+          <span>Showing {shownText} {groups.some((g) => g.byQuantity) ? 'products, by pieces sold' : 'top sellers'}.</span>
           <Link to="/abc?class=A" className="link-button">See all on ABC Classification</Link>
         </div>
       )}

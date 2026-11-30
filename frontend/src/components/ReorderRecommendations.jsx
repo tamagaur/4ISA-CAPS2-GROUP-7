@@ -7,6 +7,8 @@ import {
   MoreHorizontal, ShoppingCart, Users,
 } from 'lucide-react';
 import { KpiTile } from './KpiTiles';
+import { StatusRulesCard, useLocationCaveat } from './PagePieces';
+import { urgencyRuleFor } from '../utils/statusRules';
 import { ActionCard, HowMeasured } from './ui/cardParts';
 import ReorderActionMenu from './ReorderActionMenu';
 import ReorderNotPlanned from './ReorderNotPlanned';
@@ -646,6 +648,8 @@ const ReorderRecommendations = () => {
   // resets localData, so the lookup arriving late would wipe any
   // accept/dismiss state already applied to the rows.
   const brandLookup = useBrandLookup(principal);
+  // Where the stock and the sales come from (GET /sku location_caveat), for the status card (2026-11-30).
+  const locationCaveat = useLocationCaveat(principal);
 
   // Map API shape -> the row shape the rest of this page renders. actionStatus/
   // loadingAction are local-only UI state layered on top of each real row.
@@ -1450,6 +1454,8 @@ const ReorderRecommendations = () => {
           <span className={getUrgencyBadge(item.urgency)} title={URGENCY_HOVER[item.urgency]}>
             {urgencyWord(item.urgency)}
           </span>
+          {/* The rule beside the badge (2026-11-30, adviser 1:01:28): the same words as the ABC stock check. */}
+          {urgencyRuleFor(item) && <span className="status-rule-line">{urgencyRuleFor(item)}</span>}
         </td>
         <td className="reorder-action-cell" data-label="Decision">
           {renderActionColumn(item)}
@@ -1460,6 +1466,7 @@ const ReorderRecommendations = () => {
 
   // Product, class, the stock bar, on hand, order, status, decision.
   const COLUMN_COUNT = 7;
+
 
   const renderRecommendationsTab = () => (
     <>
@@ -1494,6 +1501,7 @@ const ReorderRecommendations = () => {
           unit={actNow.total === 1 ? 'product' : 'products'}
           pill={actNow.orderFirst.length > 0 ? { text: `${actNow.orderFirst.length.toLocaleString()} not in the count`, tone: 'danger' } : null}
           context={`${actNow.orderNow.length.toLocaleString()} below target · ${actNow.checkManually.length.toLocaleString()} outside the plan`}
+          verdict="Critical: on hand < safety stock · Urgent: on hand < target stock"
           tooltip="Below target stock or out of stock (not counted) and still waiting for a decision, plus the top sellers outside the plan to check by hand. Rows drop out as they are decided."
           onOpen={() => filterFromActNow('below_target')}
         />
@@ -1566,6 +1574,17 @@ const ReorderRecommendations = () => {
       })()}
 
 
+
+      {/* What each status means (2026-11-30, Reorder-v2; adviser 1:01:28): the rule behind every badge, in the
+          board's four cells, and where the stock and the sales come from. */}
+      {cycleRows.length > 0 && (
+        <StatusRulesCard
+          variant="reorder"
+          title="What each status means"
+          caveat={locationCaveat}
+          className="reorder-status-rules"
+        />
+      )}
 
       <div className="ui-card is-flush reorder-orders-card">
       <div className="ui-card-intro">

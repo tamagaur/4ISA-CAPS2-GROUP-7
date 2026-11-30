@@ -78,6 +78,9 @@ class SKUListResponse(BaseModel):
     planning_cycle_date: datetime.date | None = None
     # {principal display name: 'YYYY-MM'} — each principal's latest ABC run.
     tier_a_periods: dict[str, str] = {}
+    # Where the stock and the sales come from, when they differ (backend/data_notes.COVER_CAVEATS), for the
+    # principals in the list; None when none has one. Read by the Reorder page from this cached list (2026-11-30).
+    location_caveat: str | None = None
 
 
 # The most a name, brand or note can hold, and the one shape a pack size can take. Names appear on every page and

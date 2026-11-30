@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
 import { getPareto } from '../api/analytics';
 import { labelForPrincipal } from '../principals';
 import { formatMonth } from '../utils/formatDate';
 import { formatCompactPesos } from '../utils/formatters';
-import { ChartTable, ChartViewToggle } from './ChartTable';
 import { LoadingStatus, SkeletonChart } from './Skeleton';
-import BasisTag from './BasisTag';
-import SectionHeading from './ui/SectionHeading';
+import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
+import { AbcCard } from './AbcCards';
+import { CardLede } from './ui/cardParts';
 import './AbcBreakdowns.css';
 
 // The card under the ABC stock check, for the analytical-mapping question
@@ -17,22 +16,18 @@ import './AbcBreakdowns.css';
 //                 cutoffs as the product-level ABC; the cutoffs are
 //                 explained in the page's "About these numbers").
 //
-// Simplified 2026-11-06: plain bars, the top 8 plus one "Others" bar, no
-// axes, gridlines or cumulative line. Horizontal rows since the second pass
-// that day (name | bar | share), so every name can be read. The brands that
-// make up the first 80% of sales (Class A of GET /pareto) are the plum bars,
-// closed by one thin line labelled with their summed share.
+// As the mockup draws it since 2026-11-30 ("What drives sales: brands", the ABC board added after the 29 Nov
+// consultation): a View by drop-down (pieces or pesos), a line on the picked brand, one bordered row per brand
+// (name | bar | share) with the top 6 and "Others", and beside them the picked brand's products. Clicking a brand
+// picks it and filters the product table below to it (the table filter is the page's, since 6 Nov).
 
 // Emphasis, not a colour per class: the Class A bars keep the plum, the rest
 // recede into grey and "Others" into a lighter grey (palette validator,
 // 2026-09-26: the lighter grey still clears 2:1 on white).
 // A darker plum than Class A's #76295E (2026-11-06), so the top brands never
 // read as the stock check's red "Could run out".
-const TOP_COLOR = '#4F1A41';
-const REST_COLOR = '#8E99A9';
-const OTHERS_COLOR = '#C9D0DA';
 // The chart's top N brands / categories; the rest are one "Others" bar.
-const TOP_N = 8;
+const TOP_N = 6;
 const titleCase = (name) => (name || '').toLowerCase().replace(/(^|[\s/&-])\S/g, (c) => c.toUpperCase());
 
 // The Pareto's period as the Technical Adviser reads periods: one month
@@ -51,28 +46,27 @@ const windowOptionsFor = (principal) => (principal === 'unilever'
   : [[1, 'Month'], [12, '12 months']]);
 const defaultMonthsFor = (principal) => (principal === 'unilever' ? 12 : 1);
 
-// Months from one 'YYYY-MM' period to another, both counted.
-const monthSpan = (start, end) => {
-  const [ys, ms] = String(start).split('-').map(Number);
-  const [ye, me] = String(end).split('-').map(Number);
-  return (ye - ys) * 12 + (me - ms) + 1;
-};
-
-// onSelectBrand(name): a brand bar's click; the page filters its product
-// table to that brand. Categories and "Others" are not clickable.
-// headingInfo: the section's "?" text (the page's own grouping note).
-export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInfo = null }) => {
+// onSelectBrand(name, { scroll }): the page filters its product table to that brand (scroll: false keeps the page
+// where it is, the row's own click; the panel's link scrolls down to the table). Categories and "Others" are not
+// clickable. headingInfo: the card's "i" text (the page's own grouping note).
+// products / productsPeriod: the page's rows of its ABC run ({ name, sku, brand, revenueShare, piecesShare }, shares
+// 0-1) and that run's month, for the panel listing a brand's products. Their shares are over that run's 12 months, so
+// they are set beside the bars only when the card shows the same 12 months.
+export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInfo = null, products = null, productsPeriod = null }) => {
   const [grain, setGrain] = useState(principal === 'delmonte' ? 'category' : 'brand');
   const [months, setMonths] = useState(() => defaultMonthsFor(principal));
   const [state, setState] = useState({ status: 'loading', data: null, error: null });
   const [sectionIndex, setSectionIndex] = useState(0);
-  const [view, setView] = useState('chart');
+  // View by (the adviser's 0:47:58 and 1:02:28): pieces by default where there are pieces (Unilever), else pesos.
+  const [unit, setUnit] = useState(principal === 'delmonte' ? VIEW_BY.PESOS : VIEW_BY.PIECES);
+  const [picked, setPicked] = useState(null);
 
-  // Del Monte has no brand at all — land on the category view for it. A new
-  // principal also takes its own default window.
+  // Del Monte has no brand at all: land on its categories. A new principal also takes its own default window.
   useEffect(() => {
     if (principal === 'delmonte') setGrain('category');
     setMonths(defaultMonthsFor(principal));
+    setUnit(principal === 'delmonte' ? VIEW_BY.PESOS : VIEW_BY.PIECES);
+    setPicked(null);
   }, [principal]);
 
   useEffect(() => {
@@ -87,203 +81,218 @@ export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInf
   const sections = state.data?.principals || [];
   const section = sections[Math.min(sectionIndex, Math.max(sections.length - 1, 0))];
   const rows = useMemo(
-    () => (section?.rows || []).map((r) => ({ ...r, sharePct: r.revenue_share * 100, cumPct: r.cumulative_share * 100 })),
+    () => (section?.rows || []).map((r) => ({
+      ...r, sharePct: r.revenue_share * 100,
+      piecesPct: r.pieces_share != null ? r.pieces_share * 100 : null,
+    })),
     [section]
   );
-  // The top TOP_N plus one "Others (N)" bar with their summed share; the
-  // headline and the table view use every row.
+  // Pieces exist for Unilever only (GET /pareto's pieces_share); Del Monte sends pesos.
+  const piecesAvailable = rows.some((r) => r.piecesPct != null);
+  const inPieces = unit === VIEW_BY.PIECES && piecesAvailable;
+  const valueOf = (r) => (inPieces ? r.piecesPct : r.sharePct);
+  const word = inPieces ? 'pieces' : 'pesos';
+  // The rows in the order of the measure shown; the top TOP_N, then one "Others" row with the rest summed.
   const chartRows = useMemo(() => {
-    if (rows.length <= TOP_N + 1) return rows;
-    const rest = rows.slice(TOP_N);
+    const ordered = inPieces ? [...rows].sort((a, b) => (b.piecesPct ?? -1) - (a.piecesPct ?? -1)) : rows;
+    if (ordered.length <= TOP_N + 1) return ordered;
+    const rest = ordered.slice(TOP_N);
     return [
-      ...rows.slice(0, TOP_N),
+      ...ordered.slice(0, TOP_N),
       {
-        name: `Others (${rest.length.toLocaleString()})`,
+        name: `Others (${rest.length.toLocaleString()} ${grain === 'brand' ? 'brands' : 'categories'})`,
         isOthers: true,
         othersCount: rest.length,
         revenue: rest.reduce((sum, r) => sum + (r.revenue || 0), 0),
         products: rest.reduce((sum, r) => sum + (r.products || 0), 0),
         sharePct: rest.reduce((sum, r) => sum + r.sharePct, 0),
+        piecesPct: rest.reduce((sum, r) => sum + (r.piecesPct || 0), 0),
       },
     ];
-  }, [rows]);
-  const topCount = rows.filter((r) => r.tier === 'A').length;
-  // Read off the running total at Class A's last row (rounded once), not
-  // summed from per-row shares each rounded to 4 dp — the same fix as GET
-  // /abc's class totals, where the sum read Class B 14.9% for 15.0%. (as of 2026-10-01)
-  const aShare = rows.filter((r) => r.tier === 'A').reduce((top, r) => Math.max(top, r.cumulative_share), 0);
-  // The bracket spans the maroon bars on the chart: Class A within the top 8.
-  const bracketCount = chartRows.filter((r) => !r.isOthers && r.tier === 'A').length;
-  const bracketPct = bracketCount === topCount
-    ? aShare * 100
-    : chartRows.filter((r) => !r.isOthers && r.tier === 'A').reduce((sum, r) => sum + r.sharePct, 0);
-  const tallest = Math.max(1, ...chartRows.map((r) => r.sharePct));
+  }, [rows, inPieces, grain]);
+  const tallest = Math.max(1, ...chartRows.map((r) => valueOf(r) || 0));
   const periodText = section?.period ? paretoPeriod(section, months) : null;
-  const grainLabel = grain === 'brand' ? 'Brand' : 'Category';
   const grainPlural = grain === 'brand' ? 'brands' : 'categories';
-  // What `products` counts: Unilever's sales are per SKU; Del Monte's are
-  // per sell-out category (DEC-03), one product row each.
   const productUnit = (n) => (section?.principal === 'delmonte'
     ? (n === 1 ? 'category' : 'categories')
     : (n === 1 ? 'product' : 'products'));
   const clickable = (r) => grain === 'brand' && !r.isOthers && typeof onSelectBrand === 'function';
-  const barTitle = (r) => `${r.isOthers ? `${r.othersCount.toLocaleString()} more ${grainPlural}, each smaller` : titleCase(r.name)}: `
-    + `${r.sharePct.toFixed(1)}% of sales (${formatCompactPesos(r.revenue)}) in ${periodText} · `
+  const rowTitle = (r) => `${r.isOthers ? `${r.othersCount.toLocaleString()} more ${grainPlural}, each smaller` : titleCase(r.name)}: `
+    + `${r.sharePct.toFixed(1)}% of sales (${formatCompactPesos(r.revenue)})`
+    + `${r.piecesPct != null ? ` and ${r.piecesPct.toFixed(1)}% of the pieces` : ''} in ${periodText} · `
     + `${(r.products || 0).toLocaleString()} ${productUnit(r.products)}`;
 
-  // The section's period tag: the window GET /pareto answered for, never the
-  // months asked ("12 months to Feb 2026", or one month). Grey with a pin:
-  // it follows this card's own window and the month picked on the page, not
-  // the date filter.
-  const windowTag = !section?.period ? null
-    : months === 1 || !section.window_start || section.window_start === section.period
-      ? formatMonth(section.period)
-      : `${monthSpan(section.window_start, section.period)} months to ${formatMonth(section.period)}`;
+  // The panel: the picked brand's products, from the page's ABC run.
+  const panelOn = grain === 'brand' && Array.isArray(products) && section?.principal === 'unilever';
+  const firstRow = chartRows.find((r) => !r.isOthers) ?? null;
+  const pickedRow = (panelOn && chartRows.find((r) => !r.isOthers && r.name === picked)) || firstRow;
+  const pickedName = pickedRow?.name ?? null;
+  const sameWindow = months === 12 && productsPeriod != null && section?.period === productsPeriod;
+  const shareKey = inPieces ? 'piecesShare' : 'revenueShare';
+  const brandProducts = useMemo(() => {
+    if (!panelOn || !pickedName || !Array.isArray(products)) return [];
+    const want = pickedName.trim().toLowerCase();
+    return products
+      .filter((p) => (p.brand || '').trim().toLowerCase() === want && p[shareKey] != null)
+      .sort((a, b) => b[shareKey] - a[shareKey]);
+  }, [panelOn, products, pickedName, shareKey]);
+  const brandTotal = brandProducts.reduce((t, p) => t + p[shareKey], 0);
+  const panelTop = brandProducts.slice(0, 5);
+  const panelRest = brandProducts.slice(5);
+  const restSum = panelRest.reduce((t, p) => t + p[shareKey], 0);
+  const ofBrand = (v) => (brandTotal > 0 ? Math.round((v / brandTotal) * 100) : null);
+  const panelMax = Math.max(...panelTop.map((p) => ofBrand(p[shareKey]) || 0), ofBrand(restSum) || 0, 1);
+  const pick = (r) => {
+    setPicked(r.name);
+    onSelectBrand?.(r.name, { scroll: false });
+  };
+  const topProduct = sameWindow && panelTop[0] ? panelTop[0] : null;
 
-  // A Dashboard section (2026-11-06): the question the card's subtitle used
-  // to ask, above the card, then the card with its title and controls.
+  const controls = (
+    <>
+      <ViewBySelect
+        value={inPieces ? VIEW_BY.PIECES : VIEW_BY.PESOS}
+        onChange={setUnit}
+        piecesUnavailable={!piecesAvailable && rows.length > 0 ? 'Del Monte sends pesos only' : null}
+      />
+      <div className="abcb-toggle" role="group" aria-label="Group by">
+        {['brand', 'category'].map((g) => (
+          <button key={g} type="button" className={grain === g ? 'active' : ''} onClick={() => setGrain(g)} aria-pressed={grain === g}>
+            {g === 'brand' ? 'Brands' : 'Categories'}
+          </button>
+        ))}
+      </div>
+      <div className="abcb-toggle" role="group" aria-label="Window">
+        {windowOptionsFor(principal).map(([m, label]) => (
+          <button key={m} type="button" className={months === m ? 'active' : ''} onClick={() => setMonths(m)} aria-pressed={months === m}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
   return (
-    <section className="ui-section abcb-section" aria-labelledby="abcb-pareto-title">
-    <SectionHeading
-      id="abcb-pareto-title"
+    <AbcCard
+      title={`What drives sales: ${grainPlural}`}
       info={headingInfo}
       infoLabel="How brands and categories are grouped"
-      tags={windowTag ? <BasisTag label={windowTag} follows={false} /> : null}
+      className="abcb-brands"
+      controls={controls}
     >
-      Which {grainPlural} bring in <span className="title-accent">most of the sales</span>?
-    </SectionHeading>
-    <div className="abcb-card abcb-pareto card-accent-top">
-      <div className="abcb-card-header">
-        <div>
-          <h4 className="section-card-title">Sales by <span className="title-accent">{grain}</span></h4>
-        </div>
-        <div className="abcb-toggles">
-          <div className="abcb-toggle" role="group" aria-label="Group by">
-            {['brand', 'category'].map((g) => (
-              <button key={g} className={grain === g ? 'active' : ''} onClick={() => setGrain(g)} aria-pressed={grain === g}>
-                {g === 'brand' ? 'Brand' : 'Category'}
-              </button>
-            ))}
-          </div>
-          <div className="abcb-toggle" role="group" aria-label="Window">
-            {windowOptionsFor(principal).map(([m, label]) => (
-              <button key={m} className={months === m ? 'active' : ''} onClick={() => setMonths(m)} aria-pressed={months === m}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {sections.length > 1 && (
         <div className="abcb-tabs" role="tablist" aria-label="Principal">
-          {sections.map((s, i) => (
-            <button key={s.principal} role="tab" aria-selected={i === sectionIndex} className={i === sectionIndex ? 'active' : ''} onClick={() => setSectionIndex(i)}>
-              {labelForPrincipal(s.principal)}
+          {sections.map((sec, i) => (
+            <button key={sec.principal} type="button" role="tab" aria-selected={i === sectionIndex} className={i === sectionIndex ? 'active' : ''} onClick={() => setSectionIndex(i)}>
+              {labelForPrincipal(sec.principal)}
             </button>
           ))}
         </div>
       )}
-
       {state.status === 'loading' && !state.data && (
         <>
-          <LoadingStatus>Loading the brands…</LoadingStatus>
+          <LoadingStatus>Loading the {grainPlural}…</LoadingStatus>
           <SkeletonChart variant="bars" height={200} />
         </>
       )}
-      {state.status === 'error' && <p className="abcb-note" role="alert">Could not load the Pareto: {state.error}</p>}
+      {state.status === 'error' && <p className="abcb-note" role="alert">Could not load the {grainPlural}: {state.error}</p>}
       {section?.blocked_reason && <p className="abcb-note">{section.blocked_reason}</p>}
 
-      {rows.length > 0 && (
-        <>
-          <div className="abcb-headline-row">
-            <p className="abcb-headline">
-              <strong>{topCount} of {rows.length}</strong> {grainPlural} bring in{' '}
-              <strong>{(aShare * 100).toFixed(0)}%</strong> of {labelForPrincipal(section.principal)} sales.
-              {/* The period is the section's tag (2026-11-06), not repeated here. */}
-            </p>
-            <ChartViewToggle view={view} onChange={setView} label="Pareto: chart or table" />
-          </div>
-          {view === 'table' ? (
-            <ChartTable
-              caption={`Share of sales by ${grain}, ${periodText}`}
-              columns={[
-                { key: 'name', label: grainLabel, format: (v) => titleCase(v), align: 'left' },
-                { key: 'tier', label: 'Class', align: 'left' },
-                { key: 'revenue', label: 'Sales (₱)', format: (v) => formatCompactPesos(v) },
-                { key: 'sharePct', label: 'Share of sales (%)', format: (v) => `${v.toFixed(1)}%` },
-                { key: 'cumPct', label: 'Cumulative share (%)', format: (v) => `${v.toFixed(1)}%` },
-                { key: 'products', label: section.principal === 'delmonte' ? 'Categories' : 'Products' },
-              ]}
-              rows={rows.map((r) => ({ ...r, key: r.name }))}
-            />
-          ) : (
-            <>
-              {/* One row per bar (2026-11-06, horizontal, so every name can
-                  be read): name | bar | share. Lengths on one linear scale
-                  from one baseline, the largest share filling the bar
-                  column. The top group's plum rows first, then a thin line
-                  with their combined share, then the grey rows and the
-                  hatched "Others", which is a group, not a brand. */}
-              <div className="abcb-rows" role="list" aria-label={`Share of sales by ${grain}, ${periodText}`}>
-                {chartRows.map((r, i) => {
-                  const isTop = !r.isOthers && r.tier === 'A';
-                  const color = r.isOthers ? OTHERS_COLOR : isTop ? TOP_COLOR : REST_COLOR;
-                  const name = r.isOthers ? r.name : titleCase(r.name);
-                  const body = (
-                    <>
-                      <span className={`abcb-row-name${isTop ? ' is-top' : ''}${r.isOthers ? ' is-others' : ''}`} title={name}>{name}</span>
-                      {/* The share right after its bar, so a short bar is
-                          never far from its number; whole numbers, as on the
-                          cards. --abcb-w is the bar's length on the scale. */}
-                      <span className="abcb-row-track">
-                        <span
-                          className={`abcb-row-bar chart-grow-x${r.isOthers ? ' is-others' : ''}`}
-                          style={{ '--abcb-w': r.sharePct / tallest, '--abcb-bar': color }}
-                        />
-                        <span className="abcb-row-value">{Math.round(r.sharePct)}%</span>
-                      </span>
-                    </>
-                  );
-                  // The line under the top group's last row (not after the
-                  // last row of the chart).
-                  const cutAfter = bracketCount > 0 && i === bracketCount - 1 && i < chartRows.length - 1;
-                  return (
-                    <React.Fragment key={r.name}>
-                      <div className="abcb-row" role="listitem">
-                        {clickable(r) ? (
-                          <button
-                            type="button"
-                            className="abcb-row-btn"
-                            onClick={() => onSelectBrand(r.name)}
-                            title={barTitle(r)}
-                            aria-label={`${barTitle(r)}. Show its products below.`}
-                          >
-                            {body}
-                          </button>
-                        ) : (
-                          <div className="abcb-row-btn is-static" title={barTitle(r)} aria-label={barTitle(r)}>{body}</div>
-                        )}
-                      </div>
-                      {cutAfter && (
-                        <div className="abcb-cut" aria-hidden="true">
-                          <span className="abcb-cut-label">
-                            <ArrowUp size={12} aria-hidden="true" /> {bracketPct.toFixed(0)}% of sales
-                          </span>
-                        </div>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-              {grain === 'brand' && typeof onSelectBrand === 'function' && (
-                <p className="abcb-hint">Click a brand to see its products below.</p>
-              )}
-            </>
+      {rows.length > 0 && pickedRow && valueOf(pickedRow) != null && (
+        <CardLede num={titleCase(pickedName)}>
+          sells {valueOf(pickedRow).toFixed(1)}% of all {word}
+          {topProduct && brandTotal > 0 && (
+            <> · its top product, <strong>{topProduct.name || topProduct.sku}</strong>, makes <strong>{ofBrand(topProduct[shareKey])}%</strong> of the brand&apos;s {word}</>
           )}
-        </>
+        </CardLede>
       )}
-    </div>
-    </section>
+      {rows.length > 0 && (
+        <div className={`abcb-split${panelOn ? '' : ' is-single'}`}>
+          <div className="abcb-split-main">
+            <span className="abcb-axis">Share of all {inPieces ? 'pieces sold' : 'sales in pesos'}, {periodText}</span>
+            <div className="abcb-brand-rows" role="list">
+              {chartRows.map((r) => {
+                const value = valueOf(r);
+                const on = panelOn && r.name === pickedName;
+                const body = (
+                  <>
+                    <span className="abcb-brand-name" title={titleCase(r.name)}>{r.isOthers ? r.name : titleCase(r.name)}</span>
+                    <span className="abcb-brand-track">
+                      <span className={`abcb-brand-bar chart-grow-x${r.isOthers ? ' is-others' : ''}`} style={{ width: `${((value || 0) / tallest) * 100}%` }} />
+                    </span>
+                    <b className="abcb-brand-share">{value == null ? '—' : `${value.toFixed(1)}%`}</b>
+                  </>
+                );
+                return (
+                  <div key={r.name} role="listitem">
+                    {clickable(r) ? (
+                      <button
+                        type="button"
+                        className={`abcb-brand-row${on ? ' is-on' : ''}`}
+                        onClick={() => pick(r)}
+                        aria-pressed={panelOn ? on : undefined}
+                        title={rowTitle(r)}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={`abcb-brand-row is-static${r.isOthers ? ' is-others' : ''}`} title={rowTitle(r)}>{body}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {grain === 'brand' && typeof onSelectBrand === 'function' && (
+              <span className="abcb-hint">Click a brand to see its products and filter the product table to it.</span>
+            )}
+          </div>
+          {panelOn && pickedName && (
+            <div className="abcb-panel" aria-live="polite">
+              <span className="abcb-panel-title">{titleCase(pickedName)} · products, share of {word}</span>
+              {!sameWindow ? (
+                <p className="abcb-note">
+                  Product shares are over the ABC ranking&apos;s 12 months to {formatMonth(productsPeriod)}. Pick
+                  &ldquo;12 months&rdquo; above to set them beside the bars.
+                </p>
+              ) : brandProducts.length === 0 ? (
+                <p className="abcb-note">No product of this brand was ranked in that run.</p>
+              ) : (
+                <div className="abcb-panel-table">
+                  <span className="abcb-panel-th">Product</span>
+                  <span className="abcb-panel-th is-num">Of brand</span>
+                  <span className="abcb-panel-th is-num">Of all</span>
+                  {panelTop.map((p) => (
+                    <React.Fragment key={p.sku}>
+                      <span className="abcb-panel-name">
+                        <span title={p.name}>{p.name || p.sku}</span>
+                        <i style={{ width: `${((ofBrand(p[shareKey]) || 0) / panelMax) * 100}%` }} />
+                      </span>
+                      <b className="is-num">{ofBrand(p[shareKey]) != null ? `${ofBrand(p[shareKey])}%` : '—'}</b>
+                      <span className="is-num">{(p[shareKey] * 100).toFixed(1)}%</span>
+                    </React.Fragment>
+                  ))}
+                  {panelRest.length > 0 && (
+                    <>
+                      <span className="abcb-panel-name is-muted">
+                        <span>Others ({panelRest.length.toLocaleString()} {panelRest.length === 1 ? 'product' : 'products'})</span>
+                        <i style={{ width: `${((ofBrand(restSum) || 0) / panelMax) * 100}%` }} />
+                      </span>
+                      <b className="is-num">{ofBrand(restSum) != null ? `${ofBrand(restSum)}%` : '—'}</b>
+                      <span className="is-num">{(restSum * 100).toFixed(1)}%</span>
+                    </>
+                  )}
+                </div>
+              )}
+              <span className="abcb-note">The table below the chart shows the same products, filtered to the brand.</span>
+              {typeof onSelectBrand === 'function' && (
+                <button type="button" className="link-button abcb-panel-link" onClick={() => onSelectBrand(pickedName)}>
+                  Go to the {titleCase(pickedName)} products in the table ↓
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </AbcCard>
   );
 };

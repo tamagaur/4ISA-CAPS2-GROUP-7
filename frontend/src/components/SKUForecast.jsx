@@ -37,6 +37,7 @@ import { getForecastAccuracy, getDashboardData } from '../api/dashboard';
 import { getRecommendations } from '../api/recommendations';
 import { getSKUs } from '../api/sku';
 import { useBrandLookup } from '../utils/useBrandLookup';
+import { ForecastVsActualCard, ModelCompareCard, ProductForecastRecipe } from './PagePieces';
 import { describeServedModel, describeFallbackReason } from '../utils/forecastModel';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
@@ -225,7 +226,8 @@ const monthsBetween = (a, b) => {
 // Same reasoning as DateFilter.jsx/DashboardLayout.jsx's MIN_RANGE_MONTHS:
 // below this, the chart this page exists to show renders as 1-2
 // disconnected dots rather than a readable trend.
-const MIN_RANGE_MONTHS = 6;
+// No minimum since 2026-11-30 (Kelvin): any range of one month or more can be picked, e.g. 3 months.
+const MIN_RANGE_MONTHS = 1;
 
 // The newest stored forecast row. GET /forecast/{sku} lists rows oldest
 // first and the runner keeps earlier planning months, so [0] would keep
@@ -797,6 +799,34 @@ const SKUForecast = () => {
       stockLimited: rows.filter((r) => r.possibly_stock_limited).map((r) => r.month),
     };
   }, [isDemonstration, canSeeAccuracy, selectedSKU, accuracy, accuracyKey]);
+
+  // The forecast-vs-actual card's own rows (2026-11-30, Forecast-v2: "the 12 tested months, Mar 2025 – Feb 2026"):
+  // the 12 months up to the month before the stored forecast's, whatever range the page shows, from the same
+  // endpoint (cached per principal and window). periodMinusMonths(end, n) is the first month of an n-month window
+  // ending at end: (forecast month, 2) is the month before it. Only months with both a forecast and a sale figure.
+  const latestForecastMonth = (() => {
+    const d = latestForecastRow(forecastResult)?.forecast_date;
+    return d ? String(d).slice(0, 7) : null;
+  })();
+  const vsActualEnd = latestForecastMonth ? periodMinusMonths(latestForecastMonth, 2) : null;
+  const vsActualStart = vsActualEnd ? periodMinusMonths(vsActualEnd, 12) : null;
+  const vsActualKey = `${principal ?? ''}|${vsActualStart ?? ''}|${vsActualEnd ?? ''}`;
+  const [vsActual, setVsActual] = useState({ key: null, rows: [] });
+  const vsActualLoadedKey = vsActual.key;
+  useEffect(() => {
+    if (!canSeeAccuracy || !vsActualEnd || principal === 'delmonte' || vsActualLoadedKey === vsActualKey) return undefined;
+    let cancelled = false;
+    getForecastAccuracy({ level: 'product', period: vsActualEnd, startPeriod: vsActualStart, principal })
+      .then((res) => { if (!cancelled) setVsActual({ key: vsActualKey, rows: res.accuracy_withheld ? [] : res.rows || [] }); })
+      .catch(() => { if (!cancelled) setVsActual({ key: vsActualKey, rows: [] }); });
+    return () => { cancelled = true; };
+  }, [canSeeAccuracy, vsActualEnd, vsActualStart, principal, vsActualKey, vsActualLoadedKey]);
+  const productAccuracyRows = useMemo(() => {
+    if (isDemonstration || !canSeeAccuracy || !selectedSKU || vsActual.key !== vsActualKey) return [];
+    return vsActual.rows
+      .filter((r) => String(r.sku_code) === String(selectedSKU.code) && r.forecast_pieces != null && r.actual_pieces != null)
+      .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
+  }, [isDemonstration, canSeeAccuracy, selectedSKU, vsActual, vsActualKey]);
 
   // The current order plan (GET /recommendations, its latest cycle): the
   // "What to order" section and, with nothing selected, the table of planned
@@ -1458,6 +1488,11 @@ const SKUForecast = () => {
   const testedStart = skuCoverage && holdoutSplitMonths ? periodMinusMonths(skuCoverage.end, holdoutSplitMonths) : null;
   const testedEnd = skuCoverage && holdoutSplitMonths ? skuCoverage.end : null;
   const isDemoParams = Boolean(storedParams.demonstration);
+  // The three Forecast-v2 cards (how it was made, forecast vs actual, the model against the 3-month average) show for a
+  // product with a stored forecast, never beside a sample one; their jump links show with them.
+  const showStory = showingThisSKU && !isForecastColdLoad && !forecastError && !isDemonstration && !isDemoParams
+    && storedForecast?.status === 'ok' && Boolean(storedForecast.model_params?.method);
+  const jumpTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const chartZones = useMemo(() => {
     const view = zoom.view;
     if (view.length < 2) return [];
@@ -1930,6 +1965,17 @@ const SKUForecast = () => {
                 {isDemoForecast && (
                   <SyntheticForecastBanner />
                 )}
+                {/* Where this product's other cards are (2026-11-30): they sit under this tall card. */}
+                {showStory && (
+                  <nav className="forecast-jump" aria-label="More on this product">
+                    <span className="forecast-jump-label">More on this product</span>
+                    <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-made')}>How it was made ↓</button>
+                    {productAccuracyRows.length > 0 && (
+                      <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-vs-actual')}>Forecast vs actual ↓</button>
+                    )}
+                    <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-models')}>How the model compares ↓</button>
+                  </nav>
+                )}
                 {chartView === 'table' ? (
                     <ChartTable
                       caption="Actual sales and forecast by month, in pcs"
@@ -2070,7 +2116,7 @@ const SKUForecast = () => {
                           {/* Last year: thinner, dotted, a paler teal (the mockup's). */}
                           <Line
                             {...COMPARISON_LINE}
-                            type="linear"
+                            type="monotone"
                             dataKey="lastYear"
                             stroke={SKU_LAST_YEAR}
                             strokeDasharray={LAST_YEAR_DASH}
@@ -2084,7 +2130,7 @@ const SKUForecast = () => {
                               may have run out, and the latest month). */}
                           <Area
                             {...SOLID_LINE}
-                            type="linear"
+                            type="monotone"
                             dataKey="actual"
                             stroke={SKU_ACTUAL}
                             fill={`url(#${shadeId})`}
@@ -2096,7 +2142,7 @@ const SKUForecast = () => {
                           />
                           <Line
                             {...FORECAST_LINE}
-                            type="linear"
+                            type="monotone"
                             dataKey="forecast"
                             stroke={forecastColor}
                             strokeDasharray={isDemoForecast ? '2 5' : FORECAST_DASH}
@@ -2467,6 +2513,24 @@ const SKUForecast = () => {
                 </div>
               )}
 
+              </div>
+            )}
+
+            {/* After the 29 Nov consultation (2026-11-30, Forecast-v2; adviser T111, T113-T116, T138): how this product's
+                forecast was made, its forecasts against what sold in the tested months, and the model used against the
+                3-month average on it. Stored figures only; never beside a sample forecast. */}
+            {showStory && (
+              <div className="forecast-story">
+                <ProductForecastRecipe
+                  id="fc-made"
+                  params={storedForecast.model_params}
+                  forecast={storedForecast.forecast_value}
+                  period={storedForecastPeriod}
+                />
+                {productAccuracyRows.length > 0 && (
+                  <ForecastVsActualCard id="fc-vs-actual" rows={productAccuracyRows} actuals={forecastResult?.actuals} />
+                )}
+                <ModelCompareCard id="fc-models" params={storedForecast.model_params} period={storedForecastPeriod} />
               </div>
             )}
 

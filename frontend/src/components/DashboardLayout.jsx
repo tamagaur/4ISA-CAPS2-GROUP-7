@@ -79,7 +79,8 @@ const rangeForAnchor = (anchor, latest) => (anchor === DEFAULT_RANGE_KEY
 // 6 sits between those and the 12-month default above: comfortably past
 // the analytics floor, and half a year is the shortest window that still
 // says something about direction.
-const MIN_RANGE_MONTHS = 6;
+// No minimum since 2026-11-30 (Kelvin): any range of one month or more can be picked, e.g. 3 months.
+const MIN_RANGE_MONTHS = 1;
 
 // `latest`: the latest month with data for either principal.
 const getDefaultDateRange = (latest) => calendarYearRange(latest.year);
@@ -128,7 +129,7 @@ const loadUrlAnchor = () => {
 // Adviser's own question ("2025 vs 2024?").
 const loadCompare = () => {
   const fromUrl = new URLSearchParams(window.location.search).get('compare');
-  return isValidCompare(fromUrl) ? fromUrl : COMPARE_MODES.YEAR;
+  return isValidCompare(fromUrl) ? fromUrl : COMPARE_MODES.BOTH;
 };
 
 
@@ -436,7 +437,7 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
     const range = getDefaultDateRange(dataLatest);
     setRangeAnchor(DEFAULT_RANGE_KEY);
     updatePeriodImmediately(range.startMonth, range.startYear, range.endMonth, range.endYear);
-    setCompareState(COMPARE_MODES.YEAR);
+    setCompareState(COMPARE_MODES.BOTH);
   };
 
   // Flipping the mode keeps the range and comparison on screen, so the same

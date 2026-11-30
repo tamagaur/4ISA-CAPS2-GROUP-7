@@ -1,15 +1,17 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import AbcRangeView from './AbcRangeView';
-import { Search, Clock, X, RotateCcw, Tag, Filter, AlertTriangle, Info, Layers, ListOrdered } from 'lucide-react';
+import { Search, Clock, X, RotateCcw, Tag, Filter, AlertTriangle, Info, Layers } from 'lucide-react';
 import { getABCClassification } from '../api/abc';
 import { ParetoCard } from './AbcBreakdowns';
+import { StatusRulesCard } from './PagePieces';
+import { AbcStockCard, AbcTopTenCard, CardTitle } from './AbcCards';
+import { formatCompactPesos } from '../utils/formatters';
+import { STOCK_RULE } from '../utils/statusRules';
 import { KpiTile } from './KpiTiles';
 import PageHeader from './ui/PageHeader';
-import SectionHeading from './ui/SectionHeading';
 import AbcConcentrationCard from './AbcConcentrationCard';
 import NextTabLink from './NextTabLink';
-import BasisTag from './BasisTag';
 import { ClassBadge } from './ui/StatusBadge';
 import DateFilter from './DateFilter';
 import { formatDate, formatMonth } from '../utils/formatDate';
@@ -198,6 +200,36 @@ const STOCK_BARS_NO_LP = [
   { key: 'NO DATA', statuses: ['NO DATA'], tone: 'neutral', hover: 'Not in the latest stock count.' },
 ];
 
+// The mockup's Change column (2026-11-30): a product's class or place against the run a month before (GET /abc
+// previous_tier / previous_rank, backend/abc_pieces.py). A carried-forward row is not in this ranking, so it has none.
+const ordinal = (n) => {
+  const v = n % 100;
+  const suffix = (v >= 11 && v <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+  return `${n.toLocaleString()}${suffix}`;
+};
+const changeOf = (item) => {
+  if (!item.isCurrent) return { text: '—', tone: 'same', title: 'Not ranked this month' };
+  if (!item.prevPeriod) return { text: '—', tone: 'same', title: 'No ranking the month before' };
+  const before = formatMonth(item.prevPeriod);
+  if (!item.prevTier) return { text: 'New', tone: 'up', title: `Not ranked in ${before}` };
+  if (item.prevTier !== item.cat) {
+    return item.prevTier > item.cat
+      ? { text: `↑ from ${item.prevTier}`, tone: 'up', title: `Class ${item.prevTier} in ${before}` }
+      : { text: `↓ from ${item.prevTier}`, tone: 'down', title: `Class ${item.prevTier} in ${before}` };
+  }
+  if (item.prevRank && item.rankServed && item.prevRank !== item.rankServed) {
+    return item.prevRank > item.rankServed
+      ? { text: `↑ from ${ordinal(item.prevRank)}`, tone: 'up', title: `Ranked ${ordinal(item.prevRank)} in ${before}` }
+      : { text: `↓ from ${ordinal(item.prevRank)}`, tone: 'down', title: `Ranked ${ordinal(item.prevRank)} in ${before}` };
+  }
+  return { text: '—', tone: 'same', title: `Same place as in ${before}` };
+};
+// The stock card's legend: each group's rule beside its name.
+const COVER_RULE = {
+  CRITICAL: 'below safety stock', LOW: 'below target stock', 'IN STOCK': 'at or above target', CANT_CHECK: 'no target stock or not counted',
+};
+const COVER_RULE_NO_LP = { CRITICAL: 'nothing on hand', 'ON HAND': 'some stock', 'NO DATA': 'not in the count' };
+
 // Cold-load placeholder in the shape of the real page, top to bottom: four
 // summary cards, the Pareto chart and its drill-down, the brand Pareto,
 // the filter bar and the 6-column SKU table — so the
@@ -233,8 +265,6 @@ const ABCClassification = () => {
   // (ON HAND instead), so the chart, legend and drill-down show those.
   const { hasPermission } = usePermissions();
   const lpHidden = !hasPermission(P.LP_VIEW);
-  // The drill-down's status counts open the Reorder page, which needs lp.view too.
-  const canOpenReorder = !lpHidden;
   // A product's name opens its sales history and forecast (SKU Forecast), so
   // the table leads somewhere. Unilever SKUs only: a Del Monte row is a
   // category, which has no product series to open.
@@ -289,6 +319,10 @@ const ABCClassification = () => {
   // date — the file filed as "Mar 2026" was counted on 6 Apr 2026.
   const [stockCountDates, setStockCountDates] = useState({});
   const [planCycle, setPlanCycle] = useState(null);
+  // Where the stock and the sales come from (GET /abc location_caveat, 2026-11-30), on the stock labels card.
+  const [locationCaveat, setLocationCaveat] = useState(null);
+  // The basis the pesos are in (GET /abc pesos_basis), for the Top 10 card's method note.
+  const [pesosBasis, setPesosBasis] = useState(null);
   // Which request the rows currently on screen came from — null until the
   // first one lands. Distinguishes "nothing to show yet" (cold load, needs
   // a skeleton) from "showing the previous answer while a new one loads"
@@ -387,6 +421,8 @@ const ABCClassification = () => {
         setParetoCheck(res.pareto_check ?? null);
         setStockCountDates(res.stock_count_dates || {});
         setPlanCycle(res.planning_cycle_date ?? null);
+        setLocationCaveat(res.location_caveat ?? null);
+        setPesosBasis(res.pesos_basis ?? null);
         setLoadedKey(`${requestedPeriod ?? ''}|${principal ?? ''}`);
         setLatestRun({ principal, period: latestRunFor(res.tier_a_periods, principal === 'all' ? null : labelForPrincipal(principal)) });
       })
@@ -449,9 +485,40 @@ const ABCClassification = () => {
         // /abc's _no_target_reason). Null when it has one, or without lp.view.
         noTargetReason: item.no_target_reason ?? null,
         noTargetCode: item.no_target_code ?? null,
+        // The stock labels card's worked example (2026-11-30): stock in pieces at the latest count and the plan's two
+        // levels (null without lp.view, like the status that reads them).
+        stock: item.current_stock ?? null,
+        safetyStock: item.safety_stock ?? null,
+        targetStock: item.target_stock ?? null,
+        // Its share of the pieces sold over the run's 12 months (Unilever; 0-1), beside revPct's pesos.
+        piecesShare: item.pieces_share ?? null,
+        // The mockup's Sales and Change columns (2026-11-30): pesos over the run's 12 months, its place in the run,
+        // and its class and place the month before. Current-run rows only.
+        pesosSold: item.pesos_sold ?? null,
+        rankServed: item.rank ?? null,
+        prevTier: item.previous_tier ?? null,
+        prevRank: item.previous_rank ?? null,
+        prevPeriod: item.previous_period ?? null,
       })),
     [rawData, brandLookup, classificationPeriod, tierAPeriods]
   );
+
+  // The brand panel's products (2026-11-30, ABC-v2): this run's Unilever rows with a brand, both shares 0-1.
+  const paretoProducts = useMemo(
+    () => sourceData
+      .filter((d) => d.principal === 'unilever' && d.isCurrent && d.brand)
+      .map((d) => ({ sku: d.sku, name: d.product, brand: d.brand, revenueShare: d.revPct / 100, piecesShare: d.piecesShare })),
+    [sourceData]
+  );
+  // The stock labels card's example: a top seller of this run with stock counted above 0 and both levels, one that
+  // could run out first, else running low, else any.
+  const stockExample = useMemo(() => {
+    const usable = (d) => d.stock != null && d.stock > 0 && d.safetyStock != null && d.targetStock != null && d.targetStock > 0;
+    const top = sourceData.filter((d) => d.principal === 'unilever' && d.cat === 'A' && d.isCurrent);
+    const pick = top.find((d) => d.status === 'CRITICAL' && usable(d))
+      || top.find((d) => d.status === 'LOW' && usable(d)) || top.find(usable);
+    return pick ? { name: pick.product || pick.sku, onHand: pick.stock, safetyStock: pick.safetyStock, target: pick.targetStock } : null;
+  }, [sourceData]);
 
   // Handle click outside combobox to close dropdown
   useEffect(() => {
@@ -512,9 +579,6 @@ const ABCClassification = () => {
   const rankingText = isUnilever
     ? `the ranking of the 12 months to ${periodLabel}`
     : isDelMonte ? `the ${periodLabel} ranking` : `the latest rankings (${allRunsText})`;
-  // The stock check counts Unilever only, so its share header names
-  // Unilever's ranking: "last 12 months to Feb 2026".
-  const stockWindowShort = `last 12 months to ${formatMonth(tierAPeriods?.Unilever ?? classificationPeriod)}`;
   // A row's own ranked period, for its hovers.
   const rankedWhenOf = (item, when) => (item.principal === 'unilever' ? `the 12 months to ${when}` : when);
   // The stock count the statuses compare. Unilever's only: Del Monte's rows
@@ -677,9 +741,6 @@ const ABCClassification = () => {
     });
     return bars;
   }, [stockScope, lpHidden]);
-  // Middle / low sellers' stock-count split, for their hover.
-  const otherSplitText = (cat) => `${otherClassStock[cat].counted.toLocaleString()} in the stock count · `
-    + `${otherClassStock[cat].notCounted.toLocaleString()} not`;
   // Middle and low sellers: how many are in the stock count at all.
   const otherClassStock = useMemo(() => Object.fromEntries(['B', 'C'].map((cat) => {
     // The cards' count (2026-11-06): only products ranked this time, not
@@ -695,7 +756,7 @@ const ABCClassification = () => {
   // brand. GET /pareto's brand names and the product master's can differ in
   // case, so the match ignores it; a brand the table's list doesn't have
   // goes into the search box, which also searches brand names.
-  const showBrandInTable = (name) => {
+  const showBrandInTable = (name, { scroll = true } = {}) => {
     const want = String(name || '').trim().toLowerCase();
     const match = brandsList.find((b) => b !== 'ALL' && b.trim().toLowerCase() === want);
     setCategoryFilter('ALL');
@@ -708,7 +769,7 @@ const ABCClassification = () => {
       setBrandFilter('ALL');
       setSearchQuery(String(name || ''));
     }
-    scrollToTable();
+    if (scroll) scrollToTable();
   };
   const showStockInTable = (bar) => {
     setCategoryFilter('A');
@@ -863,6 +924,9 @@ const ABCClassification = () => {
   );
   // How brands and categories are grouped: in "About these numbers" and
   // behind the brand section's "?" (2026-11-06), one text for both.
+  // The concentration card's "i" (2026-11-30): how the classes are cut, in one line.
+  const groupingNote = 'Products are sorted by pesos sold, best first; Class A are the ones that make the first 80% of '
+    + 'sales, Class B the next 15%, Class C the rest.';
   const groupingText = rules ? (
     <>
       &ldquo;What drives sales&rdquo; ranks brands (or categories) by sales the same way as products. The
@@ -897,6 +961,10 @@ const ABCClassification = () => {
       <PageHeader
         // The Dashboard's title (ui.css .page-header.is-accented, 2026-11-06).
         className="is-accented"
+        // The mockup's eyebrow (2026-11-30): "Descriptive · Unilever · top sellers as of Feb 2026".
+        eyebrow={`Descriptive · ${labelForPrincipal(principal)} · ${basis === 'range'
+          ? (rangeLabel || 'selected range')
+          : `top sellers as of ${periodLabel || 'the latest month'}`}`}
         title="ABC"
         accent="Classification"
         // One plain line in both views (2026-11-06). The A/B/C cutoffs and
@@ -904,11 +972,9 @@ const ABCClassification = () => {
         // by the small link beside it. Its key phrase in the accent.
         subtitle={(
             <>
-              {basis === 'range'
-                ? <>Which {isDelMonte ? 'product categories' : 'products'} bring in {mostSales} in {rangeLabel}</>
-                : isUnilever
-                  ? <>Which products brought in {mostSales} over {windowText}</>
-                  : <>Which {isDelMonte ? 'product categories' : 'products'} bring in {mostSales} in {windowText}</>}
+              {/* The mockup's line (2026-11-30); the ranked period is in the rank-by row under it. */}
+              Which {isDelMonte ? 'product categories' : 'products'} carry {mostSales}
+              {isDelMonte ? '' : ', and whether they have enough stock'}
               {basis !== 'range' && periodPlaceholderNote}.
               {(basis === 'range' || loadedKey !== null) && (
                 <>
@@ -926,9 +992,17 @@ const ABCClassification = () => {
               )}
             </>
           )}
-        actions={basis === 'range' ? basisSwitch : (
-          <div className="abc-header-actions">
-          {basisSwitch}
+      />
+      {/* The mockup's "Rank by" row (2026-11-30): the two views, what this one ranks, and the month it ranks to. */}
+      <div className="abc-rank-row">
+        {basisSwitch}
+        <span className="abc-rank-note">
+          {basis === 'range'
+            ? `Ranked on ${rangeLabel || 'the selected range'} as picked`
+            : isUnilever ? `Ranked on the 12 months to ${periodLabel || 'the latest month'}` : `Ranked on ${windowText}`}
+        </span>
+        {basis !== 'range' && (
+          <div className="abc-rank-month">
           <DateFilter
             singleMonth
             ceiling={latestRun.principal === principal ? parsePeriod(latestRun.period) : null}
@@ -941,7 +1015,7 @@ const ABCClassification = () => {
           />
           </div>
         )}
-      />
+      </div>
       {/* Del Monte's rows are product categories, not SKUs. Said once, up
           front, and it also separates the two meanings of "category" on
           this page: the product category a row IS, and the A/B/C tier it
@@ -1203,175 +1277,98 @@ const ABCClassification = () => {
             </p>
           )}
 
-          {/* "Are our top sellers stocked enough?" (2026-11-06): replaces the
-              cover-vs-target chart by class and its drill-down. Top sellers
-              only, one bar per status on the latest count; a bar opens the
-              table on those products. Middle and low sellers get one line
-              under it: they have no target stock to check. */}
-          {/* As a Dashboard section (2026-11-06): the question above the
-              card, with the count's date in its grey tag, said once; the
-              card's old title said the same as the question. */}
-          {/* Two cards side by side, as in the mockup (2026-11-28): how
-              concentrated sales are, beside whether the top sellers have
-              enough stock. */}
+          {/* The boards' order (2026-11-30): how concentrated sales are beside whether the top sellers have enough stock,
+              what the stock labels mean, the top 10, what drives sales by brand, then every product's rank. The titles
+              are inside the cards, each with its "i". */}
           <div className="abc-pair">
-          <section className="ui-section" aria-labelledby="abc-concentration-title">
-            <SectionHeading
-              id="abc-concentration-title"
-              tags={rankTag ? <BasisTag label={rankTag} follows={false} /> : null}
-            >
-              How concentrated are <span className="title-accent">sales</span>?
-            </SectionHeading>
             <AbcConcentrationCard
+              title="How concentrated are sales?"
+              info={rankTag ? `Ranked on ${isUnilever ? 'the ' : ''}${rankTag}. ${groupingNote}` : groupingNote}
               rows={concentrationRows}
               aProductShare={tierSummary.find((t) => t.tier === 'A')?.sku_share ?? null}
               aSalesShare={tierSummary.find((t) => t.tier === 'A')?.revenue_share_total ?? null}
+              bProductShare={tierSummary.find((t) => t.tier === 'B')?.sku_share ?? null}
+              bSalesShare={tierSummary.find((t) => t.tier === 'B')?.revenue_share_total ?? null}
               noun={rowNoun.many}
               windowText={windowText}
             />
-          </section>
-          <section className="ui-section" aria-labelledby="abc-stock-check-title">
-            <SectionHeading
-              id="abc-stock-check-title"
-              info={stockTipText ? <>{stockTipText}. The stock check counts every top seller, including those {notSoldPhrase}.</> : null}
-              infoLabel="About the stock check"
-              tags={stockCountDate ? <BasisTag label={`Stock counted ${formatDate(stockCountDate)}`} follows={false} /> : null}
-            >
-              Do the top sellers have <span className="title-accent">enough stock</span>?
-            </SectionHeading>
-          <div className="ui-card abc-stock-check card-accent-top">
-            {isDelMonte ? (
-              <p className="ui-card-subtitle">
-                Del Monte is grouped by category, which has no stock count, so its stock can&apos;t be checked here.
-              </p>
-            ) : (
-              <>
-                {stockCountDate && !lpHidden && planCycle && (
-                  <p className="ui-card-subtitle">
-                    Compared with the {formatMonth(planCycle)} order plan.
-                  </p>
-                )}
-                {hasDelMonteRows && (
-                  <p className="ui-card-subtitle">
-                    Unilever only: Del Monte is grouped by category, which has no stock count.
-                  </p>
-                )}
-                {/* A small table with bars (2026-11-06): status | bar |
-                    products | share of sales. Each row is one button laid
-                    over the row, so the whole row filters the table; the
-                    cells under it don't take the pointer, except the
-                    "Can't check yet" ⓘ, which opens its split and reasons.
-                    The other rows' explanation is the row's own hover.
-                    Shares are Unilever's (the only principal counted here),
-                    so over the 12 months of its ranking. */}
-                <div className="abc-stock-table" role="group" aria-label="Top sellers by stock status">
-                  <div className="abc-stock-head" aria-hidden="true">
-                    {/* The same headers as the product table's (2026-11-06):
-                        two lines each, so every label sits on one line. */}
-                    <span className="abc-stock-label-head">
-                      Stock status
-                      <span className="abc-stock-head-sub">{stockPlanText || ' '}</span>
-                    </span>
-                    {/* The bars' scale (2026-11-06): share of sales, 0 to 100%. */}
-                    <span className="abc-stock-bar-cell abc-stock-scale">
-                      <span>0%</span>
-                      <span>100% of sales</span>
-                    </span>
-                    <span className="abc-stock-num">
-                      Products
-                      <span className="abc-stock-head-sub">{' '}</span>
-                    </span>
-                    <span className="abc-stock-num">
-                      Share of sales
-                      <span className="abc-stock-head-sub">({stockWindowShort})</span>
-                    </span>
-                  </div>
-                  {stockBars.map((bar) => (
-                    // A status with no verdict ("Can't check yet", or "Not in
-                    // the latest stock count" without lp.view) is missing
-                    // stock data, not a stock level: a divider above it and a
-                    // hatched bar, its count and share as they are (2026-11-06).
-                    <div key={bar.key} className={`abc-stock-row${bar.tone === 'neutral' ? ' is-missing' : ''}`}>
-                      <button
-                        type="button"
-                        className="abc-stock-row-hit"
-                        onClick={() => showStockInTable(bar)}
-                        title={bar.key === 'CANT_CHECK' ? undefined : bar.hover}
-                        aria-label={`${bar.label}: ${bar.count.toLocaleString()} ${bar.count === 1 ? 'product' : 'products'}, `
-                          + `${bar.shareText} of sales over the last 12 months.`
-                          + `${bar.hover ? ` ${bar.hover}${bar.key === 'CANT_CHECK' ? '.' : ''}` : ''} Show them in the table below.`}
-                      />
-                      <span className="abc-stock-label">
-                        {bar.label}
-                        {bar.key === 'CANT_CHECK' && bar.hover && (
-                          <span className="abc-stock-tip">
-                            <InfoTip label={`About ${bar.label}`} size={12}>{bar.hover}</InfoTip>
-                          </span>
-                        )}
-                      </span>
-                      <span className="abc-stock-bar-cell" aria-hidden="true">
-                        <span className={`abc-stock-bar-fill chart-grow-x is-${bar.tone}`} style={{ width: `${bar.widthPct}%` }} />
-                      </span>
-                      <span className="abc-stock-num">{bar.count.toLocaleString()}</span>
-                      <span className="abc-stock-num">{bar.shareText}</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="abc-stock-hint">Click a bar to see those products below.</p>
-                {/* Middle and low sellers: one line, each class a link that
-                    filters the table; its stock-count split in the hover. */}
-                <div className="abc-stock-foot">
-                  <p className="abc-stock-foot-text">
-                    Not checked:{' '}
-                    {['B', 'C'].map((cat, k) => (
-                      <React.Fragment key={cat}>
-                        {k > 0 && ' and '}
-                        <button
-                          type="button"
-                          className="abc-stock-class-link"
-                          onClick={() => showClassInTable(cat)}
-                          title={otherSplitText(cat)}
-                          aria-label={`${otherClassStock[cat].total.toLocaleString()} ${tierLabel(cat).toLowerCase()} `
-                            + `(${otherSplitText(cat)}). Show them in the table below.`}
-                        >
-                          {otherClassStock[cat].total.toLocaleString()} {tierLabel(cat).toLowerCase()}
-                        </button>
-                      </React.Fragment>
-                    ))}
-                    , because only top sellers get a target stock.
-                  </p>
-                  {canOpenReorder && (
-                    <Link to="/reorder" className="abc-stock-check-link">See what to order →</Link>
-                  )}
-                </div>
-              </>
+            {/* Del Monte: categories have no stock count, so the curve takes the row and the note follows it. */}
+            {!isDelMonte && (
+              <AbcStockCard
+                bars={stockBars.map((bar) => ({ ...bar, rule: (lpHidden ? COVER_RULE_NO_LP : COVER_RULE)[bar.key] }))}
+                others={['B', 'C'].map((cat) => ({ cat, total: otherClassStock[cat].total }))}
+                lpHidden={lpHidden}
+                onSegment={showStockInTable}
+                onClass={showClassInTable}
+                info={stockTipText ? <>{stockTipText}. The stock check counts every top seller, including those {notSoldPhrase}.</> : null}
+                countText={stockCountDate ? `Stock counted ${formatDate(stockCountDate)}` : ''}
+                planText={stockPlanText}
+                delMonteNote={hasDelMonteRows ? (
+                  <p className="abc-card-sub">Unilever only: Del Monte is grouped by category, which has no stock count.</p>
+                ) : null}
+              />
             )}
           </div>
-          </section>
-          </div>
+          {isDelMonte && (
+            <p className="abc-principal-note">
+              <strong>No stock check for Del Monte.</strong> It is grouped by category, which has no stock count, so its
+              stock can&apos;t be checked here.
+            </p>
+          )}
 
-          {/* Brand / category Pareto (D1), full width: which brands and
-              categories drive revenue, which the SKU table alone can't answer.
-              Its section heading is drawn by ParetoCard, which holds the
-              brand / category and window choices its question and tag
-              follow. */}
-          <div className="abc-breakdown-row">
-            <ParetoCard principal={principal} period={classificationPeriod} onSelectBrand={showBrandInTable} headingInfo={groupingText} />
-          </div>
+          {/* What the stock labels mean (ABC-v2; adviser 1:01:28): full width under the stock check. Only where the
+              labels are the plan's (lp.view) and Unilever's. */}
+          {!isDelMonte && !lpHidden && planCycle && (
+            <StatusRulesCard
+              variant="abc"
+              title="What the stock labels mean"
+              example={stockExample}
+              caveat={locationCaveat}
+              className="abc-status-rules"
+            />
+          )}
 
+          {/* Top 10 products by sales (board 1): this run's ranked rows of one principal. */}
+          <AbcTopTenCard
+            rows={concentrationRows.map((d) => ({ id: d.id, product: d.product, sku: d.sku, revPct: d.revPct, pesosSold: d.pesosSold }))}
+            noun={rowNoun.many}
+            windowText={isUnilever ? `the 12 months to ${periodLabel}` : windowText}
+            pesosBasis={pesosBasis}
+            info={`The ${rowNoun.many} with the largest share of sales in this ranking, and how much of the sales they make together.`}
+          />
+
+          {/* What drives sales: brands (ABC-v2): a brand's click picks it and filters the table below to it. */}
+          <ParetoCard
+            principal={principal}
+            period={classificationPeriod}
+            onSelectBrand={showBrandInTable}
+            headingInfo={groupingText}
+            products={paretoProducts}
+            productsPeriod={currentPeriodFor('unilever', tierAPeriods, classificationPeriod)}
+          />
 
           {/* The product ranking as one Dashboard section (2026-11-06): the
               question over the filters, the chips and the table; its tag is
               the ranking's period, its "?" how to read the table. */}
-          <section className="ui-section" aria-labelledby="abc-products-title">
-          <SectionHeading
-            id="abc-products-title"
-            info={tableLegend}
-            infoLabel="How to read the table"
-            tags={rankTag ? <BasisTag label={rankTag} follows={false} /> : null}
-          >
-            Where does <span className="title-accent">each {rowNoun.one}</span> rank?
-          </SectionHeading>
+          <article className="ui-card abc-card is-flush abc-table-card" ref={classTableRef} aria-labelledby="abc-products-title">
+          <div className="abc-card-head">
+            <CardTitle id="abc-products-title" info={tableLegend} infoLabel="How to read the table">
+              Where does each {rowNoun.one} rank?
+            </CardTitle>
+            <div className="abc-card-controls" role="group" aria-label="Class">
+              {['ALL', 'A', 'B', 'C'].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`abc-pill${categoryFilter === cat ? ' is-on' : ''}`}
+                  aria-pressed={categoryFilter === cat}
+                  onClick={() => setCategoryFilter(cat)}
+                >
+                  {cat === 'ALL' ? 'All' : cat}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Searchable Combobox & Filters Bar */}
           <div className="abc-filters-row">
@@ -1501,17 +1498,6 @@ const ABCClassification = () => {
                 </select>
               </div>
 
-              <div className="abc-cat-toggle-group" ref={classTableRef}>
-                {['ALL', 'A', 'B', 'C'].map(cat => (
-                  <button
-                    key={cat}
-                    className={`abc-cat-toggle-btn ${categoryFilter === cat ? 'active' : ''}`}
-                    onClick={() => setCategoryFilter(cat)}
-                  >
-                    {cat === 'ALL' ? 'ALL' : `Class ${cat}`}
-                  </button>
-                ))}
-              </div>
 
               <label className="abc-current-run-toggle">
                 <input
@@ -1593,36 +1579,26 @@ const ABCClassification = () => {
           )}
 
           {/* Table */}
-          <div className="ui-card is-flush card-accent-top">
-          <div className="ui-card-intro">
-            <div className="ui-card-head is-centered">
-              <span className="icon-tile" aria-hidden="true"><ListOrdered size={20} /></span>
-              <div className="ui-card-head-text">
-                <h4 className="section-card-title">All {rowNoun.many}, <span className="title-accent">best-selling</span> first</h4>
-              </div>
-            </div>
-          </div>
           <div className="data-table-card ui-card-table">
             <table className="data-table abc-table">
               <thead>
                 <tr>
-                  <th className="table-num col-fit">#</th>
+                  <th className="table-num col-fit">Rank</th>
                   <th className="col-text col-product">{rowNoun.header}</th>
-                  <th className="col-fit">Brand</th>
                   <th className="table-center col-fit">Class</th>
+                  <th className="col-fit" title="Against the ranking a month before: a class or a place gained or lost">Change</th>
+                  <th className="table-num col-fit" title={`Pesos sold over ${windowShort || 'the months this ranking covers'}`}>Sales</th>
                   {/* A carried-forward row's share is of its own month's
                       revenue, named under its value; the header names the
                       run's month, which every other row's share is of. */}
                   <th className="table-center col-fit" title={`Share of sales in the ranking the ${rowNoun.one} was last grouped in`}>
-                    Share of sales
-                    {windowShort && <span className="abc-th-sub">({windowShort})</span>}
+                    Share
                   </th>
                   {/* The mockup's running share (2026-11-28): GET /abc
                       cumulative_share, the share of sales of this row and
                       every row above it in the ranking. */}
                   <th className="table-center col-fit" title={`The share of sales of this ${rowNoun.one} and every ${rowNoun.one} ranked above it`}>
                     Running share
-                    {windowShort && <span className="abc-th-sub">({windowShort})</span>}
                   </th>
                   <th className="col-fit" title="Stock, in pieces, against the product's target stock in the order plan">
                     Stock status
@@ -1637,16 +1613,18 @@ const ABCClassification = () => {
                     id={`abc-row-${item.id}`}
                     className={highlightedSKUId === item.id ? 'highlighted-row-flash' : ''}
                   >
-                    <td className="cell-rownum table-num">{(safeCurrentPage - 1) * pageSize + index + 1}</td>
+                    <td className="cell-rownum table-num">
+                      {item.isCurrent ? (item.rankServed ?? (safeCurrentPage - 1) * pageSize + index + 1).toLocaleString() : '—'}
+                    </td>
                     <td className="cell-product">
+                      {/* Code and brand on one line under the name (2026-11-30): the board's rows stay short. */}
                       <ProductName
                         name={item.product}
-                        code={codeOf(item)}
+                        code={item.brand && codeOf(item) ? `${codeOf(item)} · ${item.brand}` : codeOf(item)}
                         onOpen={openForecast(item)}
                         openLabel="Open the sales history and forecast for"
                       />
                     </td>
-                    <td className={item.brand ? 'cell-muted' : 'cell-empty'}>{item.brand || '—'}</td>
                     <td className="table-center" title={catTitle(item)}>
                       {/* The warning icon always has a reserved slot, so badges
                           stay in one straight column whether or not a row is
@@ -1672,6 +1650,13 @@ const ABCClassification = () => {
                         <span className="abc-cat-sample">{SAMPLE_DATA}</span>
                       )}
                     </td>
+                    {(() => {
+                      const change = changeOf(item);
+                      return <td className={`abc-change is-${change.tone}`} title={change.title}>{change.text}</td>;
+                    })()}
+                    <td className={item.pesosSold != null ? 'table-num' : 'table-num cell-empty'}>
+                      {item.pesosSold != null ? formatCompactPesos(item.pesosSold) : '—'}
+                    </td>
                     {item.isCurrent ? (
                       <td className="table-center cell-strong">{item.revPct.toFixed(1)}%</td>
                     ) : (
@@ -1692,6 +1677,8 @@ const ABCClassification = () => {
                         <span className={`abc-status-dot is-${STATUS_TONE[item.status] || 'neutral'}`} aria-hidden="true" />
                         {statusLabel(item.status, lpHidden)}
                       </span>
+                      {/* The rule beside the label (2026-11-30): the same words as Reorder's badges. */}
+                      {!lpHidden && STOCK_RULE[item.status] && <span className="status-rule-line">{STOCK_RULE[item.status]}</span>}
                       {/* The reason sits on the label it explains. 50 of
                           February's Class A read "No target stock" with no
                           why, beside copy saying the LP plans Class A. */}
@@ -1705,7 +1692,7 @@ const ABCClassification = () => {
                 ))}
                 {filteredData.length === 0 && (
                   <tr className="table-empty-row">
-                    <td colSpan="7">No data for this selection.</td>
+                    <td colSpan="8">No data for this selection.</td>
                   </tr>
                 )}
               </tbody>
@@ -1722,8 +1709,7 @@ const ABCClassification = () => {
             pageSizeOptions={PAGE_SIZE_OPTIONS}
             idPrefix="abc"
           />
-          </div>
-          </section>
+          </article>
         </div>
         <NextTabLink />
       </div>

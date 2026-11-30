@@ -1,0 +1,85 @@
+/* The ABC page's cards as the mockup draws them (2026-11-30): the board's .card (white, 16px corners, soft shadow,
+   20px 22px padding, 12px gap) with its 17px title inside, and each card's own parts. */
+.abc-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px 22px; border-radius: 16px; box-sizing: border-box; }
+.abc-card.is-flush { padding: 0; gap: 0; }
+.abc-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.abc-card.is-flush > .abc-card-head { padding: 20px 22px 12px; }
+.abc-card-title { margin: 0; font-size: 17px; font-weight: 700; color: #0F172A; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; letter-spacing: 0; }
+.abc-card-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+.abc-card-sub { margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: #64748B; }
+.abc-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.abc-card-hint { font-size: 12.5px; color: #64748B; }
+
+/* The mockup's pill buttons (Largest first, the class pills). */
+.abc-pill { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border: 1px solid #D5DCE6;
+  background: #fff; color: #334155; border-radius: 999px; padding: 0 13px; cursor: pointer; min-height: 32px; display: inline-flex;
+  align-items: center; gap: 6px; }
+.abc-pill:hover { border-color: #94A3B8; color: #0F172A; }
+.abc-pill.is-on { background: #EEF0FF; border-color: #5B5FEF; color: #3730A3; }
+.abc-pill:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+
+/* Do the top sellers have enough stock? One stacked bar per class. */
+.abc-cover-rows { display: flex; flex-direction: column; gap: 16px; margin-top: 6px; }
+.abc-cover-row { display: flex; flex-direction: column; gap: 6px; }
+.abc-cover-label { font-size: 13px; font-weight: 600; color: #0F172A; }
+.abc-cover-label small { font-size: 12px; font-weight: 500; color: #64748B; margin-left: 6px; }
+.abc-cover-bar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; gap: 2px; }
+.abc-cover-seg { border: 0; padding: 0; min-width: 6px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: filter .15s ease; }
+.abc-cover-seg:hover { filter: brightness(0.94); }
+.abc-cover-seg:focus-visible { outline: 2px solid #0F172A; outline-offset: -2px; }
+.abc-cover-seg.is-critical, .abc-cover-sw.is-critical { background: #D92D20; color: #fff; }
+.abc-cover-seg.is-warning, .abc-cover-sw.is-warning { background: #F0B44C; color: #4A2E00; }
+.abc-cover-seg.is-success, .abc-cover-sw.is-success { background: #D5E9DD; color: #1F5C3A; }
+.abc-cover-seg.is-neutral, .abc-cover-sw.is-neutral { background: repeating-linear-gradient(135deg, #CBD5E1 0 5px, #E2E8F0 5px 10px); color: #334155; }
+.abc-cover-bar.is-unchecked { width: 100%; border: 0; background: #EEF1F5; color: #64748B; font: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer; align-items: center; justify-content: center; }
+.abc-cover-bar.is-unchecked:hover { background: #E5E9EF; color: #334155; }
+.abc-cover-bar.is-unchecked:focus-visible { outline: 2px solid #0F172A; outline-offset: 2px; }
+.abc-cover-legend { display: flex; gap: 8px 16px; flex-wrap: wrap; font-size: 12.5px; color: #475569; align-items: center; }
+.abc-cover-legend em { font-style: normal; color: #64748B; }
+.abc-cover-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* Top 10 products by sales: name | bar | value, the top three darker, Others listed. */
+.abc-top10-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.abc-top10-row { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 130px; gap: 12px; align-items: center; padding: 2px 4px; border-radius: 8px; }
+.abc-top10-row.is-hover { background: #F8F1F6; }
+.abc-top10-name { font-size: 13px; color: #334155; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abc-top10-track { height: 20px; }
+.abc-top10-bar { display: block; height: 100%; border-radius: 5px; background: #B87AA9; }
+.abc-top10-bar.is-dark { background: #76295E; }
+.abc-top10-value { font-size: 13px; white-space: nowrap; }
+.abc-top10-value b { color: #0F172A; }
+.abc-top10-value em { font-style: normal; color: #64748B; margin-left: 6px; }
+.abc-top10-row.is-others { padding-top: 8px; border-top: 1px dashed #E2E8F0; border-radius: 0; }
+.abc-top10-row.is-others .abc-top10-name { color: #64748B; }
+.abc-top10-note { font-size: 12.5px; color: #64748B; }
+@media (max-width: 720px) {
+  .abc-top10-row { grid-template-columns: minmax(0, 1fr) 110px; }
+  .abc-top10-name { grid-column: 1 / -1; text-align: left; }
+}
+
+/* The page around the cards (2026-11-30, the ABC boards). */
+.page-header-eyebrow { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748B; margin-bottom: 4px; }
+.abc-rank-row { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; margin: 6px 0 4px; }
+.abc-rank-row .abc-rank-by { display: inline-flex; align-items: center; gap: 8px; }
+.abc-rank-note { font-size: 13px; color: #64748B; }
+.abc-rank-month { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+/* Where does each product rank? The filters sit inside the card, under its title and class pills. */
+.abc-table-card > .abc-filters-row { border: 0; box-shadow: none; border-radius: 0; padding: 0 22px 12px; background: transparent; }
+.abc-table-card > .abc-active-chips-row { margin: 0 22px 12px; }
+.abc-table-card > .data-table-card { border-top: 1px solid #E7EBF0; }
+.abc-change { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.abc-change.is-up { color: #1E3A8A; }
+.abc-change.is-down { color: #B45309; }
+.abc-change.is-same { color: #94A3B8; font-weight: 500; }
+
+/* The page's cards keep the boards' spacing between them. */
+.abc-pair > .abc-card { height: 100%; }
+/* The curve takes the height the stock card beside it needs, so the pair has no empty space under it. */
+.abc-pair .abc-concentration .abc-conc-plot-wrap { flex: 1 1 auto; display: flex; flex-direction: column; }
+.abc-pair .abc-concentration .abc-conc-plot { flex: 1 1 auto; height: auto; min-height: clamp(240px, 30cqw, 340px); }
+/* Both cards of the pair end level (Kelvin, 2026-11-30): the stock card stretches to the curve card's height, keeps the
+   board's spacing at its top, and its "How this is measured" sits at the bottom, level with the curve card's. */
+.abc-pair .abc-stock-card > .how-measured { margin-top: auto; }
