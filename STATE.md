@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-30 (Data Management over HTTP 11 of 11 EXACT on a restored copy, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-30 (memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -15,6 +15,37 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    (git-ignored).)
   Next migration: 0082 (ledger ends at 0081, 82 rows; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+MEMORY PASS (2026-11-30, Kelvin's brief "cut peak memory, no change to any result"; no live write; plan 115 / 330,212 unchanged; evidence
+  local/infra_capacity_2026-11-29/mem/ (runner vm/vmrun.py, profiler vm/prof/sitecustomize.py, stages vm/stages.py, pairs startpair_*.out), git-ignored).
+  TEST BED: the QEMU Debian VM (WHPX, 16 vCPU) with Docker; each load in ONE container with the API (started, warmed with 11 pages, polled every
+     2 s) capped at 512 MB / 0.5 CPU, cold page cache. QEMU's user network wedged twice under the database relay (guest: "No route to host"),
+     so the database moved INTO the VM: Postgres 17 container pgdb (SSL on, the API requires it), outside the measured container, restored from
+     a dump of ssm_rehearsal at the start state (= backups/full_backup_20261117T083516Z, 115 / 330,212). A date column moves with the calendar
+     (public.expected_receipt.expected_on = decision day + lead time), so the baseline was taken the same day as the changes.
+  BASELINE (c9c9b6d, 512 MB): March 170.5 s, April 196.3 s; memory.peak 512.1 / 512.1 (the limit: page cache); docker-stats working set 432.7 /
+     430.2; anon 329.2 / 328.4, kernel about 15. The peak sits in the forecast process (126-135 MB anon through XGBoost, its forecast writes and
+     its mart refresh) beside the API (169 MB after the pages: Category Trends loaded scipy.stats, +21 MB, never released) and the two parents.
+     Three biggest stages (working set): mart refresh inside the forecast 429-431, forecast database writes 428-431, XGBoost 428-431.
+  KEPT (0 tables differ, both loads, every run): (1) analytics/theil.py, a numpy copy of scipy.stats.theilslopes (scipy 1.14.1) with the one
+     normal quantile as a literal and norm.cdf as scipy.special.ndtr; Category Trends and traits.trend_stats use it, so scipy.stats is never
+     imported (tests/test_theil.py: bit for bit against scipy). (2) the rehearsal gate in a child process (python -m scripts.demo_rehearsal
+     --check) from scripts/demo_session.py and, cached once, from monthly_batch.live_blocked: importing demo_rehearsal computed the load closure
+     in-process and kept it (demo_session 17 -> 13 MB; on Render the API too).
+  AFTER (512 MB): March 178.7 s, April 180.6 s (+4.8%, -8.0%); anon 314.0 / 308.7; working set 424.7 / 420.7; April never touched the limit
+     (memory.events max 0). Per stage (March, working set before -> after): forecast stages 429 -> 421, LP 424 -> 398, ABC 373 -> 343, accepting
+     orders 364 -> 335. UNDER A HARD CAP: 400 MB: both loads finish, 0 tables differ (March 162.7 s, April 82.9 s; unmodified code also finishes:
+     194.9 / 189.7 s). 350 MB: both finish, 0 differ (97.4 / 86.3 s, the limit hit 2,072 / 2,391 times; unmodified 113.6 / 150.4 s, hit 83,846 /
+     156,593 times). Durations at 0.5 CPU vary run to run (72-196 s for the same load).
+  BAR (peak <= 400 MB): met as a hard cap (the load runs inside 400 MB with nothing killed and every table identical). NOT met as the
+     512-limit working set (421-427): page cache the kernel keeps while there is room, not memory the load needs. Render's meter: UNVERIFIED.
+  NOT USED: malloc arena cap (MALLOC_ARENA_MAX=2: API 169.3 vs 169.7) and a fixed mmap/trim threshold (431.9 vs 429.7): no gain; lazy pandas in
+     the API (the ABC, FSN, Pareto and Category Trends routes use it per request); blocking pandas' eager pyarrow import in the stages (about 13
+     MB a process, but it changes pandas' optional-dependency state); lazy imports in run_month (about 3 MB, its SQL constants are module-level);
+     a smaller XGBoost matrix (it adds about 7 MB; nthread is already 1); COPY/batched writes (writes are not the peak).
+  RE-REHEARSED: scripts.month_load_rehearsal on full_backup_20261117T083516Z, 11 of 11 EXACT, Windows plans unchanged (March 131 / 1,016,754;
+     April 138 / 985,960); docs/MONTH_LOAD_REHEARSAL.json rewritten for this code. Linux plans unchanged (132 / 1,031,430; 136 / 904,680).
+  CHECK: scripts/check.sh --full GREEN against live (3,000 passed, 18 skipped, 0 failed of 3,018; re-pinned on purpose: +7 theil, +1 gate test).
 
 DATA MANAGEMENT AND SUMMARY V2 (2026-11-30, Kelvin's run-through brief; no live write: load and rollback only on ssm_http_rehearsal, a restore of
   backups/full_backup_20261117T083516Z on 127.0.0.1:55432; live read only by scripts.chapter_figures --write and check.sh, in READ ONLY transactions;

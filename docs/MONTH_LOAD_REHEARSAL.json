@@ -1,9 +1,9 @@
 {
   "passed": true,
-  "code_hash": "eded435505a3bdcd2c96cbe8e501421a900682c8e07c4ab481418d91b1bec56d",
+  "code_hash": "339cbff315a98b8a1aadb3c225981ccd1b41dba7e7c72266f07fc6fc8c2197c4",
   "target": "127.0.0.1/ssm_rehearsal",
   "backup": "full_backup_20261117T083516Z",
-  "when": "2026-11-29T11:30:22.234590+00:00",
+  "when": "2026-11-30T09:04:32.520397+00:00",
   "plan_start": [
     115,
     330212
@@ -12,7 +12,7 @@
     "load_first": {
       "exact": true,
       "exit": 0,
-      "seconds": 119,
+      "seconds": 114,
       "tables_changed": 15,
       "loaded": [
         "2026-03"
@@ -26,7 +26,7 @@
     "load_second": {
       "exact": true,
       "exit": 0,
-      "seconds": 117,
+      "seconds": 68,
       "tables_changed": 14,
       "loaded": [
         "2026-03",
@@ -41,7 +41,7 @@
     "rollback_second": {
       "exact": true,
       "exit": 0,
-      "seconds": 29,
+      "seconds": 25,
       "differences": [],
       "plan": {
         "rows": 131,
@@ -55,7 +55,7 @@
     "rollback_first": {
       "exact": true,
       "exit": 0,
-      "seconds": 31,
+      "seconds": 18,
       "differences": [],
       "plan": {
         "rows": 115,
@@ -67,7 +67,7 @@
     "load_first_again": {
       "exact": true,
       "exit": 0,
-      "seconds": 100,
+      "seconds": 53,
       "tables_changed": 15,
       "loaded": [
         "2026-03"
@@ -81,7 +81,7 @@
     "load_second_again": {
       "exact": true,
       "exit": 0,
-      "seconds": 177,
+      "seconds": 74,
       "tables_changed": 14,
       "loaded": [
         "2026-03",
@@ -96,7 +96,7 @@
     "rollback_first_with_second_loaded": {
       "exact": true,
       "exit": 0,
-      "seconds": 24,
+      "seconds": 33,
       "differences": [],
       "plan": {
         "rows": 115,
@@ -108,7 +108,7 @@
     "load_first_third": {
       "exact": true,
       "exit": 0,
-      "seconds": 69,
+      "seconds": 75,
       "tables_changed": 15,
       "loaded": [
         "2026-03"
@@ -122,7 +122,7 @@
     "load_second_third": {
       "exact": true,
       "exit": 0,
-      "seconds": 78,
+      "seconds": 113,
       "tables_changed": 14,
       "loaded": [
         "2026-03",
@@ -143,7 +143,7 @@
         "2026-04"
       ],
       "said": "the 2026-06 plan opens from the stock count of 2026-05 (or, projected from it, of 2026-04) and neither is in the system, so 2026-05 cannot be planned. The Data Management page loads sales only: that m",
-      "seconds": 1
+      "seconds": 0
     },
     "crash_mid_run_then_rollback": {
       "exact": true,

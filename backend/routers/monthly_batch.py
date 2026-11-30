@@ -108,9 +108,28 @@ def live_blocked() -> str | None:
     host = urlparse(os.environ.get("SUPABASE_DB_URL") or "").hostname or ""
     if host in LOCAL_HOSTS:
         return None
-    from scripts import demo_rehearsal
-    passed, why = demo_rehearsal.ok()
+    passed, why = _rehearsal_answer()
     return None if passed else why
+
+
+_REHEARSAL_ANSWER: list = []
+
+
+def _rehearsal_answer() -> tuple[bool, str]:
+    """scripts/demo_rehearsal.ok(), asked once in a child process and kept (2026-11-30, memory): importing demo_rehearsal here computed the load's
+    import closure inside the API, and what that took stayed for the life of the process. The deployed code and its attestation do not change
+    while it runs, so one answer serves; a check that could not run is not kept, and says so."""
+    if _REHEARSAL_ANSWER:
+        return _REHEARSAL_ANSWER[0]
+    try:
+        done = subprocess.run([sys.executable, "-m", "scripts.demo_rehearsal", "--check"], cwd=REPO, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=SCRIPT_TIMEOUT_S, env=plain_env())
+        got = json.loads(done.stdout.strip().splitlines()[-1])
+        answer = (bool(got["passed"]), str(got["why"]))
+    except (subprocess.TimeoutExpired, OSError, IndexError, ValueError, KeyError, TypeError):
+        return False, "the rehearsal check could not run on this server; try again in a moment"
+    _REHEARSAL_ANSWER.append(answer)
+    return answer
 
 
 def require_available() -> str:

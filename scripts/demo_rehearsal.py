@@ -137,3 +137,13 @@ def ok() -> tuple[bool, str]:
     if found.get("code_hash") != code_hash():
         return False, "the load and rollback code changed after its rehearsal: rehearse it again on a restored copy"
     return True, ""
+
+
+if __name__ == "__main__":
+    # `python -m scripts.demo_rehearsal --check` (2026-11-30): the gate's answer as one JSON line, asked in a child process by scripts/demo_session.py
+    # and backend/routers/monthly_batch.py so the import closure computed above never stays in a load's or the API's memory.
+    import sys
+    if sys.argv[1:] != ["--check"]:
+        sys.exit("usage: python -m scripts.demo_rehearsal --check")
+    passed, why = ok()
+    print(json.dumps({"passed": passed, "why": why}))

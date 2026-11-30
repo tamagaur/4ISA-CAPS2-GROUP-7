@@ -210,11 +210,21 @@ def test_a_write_off_the_throwaway_server_needs_the_flag_and_an_attestation_of_t
     cli.gate(True, False)                                                                  # this machine's server: always
     with pytest.raises(SystemExit, match="--target-public"):
         cli.gate(False, False)
-    monkeypatch.setattr(demo_rehearsal, "ok", lambda: (False, "the load and rollback code changed after its rehearsal"))
+    monkeypatch.setattr(cli, "rehearsal_check", lambda: (False, "the load and rollback code changed after its rehearsal"))
     with pytest.raises(SystemExit, match="changed after its rehearsal"):
         cli.gate(False, True)
-    monkeypatch.setattr(demo_rehearsal, "ok", lambda: (True, ""))
+    monkeypatch.setattr(cli, "rehearsal_check", lambda: (True, ""))
     cli.gate(False, True)
+
+
+def test_the_gate_asks_demo_rehearsal_in_a_child_process_and_gets_its_answer():
+    """2026-11-30: the check runs as `python -m scripts.demo_rehearsal --check`, so the import closure it computes never stays in the load's
+    memory; its answer is demo_rehearsal.ok()'s on this machine, and scripts/demo_session.py does not import demo_rehearsal at all."""
+    import ast
+    assert cli.rehearsal_check() == demo_rehearsal.ok()
+    tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
+    imported = {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    assert "demo_rehearsal" not in imported and "scripts.demo_rehearsal" not in imported
 
 
 def test_the_attestation_counts_only_for_the_code_it_was_made_on_and_covers_every_step(monkeypatch, tmp_path):

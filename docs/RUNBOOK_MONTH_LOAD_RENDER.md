@@ -33,7 +33,7 @@ Roll back button restores. The backup in 1.1 is for the case where the page itse
 |---|---|---|
 | 2.1 | Render dashboard > the backend web service (`fourisa-caps2-group-7`) > **Settings** > **Build & Deploy** > **Branch**: choose `kelvin-be`. The repository must be `tamagaur/4ISA-CAPS2-GROUP-7`. Save | The Settings page shows Branch `kelvin-be` |
 | 2.2 | Same page: Build command `pip install -r requirements.txt`; Start command `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`; Health check path `/health` | As written |
-| 2.3 | **Settings** > **Instance type**: at least **Starter** (512 MB, 0.5 CPU). Measured 2026-11-29 in a Linux container with that limit: the load plus the API peaked at 423-430 MiB and finished in 99-143 s. The Free type (0.1 CPU) also finished but took 413 s, and it sleeps when idle. One size up (Standard, 2 GB) gives room if you can | The instance type shows Starter or larger |
+| 2.3 | **Settings** > **Instance type**: at least **Starter** (512 MB, 0.5 CPU). Measured 2026-11-30 in a Linux container with that limit (API running and polled, cold cache), on the code of this runbook: March and April each finish with no process killed, holding about 325 MB that cannot be given back (process memory 308-314 MB plus about 14 MB kernel), and they also finish under a hard 400 MB cap (and a 350 MB cap) with every table identical. The Free type (0.1 CPU) finished in 413 s on 2026-11-29, and it sleeps when idle. One size up (Standard, 2 GB) gives room if you can | The instance type shows Starter or larger |
 | 2.4 | **Environment**: these names must exist (values from the existing service or from Kelvin; never paste them in a chat): `SUPABASE_DB_URL` (transaction pooler, port 6543), `SUPABASE_DIRECT_URL` (same, port 5432: the load's long reads use it), `JWT_SECRET_KEY`, `CORS_ALLOWED_ORIGINS` (= `https://ssm-dsd.vercel.app`, no trailing slash), `FRONTEND_URL`, `APP_ENV` (= `production`), `MFA_ENCRYPTION_KEY` (copy, never replace). Optional: `MFA_ENABLED`, `MFA_REQUIRED_ROLES`, the five `SMTP_*`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_ALGORITHM`, `JWT_EXPIRY_HOURS` | All seven required names are listed |
 | 2.5 | The same page must NOT have: `MONTHLY_BATCH_ENABLED`, `DM_DEMO_ENABLED`. `SUPABASE_KEY` is read by nothing and may stay or go | Neither of the first two is there. **If `MONTHLY_BATCH_ENABLED` is there, delete it**: with it, the page goes back to "practice" mode rules |
 | 2.6 | Top right: **Manual Deploy** > **Deploy latest commit** | The Events tab shows "Deploy started" for THE COMMIT |
@@ -70,7 +70,7 @@ Roll back button restores. The backup in 1.1 is for the case where the page itse
 | 5.6 | Reorder page | Cycle **Apr 2026**. On Render (Linux) expect **132 rows / 1,031,430 pieces** (the Windows rehearsal gave 131 / 1,016,754; the one-row difference is XGBoost's sampling, STATE.md MEMORY AND PLATFORM). Anything else: report it before using it |
 
 **What normal looks like.**
-- Duration: 2 to 4 minutes on a local copy (the HTTP rehearsal of 2026-11-30: 100 to 230 s per load on Windows; the Linux container: 99 to 143 s).
+- Duration: 1 to 4 minutes on a local copy (2026-11-30: the HTTP rehearsal, 100 to 230 s per load on Windows; the 512 MB / 0.5 CPU Linux container, 72 to 196 s).
   Render's CPU and the network to Supabase add time that was never measured. Up to about 10 minutes is plausible; see the stop signs for when to stop waiting.
 - Render's log shows the API's own request lines, about one `GET /batch/job` every 2 seconds, each answered 200. The load's own output goes to its
   job file, not to Render's log. The page shows its stages in this order:
@@ -80,8 +80,10 @@ Roll back button restores. The backup in 1.1 is for the case where the page itse
   4. `709 sales rows ... written`
   5. `[abc] running`, `[forecast] running`, `[lp] running`, `[marts] refreshed`
   6. `[load] 2026-03 is loaded: the 2026-04 plan is ... rows, ... pieces`
-- Memory (Render > Metrics > Memory): it rises during the forecast step. A peak near 430 MB on a 512 MB instance is expected (measured). It must
-  not reach the instance limit.
+- Memory (Render > Metrics > Memory): it rises during the forecast step. What Render's meter shows depends on whether it counts file cache:
+  measured 2026-11-30 in the 512 MB Linux container, the memory that cannot be given back peaks at about 325 MB; counted the way `docker stats`
+  counts (with the cache the kernel keeps active), about 421-427 MB; with all cache, the full 512 MB, which is normal and harmless (the kernel
+  hands cache back on demand). The load also completed inside a hard 400 MB limit. Stop only on an "Out of memory" event or a restart (stop signs).
 
 ## 6. Rolling back (admin only)
 
@@ -103,7 +105,7 @@ the Audit Log keeps their entries.
 | "Loading is switched off on this server: ..." | The attestation (`docs/MONTH_LOAD_REHEARSAL.json`) does not match the deployed code | Do not load. Tell Kelvin; it needs a rehearsal on a restored copy (about 25 minutes) |
 | The upload is refused | The file is for another month, is already loaded, or cannot be read: nothing changed | Read the reason; fix the file; do not force anything |
 | Steps stop with a red failed stage | The load stopped partway; the month reads "started, not finished" | Do not load another month. Roll back March (6.1); it returns to the state before the load. Keep the screen text for Kelvin |
-| No stage change for 20 minutes, or Render memory at the instance limit, or Render restarts the service (Events: "Instance failed" / a new "Deploy live" during the load) | Stalled or killed | Wait 2 minutes, reload Data Management. If it shows March "started, not finished": Roll back March. If the page cannot roll back, stop and call Kelvin; the full backup of step 1 is the last resort (restoring it is a destructive step: never without Yuan and Kelvin agreeing) |
+| No stage change for 20 minutes, or an "Out of memory" event on Render, or Render restarts the service (Events: "Instance failed" / a new "Deploy live" during the load) | Stalled or killed | Wait 2 minutes, reload Data Management. If it shows March "started, not finished": Roll back March. If the page cannot roll back, stop and call Kelvin; the full backup of step 1 is the last resort (restoring it is a destructive step: never without Yuan and Kelvin agreeing) |
 | After the load, the Reorder page shows neither 132 / 1,031,430 nor 131 / 1,016,754 | A different result from any rehearsal | Do not present it. Roll back and report |
 | After the rollback, the Reorder page is not 115 / 330,212 | The rollback did not restore the plan | Stop. Do not load again. Call Kelvin with the backup folder name from 1.2 |
 

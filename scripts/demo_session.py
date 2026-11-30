@@ -41,7 +41,7 @@ sys.path.insert(0, str(REPO))
 
 from analytics import demo_session as ds  # noqa: E402
 from analytics.month_file import read_month_file  # noqa: E402
-from scripts import demo_rehearsal, demo_revert  # noqa: E402
+from scripts import demo_revert  # noqa: E402
 
 PRINCIPAL = "unilever"
 RESULT_FILE = REPO / "local" / "month_rollback_last.json"          # git-ignored
@@ -94,9 +94,22 @@ def gate(is_local: bool, target_public: bool) -> None:
         return
     if not target_public:
         raise SystemExit("REFUSED: this is not the local throwaway server; pass --target-public")
-    passed, why = demo_rehearsal.ok()
+    passed, why = rehearsal_check()
     if not passed:
         raise SystemExit(f"REFUSED: {why}")
+
+
+def rehearsal_check() -> tuple[bool, str]:
+    """scripts/demo_rehearsal.ok(), asked in a child process (2026-11-30, memory): importing demo_rehearsal computes the load's whole import
+    closure, and what that took stayed in this process for the rest of the load. The answer is the same function's; a check that cannot run refuses."""
+    done = subprocess.run([sys.executable, "-m", "scripts.demo_rehearsal", "--check"], cwd=REPO, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", env={**os.environ, "PYTHONUTF8": "1"})
+    try:
+        got = json.loads(done.stdout.strip().splitlines()[-1])
+        return bool(got["passed"]), str(got["why"])
+    except (IndexError, ValueError, KeyError, TypeError):
+        tail = (done.stderr.strip().splitlines() or ["no output"])[-1][:200]
+        return False, f"the rehearsal check could not run ({tail})"
 
 
 # ---------------------------------------------------------------------------------------------------------------- the file
