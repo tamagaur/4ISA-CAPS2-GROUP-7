@@ -1,5 +1,10 @@
 // Reference Guide (/data-dictionary): the dashboard's data dictionary, what
-// each figure means and how it is formed. Content by Maica (94bc190); the
+// each figure means and how it is formed. Since 2026-11-30 (the adviser's
+// consultation of 2026-11-29, ReferenceGuide-v2) one word is open at a time:
+// a grouped word list with search, topic pills and "Most asked" chips on the
+// left; the open word on the right, with its picture where one helps
+// (ReferenceVisuals.jsx), the technical details folded, and the words before
+// and after it. Content by Maica (94bc190); the
 // layout redesigned 2026-10-18 after Audrey's mock-up: a header band, two
 // notices, a search over every entry, category pills, and glossary rows
 // whose definition is always visible and whose methodology opens on demand
@@ -14,10 +19,11 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { getRecommendations } from '../api/recommendations';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowRight, BarChart3, ChartLine, ChevronDown, ClipboardCheck, Database, Info,
+  AlertTriangle, ArrowLeft, ArrowRight, BarChart3, ChartLine, ClipboardCheck, Database, Info,
   Search, SearchX, Star, TrendingUp, X,
 } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
+import ReferencePicture from './ReferenceVisuals';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { OUT_OF_STOCK_NOT_COUNTED, NOT_CONFIRMED, TO_BE_CONFIRMED } from '../labels';
@@ -134,6 +140,13 @@ const entries = {
       technical: 'MASE (forecast error score): the average absolute error on the held-back months, divided by the average month-to-month change in the product’s real sales history. Below 1 means the forecast beats that simple guess (Suitable); 1 or more, Not yet suitable. Only products scoring below 1 go into the order plan; using this cut-off for that is a team decision, not confirmed by SSM or the adviser. It is computed on real months only, never on sample data.',
     },
     {
+      // PagePieces.jsx ForecastVsActualCard; backend/marts.py POOLED_WAPE_RULE (2026-11-30).
+      term: 'Test error (WAPE)',
+      definition: 'How far the forecasts were from what sold, in months the model never saw, as a share of the pieces sold.',
+      plain: 'All the misses are added up, ignoring whether a forecast was too high or too low, and divided by the pieces sold. Lower is better. The SKU Forecast page sets it beside what repeating last month’s sales would have missed.',
+      technical: 'WAPE = the sum of |forecast − actual| ÷ the sum of actual over the tested months; a month with net returns counts as 0 sold. Each tested month’s forecast was made from the months before it only. “Repeat last month” uses the month before’s sales as the forecast: the simple guess the error is compared with.',
+    },
+    {
       // SKUForecast.jsx productAccuracy (share_of_forecast); RangeCards.jsx
       // and analytics/forecasting/diagnostic_metrics.py (wape: sum|a-p| / sum|a|).
       term: 'Usually off by about X%',
@@ -162,6 +175,14 @@ const entries = {
     },
   ],
   'reorder-planning': [
+    {
+      // backend/stock_status.py; labels.js STOCK_STATUS_LABEL; PagePieces.jsx StatusRulesCard (2026-11-30).
+      term: 'Stock labels: Could run out, Running low, Stocked enough',
+      definition: 'Each label compares a product’s stock on hand with its own safety stock and target stock.',
+      plain: 'Could run out: below safety stock. Running low: at or above safety stock, below target stock. Stocked enough: at or above target stock. The Reorder page shows the same rules under Critical, Urgent and Planned.',
+      technical: 'Could run out: on hand < safety stock. Running low: safety stock ≤ on hand < target stock. Stocked enough: on hand ≥ target stock. No target stock: the product is not in this month’s plan, so there is nothing to compare with. Not in stock count: missing from the latest count. The ABC page judges the latest count; the Reorder page judges the count that opens the plan, and reads a Unilever product missing from it as 0 on hand.',
+      where: { label: 'ABC Classification', to: '/abc', perm: P.ABC_VIEW },
+    },
     {
       // backend/stock_status.py; utils/urgency.js (the pills' hover text).
       term: 'CRITICAL, URGENT, PLANNED and NO DATA',
@@ -243,6 +264,37 @@ const entries = {
     },
   ],
   summary: [
+    {
+      // DashboardPieces.jsx HowFastCard (GET /dashboard pieces_series), 2026-11-30.
+      term: 'Weeks of cover (pieces)',
+      caveat: 'Unilever’s stock and sales come from different places',
+      definition: 'How many weeks the stock on hand would last at this month’s rate of sales, in pieces.',
+      plain: 'The stock counted at the end of the month, divided by the pieces sold in an average week of that month. Above SSM’s 3-week rule there is more stock than the rule asks; below it, less.',
+      technical: 'Weeks of cover = stock on hand (pieces) ÷ pieces sold per week, where pieces sold per week = the month’s net pieces sold ÷ the weeks in that month. It is a speed, not an amount: it changes when sales speed up even if the stock stays the same. A stock count flagged unusual is drawn but never used as the headline. Unilever’s stock is the Ilocos Sur warehouse count and its sales are La Union’s; that the two match has not been checked.',
+    },
+    {
+      // DashboardPieces.jsx HowFastCard, the turnover box (2026-11-30).
+      term: 'Turnover',
+      definition: 'How many times the stock sold through in a month.',
+      plain: 'Higher means the stock moves faster. It needs the stock counts at the end of the month and of the month before.',
+      technical: 'Turnover = the month’s pieces sold ÷ average stock on hand, where average stock on hand = (the count at the end of the month before + the count at the end of this month) ÷ 2.',
+    },
+    {
+      // backend/dashboard_pieces.plan_gaps (D3, the mockup's default, Kelvin 2026-11-30, pending Audrey).
+      term: 'More than needed (proposed)',
+      caveat: 'A proposed label, pending the team’s confirmation',
+      definition: 'Stock on hand above what the plan needs for the month: this month’s forecast plus the target stock.',
+      plain: 'Those extra pieces tie up money until they sell. Below target stock a product is running low; below safety stock it could run out.',
+      technical: 'More than needed = stock on hand − (this month’s forecast + target stock), counted only when above zero, product by product, for the products in the current plan. Its value is those pieces at the last purchase price, an estimate: SSM has not confirmed a cost per piece.',
+    },
+    {
+      // backend/dashboard_pieces.shelf_life_risk (2026-11-30): grouping by category, the team's assumption.
+      term: 'Could the extra stock spoil? (shelf life)',
+      caveat: 'Grouping by category is a team assumption; SSM has not sent shelf lives',
+      definition: 'The plan’s products holding more than SSM’s 3-week rule, split by whether their goods expire.',
+      plain: 'Food products (condiments, cooking aids, dressings) can expire, so a lot of extra stock there is watched first. Household and personal-care products keep, so extra stock there ties up money but rarely spoils.',
+      technical: 'Weeks of cover per product = stock on hand ÷ (this month’s forecast ÷ weeks in a month). Pieces above the rule = stock on hand minus 3 weeks of that forecast. SSM sends no spoilage figure per product, so the food group is the team’s grouping by category (Condiments, Cooking Aids, Dressings, Scratch Cooking Aids), pending SSM’s shelf-life list.',
+    },
     {
       term: 'Annual sales and allocation',
       definition: 'Calendar-year sales so far, next to that year’s supplier-allocation reference based on the previous year’s sales.',
@@ -396,44 +448,67 @@ const WHERE = {
   'top-products': { label: 'ABC Classification', to: '/abc', perm: P.ABC_VIEW },
 };
 
-// One word as the mockup's card (2026-11-30): the term and its topic tag, the
-// definition, any caveat in a grey note, "How it's computed" behind a toggle
-// with the closed "Technical details" inside it (2026-10-26), and where the
-// word is seen. A search that matches the technical text opens both.
-function GlossaryCard({ entryKey, order = 0, sectionId, sectionLabel, entry, query, open, techHit, onToggle, where, canOpen }) {
-  const panelId = `method-${entryKey.replace(/[^a-z0-9]+/gi, '-')}`;
-  // --i: the card's place, so each arrives a step after the one before.
+// The words people ask about most (the mockup's "Most asked" chips, 2026-11-30), with a short name for the chip.
+const MOST_ASKED = ['Safety stock', 'Target stock', 'Stock labels: Could run out, Running low, Stocked enough', 'Forecast',
+  'Weeks of cover (pieces)', 'ABC classification'];
+const CHIP_NAME = {
+  'Stock labels: Could run out, Running low, Stocked enough': 'Stock labels',
+  'Weeks of cover (pieces)': 'Weeks of cover',
+};
+
+// What a search finds in an entry: the term, its meaning or caveat, the plain method, or the technical text (which
+// then opens the technical details).
+const matchOf = (entry, q) => {
+  if (!q) return { hit: true, techHit: false };
+  const head = [entry.term, entry.definition, entry.caveat].some((t) => norm(t).includes(q));
+  const techHit = norm(entry.technical).includes(q);
+  return { hit: head || techHit || norm(entry.plain).includes(q), techHit };
+};
+
+// One word, open (2026-11-30, ReferenceGuide-v2): what it means, how it is worked out, a picture where one helps
+// (rules only; the pages hold the real figures), what to keep in mind, the technical details folded, and the words
+// before and after it in the list as filtered.
+function WordDetail({ word, query, techHit, where, canOpen, prev, next, onPick }) {
+  const { entry, id, label } = word;
   return (
-    <article className={`dict-card${open ? ' is-open' : ''}`} style={{ '--i': order }}>
-      <div className="dict-card-head">
-        <h3 className="dict-card-term"><Highlight text={entry.term} query={query} /></h3>
-        <span className={`dict-tag is-${sectionId}`}>{sectionLabel}</span>
+    <article className="dict-word" aria-labelledby="dict-word-title">
+      <div className="dict-word-head">
+        <span className={`dict-tag is-${id}`}>{label}</span>
+        <h2 id="dict-word-title" className="dict-word-term"><Highlight text={entry.term} query={query} /></h2>
+        {where && (canOpen ? (
+          <Link className="dict-card-where" to={where.to}>Seen on {where.label} <ArrowRight size={13} aria-hidden="true" /></Link>
+        ) : (
+          <span className="dict-card-where is-static">Seen on {where.label}</span>
+        ))}
       </div>
-      <p className="dict-card-def"><Highlight text={entry.definition} query={query} /></p>
+      <p className="dict-word-def"><Highlight text={entry.definition} query={query} /></p>
+      <div className="dict-word-box">
+        <span className="dict-word-box-label">How it&apos;s worked out</span>
+        <p><Highlight text={entry.plain} query={query} /></p>
+      </div>
+      <ReferencePicture term={entry.term} />
       {entry.caveat && (
         <p className="dict-card-note">
           <AlertTriangle size={13} aria-hidden="true" />
-          <span><Highlight text={entry.caveat} query={query} /></span>
+          <span>Keep in mind: <Highlight text={entry.caveat} query={query} /></span>
         </p>
       )}
-      <button type="button" className="dict-card-toggle" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-        <ChevronDown size={14} className="dict-chevron" aria-hidden="true" />
-        How it&apos;s computed
-      </button>
-      <div className="dict-card-method" id={panelId} role="region" aria-label={`How it’s computed: ${entry.term}`} hidden={!open}>
-        <p><Highlight text={entry.plain} query={query} /></p>
-        <details className="dict-tech" key={techHit ? 'hit' : 'closed'} open={techHit || undefined}>
-          <summary>Technical details</summary>
-          <p><Highlight text={entry.technical} query={query} /></p>
-        </details>
-      </div>
-      {where && (canOpen ? (
-        <Link className="dict-card-where" to={where.to}>
-          Where you see it: {where.label} <ArrowRight size={13} aria-hidden="true" />
-        </Link>
-      ) : (
-        <span className="dict-card-where is-static">Where you see it: {where.label}</span>
-      ))}
+      <details className="dict-tech" key={techHit ? 'hit' : 'closed'} open={techHit || undefined}>
+        <summary>Technical details</summary>
+        <p><Highlight text={entry.technical} query={query} /></p>
+      </details>
+      <nav className="dict-word-nav" aria-label="The words before and after">
+        {prev ? (
+          <button type="button" className="dict-word-step" onClick={() => onPick(prev)}>
+            <ArrowLeft size={14} aria-hidden="true" /> <span>{prev.entry.term}</span>
+          </button>
+        ) : <span />}
+        {next ? (
+          <button type="button" className="dict-word-step is-next" onClick={() => onPick(next)}>
+            <span>{next.entry.term}</span> <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        ) : <span />}
+      </nav>
     </article>
   );
 }
@@ -442,10 +517,10 @@ const DataDictionary = () => {
   const { hasPermission } = usePermissions();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(ALL);
-  // Methodologies the reader opened or closed; any other entry is open only
-  // while the search matches its methodology text.
-  const [chosen, setChosen] = useState(() => new Map());
+  // The open word's key; when it is filtered out, the first word shown opens instead.
+  const [picked, setPicked] = useState(null);
   const searchRef = useRef(null);
+  const detailRef = useRef(null);
   const q = norm(query.trim());
 
   // The order weights, from the stored plan (as the Reorder page reads them), never typed in here.
@@ -461,11 +536,9 @@ const DataDictionary = () => {
     id, list.map((entry) => (entry.orderWeights ? orderWeightsEntry(lpWeights.weights, lpWeights.failed) : entry)),
   ])), [lpWeights]);
 
-  // The search bar and pills stay where they are on screen when a category
-  // or the search changes the list under them (Audrey: clicking Top
-  // Products made the page jump). The toolbar's position is noted before
-  // the change and the scroll corrected after it; .dict-results keeps
-  // enough height under the toolbar for that to always be possible.
+  // The search bar and pills stay where they are on screen when a topic or the search changes the list under them
+  // (Audrey: clicking Top Products made the page jump): the toolbar's position is noted before the change and the
+  // scroll corrected after it.
   const toolbarRef = useRef(null);
   const anchorRef = useRef(null);
   const holdToolbar = () => {
@@ -487,58 +560,54 @@ const DataDictionary = () => {
     holdToolbar();
     setQuery(text);
   };
-
-  // Every entry with what the search matched in it.
-  const matches = useMemo(() => {
-    const out = {};
-    sections.forEach(({ id }) => {
-      out[id] = liveEntries[id]
-        .map((entry) => {
-          if (!q) return { entry, methodHit: false, techHit: false };
-          const inHead = [entry.term, entry.definition, entry.caveat].some((t) => norm(t).includes(q));
-          const techHit = norm(entry.technical).includes(q);
-          const methodHit = techHit || norm(entry.plain).includes(q);
-          return inHead || methodHit ? { entry, methodHit, techHit } : null;
-        })
-        .filter(Boolean);
-    });
-    return out;
-  }, [q, liveEntries]);
-
-  const total = sections.reduce((n, { id }) => n + liveEntries[id].length, 0);
-  const found = sections.reduce((n, { id }) => n + matches[id].length, 0);
-  const shown = sections.filter(({ id }) => (category === ALL || category === id) && matches[id].length > 0);
-  const shownCount = shown.reduce((n, { id }) => n + matches[id].length, 0);
-
-  const isOpen = (key, methodHit) => (chosen.has(key) ? chosen.get(key) : Boolean(q) && methodHit);
-  const toggle = (key, methodHit) => setChosen((prev) => new Map(prev).set(key, !isOpen(key, methodHit)));
-  const setAll = (open) => setChosen((prev) => {
-    const next = new Map(prev);
-    shown.forEach(({ id }) => matches[id].forEach(({ entry }) => next.set(keyOf(id, entry.term), open)));
-    return next;
-  });
   const clearSearch = () => {
     search('');
     searchRef.current?.focus();
   };
 
+  const words = useMemo(
+    () => sections.flatMap(({ id, label }) => liveEntries[id].map((entry) => ({ id, label, entry, key: keyOf(id, entry.term) }))),
+    [liveEntries]
+  );
+  const shownWords = useMemo(
+    () => words.map((w) => ({ ...w, ...matchOf(w.entry, q) })).filter((w) => w.hit && (category === ALL || category === w.id)),
+    [words, q, category]
+  );
+  const found = useMemo(() => words.filter((w) => matchOf(w.entry, q).hit).length, [words, q]);
+  const asked = MOST_ASKED.map((t) => words.find((w) => w.entry.term === t)).filter(Boolean);
+  // Nothing picked, no search, every topic: the first most-asked word opens, not the first topic's first word.
+  const opening = !q && category === ALL && asked[0] ? shownWords.find((w) => w.key === asked[0].key) : null;
+  const current = shownWords.find((w) => w.key === picked) || opening || shownWords[0] || null;
+  const at = current ? shownWords.indexOf(current) : -1;
+  const prev = at > 0 ? shownWords[at - 1] : null;
+  const next = at >= 0 && at < shownWords.length - 1 ? shownWords[at + 1] : null;
+  const pick = (w) => {
+    setPicked(w.key);
+    // On a narrow screen the word opens under the list: bring it into view.
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches) {
+      requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  };
+  const askFor = (w) => {
+    if (q) search('');
+    if (category !== ALL && category !== w.id) pickCategory(ALL);
+    pick(w);
+  };
+
   const sectionOf = (id) => sections.find((s) => s.id === id);
   const statusText = q
-    ? `${shownCount} of ${total} terms match “${query.trim()}”${category !== ALL ? ` in ${sectionOf(category).label}` : ''}`
+    ? `${shownWords.length} of ${words.length} words match “${query.trim()}”${category !== ALL ? ` in ${sectionOf(category).label}` : ''}`
     : category !== ALL
-      ? `${sectionOf(category).label}: ${sectionOf(category).blurb} ${shownCount} ${shownCount === 1 ? 'term' : 'terms'}.`
-      : `${shownCount} of ${total} terms`;
+      ? `${sectionOf(category).label}: ${sectionOf(category).blurb} ${shownWords.length} ${shownWords.length === 1 ? 'word' : 'words'}.`
+      : `${words.length} words`;
+  const where = current ? (current.entry.where === undefined ? WHERE[current.id] : current.entry.where) : null;
 
   return (
     <main className="data-dictionary-page">
-      {/* The mockup's page (2026-11-30, Audrey: match the mockup's Reference
-          Guide): the header, one note, the search and topic pills, then every
-          word as a card. "Back to dashboard", the book icon and the "How to
-          use this page" box are gone; the sidebar and the search say the same. */}
       <PageHeader
         title="Reference"
         accent="Guide"
-        subtitle="What each word on the dashboard means, and where you will see it."
+        subtitle="Every figure on the pages, in plain words. Pick a word to see what it means and how it is worked out."
       />
       <p className="dict-note">
         <Info size={15} aria-hidden="true" />
@@ -566,6 +635,20 @@ const DataDictionary = () => {
             </button>
           )}
         </label>
+        <div className="dict-asked" role="group" aria-label="Most asked">
+          <span className="dict-asked-label">Most asked</span>
+          {asked.map((w) => (
+            <button
+              key={w.key}
+              type="button"
+              className={`dict-chip${current?.key === w.key ? ' is-active' : ''}`}
+              aria-pressed={current?.key === w.key}
+              onClick={() => askFor(w)}
+            >
+              {CHIP_NAME[w.entry.term] || w.entry.term}
+            </button>
+          ))}
+        </div>
         <div className="dict-pills" role="group" aria-label="Topics">
           {[{ id: ALL, label: 'All' }, ...sections].map(({ id, label }) => (
             <button
@@ -581,21 +664,13 @@ const DataDictionary = () => {
         </div>
       </div>
 
-      <div className="dict-status" role="status">
-        <span>{statusText}</span>
-        {shownCount > 0 && (
-          <span className="dict-status-actions">
-            <button type="button" onClick={() => setAll(true)}>Open all</button>
-            <button type="button" onClick={() => setAll(false)}>Close all</button>
-          </span>
-        )}
-      </div>
+      <div className="dict-status" role="status"><span>{statusText}</span></div>
 
       <div className="dict-results">
-      {shown.length === 0 ? (
+      {shownWords.length === 0 ? (
         <div className="dict-empty ui-card">
           <SearchX size={28} aria-hidden="true" />
-          <h3>No terms match “{query.trim()}”{category !== ALL ? ` in ${sectionOf(category).label}` : ''}</h3>
+          <h3>No word matches “{query.trim()}”{category !== ALL ? ` in ${sectionOf(category).label}` : ''}</h3>
           <p>Try a shorter word, such as “stock”, “ABC” or “sales”.</p>
           <div className="dict-empty-actions">
             {category !== ALL && found > 0 && (
@@ -607,29 +682,42 @@ const DataDictionary = () => {
           </div>
         </div>
       ) : (
-        // Keyed on the topic, so picking one plays the cards' entrance again
-        // (DataDictionary.css); a search only adds or drops cards.
-        <div className="dict-grid" key={category}>
-          {shown.flatMap(({ id, label }) => matches[id].map((match) => ({ id, label, ...match }))).map(({ id, label, entry, methodHit, techHit }, index) => {
-            const key = keyOf(id, entry.term);
-            const where = entry.where === undefined ? WHERE[id] : entry.where;
-            return (
-              <GlossaryCard
-                key={key}
-                order={index}
-                entryKey={key}
-                sectionId={id}
-                sectionLabel={label}
-                entry={entry}
-                query={q}
-                open={isOpen(key, methodHit)}
-                techHit={Boolean(q) && techHit}
-                onToggle={() => toggle(key, methodHit)}
-                where={where}
-                canOpen={Boolean(where) && hasPermission(where.perm)}
-              />
-            );
-          })}
+        <div className="dict-split">
+          {/* The word list, grouped by topic in the pills' order; the open word is marked. */}
+          <nav className="dict-list" aria-label="Words">
+            {sections.filter(({ id }) => shownWords.some((w) => w.id === id)).map(({ id, label }) => (
+              <div key={id} className="dict-list-group">
+                <span className="dict-list-title">{label}</span>
+                <ul>
+                  {shownWords.filter((w) => w.id === id).map((w) => (
+                    <li key={w.key}>
+                      <button
+                        type="button"
+                        className={`dict-list-item${current?.key === w.key ? ' is-active' : ''}`}
+                        aria-current={current?.key === w.key ? 'true' : undefined}
+                        onClick={() => pick(w)}
+                      >
+                        <Highlight text={w.entry.term} query={q} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+          {/* Keyed on the word, so opening another plays the entrance again. */}
+          <div className="dict-detail" ref={detailRef} key={current.key}>
+            <WordDetail
+              word={current}
+              query={q}
+              techHit={Boolean(q) && current.techHit}
+              where={where}
+              canOpen={Boolean(where) && hasPermission(where.perm)}
+              prev={prev}
+              next={next}
+              onPick={pick}
+            />
+          </div>
         </div>
       )}
       </div>

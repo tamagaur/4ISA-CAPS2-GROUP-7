@@ -331,3 +331,13 @@ def test_tier_a_periods_is_a_per_principal_map_by_display_name():
 def test_sku_list_carries_tier_a_periods_without_touching_item_tiers(client):
     body = client.get("/sku?principal=unilever").json()
     assert isinstance(body["tier_a_periods"], dict)
+
+
+def test_list_names_where_the_stock_and_sales_come_from(client):
+    """The Reorder page's status card reads the caveat from this cached list (2026-11-30): the principals in the list
+    that have one (data_notes.COVER_CAVEATS), joined as GET /dashboard joins them; a Del Monte list has none."""
+    from backend.data_notes import COVER_CAVEATS
+
+    assert client.get("/sku?principal=unilever").json()["location_caveat"] == COVER_CAVEATS["unilever"]
+    assert client.get("/sku").json()["location_caveat"] == COVER_CAVEATS["unilever"]
+    assert client.get("/sku?principal=delmonte").json()["location_caveat"] is None

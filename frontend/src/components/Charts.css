@@ -3543,3 +3543,7 @@
 }
 .pf-evidence-link:hover { border-color: #94A3B8; color: #0F172A; }
 .pf-evidence-link:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+
+/* The order card's total row and rules line (2026-11-30, adviser F1/H2). */
+.reorder-mini-total td { font-weight: 700; border-top: 1px solid #E2E8F0; padding-top: 8px; }
+.reorder-mini-rules { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 12.5px; color: #475569; }

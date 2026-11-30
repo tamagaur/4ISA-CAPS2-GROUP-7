@@ -53,7 +53,7 @@ const PeriodContextStrip = ({ pathname, principal, range, compare, floor }) => {
     ? 'no comparison'
     : versus.beforeData
       ? `no comparison: there is no data for ${versus.label}`
-      : `compared with ${compare === COMPARE_MODES.YEAR ? 'the same months last year' : 'the previous period'} (${versus.label})`;
+      : `compared with ${compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH ? 'the same months last year' : 'the previous period'} (${versus.label})`;
   const look = rule.look ?? rule.follows;
   const tone = look === true || look === 'follows' ? 'is-follows' : look === 'partly' ? 'is-partly' : 'is-fixed';
   return (

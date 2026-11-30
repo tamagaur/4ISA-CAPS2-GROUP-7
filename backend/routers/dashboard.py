@@ -412,6 +412,7 @@ from analytics.params import (
 from analytics.params import POLICY_COVER_WEEKS as POLICY_WEEKS
 from analytics.params import WEEKS_PER_MONTH as AVG_WEEKS_PER_MONTH
 from backend.chart_insights import kpi_trend, portfolio_forecast_insight, sales_vs_stock_insight
+from backend import dashboard_pieces, forecast_breakdown
 from backend.data_notes import COVER_CAVEATS, flagged_count_note, unusual_stock_snapshots
 from backend.periods import PERIOD_PATTERN
 from backend.deps import TokenPayload, get_db
@@ -1167,6 +1168,28 @@ def _gated_rows_query(scope: str, mode: str, forecast_date) -> tuple[str, dict]:
             """, {"forecast_date": forecast_date, "mase_gate": MASE_GATE, **fc_params}
 
 
+def _plan_blocks(db: Session, scope: str, rp_items: list, range_end: str | None) -> dict:
+    """GET /dashboard `plan_gaps` and `shelf_life_risk` (backend/dashboard_pieces.py, read only), priced once from the
+    range-end count. The full per-product list plan_gaps carries for the shelf-life read is not served."""
+    prices = _count_prices(db, scope, range_end)
+    gaps = dashboard_pieces.plan_gaps(rp_items if scope == "unilever" else [], POLICY_WEEKS, AVG_WEEKS_PER_MONTH, prices)
+    shelf = (dashboard_pieces.shelf_life_risk(db, gaps, POLICY_WEEKS, AVG_WEEKS_PER_MONTH, prices)
+             if gaps.get("available") else {"available": False, "reason": "No order plan for this scope."})
+    gaps.pop("rows_all", None)
+    return {"plan_gaps": gaps, "shelf_life_risk": shelf}
+
+
+def _count_prices(db: Session, scope: str, range_end: str | None) -> dict[str, float]:
+    """Each product's last purchase price per piece in the stock count at the range's end: the count's own pesos over
+    its pieces (marts.stock_detail via stock_detail_for, read only). For the money tied up above target (B4)."""
+    if scope != "unilever":
+        return {}
+    from backend.routers.dashboard_range import stock_detail_for   # lazy: dashboard_range imports this module
+    detail = stock_detail_for(db, scope, range_end, with_items=True)
+    return {i["sku_id"]: i["pesos"] / i["pieces"] for i in detail.get("items") or []
+            if i.get("pesos") is not None and i.get("pieces")}
+
+
 def calendar_adjustment(gated_rows: list) -> dict:
     """The calendar factor in the forecast the card sums (2026-10-19; per product since 2026-11-13, Kelvin's
     analytics/forecasting/calendar.py; run_baseline_forecast.py --calendar-factor): from each
@@ -1863,6 +1886,9 @@ def get_dashboard(
             "below_count": len(below),
             "below_revenue_share": round(below_share, 4),
             "below_items": below_items,
+            # The pieces those products lack to reach their safety stock, summed product by product (2026-11-30,
+            # the "Could run out" tile's second line). The same rows as below_count and below_items.
+            "below_pieces_short": round(sum(float(r["ss_i"]) - float(r["current_stock"]) for r in below), 2),
             "blocked_reason": None,
         }
     else:
@@ -1872,6 +1898,7 @@ def get_dashboard(
             "below_count": None,
             "below_revenue_share": None,
             "below_items": [],
+            "below_pieces_short": None,
             "blocked_reason": safety_stock_rate_blocked_reason,
         }
     # The count the stock is read at (the range's end) and when it was taken,
@@ -2156,6 +2183,8 @@ def get_dashboard(
         for row in abc_mix:
             row["revenue_share_pct"] = None
             row["revenue"] = None
+    # The same classes' share of pieces sold and of stock pieces (2026-11-30, adviser C1/C2; dashboard_pieces, read only).
+    abc_pieces_shares = dashboard_pieces.class_shares(db, scope, ranked_rows, range_end)
 
     # ---- abc_revenue (donut centre) -------------------------------------
     # `total` is the range's NET sales (returns included, the sales card's own
@@ -2334,6 +2363,12 @@ def get_dashboard(
         # The calendar factor inside that forecast, and the total before it (2026-10-19).
         # The LP plans exactly these gated SKUs, so it describes the order plan's forecast too.
         "calendar_adjustment": calendar_adjustment(gated_rows),
+        # The card opened up (2026-11-30, adviser D1/D2/I1; backend/forecast_breakdown.py, stored values only):
+        # each product's forecast and model, and the steps from the latest month's sales to the forecast.
+        "by_product": forecast_breakdown.by_product(db, mode, gated_rows),
+        "movement": forecast_breakdown.movement(gated_rows, next(
+            ({"period": e["period"], "label": marts.month_label(e["period"]), "pieces": e["actual"]}
+             for e in reversed(portfolio_series) if e.get("actual") is not None), None)),
     }
 
     # ---- reorder_preview -------------------------------------------------
@@ -2381,9 +2416,9 @@ def get_dashboard(
     )
 
     reorder_preview = {
-        # The five to act on first: open (pending) rows only. Every count and total below is the plan
+        # The eight to act on first (2026-11-30, was five; the Dashboard shows eight, adviser F1): open (pending) rows only. Every count and total below is the plan
         # (one definition, as GET /recommendations); pending_* is the still-undecided part of it.
-        "rows": [item.model_dump() for item in rp_open_sorted[:5]],
+        "rows": [item.model_dump() for item in rp_open_sorted[:8]],
         "critical_count": sum(1 for it in rp_items if it.urgency == CRITICAL),
         # Below the target stock (backend/stock_status.py's LOW, URGENT on the
         # reorder page). Both names, the same number: the frontend reads
@@ -2624,6 +2659,20 @@ def get_dashboard(
         # VAT-inclusive amounts with Del Monte's VAT-exclusive ones, and
         # the sales card and hero chart say so from this one field.
         "vat_note": vat_note,
+        # Where the stock and the sales come from, for every card that sets one against the other (2026-11-30, the
+        # Sales & stock section's caveat): data_notes.COVER_CAVEATS for the principals in scope, the same text the
+        # cover card's own `caveat` carries. Null when no principal in scope has one.
+        "location_caveat": " · ".join(COVER_CAVEATS[p] for p in in_scope if p in COVER_CAVEATS) or None,
+        # The Summary tiles in pieces (2026-11-30, adviser A1/A5): the range's end month sold and the count at the
+        # range's end, each beside the month before and the same month a year earlier (backend/dashboard_pieces.py,
+        # read only). Unilever only; any other scope says why instead of a zero.
+        "pieces_summary": dashboard_pieces.summary(db, scope, current_period, range_end, mode),
+        # Stock against SSM's 3-week rule, month by month in pieces (B2), and the plan's products against their need
+        # and the rule, with the money tied up above target (B3/B4). D2b and D3 on the mockup's defaults (Kelvin,
+        # 2026-11-30, pending Audrey). Read only; backend/dashboard_pieces.py.
+        "pieces_series": dashboard_pieces.stock_rule_series(db, scope, periods, mode, POLICY_WEEKS),
+        # plan_gaps, and shelf_life_risk derived from it (2026-11-30, adviser 0:24:27 / 0:26:14: could the extra spoil?).
+        **_plan_blocks(db, scope, rp_items, range_end),
         # Sales against SSM's allocation rule (prior-year sales x 103/105/
         # 108% — client meeting, Sep 2026), per principal.
         "allocation": allocation,
@@ -2648,6 +2697,7 @@ def get_dashboard(
         # sales months it should label, from the same rows it plots.
         "sales_vs_stock_insight": svs_insight,
         "abc_mix": abc_mix,
+        "abc_pieces_shares": abc_pieces_shares,
         # What abc_mix and tier_stock were ranked on (backend/abc_basis.py): the range's plain Pareto, not the
         # t12m_new basis the ABC page and the plan use. Labelled, not changed (audit 2026-10-23, finding 1).
         "abc_basis": dashboard_basis(range_text),

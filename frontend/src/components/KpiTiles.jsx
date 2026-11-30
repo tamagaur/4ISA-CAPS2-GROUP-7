@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import InfoTip from './InfoTip';
 import { prefersReducedMotion } from '../theme/motion';
 import './ui/cardParts.css';
+import { changeTone } from '../utils/changeVerdict';
+import { smoothPath } from '../utils/smoothPath';
 
 // The tile's figure counts up to its served value once, in about 0.6s
 // (2026-11-25, Audrey: animations across the system). Only the number
@@ -57,11 +59,18 @@ const useCountUp = (text) => {
 // tooltip: string or [string] — how the figure is formed, on the label's "?".
 // visual: a node (KpiSpark / KpiBar / KpiSplit below), or null.
 // pill: { text, tone: 'up' | 'down' | 'neutral' | 'danger' | 'plan' } or null.
+// pills: several pills (2026-11-30: one per comparison), e.g. ChangePill's
+//   output; tone 'better' | 'worse' | 'same' comes from changeTone, so a
+//   colour always follows the measure's own better direction.
+// second: the line under the value (pesos under pieces, adviser A1).
+// verdict: one short sentence saying which way is better ("Down on Jan 2026 (worse)").
 // onOpen / to: the value opens its list (button) or its page (Link).
 export const KpiTile = ({
   label, tooltip = null, Icon = null, iconTone = null, value, unit = null, valueTone = null,
-  visual = null, pill = null, context = null, reason = null, onOpen = null, to = null, accent = null,
+  visual = null, pill = null, pills = null, second = null, verdict = null, context = null, reason = null,
+  onOpen = null, to = null, accent = null,
 }) => {
+  const shownPills = (pills || (pill ? [pill] : [])).filter((p) => p?.text);
   const lines = (Array.isArray(tooltip) ? tooltip : [tooltip]).filter(Boolean);
   // The label's last word and the "i" never part across a line break.
   const words = String(label).split(' ');
@@ -116,14 +125,31 @@ export const KpiTile = ({
           <Link to={to} className="kpi-tile-open">{valueNode}</Link>
         ) : <span className="kpi-tile-static">{valueNode}</span>}
       </div>
+      {/* Its own block under the value (2026-11-30, the mockup: "268,400 pcs" over "₱3.3M in sales"). */}
+      {hasValue && second && <div className="kpi-tile-second">{second}</div>}
       {hasValue && visual && <div className="kpi-tile-visual">{visual}</div>}
-      <div className="kpi-tile-foot">
-        {hasValue && pill?.text && <span className={`kpi-tile-pill is-${pill.tone || 'neutral'}`}>{pill.text}</span>}
+      <div className={`kpi-tile-foot${pills ? ' is-stacked' : ''}`}>
+        {hasValue && shownPills.length > 0 && (
+          // The mockup stacks a tile's comparisons, one pill per line (2026-11-30).
+          <span className="kpi-tile-pills">
+            {shownPills.map((p) => <span key={p.text} className={`kpi-tile-pill is-${p.tone || 'neutral'}`}>{p.text}</span>)}
+          </span>
+        )}
         {hasValue ? context && <span className="kpi-tile-context">{context}</span>
           : <span className="kpi-tile-context">{reason || 'No figure for this range.'}</span>}
+        {hasValue && verdict && <span className="kpi-tile-verdict">{verdict}</span>}
       </div>
     </section>
   );
+};
+
+// One comparison as a tile pill (2026-11-30): its text names the month compared
+// with, and its tone comes from the change and the measure's better direction
+// (utils/changeVerdict.changeTone), never from a fixed colour. Returns null when
+// there is no change to show.
+export const changePill = (text, change, better) => {
+  if (!text || typeof change !== 'number' || !Number.isFinite(change)) return null;
+  return { text, tone: changeTone(change, better) || 'neutral' };
 };
 
 // The trend under the value, drawn as the mockup draws it (2026-11-27, Audrey:
@@ -137,12 +163,11 @@ export const KpiSpark = ({ points, color }) => {
   if (values.length < 2) return null;
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
-  const line = values
-    .map((v, i) => `${((i * SPARK_W) / (values.length - 1)).toFixed(1)},${(SPARK_H - 2 - ((v - min) / span) * (SPARK_H - 4)).toFixed(1)}`)
-    .join(' ');
+  // Smooth like every chart line (utils/smoothPath: Recharts' monotone curve), and drawn in from the left with them.
+  const d = smoothPath(values.map((v, i) => [(i * SPARK_W) / (values.length - 1), SPARK_H - 2 - ((v - min) / span) * (SPARK_H - 4)]));
   return (
     <svg className="kpi-tile-spark" width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden="true">
-      <polyline points={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} pathLength="1" className="chart-draw-line" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 };

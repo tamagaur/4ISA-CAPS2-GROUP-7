@@ -51,7 +51,8 @@ const periodValue = (month, year) => Number(year) * 12 + MONTHS.indexOf(month);
 // SKU Forecast passes its own per-SKU effectiveMinMonths, since a SKU with
 // under 6 months of real history shouldn't be told to select more than it
 // has (see SKUForecast.jsx's effectiveMinMonths comment).
-const DEFAULT_MIN_RANGE_MONTHS = 6;
+// No minimum since 2026-11-30 (Kelvin): any range of one month or more can be picked, e.g. 3 months.
+const DEFAULT_MIN_RANGE_MONTHS = 1;
 
 const noop = () => {};
 

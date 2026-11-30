@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as coverageModule from './dataCoverage.js';
 import { latestFor, staleCoverageNotice } from './dataCoverage.js';
-import { calendarYearRange, lastNRange, quickRanges } from './periodFilter.js';
+import { calendarYearRange, comparisonRange, endAtLatest, lastNRange, quickRanges } from './periodFilter.js';
 
 const coverage = {
   first_data_period: '2023-01',
@@ -76,4 +76,18 @@ test('the stale notice fires only when the payload knows a newer month than the 
   assert.deepEqual(staleCoverageNotice('2026-03', { month: 'Feb', year: '2026' }), { live: 'Mar 2026', pinned: 'Feb 2026' });
   assert.equal(staleCoverageNotice(null, { month: 'Feb', year: '2026' }), null);
   assert.equal(staleCoverageNotice('2026-03', null), null);
+});
+
+// Adviser A5 and the 30 Nov screenshot: "Jan - Dec 2026" with sales to Feb was compared with all of 2025 ("-83.5%").
+test('a range past the latest month ends there before it is compared', () => {
+  const year2026 = calendarYearRange(2026);
+  const latest = { month: 'Feb', year: '2026' };
+  const clipped = endAtLatest(year2026, latest);
+  assert.deepEqual(clipped, { startMonth: 'Jan', startYear: '2026', endMonth: 'Feb', endYear: '2026' });
+  assert.equal(comparisonRange(clipped, 'year').label, 'Jan 2025 – Feb 2025');
+  assert.equal(comparisonRange(clipped, 'previous').label, 'Nov 2025 – Dec 2025');
+  // a range already inside the data, or wholly after it, is left alone
+  assert.deepEqual(endAtLatest(calendarYearRange(2025), latest), calendarYearRange(2025));
+  assert.deepEqual(endAtLatest(calendarYearRange(2027), latest), calendarYearRange(2027));
+  assert.equal(endAtLatest(year2026, null), year2026);
 });

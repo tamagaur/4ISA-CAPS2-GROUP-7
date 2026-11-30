@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { CHART_COLORS } from '../theme/colors';
+import { smoothPath } from '../utils/smoothPath';
 import './DashboardHighlights.css';
 
 // The Summary tab's section highlights (2026-11-28, Audrey chose them over the
@@ -102,10 +103,11 @@ export const MiniForecast = ({ series = [], label }) => {
   const n = Math.max(nextIdx, 1);
   const x = (i) => 6 + (i / n) * (LINE_W - 12);
   const y = (v) => LINE_H - 6 - ((v - min) / span) * (LINE_H - 12);
-  const line = actual.map((p) => `${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  // Smooth like every chart line (utils/smoothPath), drawn in from the left.
+  const line = smoothPath(actual.map((p) => [x(p.i), y(p.v)]));
   return (
     <svg className="dash-hl-svg" width={LINE_W} height={LINE_H} viewBox={`0 0 ${LINE_W} ${LINE_H}`} role="img" aria-label={label}>
-      {actual.length > 1 && <polyline points={line} fill="none" stroke="#18A6B5" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
+      {actual.length > 1 && <path d={line} pathLength="1" className="chart-draw-line" fill="none" stroke="#18A6B5" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
       {actual.length === 1 && <circle cx={x(last.i)} cy={y(last.v)} r="3.5" fill="#18A6B5" />}
       <line x1={x(last.i)} y1={y(last.v)} x2={x(nextIdx)} y2={y(series[nextIdx].forecast)} stroke="#8866E8" strokeWidth="2" strokeDasharray="5 4" />
       <circle cx={x(nextIdx)} cy={y(series[nextIdx].forecast)} r="5" fill="#8866E8" stroke="#fff" strokeWidth="2" />

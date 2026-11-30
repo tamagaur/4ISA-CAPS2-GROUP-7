@@ -1,0 +1,121 @@
+/* The pages beside the Dashboard (2026-11-30, the revised mockup boards Reorder-v2, ABC-v2, Forecast-v2):
+   the status rules card, the rule line under a status, and the SKU Forecast cards. */
+
+/* ── What each status means (Reorder-v2) / What the stock labels mean (ABC-v2): the boards' .card, .lede, .rule ── */
+.status-rules { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; border-radius: 16px; }
+.status-rules-title { margin: 0; font-size: 17px; font-weight: 700; color: #0F172A; }
+.status-rules-sub { margin: 0; font-size: 13px; line-height: 1.5; color: #64748B; max-width: 900px; }
+
+/* One product's stock as three zones (ABC-v2): 30 / 45 / 25, labelled, the two levels marked under it. */
+.status-zones { display: flex; flex-direction: column; gap: 6px; }
+.status-scale-axis { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
+.status-zones-bar { display: grid; grid-template-columns: 30fr 45fr 25fr; height: 44px; border-radius: 10px; overflow: hidden; }
+.status-zones-bar > span { display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.status-zones-bar .is-out { background: #FDECEC; color: #B42318; }
+.status-zones-bar .is-low { background: #FFF4DD; color: #8A5300; }
+.status-zones-bar .is-over { background: #E8F0FA; color: #1E4E8C; }
+.status-zones-ticks { position: relative; height: 22px; }
+.status-zones-ticks span { position: absolute; top: 0; font-size: 12px; color: #64748B; white-space: nowrap; }
+.status-zones-ticks .is-mark { transform: translateX(-50%); font-weight: 700; color: #0F172A; }
+
+/* The generic scale the Reference Guide draws (ReferenceVisuals.jsx). */
+.status-scale { display: flex; flex-direction: column; gap: 6px; }
+.status-scale-bar { position: relative; display: flex; height: 34px; gap: 2px; margin-top: 22px; }
+.status-scale-zone { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0 6px; border-radius: 7px;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-scale-zone.is-out { background: #FDECEC; color: #B42318; }
+.status-scale-zone.is-low { background: #FFF4DD; color: #8A5300; }
+.status-scale-zone.is-over { background: #E8F0FA; color: #1E4E8C; }
+.status-scale-marker { position: absolute; top: -22px; bottom: -5px; width: 0; border-left: 2.5px solid #0F172A; }
+.status-scale-marker b { position: absolute; top: 0; left: 6px; font-size: 12.5px; white-space: nowrap; color: #0F172A; }
+.status-scale-marker.is-flip b { left: auto; right: 6px; }
+.status-scale-ticks { position: relative; height: 18px; font-size: 12px; color: #475569; }
+.status-scale-ticks.is-two-rows { height: 34px; }
+.status-scale-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.status-scale-ticks span:first-child { transform: none; }
+.status-scale-ticks.is-two-rows .is-target { top: 16px; }
+
+/* The rule cells: the boards' .rule (a 1px card) with a coloured tag, the rule as code, what it means. */
+.status-rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 6px; }
+.status-rule { display: flex; flex-direction: column; gap: 6px; border: 1px solid #E7EBF0; border-radius: 12px; padding: 12px 14px; background: #fff; }
+.status-rule.is-out { border-color: #F5C2C0; }
+.status-rule.is-low { border-color: #F2D49B; }
+.status-rule.is-over { border-color: #BFD3EA; }
+.status-rule-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.status-rule-tag { display: inline-flex; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+  background: #F1F2F4; color: #4B5563; }
+.status-rule-tag.is-out { background: #FDECEC; color: #B42318; }
+.status-rule-tag.is-low { background: #FFF4DD; color: #8A5300; }
+.status-rule-tag.is-over { background: #E8F0FA; color: #1E4E8C; }
+.status-rules.is-reorder .status-rule-tag.is-over { background: #F1F2F4; color: #4B5563; }
+.status-rule-name { font-size: 13px; color: #0F172A; }
+.status-rule.is-out .status-rule-name { color: #B42318; }
+.status-rule.is-low .status-rule-name { color: #8A5300; }
+.status-rule.is-over .status-rule-name { color: #1E4E8C; }
+.status-rule-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: #0F172A;
+  background: #F4F6FA; border-radius: 8px; padding: 5px 8px; align-self: stretch; }
+.status-rule-what { font-size: 13px; line-height: 1.5; color: #64748B; }
+.status-rule-more { font-size: 12.5px; line-height: 1.5; color: #64748B; border-top: 1px dashed #D5DCE6; padding-top: 6px; }
+.status-rule-more b { color: #1E4E8C; }
+.status-proposed { display: inline-flex; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  border-radius: 999px; padding: 2px 8px; background: #E6F4EC; color: #1F7A4A; vertical-align: 1px; }
+
+/* The worked example (ABC-v2): its figures on one line, then its stock as a bar against target stock. */
+.status-example { display: flex; flex-direction: column; gap: 8px; border: 1px solid #E7EBF0; border-radius: 12px; padding: 12px 14px; }
+.status-example-label { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748B; }
+.status-example-line { display: flex; gap: 14px; flex-wrap: wrap; align-items: baseline; font-size: 13.5px; color: #334155; }
+.status-example-line b { color: #0F172A; }
+.status-example-verdict { font-weight: 700; }
+.status-example-verdict.is-out { color: #B42318; }
+.status-example-verdict.is-low { color: #8A5300; }
+.status-example-verdict.is-over { color: #1E4E8C; }
+.status-example-track { position: relative; height: 14px; background: #F1F5F9; border-radius: 999px; margin: 4px 0; }
+.status-example-fill { position: absolute; left: 0; top: 0; bottom: 0; min-width: 4px; border-radius: 999px; }
+.status-example-fill.is-out { background: #C84040; }
+.status-example-fill.is-low { background: #E8A33D; }
+.status-example-fill.is-over { background: #3B5BA9; }
+.status-example-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #0F172A; }
+.status-example-mark.is-end { left: auto; right: 0; }
+.status-example-note { font-size: 13px; line-height: 1.5; color: #64748B; }
+.status-example .location-caveat { margin: 0; }
+
+/* The rule under a status badge or label, wherever the label appears (the mockup: "Could run out · below safety stock"). */
+.status-rule-line { display: block; margin-top: 4px; font-size: 12px; line-height: 1.3; color: #64748B; white-space: normal; }
+
+/* ── SKU Forecast cards ─────────────────────────────────────────────────────── */
+.pp-card { display: flex; flex-direction: column; gap: 8px; }
+.pp-card .ui-card-title { margin: 0; }
+.pp-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pp-card .pieces-axis { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
+.pp-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #334155; cursor: pointer;
+  border: 1px solid #D5DCE6; border-radius: 10px; padding: 6px 10px; min-height: 36px; background: #fff; margin-left: auto; }
+.pp-toggle input { width: 16px; height: 16px; accent-color: #5B5FEF; }
+.pp-note { margin: 0; font-size: 13px; line-height: 1.5; color: #64748B; }
+.pp-note.is-flag { color: #8A5300; }
+.pieces-step.is-muted { color: #64748B; background: #F8FAFC; }
+.pieces-step.is-flag { border-color: #F2D49B; background: #FFFBF2; color: #8A5300; font-weight: 700; }
+
+.pp-compare { display: flex; flex-direction: column; gap: 8px; }
+.pp-compare-row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) 64px; gap: 12px; align-items: center; }
+.pp-compare-name { font-size: 14px; color: #334155; }
+.pp-compare-row.is-used .pp-compare-name { font-weight: 800; color: #0F172A; }
+.pp-compare-track { position: relative; height: 16px; background: #F1F5F9; border-radius: 999px; }
+.pp-compare-bar { display: block; height: 100%; border-radius: 999px; }
+.pp-compare-value { text-align: right; font-size: 15px; color: #0F172A; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .pp-compare-row { grid-template-columns: minmax(0, 1fr) 56px; }
+  .pp-compare-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* SKU Forecast (2026-11-30): the three cards stack in the page's main column, at its own gap. */
+.forecast-story { display: flex; flex-direction: column; gap: var(--card-gap); }
+.forecast-story > .pp-card { padding: 24px; }
+
+/* The jump links at the top of the product's chart card, to the three cards under it (2026-11-30). */
+.forecast-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 6px; }
+.forecast-jump-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748B; margin-right: 2px; }
+.forecast-jump-link { font: inherit; font-size: 12.5px; font-weight: 600; color: #3730A3; background: #EEF0FF; border: 1px solid #C7CAF8;
+  border-radius: 999px; padding: 4px 11px; cursor: pointer; min-height: 30px; }
+.forecast-jump-link:hover { background: #E2E5FF; }
+.forecast-jump-link:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.forecast-story > .pp-card { scroll-margin-top: 16px; }

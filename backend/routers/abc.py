@@ -140,6 +140,8 @@ from backend.principals import (
     principal_clause,
     tier_a_periods,
 )
+from backend import abc_pieces
+from backend.data_notes import COVER_CAVEATS
 from backend.stock_status import CRITICAL, NO_DATA, stock_status
 from backend.stock_units import STOCK_AT_LATEST_SQL
 # The stock count's own date (routers/sku.py, 2026-10-03): GET /sku and GET
@@ -421,6 +423,8 @@ def _item(r, tier_period: str | None, *, lp_visible: bool, has_cycle: bool) -> A
         stock_status=_status_for(stock, safety, target, bool(r["has_stock_row"]), lp_visible),
         no_target_reason=reason,
         no_target_code=code,
+        safety_stock=safety if lp_visible else None,
+        target_stock=target if lp_visible else None,
     )
 
 
@@ -555,6 +559,7 @@ def _get_abc_period(
 
     rows = db.execute(text(query), params).mappings().all()
     items = [_item(r, periods.get(r["principal"]), lp_visible=lp_visible, has_cycle=cycle is not None) for r in rows]
+    pesos_basis = abc_pieces.attach(db, items)   # pieces, pesos, rank and last month (2026-11-30)
 
     tier_summary, check = _summarize(items, periods)
     return ABCResponse(
@@ -568,7 +573,15 @@ def _get_abc_period(
         pareto_check=check,
         stock_count_dates=stock_count_dates(rows),
         planning_cycle_date=cycle if lp_visible else None,
+        location_caveat=_location_caveat(items),
+        pesos_basis=pesos_basis,
     )
+
+
+def _location_caveat(items: list[ABCItem]) -> str | None:
+    """data_notes.COVER_CAVEATS for the principals in the list, as GET /dashboard joins them (2026-11-30)."""
+    principals = sorted({i.principal for i in items})
+    return " · ".join(COVER_CAVEATS[p] for p in principals if p in COVER_CAVEATS) or None
 
 
 # Del Monte categories that stopped existing (audit BE-3, 2026-10-20). The January 2025 regrouping replaced
@@ -711,6 +724,7 @@ def _get_abc_last_known(
     retired_count = len(all_rows) - len(rows)
 
     items = [_item(r, r["tier_period"], lp_visible=lp_visible, has_cycle=cycle is not None) for r in rows]
+    pesos_basis = abc_pieces.attach(db, items)   # pieces, pesos, rank and last month (2026-11-30)
 
     tier_summary, check = _summarize(items, periods)
     return ABCResponse(
@@ -726,4 +740,6 @@ def _get_abc_last_known(
         pareto_check=check,
         stock_count_dates=stock_count_dates(rows),
         planning_cycle_date=cycle if lp_visible else None,
+        location_caveat=_location_caveat(items),
+        pesos_basis=pesos_basis,
     )

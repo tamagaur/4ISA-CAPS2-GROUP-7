@@ -164,6 +164,30 @@ def get_range_yoy(
     return payload
 
 
+def _price_per_piece(pesos: float | None, pieces: float | None) -> float | None:
+    """Pesos over pieces, or None when either is missing or no piece was sold (never a price made up from a 0)."""
+    return round(pesos / pieces, 4) if pesos is not None and pieces else None
+
+
+def _with_pieces(block: dict, yoy_rows: list[dict]) -> None:
+    """Each changed product's pieces beside its pesos (2026-11-30, adviser B1/B2: "price or quantity?"), from
+    marts.product_yoy over the same two windows (read only; marts is in the month-load closure). Adds pieces,
+    compare_pieces, change_pieces, price_per_piece, compare_price_per_piece and change_price_pct; a missing side
+    stays None. Pesos for the price come from the same product_yoy row, so price and pieces share one source."""
+    by_key = {int(r["product_key"]): r for r in yoy_rows}
+    for item in [*block.get("entered", []), *block.get("left", [])]:
+        r = by_key.get(int(item["product_key"])) or {}
+        now, before = r.get("pieces"), r.get("prior_pieces")
+        price, compare_price = _price_per_piece(r.get("pesos"), now), _price_per_piece(r.get("prior_pesos"), before)
+        item.update({
+            "pieces": now, "compare_pieces": before,
+            "change_pieces": round(now - before, 2) if now is not None and before is not None else None,
+            "price_per_piece": price, "compare_price_per_piece": compare_price,
+            "change_price_pct": round((price - compare_price) / compare_price * 100, 1) if price and compare_price else None,
+        })
+    block["pieces_basis"] = "net pieces sold (sales minus returns), the same months a year apart"
+
+
 @router.get("/class-changes")
 @cached("GET /dashboard/class-changes")
 def get_class_changes(
@@ -188,15 +212,32 @@ def get_class_changes(
     if compare_period is None:
         if compare_start_period is not None:
             raise HTTPException(status_code=422, detail="compare_start_period needs compare_period (the earlier range's end month).")
-        compare_start, compare_end = marts.month_add(start, -12), marts.month_add(end, -12)
     else:
-        compare_end = compare_period
-        compare_start = compare_start_period or marts.month_add(compare_end, 1 - len(_month_range(start, end)))
-        if compare_start > compare_end:
+        asked_compare_end = compare_period
+        asked_compare_start = compare_start_period or marts.month_add(asked_compare_end, 1 - len(_month_range(start, end)))
+        if asked_compare_start > asked_compare_end:
             raise HTTPException(status_code=422, detail="compare_start_period is after compare_period.")
+    coverage = batch.rows(db, marts.REAL_COVERAGE_SQL)
+    firsts = {r["principal"]: r["first"] for r in coverage if r["first"]}
+    latests = {r["principal"]: r["latest"] for r in coverage if r["latest"]}
+
+    def window(who: str) -> tuple[str, str, str]:
+        """(end, compare_start, compare_end) for one principal. Equal months (2026-11-30, adviser A5): a range that runs
+        past the principal's last month of real sales (a calendar year still in progress) ends at that month, and the
+        default comparison is the same months a year earlier, so two months are never ranked against twelve. An explicit
+        compare_period is the caller's own window and is left as asked."""
+        if compare_period is not None:
+            return end, asked_compare_start, asked_compare_end
+        latest = latests.get(who)
+        w_end = latest if latest and start <= latest < end else end
+        return w_end, marts.month_add(start, -12), marts.month_add(w_end, -12)
+
     out = []
-    firsts = {r["principal"]: r["first"] for r in batch.rows(db, marts.REAL_COVERAGE_SQL) if r["first"]}
     for who in _principals(scope):
+        w_end, compare_start, compare_end = window(who)
+        months = {"end_period": w_end, "label": marts.range_label(start, w_end), "ends_at_latest_sales": w_end != end,
+                  "compare_start_period": compare_start, "compare_end_period": compare_end,
+                  "compare_label": marts.range_label(compare_start, compare_end)}
         # A compare window that starts before the principal's first real month is not a window of sales: ranked
         # from nothing, every current Class A product "entered" from 0 (scenario audit 2026-11-18, quick range
         # "2023" on the Dashboard). Same rule as the page's own `versus.beforeData`: say there is nothing to compare.
@@ -205,21 +246,28 @@ def get_class_changes(
                 "principal": who, "grain": "category" if who == "delmonte" else "sku",
                 "pesos_basis": marts.PESOS_BASIS_LABEL["ex_vat" if who == "delmonte" else "vat_inclusive"],
                 "class_a_count": None, "compare_class_a_count": None, "stayed_count": None,
-                "entered_count": None, "left_count": None, "entered": [], "left": [],
+                "entered_count": None, "left_count": None, "entered": [], "left": [], **months,
                 "blocked_reason": (f"No comparison: {'Del Monte' if who == 'delmonte' else 'Unilever'} sales start in {marts.range_label(firsts[who], firsts[who])}, "
                                    f"so there is no earlier window ({marts.range_label(compare_start, compare_end)}) "
                                    "to rank against."),
             })
             continue
-        block = marts.class_changes(db, start, end, compare_start, compare_end, who)
+        block = marts.class_changes(db, start, w_end, compare_start, compare_end, who)
+        block.update(months)
+        if compare_period is None and who == "unilever":
+            # The default window is the same months a year earlier, exactly marts.product_yoy's own prior window.
+            _with_pieces(block, marts.product_yoy(db, start, w_end, who))
         block["pesos_basis"] = marts.PESOS_BASIS_LABEL["ex_vat" if who == "delmonte" else "vat_inclusive"]
         block["blocked_reason"] = None if block["class_a_count"] or block["compare_class_a_count"] else (
-            f"No {who} product is ranked in {marts.range_label(start, end)} or "
+            f"No {who} product is ranked in {marts.range_label(start, w_end)} or "
             f"{marts.range_label(compare_start, compare_end)}.")
         out.append(block)
-    return {"start_period": start, "end_period": end, "label": marts.range_label(start, end),
-            "compare_start_period": compare_start, "compare_end_period": compare_end,
-            "compare_label": marts.range_label(compare_start, compare_end),
+    # The response's own window: the one principal's, or under All the later of the two.
+    top_end, top_compare_start, top_compare_end = max(window(who) for who in _principals(scope))
+    return {"start_period": start, "end_period": top_end, "requested_end_period": end,
+            "label": marts.range_label(start, top_end),
+            "compare_start_period": top_compare_start, "compare_end_period": top_compare_end,
+            "compare_label": marts.range_label(top_compare_start, top_compare_end),
             "cutoffs": {"A": TIER_A_CUTOFF, "B": TIER_B_CUTOFF}, "principals": out}
 
 

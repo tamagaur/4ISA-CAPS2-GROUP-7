@@ -45,8 +45,12 @@ class FakeResult:
 class FakeSession:
     """Matches only the query shapes backend/routers/abc.py actually issues."""
 
-    def __init__(self, rows, latest_period, inventory_period_by_scope=None):
+    def __init__(self, rows, latest_period, inventory_period_by_scope=None, sales_rows=None):
         self.rows = rows
+        # mart.sales_mart product rows for backend/abc_pieces (2026-11-30); none unless a test seeds them.
+        self.sales_rows = sales_rows or []
+        # An earlier run's rows (abc_pieces.run_ranks for the month before); none unless a test seeds them.
+        self.previous_rows = []
         self.latest_period = latest_period
         # Keyed by the :principal bind so an UNSCOPED anchor resolves to a
         # different period than a scoped one. None is the 'all' key, matching
@@ -74,6 +78,15 @@ class FakeSession:
             per = {"unilever": params.get("abc_p_unilever"), "delmonte": params.get("abc_p_delmonte")}
             matched = [r for r in self.rows if r["_period"] == per.get(r["principal"])]
             return FakeResult(matched)
+        # backend/abc_pieces.run_ranks: one run's classes, best first (this run's rows, or none for another month).
+        if "SELECT product_key, tier, revenue_share FROM abc_classification" in sql:
+            run = [r for r in self.rows if r["principal"] == params["principal"] and r["_period"] == params["period"]]
+            run += [r for r in self.previous_rows if r["principal"] == params["principal"] and r["_period"] == params["period"]]
+            return FakeResult(sorted(run, key=lambda r: (-(r["revenue_share"] or 0), r["product_key"])))
+        # backend/abc_pieces -> marts.product_sales: the run's 12 months of product rows.
+        if "FROM mart.sales_mart s" in sql and "s.level = 'product'" in sql:
+            return FakeResult([r for r in self.sales_rows
+                               if r["principal"] == params.get("principal") and params["start"] <= r["period"] <= params["end"]])
         raise AssertionError(f"Unexpected query in FakeSession: {sql}")
 
     def close(self):
@@ -243,6 +256,15 @@ class LastKnownFakeSession:
                 for k, r in latest.items()
             ]
             return FakeResult(out)
+        # backend/abc_pieces -> marts.product_sales: no sales rows in these fixtures.
+        if "FROM mart.sales_mart s" in sql and "s.level = 'product'" in sql:
+            return FakeResult([])
+        # backend/abc_pieces.run_ranks: the fixture's rows of that run, best first.
+        if "SELECT product_key, tier, revenue_share FROM abc_classification" in sql:
+            run = [r for r in self.abc_rows
+                   if r["principal"] == params["principal"] and r["classification_period"] == params["period"]]
+            return FakeResult(sorted(({"product_key": r["product_key"], "tier": r["tier"], "revenue_share": r["revenue_share"]}
+                                      for r in run), key=lambda r: (-(r["revenue_share"] or 0), r["product_key"])))
         raise AssertionError(f"Unexpected query in LastKnownFakeSession: {sql}")
 
     def close(self):
@@ -759,3 +781,92 @@ def test_the_abc_response_names_its_tier_a_basis_per_principal():
     dash = dashboard_basis("Mar 2025 – Feb 2026")
     assert dash["method"] == "range_pareto" and "Mar 2025 – Feb 2026" in dash["label"]
     assert dash["planning_basis"]["unilever"]["method"] == "t12m_new" and dash["differs_from_planning_basis"] is True
+
+
+# ---- pieces beside pesos, the plan's levels and the location caveat (2026-11-30) ----
+
+def _sale(product_key, period, pieces, confirmed=True, kind="real", principal="unilever"):
+    return {"product_key": product_key, "sku_code": f"SKU-{product_key}", "product_name": f"P{product_key}", "level": "product",
+            "period": period, "data_kind": kind, "source_tag": "x", "pesos": 10.0 * pieces, "pieces": pieces,
+            "pieces_unit_confirmed": confirmed, "pesos_basis": "net", "principal": principal}
+
+
+def _abc_body(rows, sales_rows, overrides=None):
+    session = FakeSession(rows, latest_period="2024-02", sales_rows=sales_rows)
+    app.dependency_overrides[get_db] = lambda: session
+    app.dependency_overrides[get_current_user] = lambda: auth_utils.decode_access_token(user_token())
+    with TestClient(app) as c:
+        body = c.get("/abc").json()
+    app.dependency_overrides.clear()
+    return body
+
+
+def test_items_carry_pieces_sold_and_their_share_over_the_runs_12_months(sample_rows):
+    """The adviser's "top sellers by quantity" (2026-11-29, 1:00:49): each Unilever row's pieces over the 12 months
+    its run ranks (2023-03..2024-02 for the 2024-02 run), and its share of them. A month outside the window, an
+    unconfirmed pieces unit and a non-real row add nothing; the class stays the pesos class."""
+    sales = [
+        _sale(1, "2023-03", 200), _sale(1, "2024-02", 100),
+        _sale(2, "2023-12", 100),
+        _sale(2, "2023-02", 999),                  # before the window
+        _sale(3, "2024-01", 50, confirmed=False),  # pieces unit not confirmed: no pieces
+        _sale(3, "2024-01", 70, kind="filled"),    # not real: never read
+    ]
+    items = {i["sku_id"]: i for i in _abc_body(sample_rows, sales)["items"]}
+    assert items["SKU-A"]["pieces_sold"] == 300 and items["SKU-A"]["pieces_share"] == pytest.approx(0.75)
+    assert items["SKU-B"]["pieces_sold"] == 100 and items["SKU-B"]["pieces_share"] == pytest.approx(0.25)
+    assert items["SKU-C"]["pieces_sold"] is None and items["SKU-C"]["pieces_share"] is None
+    assert items["SKU-A"]["tier"] == "A" and items["SKU-B"]["tier"] == "B"
+
+
+def test_plan_levels_are_served_only_with_lp_view(monkeypatch):
+    """The stock labels card works a product through with its own safety and target stock (2026-11-30); like the
+    status that reads them, they are LP figures, so a user without lp.view gets None."""
+    body = _abc_body(_rows_with_reorder_points(), [])
+    levels = {i["sku_id"]: (i["safety_stock"], i["target_stock"]) for i in body["items"]}
+    assert levels["ABOVE"] == (50, 100) and levels["NOROP"] == (None, None)
+
+    from backend import permissions
+    monkeypatch.setattr(permissions, "load_overrides", lambda db, user_id: {"lp.view": False})
+    hidden = _abc_body(_rows_with_reorder_points(), [])
+    assert all(i["safety_stock"] is None and i["target_stock"] is None for i in hidden["items"])
+
+
+def test_response_names_where_the_stock_and_sales_come_from(sample_rows):
+    """Unilever's stock is the Ilocos Sur count and its sales La Union's (data_notes.COVER_CAVEATS): the stock labels
+    card says so, in the text GET /dashboard serves."""
+    from backend.data_notes import COVER_CAVEATS
+
+    assert _abc_body(sample_rows, [])["location_caveat"] == COVER_CAVEATS["unilever"]
+
+
+def test_current_rows_carry_their_rank_and_last_months_class_and_rank(sample_rows):
+    """The mockup's Change column (2026-11-30): each current-run row's place by revenue share and its class and place
+    in the run a month before (same method). A product that run did not rank has no previous class; with no run
+    that month, previous_period is None too."""
+    session = FakeSession(sample_rows, latest_period="2024-02")
+    session.previous_rows = [
+        {"product_key": 2, "principal": "unilever", "tier": "A", "revenue_share": 0.5, "_period": "2024-01"},
+        {"product_key": 1, "principal": "unilever", "tier": "A", "revenue_share": 0.3, "_period": "2024-01"},
+    ]
+    app.dependency_overrides[get_db] = lambda: session
+    app.dependency_overrides[get_current_user] = lambda: auth_utils.decode_access_token(user_token())
+    with TestClient(app) as c:
+        items = {i["sku_id"]: i for i in c.get("/abc").json()["items"]}
+    app.dependency_overrides.clear()
+    assert [items[k]["rank"] for k in ("SKU-A", "SKU-B", "SKU-C")] == [1, 2, 3]
+    assert items["SKU-A"]["previous_period"] == "2024-01"
+    assert (items["SKU-A"]["previous_tier"], items["SKU-A"]["previous_rank"]) == ("A", 2)   # up from 2nd
+    assert (items["SKU-B"]["previous_tier"], items["SKU-B"]["previous_rank"]) == ("A", 1)   # down from A
+    assert items["SKU-C"]["previous_tier"] is None and items["SKU-C"]["previous_rank"] is None   # not ranked then
+
+    alone = _abc_body(sample_rows, [])["items"]
+    assert all(i["previous_period"] is None and i["previous_tier"] is None for i in alone)
+
+
+def test_pesos_sold_sum_the_runs_months(sample_rows):
+    """The Sales column: pesos over the run's 12 months, real rows only (same window as the pieces)."""
+    items = {i["sku_id"]: i for i in _abc_body(sample_rows, [_sale(1, "2023-06", 10), _sale(1, "2024-02", 5),
+                                                             _sale(1, "2022-12", 99)])["items"]}
+    assert items["SKU-A"]["pesos_sold"] == 150.0          # 10 x (10 + 5) pieces; the 2022-12 row is outside the window
+    assert items["SKU-B"]["pesos_sold"] is None

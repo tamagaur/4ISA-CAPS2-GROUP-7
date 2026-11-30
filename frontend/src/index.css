@@ -546,7 +546,7 @@ table td.table-center {
      curve over its own, shorter time. */
   --chart-draw-duration: 700ms;
   --chart-draw-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --chart-draw-delay: 150ms;
+  --chart-draw-delay: 280ms;
   --chart-draw-stagger: 90ms;
   --chart-card-duration: 560ms;
 
@@ -1304,4 +1304,21 @@ html, body, #root, .App {
   color: var(--color-text-body);
   font-size: 0.82rem;
   line-height: 1.4;
+}
+
+/* ── Hand-drawn lines draw in like Recharts lines (2026-11-30) ────────────
+   A small SVG path with pathLength="1" (a tile sparkline, a highlight's
+   trend) sweeps in from the left over the same duration, curve and start as
+   every chart line (--chart-draw-*). Replayed with the cards through
+   data-enter-cycle; never moves under reduced motion. */
+.chart-draw-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: var(--anim-draw-line, chart-draw-line) var(--chart-draw-duration) var(--chart-draw-ease) var(--chart-draw-delay) forwards;
+}
+[data-enter-cycle="1"] { --anim-draw-line: chart-draw-line-b; }
+@keyframes chart-draw-line { to { stroke-dashoffset: 0; } }
+@keyframes chart-draw-line-b { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .chart-draw-line { animation: none; stroke-dashoffset: 0; }
 }

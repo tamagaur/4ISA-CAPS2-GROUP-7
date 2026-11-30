@@ -361,7 +361,7 @@ def test_class_changes_list_who_entered_and_left_class_a():
     now = [(1, 600.0, 0.6, 0.6, "A"), (2, 200.0, 0.2, 0.8, "A"), (3, 150.0, 0.15, 0.95, "B"), (4, 50.0, 0.05, 1.0, "C")]
     before = [(1, 500.0, 0.5, 0.5, "A"), (3, 300.0, 0.3, 0.8, "A"), (5, 100.0, 0.1, 0.9, "B"), (2, 60.0, 0.06, 0.96, "C"),
               (6, 40.0, 0.04, 1.0, "C")]
-    session = FakeSession([("WITH rev AS", _two_ranges(now, before))])
+    session = FakeSession([("WITH rev AS", _two_ranges(now, before)), ("WITH cur AS", [])])
     body = get(session, "/dashboard/class-changes?principal=unilever&period=2025-12&start_period=2025-01")
     assert (body["start_period"], body["end_period"]) == ("2025-01", "2025-12")
     assert (body["compare_start_period"], body["compare_end_period"]) == ("2024-01", "2024-12"), "default: a year earlier"
@@ -378,6 +378,54 @@ def test_class_changes_list_who_entered_and_left_class_a():
     assert (uni["left_revenue"], uni["left_compare_revenue"]) == (150.0, 300.0)
     ranked = [s for s, _ in session.calls if "WITH rev AS" in s]
     assert len(ranked) == 2
+
+
+def test_class_changes_compare_equal_months_when_the_range_runs_past_the_latest_sales():
+    """Adviser A5 (2026-11-29) and the 30 Nov screenshot: the quick range '2026' (Jan-Dec) holds sales only to Feb, and
+    was ranked against all of Jan-Dec 2025, so every top seller 'left'. Both windows now end at the last month of real
+    sales: Jan-Feb 2026 against Jan-Feb 2025, and the labels name those months."""
+    ranked_windows = []
+
+    def answer(params):
+        ranked_windows.append((params["start"], params["end"]))
+        return _ranked("unilever", [(1, 600.0, 0.6, 0.6, "A"), (2, 400.0, 0.4, 1.0, "A")])(params) \
+            if params["principal"] == "unilever" else []
+    session = FakeSession([("WITH rev AS", answer), ("WITH cur AS", [])])
+    body = get(session, "/dashboard/class-changes?principal=unilever&period=2026-12&start_period=2026-01")
+    assert (body["start_period"], body["end_period"], body["requested_end_period"]) == ("2026-01", "2026-02", "2026-12")
+    assert (body["compare_start_period"], body["compare_end_period"]) == ("2025-01", "2025-02")
+    assert (body["label"], body["compare_label"]) == ("Jan 2026 – Feb 2026", "Jan 2025 – Feb 2025")
+    uni = body["principals"][0]
+    assert uni["ends_at_latest_sales"] is True and uni["compare_label"] == "Jan 2025 – Feb 2025"
+    assert sorted(ranked_windows) == [("2025-01", "2025-02"), ("2026-01", "2026-02")], "two months against two"
+    # an explicit compare window is the caller's choice and stays as asked
+    asked = get(FakeSession([("WITH rev AS", answer)]),
+                "/dashboard/class-changes?principal=unilever&period=2026-12&start_period=2026-01&compare_period=2025-12")
+    assert (asked["end_period"], asked["compare_start_period"], asked["compare_end_period"]) == ("2026-12", "2025-01", "2025-12")
+
+
+def test_class_changes_carry_pieces_and_price_per_piece_beside_pesos():
+    """Adviser B1/B2 (2026-11-29): "is that price-driven or quantity-driven?". Each changed product carries its pieces
+    on both sides and its price per piece (marts.product_yoy over the same two windows). A side with no pieces stays
+    None and gives no price, never one made up from a 0."""
+    now = [(1, 600.0, 0.6, 0.6, "A"), (2, 200.0, 0.2, 0.8, "A"), (3, 150.0, 0.15, 0.95, "B"), (4, 50.0, 0.05, 1.0, "C")]
+    before = [(1, 500.0, 0.5, 0.5, "A"), (3, 300.0, 0.3, 0.8, "A"), (5, 100.0, 0.1, 0.9, "B"), (2, 60.0, 0.06, 0.96, "C"),
+              (6, 40.0, 0.04, 1.0, "C")]
+    def yoy_row(key, pesos, pieces, prior_pesos, prior_pieces):
+        """One marts.product_yoy SQL row."""
+        return {"product_key": key, "sku_code": f"S{key}", "product_name": f"P{key}", "category_path": "C",
+                "pesos": pesos, "pieces": pieces, "months": 12, "prior_pesos": prior_pesos, "prior_pieces": prior_pieces,
+                "prior_months": 12, "first_period": "2023-01", "last_period": "2026-02",
+                "principal_months": 12, "principal_prior_months": 12}
+    yoy = [yoy_row(2, 200.0, 40.0, 60.0, 10.0), yoy_row(3, 150.0, 0.0, 300.0, None)]
+    session = FakeSession([("WITH rev AS", _two_ranges(now, before)), ("WITH cur AS", yoy)])
+    body = get(session, "/dashboard/class-changes?principal=unilever&period=2025-12&start_period=2025-01")
+    uni = body["principals"][0]
+    entered, left = uni["entered"][0], uni["left"][0]
+    assert (entered["pieces"], entered["compare_pieces"], entered["change_pieces"]) == (40.0, 10.0, 30.0)
+    assert (entered["price_per_piece"], entered["compare_price_per_piece"], entered["change_price_pct"]) == (5.0, 6.0, -16.7)
+    assert left["change_pieces"] is None and left["price_per_piece"] is None and left["change_price_pct"] is None
+    assert "a year apart" in uni["pieces_basis"]
 
 
 def test_class_changes_refuse_a_compare_window_that_starts_before_the_data():

@@ -91,6 +91,11 @@ export const DivergingBars = ({
   // follow it (the Dashboard's Changes card, 2026-11-25). Otherwise it is
   // kept here.
   sort: sortProp = null, onSortChange = null,
+  // Optional columns: header labels, with each item's `cells` ([{ text, on, tone }]) drawn in their place.
+  columns = null, columnsLead = null,
+  // Optional status colours (2026-11-30, the mockup's How far off): an item's `tone` colours its bar, and `legend`
+  // ([{ tone, label }]) replaces the up/down key. Without them a bar is coloured by its direction, as before.
+  legend = null,
   // Where 0 sits (2026-11-30): 'middle' (the default) halves the track, each
   // side scaled to the largest change either way; 'data' puts 0 where the
   // rows' own range puts it (largest drop at the left edge, largest rise at
@@ -130,7 +135,16 @@ export const DivergingBars = ({
           </button>
         ))}
       </div>
-      <ul className="diverging-rows">
+      <ul className={`diverging-rows${columns ? ' has-cells' : ''}`} style={columns ? { '--diverging-cells': columns.length } : undefined}>
+        {/* Optional columns (2026-11-30, the mockup's Pieces · Pesos · Price/pc): one header row, then each row's
+            `cells` on its own line in place of the single value, so a row stays one line high. */}
+        {columns && (
+          <li className="diverging-row diverging-head" aria-hidden="true">
+            <span className="diverging-name">{columnsLead}</span>
+            <span />
+            {columns.map((c) => <span key={c} className="diverging-cell">{c}</span>)}
+          </li>
+        )}
         {shown.map((r) => {
           const w = widthOf(r.value);
           const up = r.value >= 0;
@@ -141,19 +155,31 @@ export const DivergingBars = ({
                   ? <button type="button" className="diverging-open" onClick={r.onOpen} title={r.name}>{r.name}</button>
                   : <span title={r.name}>{r.name}</span>}
                 {r.tag && <span className="diverging-tag">{r.tag}</span>}
+                {/* Optional second line (2026-11-30): the row's other measures, e.g. pieces, pesos and price per piece. */}
+                {r.detail && <span className="diverging-detail">{r.detail}</span>}
               </span>
               <span className="diverging-track" aria-hidden="true">
                 <span className="diverging-zero" style={{ left: `${zero}%` }} />
-                <span className={`diverging-bar ${up ? 'is-up' : 'is-down'}`} style={{ left: `${up ? zero : zero - w}%`, width: `${w}%` }} />
+                <span className={`diverging-bar ${r.tone ? `is-${r.tone}` : up ? 'is-up' : 'is-down'}`} style={{ left: `${up ? zero : zero - w}%`, width: `${w}%` }} />
               </span>
-              <span className={`diverging-value ${up ? 'is-up' : 'is-down'}`}>{format(r.value)}</span>
+              {columns
+                ? (r.cells || []).map((c, ci) => (
+                  <span key={columns[ci] ?? ci} className={`diverging-cell${c.on ? ' is-on' : ''}${c.tone ? ` is-${c.tone}` : ''}`}>{c.text}</span>
+                ))
+                : <span className={`diverging-value ${up ? 'is-up' : 'is-down'}`}>{format(r.value)}</span>}
             </li>
           );
         })}
       </ul>
       <div className="diverging-foot">
-        <span className="diverging-legend"><span className="diverging-sw is-up" />{upLabel}</span>
-        <span className="diverging-legend"><span className="diverging-sw is-down" />{downLabel}</span>
+        {legend ? legend.map((l) => (
+          <span key={l.tone} className="diverging-legend"><span className={`diverging-sw is-${l.tone}`} />{l.label}</span>
+        )) : (
+          <>
+            <span className="diverging-legend"><span className="diverging-sw is-up" />{upLabel}</span>
+            <span className="diverging-legend"><span className="diverging-sw is-down" />{downLabel}</span>
+          </>
+        )}
         {rows.length > preview && (
           <button type="button" className="diverging-more" onClick={() => setShowAll((v) => !v)}>
             {showAll ? 'Show fewer' : `See all ${rows.length}`}

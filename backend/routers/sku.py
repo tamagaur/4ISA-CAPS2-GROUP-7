@@ -29,6 +29,7 @@ from backend import audit
 from backend.deps import TokenPayload, get_current_user, get_db
 from backend.permissions import can_see_lp, require_permission
 from backend.lp_cycle import PLAN_STATUS_SQL_BARE, current_cycle
+from backend.data_notes import COVER_CAVEATS
 from backend.principals import (
     PrincipalQuery,
     abc_period_params,
@@ -296,6 +297,7 @@ def get_skus(
         count=len(items),
         stock_count_dates=stock_count_dates(rows),
         stock_count_periods=stock_count_periods(rows),
+        location_caveat=" · ".join(COVER_CAVEATS[p] for p in sorted({r["principal"] for r in rows}) if p in COVER_CAVEATS) or None,
         # The cycle the target stock comes from ("Mar 2026 plan"); an LP
         # fact, so it follows lp.view like reorder_point.
         planning_cycle_date=cycle if lp_visible else None,

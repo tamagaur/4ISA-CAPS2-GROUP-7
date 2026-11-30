@@ -167,6 +167,30 @@ def test_brand_pareto_ranks_with_abc_cutoffs():
     assert body["cutoffs"] == {"A": 0.8, "B": 0.95}
 
 
+def test_brand_pareto_carries_pieces_beside_pesos():
+    """View by (2026-11-30, the adviser's 0:47:58 / 1:02:28): each Unilever brand's confirmed pieces and its share of
+    them, beside its pesos share; the ranking and the classes stay the pesos ones. A brand with no confirmed pieces
+    has None, never 0."""
+    session = FakeSession([
+        ("'sales' AS src", [{"src": "sales", "principal": "unilever", "period": "2026-02", "data_kind": "real",
+                              "pesos": 1.0, "pieces": None, "recorded_with_tax": False, "placeholder": False}]),
+        ("COALESCE(pd.brand, 'NO BRAND')", [
+            {"name": "KNORR", "revenue": 700.0, "products": 10, "pieces": 300.0},
+            {"name": "SURF", "revenue": 200.0, "products": 8, "pieces": 700.0},
+            {"name": "DOVE", "revenue": 100.0, "products": 5, "pieces": None},
+        ]),
+    ])
+    rows = get(session, "/pareto?grain=brand&principal=unilever").json()["principals"][0]["rows"]
+    by = {r["name"]: r for r in rows}
+    assert [r["name"] for r in rows] == ["KNORR", "SURF", "DOVE"]          # still ranked on pesos
+    assert by["KNORR"]["pieces_share"] == pytest.approx(0.3) and by["SURF"]["pieces_share"] == pytest.approx(0.7)
+    assert by["SURF"]["pieces"] == 700.0 and by["SURF"]["tier"] == "B"
+    assert by["DOVE"]["pieces"] is None and by["DOVE"]["pieces_share"] is None
+    # Only pieces in a confirmed unit are summed (the marts' rule), for both of Unilever's groupings (Del Monte: pesos only).
+    from backend.routers.pareto import _QUERIES
+    assert all("CASE WHEN s.pieces_unit_confirmed THEN s.pieces END" in q for (who, _), q in _QUERIES.items() if who == "unilever")
+
+
 def test_delmonte_brand_pareto_is_a_reason_not_rows():
     body = get(FakeSession([]), "/pareto?grain=brand&principal=delmonte").json()
     del_monte = body["principals"][0]

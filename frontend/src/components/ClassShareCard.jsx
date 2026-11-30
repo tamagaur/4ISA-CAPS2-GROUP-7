@@ -25,21 +25,36 @@ const shortPct = (v) => (v >= 1 ? `${Math.round(v)}%` : '<1%');
 const ClassShareCard = ({
   mix = [], units = 'products', revenueLabel = null, coverage = null, planningNote = null, syntheticNote = null,
   filterTier = null, onFilterTier = null, onOpenClass = null,
+  // GET /dashboard abc_pieces_shares (2026-11-30, adviser C1/C2): the same classes' share of pieces sold and of
+  // stock pieces. Unilever only; null or unavailable leaves the card in pesos as before.
+  piecesShares = null,
 }) => {
   const byTier = Object.fromEntries(mix.map((m) => [m.tier, m]));
   const totalCount = mix.reduce((s, m) => s + (m.count || 0), 0);
   const hasData = totalCount > 0;
+  const pcs = piecesShares?.available ? piecesShares.classes : null;
+  const pcsRow = (field) => TIERS.map((t) => (pcs?.[t]?.[field] != null ? Number(pcs[t][field]) : null));
   const rows = hasData ? [
-    { key: 'count', label: `Share of ${units}`, values: TIERS.map((t) => ((byTier[t]?.count || 0) / totalCount) * 100) },
+    { key: 'count', label: `Share of ${units}`, measure: units, values: TIERS.map((t) => ((byTier[t]?.count || 0) / totalCount) * 100) },
+    pcs ? { key: 'pieces', label: 'Share of pieces sold', measure: 'pieces sold', values: pcsRow('pieces_sold_share_pct') } : null,
     {
       key: 'sales',
-      label: 'Share of sales',
+      label: pcs ? 'Share of pesos sold' : 'Share of sales',
+      measure: pcs ? 'pesos sold' : 'sales',
       values: TIERS.map((t) => (byTier[t]?.sharePct != null ? Number(byTier[t].sharePct) : null)),
     },
-  ] : [];
-  const salesKnown = rows[1]?.values.every((v) => v != null);
+    pcs ? {
+      key: 'stock',
+      label: `Share of stock on hand (pieces${piecesShares.count_label ? `, ${piecesShares.count_label} count` : ''})`,
+      measure: 'stock pieces',
+      values: pcsRow('stock_pieces_share_pct'),
+    } : null,
+  ].filter(Boolean) : [];
+  // A row is drawn only when every class has its figure: never a bar with a missing class read as 0.
+  const shownRows = rows.filter((r) => r.key === 'count' || r.values.every((v) => v != null));
   const a = byTier.A;
   const aCountPct = hasData && a ? ((a.count || 0) / totalCount) * 100 : null;
+  const aPieces = pcs?.A?.pieces_sold_share_pct ?? null;
   return (
     <div className="chart-widget class-share-card">
       <div className="chart-header">
@@ -55,12 +70,17 @@ const ClassShareCard = ({
         <>
           {aCountPct != null && a?.sharePct != null && (
             <CardLede num={pctText(aCountPct)}>
-              of {units} make <strong>{pctText(Number(a.sharePct))}</strong> of sales (Class A)
+              {/* The lede names its measures (adviser C1): pesos and, where served, pieces. */}
+              of {units} make <strong>{pctText(Number(a.sharePct))}</strong> of {pcs ? 'pesos sold' : 'sales'}
+              {aPieces != null && <> and <strong>{pctText(Number(aPieces))}</strong> of pieces sold</>} (Class A)
             </CardLede>
           )}
-          {onFilterTier && <p className="range-note" style={{ margin: '0 0 6px' }}>Click a class to filter the list beside it.</p>}
+          <p className="range-note" style={{ margin: '0 0 6px' }}>
+            {pcs ? 'Classes are ranked on pesos sold; each row shows the same classes’ share of a different measure. ' : ''}
+            {onFilterTier ? 'Click a class to filter the list beside it.' : ''}
+          </p>
           <div className="share-rows">
-            {rows.filter((r) => r.key === 'count' || salesKnown).map((r) => (
+            {shownRows.map((r) => (
               <div key={r.key}>
                 <span className="share-row-label">{r.label}</span>
                 <div className="share-bar-row">
@@ -69,7 +89,7 @@ const ClassShareCard = ({
                     const v = r.values[i];
                     if (!(v > 0)) return null;
                     const count = byTier[t]?.count ?? 0;
-                    const aria = `Class ${t}: ${pctText(v)} of ${r.key === 'count' ? units : 'sales'} (${count.toLocaleString()} ${units}).`
+                    const aria = `Class ${t}: ${pctText(v)} of ${r.measure} (${count.toLocaleString()} ${units}).`
                       + (onFilterTier ? ` ${filterTier === t ? 'Clear the filter' : `Filter the list to Class ${t}`}.` : '');
                     return (
                       <button
