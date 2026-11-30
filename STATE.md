@@ -13,8 +13,11 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988. A re-plan rewrites the cycle's rows in place: lp_run 9's row values
    are in backups/full_backup_20261113T075729Z, its three products that left in reports/lp_runs/retired_2026-03-01_20261113T080859Z.csv
    (git-ignored).)
-  Next migration: 0083 (ledger ends at 0081, 82 rows; written and NOT applied on live: 0082 (0082_month_upload_and_batch_run: the Data Management
-  page's uploaded files and run timing; tested on local copies only; Yuan applies it, docs/RUNBOOK_MONTH_LOAD_RENDER.md step 1b); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
+  Next migration: 0083 (ledger ends at 0082, 83 rows; 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
+  16:10:06 UTC), applied by a session on Yuan's authorisation exactly as docs/RUNBOOK_MONTH_LOAD_RENDER.md 1b (1b.1 rehearsal rolled back, then 1b.2)
+  after backup full_backup_20261130T160701Z (RESULT: PASS): public.month_upload and public.batch_run, row-level security on, 0 rows each; nothing
+  else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was restored from
+  the dump of 2026-11-30 09:46 UTC, before 0082, so check.sh without --live fails this line until the copy is remade from a later backup; 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
 MERGE INTO THEA-DASHBOARDEDITS (2026-11-30, late night; Yuan's brief, which authorised committing to thea-dashboardedits for this merge only; no
