@@ -462,6 +462,11 @@ def main() -> int:
         return 0
     print("loading live (read-only) through scripts.manuscript_figures.load() ...")
     d = mf.load()
+    # The two footers that count rows take the count from the data read here (2026-12-02: the merged re-codes moved 175 -> 167
+    # products with a forecast score and 4,370 -> 4,260 Tier A product-months; literals would have gone stale).
+    mm = d["mase"]
+    PLAIN["k"] = (f"{UL}, {int(((mm.status == 'ok') & mm.mase.notna()).sum())} Tier A products with a forecast score", PLAIN["k"][1])
+    PLAIN["p"] = (f"{UL}, {len(mf.tier_a_dec(d)):,} Tier A product-months, each forecast from the months before it", PLAIN["p"][1])
     figs, held, total = {}, [], 0
     for fn in mf.FIG_FUNCS:
         f = fn(plt, d)

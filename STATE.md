@@ -1,8 +1,12 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-02 (D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
-plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
-  (Unilever, t12m_new Tier A as of 2026-02; 64 rows order >0; safety stock 466,158.59; total = sum of plan_q_i; nothing decided except
+plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
+  (THE MERGED PLAN, on the check copy ssm_check since 2026-12-02 Phase 2a (restored from local/recode_merge_2026-12-02/backup/
+   full_backup_20261202T133946Z: live's backup full_backup_20261130T163346Z + migration 0083 + the 38 merged re-codes, built by
+   scripts/apply_recode_merge.py); LIVE STILL HOLDS lp_run 10 (115 / 330,212) until Phase 3 applies the merge there.
+   Unilever, t12m_new Tier A as of 2026-02; 61 rows order >0; safety stock 463,050.97; total = sum of plan_q_i. lp_run 10 below:
+   115 rows, 64 order >0, safety stock 466,158.59; nothing decided except
    legacy row 4. LIVE since 2026-11-13 08:05 UTC: `python -m scripts.apply_calendar_grain --target-public` from 163b42f (the calendar
    factor computed per product, December rule on; CALENDAR GRAIN below). check.sh --fast GREEN against live afterwards (6 of 6, 67 s,
    13 invariants). lp_run 10 has ONE meaning in this repo: this plan. The rehearsal plans of the two unapplied branches are relabelled
@@ -13,12 +17,44 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988. A re-plan rewrites the cycle's rows in place: lp_run 9's row values
    are in backups/full_backup_20261113T075729Z, its three products that left in reports/lp_runs/retired_2026-03-01_20261113T080859Z.csv
    (git-ignored).)
-  Next migration: 0084 (ledger ends at 0082, 83 rows; written and NOT applied on live: 0083 (0083_product_recode_merge, the merged re-codes R1, 2026-12-02: Phase 3 of that brief applies it after a backup); 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
+  Next migration: 0084 (ledger ends at 0083, 84 rows on the merged check copy ssm_check; on live the ledger ends at 0082, 83 rows,
+  and 0083_product_recode_merge (the merged re-codes R1, 2026-12-02) is applied there in Phase 3 of that brief, after a backup; 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
   16:10:06 UTC), applied by a session on Yuan's authorisation exactly as docs/RUNBOOK_MONTH_LOAD_RENDER.md 1b (1b.1 rehearsal rolled back, then 1b.2)
   after backup full_backup_20261130T160701Z (RESULT: PASS): public.month_upload and public.batch_run, row-level security on, 0 rows each; nothing
   else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was then
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+MERGED RE-CODES: PHASE 2a (2026-12-02, night; Yuan's option 2; committed locally, NOT pushed; no live access of any kind; live still
+  lp_run 10 and ledger 0082). Evidence (git-ignored): local/recode_merge_2026-12-02/ (PHASE2_TIME_PLAN.md, PHASE2A_REPORT.md).
+  CHECK COPY: ssm_check is now the MERGED state, restored from local/recode_merge_2026-12-02/backup/full_backup_20261202T133946Z (a backup
+     of ssm_recode_v2 = live's backup full_backup_20261130T163346Z + 0083 + `scripts/apply_recode_merge.py --local`, final 2a code, its
+     stored segmentation runs rebuilt too). The
+     plan line above, CLAUDE.md's constants and every pin describe that copy; live matches them only after Phase 3.
+  FIXES: the SKU list leaves out merged old codes (backend/routers/sku.py); accuracy_mart leaves them out, so runs 20-23 no longer score
+     an old code against 0 (0083); the root tests/conftest.py registers real_permission_store (no unknown-mark warning; its 102 tests run);
+     the practice copy is not used by the month-load rehearsal (it widens its own copy's view through analytics/demo_session), so it is
+     unchanged. LOGGED ONLY: /segment's sku_traits / sku_segment are never refreshed by the month load (stale for every product).
+  PINS RE-WRITTEN (all from the merged copy, copied into docs/ on purpose): PUBLISHED_FIGURES_SNAPSHOT current_figures (aggregates only;
+     its frozen per-product rows stay the 2026-10-24 record, hard rule 9), EVALUATION_METRICS, ACCURACY_AS_SERVED, CHAPTER4_CODE_FIGURES
+     (chapter_figures now reads the current March plan, not lp_run 10), MANUSCRIPT_HELD_CHECKS (141 held), MANUSCRIPT_TABLE_DATA, FIGURES.md
+     and the greyscale and colour figures; manuscript_figures plan tables; rehearse_marts recorded idle stock and stock-limited split.
+     The change list for the chapters: docs/MANUSCRIPT_CHANGES_2026-12-02.md (Holm, band coverage, bootstrap, scenarios: pending 2b).
+  LOAD FIX: scripts/demo_session.py's row check counts a merged pair's two codes as one product (a generated or real month file can carry
+     an old code's last sales; the merged view adds them into the new code's row), so a load no longer refuses 709 written / 707 shown.
+  SKU FORECAST: a link to a merged old code opens its new code, which says "Merged from <old code>" (also when the range has no data).
+  SEGMENTS: the chain also rebuilds every stored Unilever segmentation run (sku_traits / sku_segment, cohort 2026-02, t12m_new 177 and
+     single 131 products); orchestrate_segment drops a product no longer in the cohort, as ABC does. No measured figure moved.
+  TESTS: seven test files that pinned pre-merge values follow the merged state (Tier A 177, the partial-count list, the chapter figures'
+     guards, the evaluation pin's replan, product_demand_view held to the base tables' real rows, lp_run 10's attestation).
+  CHECKS: check.sh --full on the merged LOCAL COPY GREEN, 14 of 14 (3,097 passed, 18 opt-in skips, 0 failed of 3,115; 2026-12-03 00:31;
+     0 connections beyond the machine). Not a check of live. Manuscript statements: 148 agree, 117 on record (held), 0 table problems.
+     Control grid 211 combinations, 211 PASS (local/grid_recode_2026-12-02/GRID.md; stage 5 now expects the merged-pair redirect).
+     Month-load HTTP rehearsal on the merged backup: 11 of 11 steps EXACT (local/recode_merge_2026-12-02/http_rehearsal.log, 16 min).
+     Month-load rehearsal on the merged backup: EVERY STEP EXACT, docs/MONTH_LOAD_REHEARSAL.json rewritten (local/recode_merge_2026-12-02/
+     rehearsal.log, 22 min, 0 connections beyond the machine).
+  HOLM MEMORY (for 2b, measured serially on the 2026-11-25 sweep inputs): one MILP cell (15%, R21, CBC) 23 min, 144 MiB Python + 43 MiB
+     cbc.exe; the g1 forecast-candidate family 134 s, 171 MiB. Machine: 64 GB, about 34 GB free with the grid running, 16 logical CPUs.
 
 MERGED RE-CODES R1, PARTIAL COUNTS R2, CATEGORY NAME R3: PHASE 1 (2026-12-02, evening; Yuan's decisions; starting commit 18e0237 =
   team/thea-dashboardedits = team/kelvin-be; committed locally, NOT pushed; NO live write, NO Render/Vercel/Supabase change; live still
@@ -36,8 +72,8 @@ MERGED RE-CODES R1, PARTIAL COUNTS R2, CATEGORY NAME R3: PHASE 1 (2026-12-02, ev
      equal). R3: dashboard_pieces names NON CORPORATE PERSONAL CARE CATEGORY (2 products, longer shelf life).
   RESULTS on fresh copies of ssm_check (BEFORE = every pin, 625 figures + 265 checks): R2 alone moves one cited figure (error card
      2024-01..2025-08 MAPE with stock-limited months apart 33.79% -> 34.30%, 348 -> 304 months apart). Merged (final code, ssm_recode_final):
-     plan 115 -> 108 rows, 330,212 -> 323,868 pcs, 64 -> 61 ordering, Critical 15 -> 12, Tier A as of 2026-02 189 -> 177, MASE < 1 115 of 175
-     -> 108 of 167, pooled WAPE 28.87% -> 28.21%, plan target vs rule -12.3% -> -11.8%; equals Part A's data-level merge on every figure
+     plan 115 -> 108 rows, 330,212 -> 323,868 pcs, 64 -> 61 ordering, Critical 15 -> 12, Tier A as of 2026-02 189 -> 177, MASE gate 115 / 175
+     -> 108 / 167, pooled WAPE 28.87% -> 28.21%, plan target vs rule -12.3% -> -11.8%; equals Part A's data-level merge on every figure
      except the 132-product seasonality cohort (now 131: the single-method ABC is rebuilt too). Undo (file emptied, chain re-run): 0 of
      616 figures and 0 of 265 checks differ from BEFORE. Not run in Phase 1: band coverage, scenarios, bootstrap, the full Holm.
   KNOWN RED UNTIL PHASE 2: check.sh against ssm_check (the unmerged copy: no merged runs, no 0083), tests/test_marts recorded idle stock
@@ -1105,8 +1141,10 @@ CALENDAR GRAIN (2026-11-12 build, branch kelvin/calendar-grain 163b42f, fast-for
   definitions and privileges unchanged on live before -> after (they differ live-vs-copy by restore formatting, as on 2026-11-11).
   NOT restored, against the brief's literal rule: the rule is for a result that differs from the rehearsal and this one does not. Fixed:
   _md5 and table_fingerprints order by COLLATE "C" (22c4cae). The script is spent (its preflight refuses).
-  ON LIVE NOW (measured): March forecast 1,837,120.87 over 175 'ok' (factor 0.7103 to 1.2608 per product; was 1,952,313.32 at 1.0762);
-  MASE < 1 115 of 175 (110); review flags 40 of 189 (63); mart runs 19 (forecast_result snapshot), 20-23 (product calendar: plain twin,
+  MERGED (check copy since 2026-12-02 Phase 2a; live after Phase 3): March forecast 1,837,349.64 over 167 'ok' (factor 0.7103 to 1.2605 per product),
+  MASE < 1 108 of 167, review flags 32 of 177. ON LIVE 2026-11-13 to Phase 3 (measured): March forecast 1,837,120.87 over
+  175 ok (factor 0.7103 to 1.2608 per product; was 1,952,313.32 at 1.0762);
+  MASE gate 115 / 175 (110); flagged for review 40 / 189 (63); mart runs 19 (forecast_result snapshot), 20-23 (product calendar: plain twin,
   the card's default, Tier B, Tier C); runs 15-18 stay stored; decomposition rebuilt on run 21. Every figure old and new:
   docs/CHAPTER4_MOVED_FIGURES_2026-11-11.md section 9.
   0079 (live 2026-11-13 after backup full_backup_20261113T082012Z, PASS): accuracy_as_served had described runs 21-23 as "x the company

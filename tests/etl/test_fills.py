@@ -173,7 +173,8 @@ def test_a_branch_copy_renumbers_the_documents_its_unique_key_is_built_on():
 
 
 def test_the_possibly_partial_counts_are_the_months_on_record():
-    assert fm.POSSIBLY_PARTIAL_COUNTS == ("2025-05",)
+    # 2024-03 and 2024-04 added 2026-12-02 (Yuan's R2: partial counts, flagged the same way as 2025-05)
+    assert fm.POSSIBLY_PARTIAL_COUNTS == ("2024-03", "2024-04", "2025-05")
 
 
 def test_0040_flags_assumed_zero_counts_and_allows_the_branch_tag():

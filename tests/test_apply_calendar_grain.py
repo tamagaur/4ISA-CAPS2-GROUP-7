@@ -53,10 +53,15 @@ def test_the_attestation_is_for_the_files_the_live_apply_ran():
     assert att["files_sha256"] == _files_hash_at(APPLIED_AT), "the attestation does not match the files live's apply ran"
 
 
+# lp_run 10, the plan this apply wrote (live 2026-11-13). Since the merged re-codes of 2026-12-02 STATE.md's plan line names lp_run 11
+# (108 / 323,868), and its plan note still records lp_run 10 as 115 rows: this attestation stays the record of lp_run 10.
+LP_RUN_10 = {"rows": 115, "pieces": 330212, "run_key": 10, "cycle": "2026-03-01"}
+
+
 def test_the_rehearsed_result_is_the_plan_state_md_names():
-    exp, st = _att()["expected"], _state()
-    assert exp["plan"]["rows"] == int(st["rows"]) and exp["plan"]["pieces"] == int(st["pieces"])
-    assert exp["plan"]["run_key"] == int(st["lp_run"]) and exp["plan"]["cycle"] == st["cycle"]
+    exp = _att()["expected"]
+    assert {k: exp["plan"][k] for k in LP_RUN_10} == LP_RUN_10
+    assert "LIVE STILL HOLDS lp_run 10 (115 / 330,212)" in (REPO / "STATE.md").read_text(encoding="utf-8") or _state()["lp_run"] == "10"
 
 
 def test_the_rehearsal_started_from_live_and_changed_only_what_its_steps_write():

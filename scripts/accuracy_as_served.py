@@ -250,7 +250,7 @@ def render_mase(x: dict) -> list[str]:
         "",
         f"Cross-check: `Forecast_Result` for {st['date']} stores {st['passes']} of {st['scored']} for the same cohort. "
         "Since the recomputation trains XGBoost on the runner's own pool (2026-11-11), every product's MASE equals the stored one "
-        "(175 of 175 to three decimals, measured 2026-11-12); the pass count is what to quote. "
+        "(175 of 175 to three decimals, measured 2026-11-12, before the merged re-codes of 2026-12-02 changed the cohort); the pass count is what to quote. "
         "A rolling-origin MASE over the whole as-served window (scale taken before each product's first scored month) is a different protocol "
         "with a different count and is not quoted.",
         "",
@@ -391,7 +391,7 @@ def render(res: dict, ver: dict, today: str) -> str:
         row(f"Stored run 5 (`{s5['code_version'][:8]}`), scored as the accuracy mart scores it", s5),
         row(f"Stored run 7 (`{s7['code_version'][:8]}`), calendar-adjusted, same scoring", s7),
         "",
-        "Run 5 reproduces the 38.72% median quoted before. It predates c0b2727 (net-negative months as 0, positive-sales dead test) "
+        "Run 5 reproduces the 38.25% median quoted before (38.72% until the merged re-codes of 2026-12-02: the marts now score run 5 on the merged history and leave the 38 old codes out). It predates c0b2727 (net-negative months as 0, positive-sales dead test) "
         "and it never scored a month with no sales row, and it applies no dead-SKU rule. It is not a replay of today's serving code.",
         "",
         "Where the as-served number comes from, step by step on the same product-months (plain run):",

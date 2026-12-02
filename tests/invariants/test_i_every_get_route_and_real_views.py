@@ -142,6 +142,9 @@ REAL_VIEWS = ("inventory_fact_real", "purchase_fact_real", "sales_fact_real", "s
               "sellout_fact_real", "unilever_sku_demand_fact_real")
 
 
+MERGED_VIEWS = {"unilever_sku_demand_fact_real", "inventory_fact_real"}
+
+
 @pytest.mark.parametrize("view", REAL_VIEWS)
 def test_real_view_on_live_excludes_labelled_rows(sql, view):
     """Hard rule 1: each `_Real` view is its base table WHERE is_demo = false, as defined on live (not in schema.sql).
@@ -151,6 +154,13 @@ def test_real_view_on_live_excludes_labelled_rows(sql, view):
     assert rows, f"view {view} does not exist on live"
     d = " ".join(rows[0]["d"].split()).rstrip(";").lower()
     base = view[: -len("_real")]
-    assert f"from {base} where (is_demo = false)" in d, d[-200:]
     assert d.endswith("where (is_demo = false)"), f"{view} has more than the is_demo filter: {d[-200:]}"
-    assert "qa_synthetic" not in d and "_src_file" not in d.split(" from ")[-1], d[-200:]
+    assert "qa_synthetic" not in d, d[-200:]
+    if view in MERGED_VIEWS:
+        # Migration 0083 (merged re-codes, Yuan's R1): the base table is read inside a subquery that counts an old product's rows
+        # under its new one (product_recode); labelled rows are grouped apart, and the one top-level filter is still is_demo = false.
+        assert f"from {base} f" in d and "product_recode" in d, d[:300]
+        assert d.count("is_demo = false") == 1, d
+    else:
+        assert f"from {base} where (is_demo = false)" in d, d[-200:]
+        assert "_src_file" not in d.split(" from ")[-1], d[-200:]

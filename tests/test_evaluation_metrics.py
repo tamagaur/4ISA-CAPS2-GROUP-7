@@ -107,7 +107,7 @@ def test_compare_flags_every_kind_of_divergence():
     recount["figures"]["card"]["order_plan"]["products"] += 1
     assert any("order_plan.products" in b for b in em.compare(pin, recount))
     replanned = json.loads(json.dumps(pin))
-    replanned["source"]["plan"]["lp_run_key"] = 11
+    replanned["source"]["plan"]["lp_run_key"] += 1
     assert any("lp_run_key" in b for b in em.compare(pin, replanned))
 
 

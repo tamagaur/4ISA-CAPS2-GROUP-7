@@ -1,24 +1,262 @@
 {
  "what": "Manuscript statements that disagree with live, recomputed by this run (read-only), beside the pinned list.",
  "checks_total": 265,
- "held_now": 72,
- "held_pinned": 72,
- "same_as_pinned": 72,
+ "held_now": 117,
+ "held_pinned": 117,
+ "same_as_pinned": 117,
  "new": [],
  "gone": [],
  "held": [
   {
+   "figure": "a",
+   "check": "2025-03 products sold",
+   "live": 668,
+   "manuscript": 674,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-04 products sold",
+   "live": 662,
+   "manuscript": 665,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-05 products sold",
+   "live": 731,
+   "manuscript": 732,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-06 products sold",
+   "live": 703,
+   "manuscript": 708,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-07 products sold",
+   "live": 692,
+   "manuscript": 708,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-08 products sold",
+   "live": 704,
+   "manuscript": 716,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-09 products sold",
+   "live": 763,
+   "manuscript": 774,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-10 products sold",
+   "live": 759,
+   "manuscript": 768,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-11 products sold",
+   "live": 745,
+   "manuscript": 754,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2025-12 products sold",
+   "live": 679,
+   "manuscript": 687,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2026-01 products sold",
+   "live": 762,
+   "manuscript": 770,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "a",
+   "check": "2026-02 products sold",
+   "live": 773,
+   "manuscript": 779,
+   "basis": "Table 4.2.2"
+  },
+  {
+   "figure": "c",
+   "check": "COOKING AIDS sales (PHP)",
+   "live": 97376250,
+   "manuscript": 97376426,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "HAIR CARE sales (PHP)",
+   "live": 90232898,
+   "manuscript": 90239263,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "FABRIC CLEANING sales (PHP)",
+   "live": 79764971,
+   "manuscript": 79765275,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "FABRIC ENHANCERS sales (PHP)",
+   "live": 14271209,
+   "manuscript": 14277793,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "d",
+   "check": "Class A products",
+   "live": 177,
+   "manuscript": 189,
+   "basis": "Table 4.2.5"
+  },
+  {
+   "figure": "d",
+   "check": "Class A share of revenue (%)",
+   "live": 80.7,
+   "manuscript": 81.0,
+   "basis": "Table 4.2.5"
+  },
+  {
+   "figure": "d",
+   "check": "Class B products",
+   "live": 226,
+   "manuscript": 230,
+   "basis": "Table 4.2.5"
+  },
+  {
+   "figure": "d",
+   "check": "Class B share of revenue (%)",
+   "live": 14.3,
+   "manuscript": 14.0,
+   "basis": "Table 4.2.5"
+  },
+  {
+   "figure": "d",
+   "check": "Class C products",
+   "live": 665,
+   "manuscript": 672,
+   "basis": "Table 4.2.5"
+  },
+  {
+   "figure": "d",
+   "check": "products ranked",
+   "live": 1068,
+   "manuscript": 1091,
+   "basis": "Table 4.2.5"
+  },
+  {
+   "figure": "d",
+   "check": "top 20% count",
+   "live": 214,
+   "manuscript": 219,
+   "basis": "§4.2.1.1.4 prose"
+  },
+  {
+   "figure": "d",
+   "check": "top 20% share (%)",
+   "live": 84.8,
+   "manuscript": 84.4,
+   "basis": "§4.2.1.1.4 prose"
+  },
+  {
+   "figure": "e",
+   "check": "Class A F",
+   "live": 159,
+   "manuscript": 165,
+   "basis": "Table 4.2.7"
+  },
+  {
+   "figure": "e",
+   "check": "Class A S",
+   "live": 15,
+   "manuscript": 19,
+   "basis": "Table 4.2.7"
+  },
+  {
+   "figure": "e",
+   "check": "Class A N",
+   "live": 3,
+   "manuscript": 5,
+   "basis": "Table 4.2.7"
+  },
+  {
+   "figure": "e",
+   "check": "Class B F",
+   "live": 194,
+   "manuscript": 190,
+   "basis": "Table 4.2.7"
+  },
+  {
+   "figure": "e",
+   "check": "Class B S",
+   "live": 19,
+   "manuscript": 24,
+   "basis": "Table 4.2.7"
+  },
+  {
+   "figure": "e",
+   "check": "Class B N",
+   "live": 13,
+   "manuscript": 16,
+   "basis": "Table 4.2.7"
+  },
+  {
+   "figure": "e",
+   "check": "Class C F",
+   "live": 266,
+   "manuscript": 265,
+   "basis": "Table 4.2.7"
+  },
+  {
+   "figure": "e",
+   "check": "Class C N",
+   "live": 92,
+   "manuscript": 100,
+   "basis": "Table 4.2.7"
+  },
+  {
    "figure": "h",
    "check": "2025-03 forecast",
-   "live": 2344756,
+   "live": 2350008,
    "manuscript": 2603372,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "h",
+   "check": "2025-03 actual",
+   "live": 2800677,
+   "manuscript": 2778221,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
    "check": "2025-04 forecast",
-   "live": 2414843,
+   "live": 2473634,
    "manuscript": 2381632,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
+   "check": "2025-04 actual",
+   "live": 2423110,
+   "manuscript": 2414740,
    "basis": "Table 4.2.18"
   },
   {
@@ -31,29 +269,57 @@
   {
    "figure": "h",
    "check": "2025-05 forecast",
-   "live": 2520159,
+   "live": 2575251,
    "manuscript": 2626451,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "h",
+   "check": "2025-05 actual",
+   "live": 2726403,
+   "manuscript": 2716507,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
    "check": "2025-06 forecast",
-   "live": 2622788,
+   "live": 2576077,
    "manuscript": 2694583,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "h",
+   "check": "2025-06 actual",
+   "live": 2457488,
+   "manuscript": 2410537,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
    "check": "2025-07 forecast",
-   "live": 2288874,
+   "live": 2295454,
    "manuscript": 2365326,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "h",
+   "check": "2025-07 actual",
+   "live": 1896096,
+   "manuscript": 1810204,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
    "check": "2025-08 forecast",
-   "live": 1946008,
+   "live": 1995470,
    "manuscript": 2125154,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
+   "check": "2025-08 actual",
+   "live": 2176978,
+   "manuscript": 2020695,
    "basis": "Table 4.2.18"
   },
   {
@@ -66,29 +332,57 @@
   {
    "figure": "h",
    "check": "2025-09 forecast",
-   "live": 2040539,
+   "live": 2128005,
    "manuscript": 2341533,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "h",
+   "check": "2025-09 actual",
+   "live": 1931448,
+   "manuscript": 1858820,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
    "check": "2025-10 forecast",
-   "live": 1947698,
+   "live": 1928386,
    "manuscript": 1988739,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "h",
+   "check": "2025-10 actual",
+   "live": 1996620,
+   "manuscript": 1998704,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
    "check": "2025-11 forecast",
-   "live": 2039632,
+   "live": 1999098,
    "manuscript": 2082199,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "h",
+   "check": "2025-11 actual",
+   "live": 1895628,
+   "manuscript": 1887211,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
    "check": "2025-12 forecast",
-   "live": 1215264,
+   "live": 1220844,
    "manuscript": 1810379,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
+   "check": "2025-12 actual",
+   "live": 1277867,
+   "manuscript": 1257232,
    "basis": "Table 4.2.18"
   },
   {
@@ -101,8 +395,15 @@
   {
    "figure": "h",
    "check": "2026-01 forecast",
-   "live": 2156233,
+   "live": 2201697,
    "manuscript": 2274480,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
+   "check": "2026-01 actual",
+   "live": 2300092,
+   "manuscript": 2263527,
    "basis": "Table 4.2.18"
   },
   {
@@ -115,8 +416,15 @@
   {
    "figure": "h",
    "check": "2026-02 forecast",
-   "live": 1824625,
+   "live": 1834154,
    "manuscript": 1887478,
+   "basis": "Table 4.2.18"
+  },
+  {
+   "figure": "h",
+   "check": "2026-02 actual",
+   "live": 1610730,
+   "manuscript": 1601138,
    "basis": "Table 4.2.18"
   },
   {
@@ -129,266 +437,273 @@
   {
    "figure": "i",
    "check": "2025-03 WAPE (%)",
-   "live": 21.6,
+   "live": 22.5,
    "manuscript": 20.3,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-04 WAPE (%)",
-   "live": 21.6,
+   "live": 22.0,
    "manuscript": 22.1,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-05 WAPE (%)",
-   "live": 23.3,
+   "live": 21.9,
    "manuscript": 22.0,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-06 WAPE (%)",
-   "live": 37.2,
+   "live": 34.1,
    "manuscript": 37.1,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-07 WAPE (%)",
-   "live": 40.5,
+   "live": 38.3,
    "manuscript": 46.9,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-08 WAPE (%)",
-   "live": 32.6,
+   "live": 28.5,
    "manuscript": 41.4,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-09 WAPE (%)",
-   "live": 26.4,
+   "live": 26.9,
    "manuscript": 40.0,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-10 WAPE (%)",
-   "live": 40.1,
+   "live": 38.8,
    "manuscript": 41.7,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-11 WAPE (%)",
-   "live": 32.7,
+   "live": 32.5,
    "manuscript": 32.4,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2025-12 WAPE (%)",
-   "live": 44.6,
+   "live": 43.8,
    "manuscript": 58.3,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2026-01 WAPE (%)",
-   "live": 43.6,
+   "live": 42.5,
    "manuscript": 46.4,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "i",
    "check": "2026-02 WAPE (%)",
-   "live": 32.0,
+   "live": 31.1,
    "manuscript": 35.2,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-03 surplus",
-   "live": 1993512,
+   "live": 2037519,
    "manuscript": 3376570,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-03 shortage",
-   "live": 5483966,
+   "live": 5571622,
    "manuscript": 3851955,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-04 surplus",
-   "live": 2712093,
+   "live": 2941565,
    "manuscript": 2486130,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-04 shortage",
-   "live": 4588932,
+   "live": 4348634,
    "manuscript": 4944467,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-05 surplus",
-   "live": 2533132,
+   "live": 2589140,
    "manuscript": 2911738,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-05 shortage",
-   "live": 4493995,
+   "live": 4208486,
    "manuscript": 3752116,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-06 surplus",
-   "live": 5266140,
+   "live": 4676321,
    "manuscript": 5365124,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-06 shortage",
-   "live": 4775670,
+   "live": 4904864,
    "manuscript": 4403057,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-07 surplus",
-   "live": 6877137,
+   "live": 6605466,
    "manuscript": 7375371,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-07 shortage",
-   "live": 1303087,
+   "live": 1495384,
    "manuscript": 1509676,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-08 surplus",
-   "live": 2706117,
+   "live": 2352168,
    "manuscript": 3848422,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-08 shortage",
-   "live": 4525159,
+   "live": 4612450,
    "manuscript": 4247026,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-09 surplus",
-   "live": 3342069,
+   "live": 3391856,
    "manuscript": 5252297,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-09 shortage",
-   "live": 5674144,
+   "live": 5714780,
    "manuscript": 5056550,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-10 surplus",
-   "live": 4133863,
+   "live": 3969021,
    "manuscript": 4291229,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-10 shortage",
-   "live": 6893667,
+   "live": 6893966,
    "manuscript": 7385082,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-11 surplus",
-   "live": 5163238,
+   "live": 4993378,
    "manuscript": 4944624,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-11 shortage",
-   "live": 4297630,
+   "live": 4418455,
    "manuscript": 3907377,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-12 surplus",
-   "live": 4595887,
+   "live": 4560457,
    "manuscript": 9967556,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2025-12 shortage",
-   "live": 4556321,
+   "live": 4596794,
    "manuscript": 1931876,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2026-01 surplus",
-   "live": 5951972,
+   "live": 5498263,
    "manuscript": 7527223,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2026-01 shortage",
-   "live": 4778130,
+   "live": 4939696,
    "manuscript": 4485523,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2026-02 surplus",
-   "live": 5393558,
+   "live": 4926938,
    "manuscript": 6421262,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "j",
    "check": "2026-02 shortage",
-   "live": 2091739,
+   "live": 2150972,
    "manuscript": 2481131,
    "basis": "Table 4.2.18"
   },
   {
    "figure": "k",
+   "check": "products with a MASE",
+   "live": 167,
+   "manuscript": 175,
+   "basis": "Table 4.2.15"
+  },
+  {
+   "figure": "k",
    "check": "MASE below 1",
-   "live": 115,
+   "live": 108,
    "manuscript": 109,
    "basis": "Table 4.2.15 (the manuscript's value)"
   },
   {
    "figure": "k",
    "check": "median MASE",
-   "live": 0.755,
+   "live": 0.756,
    "manuscript": 0.827,
    "basis": "§4.2.2.1.3 (the manuscript's value)"
   },
@@ -402,84 +717,84 @@
   {
    "figure": "o",
    "check": "target stock, plan (pieces)",
-   "live": 888137,
+   "live": 885786,
    "manuscript": 1005661,
    "basis": "Table 4.2.22"
   },
   {
    "figure": "o",
    "check": "target stock, rule (pieces)",
-   "live": 791209,
+   "live": 792629,
    "manuscript": 840092,
    "basis": "Table 4.2.22"
   },
   {
    "figure": "o",
    "check": "target vs rule (%)",
-   "live": 12.3,
+   "live": 11.8,
    "manuscript": 19.7,
    "basis": "Table 4.2.22"
   },
   {
    "figure": "o",
    "check": "average stock, plan (PHP)",
-   "live": 6675571,
+   "live": 6655630,
    "manuscript": 7496532,
    "basis": "rule_read_as_peak"
   },
   {
    "figure": "o",
    "check": "average stock, rule (PHP)",
-   "live": 7384586,
+   "live": 7463190,
    "manuscript": 8066830,
    "basis": "rule_read_as_peak"
   },
   {
    "figure": "o",
    "check": "average vs rule (%)",
-   "live": -9.6,
+   "live": -10.8,
    "manuscript": -7.1,
    "basis": "rule_read_as_peak"
   },
   {
    "figure": "o",
    "check": "peak stock, plan (PHP)",
-   "live": 9924781,
+   "live": 9939424,
    "manuscript": 11045937,
    "basis": "rule_read_as_peak"
   },
   {
    "figure": "o",
    "check": "peak stock, rule (PHP)",
-   "live": 8861503,
+   "live": 8955828,
    "manuscript": 9680196,
    "basis": "rule_read_as_peak"
   },
   {
    "figure": "o",
    "check": "peak vs rule (%)",
-   "live": 12.0,
+   "live": 11.0,
    "manuscript": 14.1,
    "basis": "rule_read_as_peak"
   },
   {
    "figure": "o",
    "check": "the other reading's average vs rule (%), source note only",
-   "live": -24.7,
+   "live": -25.7,
    "manuscript": -22.6,
    "basis": "rule_read_as_average"
   },
   {
    "figure": "o",
    "check": "the other reading's peak vs rule (%), source note only",
-   "live": -4.0,
+   "live": -4.9,
    "manuscript": -2.2,
    "basis": "rule_read_as_average"
   },
   {
    "figure": "o",
    "check": "products holding less than the rule",
-   "live": 48,
+   "live": 46,
    "manuscript": 56,
    "basis": "Table 4.2.22"
   },
@@ -487,9 +802,9 @@
    "figure": "p",
    "check": "over / absorbed / beyond as published",
    "live": [
-    9389241,
-    5083650,
-    3096724
+    9000427,
+    5102635,
+    3200539
    ],
    "manuscript": [
     12242746,
@@ -501,21 +816,21 @@
   {
    "figure": "p",
    "check": "months beyond safety stock",
-   "live": 852,
+   "live": 845,
    "manuscript": 749,
    "basis": "manuscript as published 2026-10-24 (live and the pin moved since)"
   },
   {
    "figure": "p",
    "check": "pesos beyond safety stock",
-   "live": 43767343,
+   "live": 44356954,
    "manuscript": 38187551,
    "basis": "manuscript as published 2026-10-24 (live and the pin moved since)"
   },
   {
    "figure": "q",
    "check": "pesos beyond safety stock",
-   "live": 43767343,
+   "live": 44356954,
    "manuscript": 38187551,
    "basis": "manuscript as published 2026-10-24 (live and the pin moved since)"
   }

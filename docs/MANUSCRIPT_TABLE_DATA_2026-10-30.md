@@ -10,17 +10,17 @@ no disagreement.
 
 | Urgency | Rule | Products | Ordering more than 0 | Order (pieces) | Safety stock (pieces) | Forecast (pieces) |
 |---|---|---|---|---|---|---|
-| Critical | Stock below safety stock | 15 | 15 | 58,832 | 22,001 | 29,054 |
-| Urgent | Stock below target stock | 5 | 5 | 33,328 | 10,094 | 30,051 |
-| Planned | Stock at or above target | 95 | 44 | 238,052 | 434,064 | 1,087,677 |
-| **Total** | | **115** | **64** | **330,212** | **466,159** | **1,146,783** |
+| Critical | Stock below safety stock | 12 | 12 | 51,088 | 17,188 | 26,858 |
+| Urgent | Stock below target stock | 5 | 5 | 35,004 | 10,923 | 31,668 |
+| Planned | Stock at or above target | 91 | 44 | 237,776 | 434,940 | 1,090,314 |
+| **Total** | | **108** | **61** | **323,868** | **463,051** | **1,148,840** |
 
 Note: Order quantities are whole case packs, so the order column adds up exactly. Safety stock and forecast are stored
 to two decimals and shown rounded; each total is the rounded sum of the unrounded rows, so the displayed rows can
-differ from it by 1 (forecast rows add to 1,146,782).
+differ from it by 1 (forecast rows add to 1,148,840).
 
 Query: `GET /recommendations?principal=unilever` (cycle 2026-03-01, `lp_recommendation` of
-`lp_run` 10, rows with `outside_plan` excluded), grouped by `urgency`; Products = rows, Ordering = rows with
+`lp_run` 11, rows with `outside_plan` excluded), grouped by `urgency`; Products = rows, Ordering = rows with
 `plan_q_i > 0`, Order = Σ `plan_q_i`, Safety stock = Σ `ss_i`, Forecast = Σ `forecast_units`. Stock count
 2026-03-02; Tier A as of 2026-02 (`t12m_new`).
 
@@ -28,32 +28,32 @@ Query: `GET /recommendations?principal=unilever` (cycle 2026-03-01, `lp_recommen
 
 | Category | Products in plan | Ordering more than 0 | Order (pieces) |
 |---|---|---|---|
-| Hair Care | 30 | 19 | 130,116 |
-| Fabric Cleaning | 25 | 12 | 72,368 |
-| Deodorants & Fragrances | 14 | 11 | 50,256 |
-| Fabric Enhancers | 8 | 5 | 36,600 |
-| Cooking Aids | 19 | 12 | 32,364 |
-| Condiments | 11 | 3 | 7,296 |
-| Oral Care | 4 | 1 | 876 |
+| Hair Care | 27 | 17 | 134,352 |
+| Fabric Cleaning | 22 | 11 | 76,512 |
+| Deodorants & Fragrances | 14 | 11 | 49,872 |
+| Cooking Aids | 19 | 11 | 27,252 |
+| Fabric Enhancers | 7 | 6 | 27,240 |
+| Condiments | 11 | 3 | 7,440 |
+| Oral Care | 4 | 1 | 864 |
 | Skin Cleansing | 4 | 1 | 336 |
-| **Total** | **115** | **64** | **330,212** |
+| **Total** | **108** | **61** | **323,868** |
 
 Eight categories: Skin Care is not in the plan (its only row was the run-less accepted recommendation 4, which is
 outside the plan).
 
-Query: the same 115 items, joined to `product_dimension.category_path` on `sku_code` (Unilever, grain `sku`), grouped
+Query: the same 108 items, joined to `product_dimension.category_path` on `sku_code` (Unilever, grain `sku`), grouped
 by category, ordered by order pieces.
 
 ## Table 4.2.4 Sales by Category, Unilever (March 2025 – February 2026)
 
 | Category | Sales (PHP) | Share | Year-over-year change (same products)¹ | Trend (24 months) |
 |---|---|---|---|---|
-| Cooking Aids | 97,376,426 | 24.8% | +1.5% | Growing |
-| Hair Care | 90,239,263 | 23.0% | −9.4% | Flat |
-| Fabric Cleaning | 79,765,275 | 20.3% | −10.6% | Declining |
+| Cooking Aids | 97,376,250 | 24.8% | +1.5% | Growing |
+| Hair Care | 90,232,898 | 23.0% | −6.6% | Flat |
+| Fabric Cleaning | 79,764,971 | 20.3% | −10.7% | Declining |
 | Condiments | 61,050,507 | 15.5% | +7.6% | Flat |
 | Deodorants & Fragrances | 24,298,824 | 6.2% | +4.2% | Flat |
-| Fabric Enhancers | 14,277,793 | 3.6% | −55.1% | Flat |
+| Fabric Enhancers | 14,271,209 | 3.6% | −24.2% | Flat |
 | Skin Care | 9,849,363 | 2.5% | +11.6% | Flat |
 | Oral Care | 7,276,253 | 1.9% | −19.6% | Flat |
 | Skin Cleansing | 4,980,783 | 1.3% | +12.1% | Flat |

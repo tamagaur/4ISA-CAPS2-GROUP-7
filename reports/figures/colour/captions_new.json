@@ -22,7 +22,7 @@
    "title": "ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new)",
    "source": "unilever_sku_demand_fact_real, revenue by the classifier's rule (analytics/classification/orchestrate_abc._window_revenue); class from GET /abc (abc_classification, method t12m_new)",
    "period": "2025-03 – 2026-02 (12 months to the classification period 2026-02)",
-   "not_shown": "products with no positive revenue in the window (not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 14 Class A products sit beyond the 80% line because the new-product rule added them"
+   "not_shown": "products with no positive revenue in the window (not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 10 Class A products sit beyond the 80% line because the new-product rule added them"
   },
   "fig_e_fsn_by_abc.png": {
    "title": "FSN Movement by ABC Class, Unilever (Tier A as of 2026-02)",
@@ -46,13 +46,13 @@
    "title": "Forecast against Actual Pieces by Month, Unilever (as-served backtest)",
    "source": "the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17",
    "period": "March 2025 – February 2026",
-   "not_shown": "live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 33.2% over 222 products); products not forecast that month"
+   "not_shown": "live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 32.7% over 208 products); products not forecast that month"
   },
   "fig_i_monthly_wape.png": {
    "title": "Monthly WAPE in Pieces, Unilever (as-served backtest)",
    "source": "the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17",
    "period": "March 2025 – February 2026",
-   "not_shown": "live performance (a backtest); the median product WAPE (33.2% over 222 products for this window, a different measure); error in pesos; months before March 2025"
+   "not_shown": "live performance (a backtest); the median product WAPE (32.7% over 208 products for this window, a different measure); error in pesos; months before March 2025"
   },
   "fig_j_surplus_shortage.png": {
    "title": "Surplus against Shortage by Month, Unilever (as-served backtest, pesos)",
@@ -62,9 +62,9 @@
   },
   "fig_k_mase_distribution.png": {
    "title": "MASE Distribution of the 175 Forecast Products, Unilever Tier A (as of 2026-02)",
-   "source": "Forecast_Result of the latest Unilever forecast date, status ok, read from live (scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for 115 of 175'",
+   "source": "Forecast_Result of the latest Unilever forecast date, status ok, read from live (scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for 108 of 167'",
    "period": "forecast month March 2026 (served model's rolling one-step holdout, DEC-25)",
-   "not_shown": "the 5 dead sku and 9 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales"
+   "not_shown": "the 3 dead sku and 7 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales"
   },
   "fig_l_block_results.png": {
    "title": "Half-Year Block Results of 36 Challengers against MA3, by History Bin",
@@ -74,27 +74,27 @@
   },
   "fig_m_plan_by_urgency.png": {
    "title": "Order Plan by Urgency, Unilever (cycle March 2026)",
-   "source": "GET /recommendations (lp_recommendation, lp_run 10; rows outside the plan excluded)",
+   "source": "GET /recommendations (lp_recommendation, lp_run 11; rows outside the plan excluded)",
    "period": "planning cycle March 2026 (stock count 2 March 2026; Tier A as of 2026-02)",
    "not_shown": "safety stock and forecast per urgency (Table 4.2.19); peso value of the orders; whether SSM placed them (no decision is recorded in this cycle); cost inputs are set from SSM's records and not confirmed by SSM"
   },
   "fig_n_plan_by_category.png": {
    "title": "Order Plan by Category, Unilever (cycle March 2026)",
-   "source": "GET /recommendations (lp_run 10) joined to product_dimension.category_path on sku_code",
+   "source": "GET /recommendations (lp_run 11) joined to product_dimension.category_path on sku_code",
    "period": "planning cycle March 2026",
    "not_shown": "categories with no planned product (Skin Care and the other 9 Unilever categories have none this cycle); peso value of the orders; products with a zero order (in the labels only)"
   },
   "fig_o_plan_vs_rule.png": {
-   "title": "Per-Product Plan against the 3-Week Rule (115 products, cycle March 2026)",
+   "title": "Per-Product Plan against the 3-Week Rule (108 products, cycle March 2026)",
    "source": "GET /policy-comparison (portfolio and pesos blocks; lp_recommendation ss_i, rop_i, forecast; prices are the last purchase price per piece from the stock file)",
    "period": "planning cycle March 2026",
-   "not_shown": "the safety-stock comparison (the rule has no separate safety stock, so it is not comparable: edit list item 13); capital freed (none is claimed). The peso panel's bars are one row of GET /policy-comparison, the rule read as a peak: 3 weeks is the stock right after a delivery, and its average is half a weekly order lower. On the other reading, the rule read as an average, the plan's average is -24.7% and its peak -4.0%. Weekly ordering is assumed, not implemented; SSM has not confirmed the prices, its weekly ordering or which reading applies"
+   "not_shown": "the safety-stock comparison (the rule has no separate safety stock, so it is not comparable: edit list item 13); capital freed (none is claimed). The peso panel's bars are one row of GET /policy-comparison, the rule read as a peak: 3 weeks is the stock right after a delivery, and its average is half a weekly order lower. On the other reading, the rule read as an average, the plan's average is -25.7% and its peak -4.9%. Weekly ordering is assumed, not implemented; SSM has not confirmed the prices, its weekly ordering or which reading applies"
   },
   "fig_p_error_decomposition.png": {
    "title": "Forecast Error Decomposition by Month, Unilever Tier A (pieces)",
    "source": "mart.error_decomposition_row on live (Tier A, calendar-adjusted as-served backtest; read by scripts.snapshot_published_figures.live_inputs since 2026-11-17, the frozen CSV before; its pinned figures are compared to live by scripts.snapshot_published_figures --verify)",
-   "period": "January 2024 – February 2026 (26 scored months), 4,370 Tier A product-months",
-   "not_shown": "Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, ₱43,767,343, are a separate figure); observed stockouts (a miss beyond safety stock is potential exposure, not a recorded stockout); live performance (a backtest)"
+   "period": "January 2024 – February 2026 (26 scored months), 4,260 Tier A product-months",
+   "not_shown": "Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, ₱44,356,954, are a separate figure); observed stockouts (a miss beyond safety stock is potential exposure, not a recorded stockout); live performance (a backtest)"
   },
   "fig_q_exposure_concentration.png": {
    "title": "Concentration of Exposure beyond Safety Stock, Unilever Tier A",
@@ -156,31 +156,31 @@
    "values": {
     "cells": {
      "all scored": {
-      "wape": 31.95263787176313,
-      "mase": 0.717779305281837,
-      "mase_lt1": 74.73684210526315,
-      "mape": 38.69772592113582,
-      "products": 233,
-      "mape_products": 218,
-      "mase_products": 190
+      "wape": 30.89246722022146,
+      "mase": 0.717081958499284,
+      "mase_lt1": 74.19354838709677,
+      "mape": 37.302278674754426,
+      "products": 219,
+      "mape_products": 206,
+      "mase_products": 186
      },
      "forecastable": {
-      "wape": 29.384150009406053,
-      "mase": 0.7215875481974421,
-      "mase_lt1": 73.10344827586206,
-      "mape": 32.424256388896374,
-      "products": 179,
-      "mape_products": 179,
-      "mase_products": 145
+      "wape": 29.07453410278228,
+      "mase": 0.7107687407157053,
+      "mase_lt1": 73.50993377483444,
+      "mape": 32.03602044330282,
+      "products": 176,
+      "mape_products": 176,
+      "mase_products": 151
      },
      "order plan": {
-      "wape": 28.167486210723368,
-      "mase": 0.6260761829162396,
-      "mase_lt1": 93.97590361445783,
-      "mape": 27.206529046290445,
-      "products": 100,
-      "mape_products": 100,
-      "mase_products": 83
+      "wape": 27.62785004203848,
+      "mase": 0.6135521970575578,
+      "mase_lt1": 94.25287356321839,
+      "mape": 27.4282477336152,
+      "products": 97,
+      "mape_products": 97,
+      "mase_products": 87
      }
     },
     "e4": {

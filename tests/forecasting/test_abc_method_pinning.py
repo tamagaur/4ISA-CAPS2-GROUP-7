@@ -40,7 +40,7 @@ DEPLOYED_METHOD = abc_method("unilever")
 # legitimately re-run this number moves, and this test SHOULD fail so the
 # change is noticed rather than assumed.
 COHORT_PERIOD = "2026-02"
-EXPECTED_TIER_A = 189
+EXPECTED_TIER_A = 177   # 189 until the merged re-codes of 2026-12-02 (Yuan's R1: a merged pair is one product)
 
 psycopg2 = pytest.importorskip("psycopg2")
 

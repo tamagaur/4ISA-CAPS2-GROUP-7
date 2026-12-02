@@ -31,7 +31,7 @@ class _Conn:
 def _fake_live(monkeypatch, key=None, mase_below_1=None, change=None):
     """cmd_verify against a stand-in for the database: the pinned figures, optionally with one thing changed
     (`change` edits the stand-in's figures in place)."""
-    snap = json.loads(sp.SNAP_JSON.read_text(encoding="utf-8"))
+    snap = sp.current_pin(json.loads(sp.SNAP_JSON.read_text(encoding="utf-8")))   # the pin verify compares live with (2026-12-02)
     fig = json.loads(json.dumps(snap["figures"]))
     if mase_below_1 is not None:
         fig["mase"]["mase_below_1"] = mase_below_1

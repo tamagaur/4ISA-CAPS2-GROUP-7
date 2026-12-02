@@ -341,3 +341,12 @@ def test_list_names_where_the_stock_and_sales_come_from(client):
     assert client.get("/sku?principal=unilever").json()["location_caveat"] == COVER_CAVEATS["unilever"]
     assert client.get("/sku").json()["location_caveat"] == COVER_CAVEATS["unilever"]
     assert client.get("/sku?principal=delmonte").json()["location_caveat"] is None
+
+
+def test_a_merged_recode_old_code_is_not_listed(client, monkeypatch):
+    """Yuan's R1 (2026-12-02): a merged pair's OLD code leaves the list (its history counts under the new code, which stays and
+    says "merged from"); a Del Monte row with the same code is never touched (the pairs are Unilever only)."""
+    from analytics import recode_pairs
+    monkeypatch.setattr(recode_pairs, "code_pairs", lambda: (("U-2", "U-1"), ("D-1", "D-9")))
+    ids = [i["sku_id"] for i in client.get("/sku?principal=all").json()["items"]]
+    assert "U-2" not in ids and "U-1" in ids and "D-1" in ids

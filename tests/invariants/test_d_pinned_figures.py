@@ -28,7 +28,7 @@ def test_every_pinned_figure_reproduces_from_the_frozen_rows(live_env, capsys):
 
 
 def test_the_published_doc_text_is_what_was_pinned():
-    snap = json.loads(sp.SNAP_JSON.read_text(encoding="utf-8"))
+    snap = sp.current_pin(json.loads(sp.SNAP_JSON.read_text(encoding="utf-8")))   # current_figures since 2026-12-02
     pinned = {k: v for k, v in snap["published_doc_sections_verbatim"].items() if k not in _META}
     now = sp.doc_sections(sp.DOC.read_text(encoding="utf-8"), tuple(pinned))
     for heading, text in pinned.items():

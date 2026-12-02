@@ -173,7 +173,9 @@ def load() -> dict:
     finally:
         conn.rollback()
         conn.close()
-    d["pinned"] = json.loads(SNAP_JSON.read_text(encoding="utf-8"))
+    # The pin compared with the database: current_figures since 2026-12-02 (merged re-codes), else the 2026-10-24 figures.
+    _snap = json.loads(SNAP_JSON.read_text(encoding="utf-8"))
+    d["pinned"] = {**_snap, "figures": (_snap.get("current_figures") or _snap)["figures"]}
     d["bakeoff"] = pd.read_csv(BAKEOFF)
     d["cells"] = pd.read_csv(CELLS)
     return d
@@ -805,7 +807,8 @@ def fig_j(plt, d) -> Fig:
 def fig_k(plt, d) -> Fig:
     # The pinned figure is read from the pin: this source line said "109 of 175" (the manuscript's Table 4.2.15) for four
     # days after the pin, and live, had moved to 115 of 175 (2026-11-16).
-    pin = json.loads(SNAP_JSON.read_text(encoding="utf-8"))["figures"]["mase"]
+    _snap = json.loads(SNAP_JSON.read_text(encoding="utf-8"))
+    pin = (_snap.get("current_figures") or _snap)["figures"]["mase"]
     mm = d["mase"]
     # the products without a MASE, by status, from the rows (until 2026-11-17 the caption said "the 9 insufficient-data and
     # 5 dead" as a literal, and the source line named the frozen mase_rows.csv these rows no longer come from)
@@ -918,12 +921,17 @@ def fig_l(plt, d) -> Fig:
 # Were lp_run 9's (110 / 67 / 378,700 / 459,359 / 1,184,313: Critical 14 / 14 / 62,604, Urgent 6 / 6 / 67,300, Planned 90 / 47 /
 # 248,796), lp_run 8's (110 / 69 / 381,484 / 462,133 / 1,184,313) and before that lp_run 6's (109 / 73 / 435,988 / 557,612 / 1,217,634).
 # PLAN_TOTALS[0] and [2] must equal STATE.md's plan line (tests/test_plan_pins_follow_state.py).
-TIER_B_URGENCY = {"CRITICAL": (15, 15, 58832, 22000.87, 29053.78), "URGENT": (5, 5, 33328, 10094.07, 30051.35),
-                  "PLANNED": (95, 44, 238052, 434063.65, 1087677.49)}
-TIER_B_CATEGORY = {"HAIR CARE": (30, 19, 130116), "FABRIC CLEANING": (25, 12, 72368), "DEODORANTS & FRAGRANCES": (14, 11, 50256),
-                   "FABRIC ENHANCERS": (8, 5, 36600), "COOKING AIDS": (19, 12, 32364),
-                   "CONDIMENTS": (11, 3, 7296), "ORAL CARE": (4, 1, 876), "SKIN CLEANSING": (4, 1, 336)}
-PLAN_TOTALS = (115, 64, 330212, 466159, 1146783)
+# Since 2026-12-02: lp_run 11, the plan after the merged re-codes (Yuan's R1; docs/MANUSCRIPT_CHANGES_2026-12-02.md). Were lp_run
+# 10's: totals 115 / 64 / 330,212 / 466,159 / 1,146,783; Critical 15 / 15 / 58,832 / 22,000.87 / 29,053.78, Urgent 5 / 5 / 33,328 /
+# 10,094.07 / 30,051.35, Planned 95 / 44 / 238,052 / 434,063.65 / 1,087,677.49; categories Hair Care 30 / 19 / 130,116, Fabric Cleaning
+# 25 / 12 / 72,368, Deodorants & Fragrances 14 / 11 / 50,256, Fabric Enhancers 8 / 5 / 36,600, Cooking Aids 19 / 12 / 32,364,
+# Condiments 11 / 3 / 7,296, Oral Care 4 / 1 / 876, Skin Cleansing 4 / 1 / 336.
+TIER_B_URGENCY = {"CRITICAL": (12, 12, 51088, 17187.62, 26857.76), "URGENT": (5, 5, 35004, 10923.47, 31668.39),
+                  "PLANNED": (91, 44, 237776, 434939.88, 1090313.98)}
+TIER_B_CATEGORY = {"HAIR CARE": (27, 17, 134352), "FABRIC CLEANING": (22, 11, 76512), "DEODORANTS & FRAGRANCES": (14, 11, 49872),
+                   "COOKING AIDS": (19, 11, 27252), "FABRIC ENHANCERS": (7, 6, 27240),
+                   "CONDIMENTS": (11, 3, 7440), "ORAL CARE": (4, 1, 864), "SKIN CLEANSING": (4, 1, 336)}
+PLAN_TOTALS = (108, 61, 323868, 463051, 1148840)
 
 
 def _state_plan() -> tuple[int, int]:
@@ -1406,7 +1414,9 @@ def write_tables(d) -> tuple[Path, list[str]]:
     matched = y[(y.months > 0) & (y.prior_months > 0)].groupby("category_path")[["pesos", "prior_pesos"]].sum()
     allp = y.groupby("category_path")[["pesos", "prior_pesos"]].sum()
     nmatch = y[(y.months > 0) & (y.prior_months > 0)].groupby("category_path").size()
-    expected_yoy = {"COOKING AIDS": 1.5, "HAIR CARE": -9.4, "FABRIC CLEANING": -10.6, "FABRIC ENHANCERS": -55.1,
+    # Hair Care, Fabric Cleaning and Fabric Enhancers since the merged re-codes of 2026-12-02 (were -9.4, -10.6, -55.1): a re-coded
+    # product now matches its own prior year instead of reading as a drop.
+    expected_yoy = {"COOKING AIDS": 1.5, "HAIR CARE": -6.6, "FABRIC CLEANING": -10.7, "FABRIC ENHANCERS": -24.2,
                     "CONDIMENTS": 7.6, "DEODORANTS & FRAGRANCES": 4.2, "SKIN CARE": 11.6, "ORAL CARE": -19.6,
                     "SKIN CLEANSING": 12.1, "HOME & HYGIENE": -3.6, "OTHER FOODS": 25.8, "UNCLASSIFIED": -23.0,
                     "MINI MEALS": 339.6, "SCRATCH COOKING AIDS": -100.6, "DRESSINGS": -100.5}

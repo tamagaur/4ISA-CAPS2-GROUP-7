@@ -140,8 +140,9 @@ file's table above, and this session did not change it. Do not confuse the two: 
 ## 6. Why Unilever is not filled (evidence queried 2026-10-15)
 
 Unilever's sales listing has no row for a month a product sold nothing. The evidence that these gaps are real
-zero-sale months and not missing records (`Unilever_SKU_Demand_Fact_Real`, 4,473 in-span gap-months across 714 of
-1,807 products):
+zero-sale months and not missing records (`Unilever_SKU_Demand_Fact_Real`, re-read 2026-12-02 with the 38 merged re-codes, which
+were 4,473 / 714 / 1,807 before them; the rates below are 2026-10-15's; 4,418 in-span gap-months across 695 of
+1,769 products):
 
 - gap rate **38.3%** in the slowest-moving volume quartile against **5.7-9.5%** in the other three;
 - gaps come in long contiguous runs (4 of 526 multi-gap products have a regular interval);

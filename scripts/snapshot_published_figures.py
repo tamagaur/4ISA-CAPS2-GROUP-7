@@ -271,6 +271,12 @@ def cmd_write() -> int:
     return 0
 
 
+def current_pin(snap: dict) -> dict:
+    """The block a reader compares the database with: current_figures when the snapshot has one (2026-12-02, merged re-codes),
+    else the snapshot itself. Both carry "figures" and "actuals_version"; `figures` at the top stays the 2026-10-24 record."""
+    return snap.get("current_figures") or snap
+
+
 def cmd_verify() -> int:
     from analytics import actuals_version
     snap = json.loads(SNAP_JSON.read_text(encoding="utf-8"))
@@ -304,10 +310,16 @@ def cmd_verify() -> int:
         print(f"FAIL: live actuals version not read, nothing compared to live: {exc}")
         return 3
     drift = []
-    if live["key"] != snap["actuals_version"]["key"]:
-        drift.append(f"actuals version: snapshot {snap['actuals_version']['key']}, live {live['key']}")
+    # CURRENT FIGURES (2026-12-02, merged re-codes R1): when the snapshot carries a current_figures block, live is compared with it
+    # (aggregates only). The frozen rows above stay the 2026-10-24 record and keep reproducing `figures`: the rows of a later state
+    # are per-product sales, which never go in a commit (CLAUDE.md hard rule 9): current_figures is read from the database itself
+    # (cmd_write_current), with no frozen rows.
+    current = current_pin(snap)
+    want_key = current["actuals_version"]["key"]
+    if live["key"] != want_key:
+        drift.append(f"actuals version: pinned {want_key}, live {live['key']}")
     # Every pinned figure, both ways: one live does not give (a group not recomputed, a stored run gone) is a divergence too.
-    pinned = dict(flatten(snap["figures"]))
+    pinned = dict(flatten(current["figures"]))
     now_live = dict(flatten(live_fig))
     for k in sorted(set(pinned) | set(now_live)):
         if k not in now_live:
@@ -421,13 +433,49 @@ def cmd_march_impact() -> int:
     return 0
 
 
+def cmd_write_current() -> int:
+    """Pin the figures of the database as it is now as `current_figures` (aggregates only, read from the database by live_figures),
+    keeping the 2026-10-24 frozen rows and `figures` as they are. Written through report_path: from a local copy the JSON lands in
+    local/nonlive_reports/ and is copied into docs/ only on purpose, in the commit that says why."""
+    from analytics import actuals_version
+    snap = json.loads(SNAP_JSON.read_text(encoding="utf-8"))
+    conn, cur = connect()
+    try:
+        stamp = actuals_version.read(cur)
+        figures = live_figures(cur)
+        cur.execute("SELECT refresh_id, refreshed_at, trigger FROM mart.refresh_log ORDER BY refresh_id DESC LIMIT 1")
+        refresh = cur.fetchone()
+    finally:
+        conn.rollback()
+        conn.close()
+    snap["current_figures"] = {
+        "why": "the figures after the merged re-codes (Yuan's R1, 2026-12-02): live is compared with these; `figures` stays the "
+               "2026-10-24 record its frozen rows reproduce (the later rows are per-product sales, kept out of git: hard rule 9)",
+        "actuals_version": stamp,
+        "mart_refresh": {"refresh_id": refresh[0], "refreshed_at": refresh[1].isoformat(), "trigger": refresh[2]},
+        "figures": figures,
+        "published_doc_sections_verbatim": {
+            "source": "docs/ACCURACY_AS_SERVED.md", "doc_sha256": sha256(DOC),
+            **doc_sections(DOC.read_text(encoding="utf-8"), ("Headline (quote these)", "MASE pass rate (quote this one number)",
+                                                             "Per route (stored MASE definition)"))},
+    }
+    out = report_path(SNAP_JSON)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(snap, indent=1, default=str), encoding="utf-8")
+    print(f"wrote current_figures into {out.relative_to(REPO)} (actuals version {stamp['key']})")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--write", action="store_true")
     g.add_argument("--verify", action="store_true")
     g.add_argument("--march-impact", action="store_true")
+    g.add_argument("--write-current", action="store_true", help="pin the database's figures now as current_figures (no frozen rows)")
     args = ap.parse_args()
+    if args.write_current:
+        return cmd_write_current()
     return cmd_write() if args.write else cmd_verify() if args.verify else cmd_march_impact()
 
 

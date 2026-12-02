@@ -394,7 +394,8 @@ def compare(pinned: dict, live: dict) -> list[str]:
 
 def cross_pin(pin: dict) -> list[str]:
     """The full-span WAPE over every scored product is the published headline pooled WAPE: same run, rows and rule."""
-    pub = json.loads(PUBLISHED_JSON.read_text(encoding="utf-8"))["figures"]["headline_wape"]["as_served_calendar"]
+    from scripts.snapshot_published_figures import current_pin   # current_figures since 2026-12-02 (merged re-codes)
+    pub = current_pin(json.loads(PUBLISHED_JSON.read_text(encoding="utf-8")))["figures"]["headline_wape"]["as_served_calendar"]
     c = pin["figures"]["full"]["all_scored"]
     bad = []
     if (c["products"], c["product_months"]) != (pub["products"], pub["product_months"]):

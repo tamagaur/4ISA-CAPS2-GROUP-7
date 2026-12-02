@@ -98,5 +98,99 @@
   "Headline (quote these)": "| Run | Median product WAPE | Pooled WAPE (pieces) | Total WAPE (pesos) | Surplus share of miss (pesos) | Surplus share of miss (pieces) | Products | Product-months |\n|---|---|---|---|---|---|---|---|\n| **As served** (no calendar factor) | 38.55% | 30.12% | 10.02% | 56.40% | 56.99% | 310 | 4,370 |\n| **As served, calendar-adjusted** (the run 7 equivalent) | 36.37% | 28.87% | 8.70% | 52.95% | 53.44% | 310 | 4,370 |\n\n*As served* means: months after a product's last sale are scored (a forecast of 0 against 0 counts); the dead-SKU rule is applied as the live forecast applies it (6 months, positive sales only, returns and blanks are not sales); a net-negative month is 0 in both the history and the actual; a blank-quantity month is not scored. Total WAPE (pesos) is the WAPE of the monthly peso totals over products with a price; surplus share of miss is (over-forecast miss) / (total miss), in the unit named. Median product WAPE is over products whose scored actuals are not all 0 (15 of 310 products have an undefined WAPE in the plain run, 15 in the calendar run).",
   "MASE pass rate (quote this one number)": "**115 of 175** Unilever Tier A products (as of 2026-02, basis `t12m_new`) have MASE < 1 (65.7%); median MASE 0.755. The cohort is 189 products, 175 with status ok; 175 have a defined MASE (0 undefined).\n\nDefinition (Hyndman & Koehler 2006, non-seasonal), the same call that writes `Forecast_Result.mase` (`run_baseline_forecast.served_forecasts`): MASE = MAE / scale. MAE is the served model's rolling one-step error over the last 20% of the product's own series (median 6 months, blank-quantity months not scored). The scale is the mean absolute lag-1 difference, mean |y(t) - y(t-1)|, of the first 80% of that series only (in-sample naive, training months). Calendar-adjusted, as the live forecast is served. The gate (MASE < 1, `analytics.params.MASE_GATE`) is unchanged.\n\nCross-check: `Forecast_Result` for 2026-03-01 stores 115 of 175 for the same cohort. Since the recomputation trains XGBoost on the runner's own pool (2026-11-11), every product's MASE equals the stored one (175 of 175 to three decimals, measured 2026-11-12); the pass count is what to quote. A rolling-origin MASE over the whole as-served window (scale taken before each product's first scored month) is a different protocol with a different count and is not quoted.",
   "Per route (stored MASE definition)": "Same 175 products and the same scored product-months as the MASE figure above (the last 20% of each product's series, rolling one step, calendar-adjusted as served). Route = the bin the router assigns the product today (short / medium / long history). WAPE is pooled over the route's scored product-months: sum |actual - forecast| / sum |actual|. MASE is the median over the route's products, with each product's own scale. The MA3 columns score the plain 3-month moving average on exactly the same rows; it is not calendar-adjusted, so on rows where MA3 is the served model the two differ by the calendar factor alone.\n\n| Route | Served model(s) | Products | Scored product-months | WAPE, selected | WAPE, MA3 | Median MASE, selected | Median MASE, MA3 | MASE < 1, selected | MASE < 1, MA3 |\n|---|---|---|---|---|---|---|---|---|---|\n| short | ma3 36 | 36 | 68 | 39.88% | 44.46% | 0.738 | 0.707 | 24 of 36 | 22 of 36 |\n| medium | tsb 34 | 34 | 137 | 57.49% | 67.22% | 1.056 | 1.186 | 15 of 34 | 11 of 34 |\n| long | xgb_ma3_avg 104, ma3 1 | 105 | 760 | 32.89% | 35.75% | 0.733 | 0.904 | 76 of 105 | 63 of 105 |\n| all routes | xgb_ma3_avg 104, ma3 37, tsb 34 | 175 | 965 | 34.43% | 37.70% | 0.755 | 0.912 | 115 of 175 | 96 of 175 |"
+ },
+ "current_figures": {
+  "why": "the figures after the merged re-codes (Yuan's R1, 2026-12-02): live is compared with these; `figures` stays the 2026-10-24 record its frozen rows reproduce (the later rows are per-product sales, kept out of git: hard rule 9)",
+  "actuals_version": {
+   "key": "actuals-2026-02-fe117168af90",
+   "latest_actual_month": "2026-02",
+   "demand_rows": 24733,
+   "demand_pieces": 100888220.0,
+   "fingerprint": "fe117168af90b5292ea23f08cf0f4dba",
+   "latest_load_event_key": 382,
+   "mart_refresh_id": 85,
+   "mart_refreshed_at": "2026-12-02T19:59:58.946644+08:00"
+  },
+  "mart_refresh": {
+   "refresh_id": 85,
+   "refreshed_at": "2026-12-02T19:59:58.946644+08:00",
+   "trigger": "manual"
+  },
+  "figures": {
+   "headline_wape": {
+    "as_served": {
+     "median_product_wape_served": 0.3790766772692005,
+     "pooled_wape_pcs_served": 0.2944326036929437,
+     "total_wape_pesos_served": 0.10013120463884805,
+     "surplus_share_of_miss_pesos": 0.5543186553565181,
+     "surplus_share_of_miss_pieces": 0.555020659828364,
+     "products": 291,
+     "product_months": 4260
+    },
+    "as_served_calendar": {
+     "median_product_wape_served": 0.36047387399300485,
+     "pooled_wape_pcs_served": 0.28205878149536934,
+     "total_wape_pesos_served": 0.0822953482971825,
+     "surplus_share_of_miss_pesos": 0.5200871926723892,
+     "surplus_share_of_miss_pieces": 0.5201476179570855,
+     "products": 291,
+     "product_months": 4260
+    }
+   },
+   "mase": {
+    "products_scored": 167,
+    "mase_below_1": 108,
+    "pass_rate": 0.6467065868263473,
+    "median_mase": 0.756
+   },
+   "error_decomposition": {
+    "A": {
+     "product_months": 4260,
+     "over_pieces": 9000426.893093608,
+     "absorbed_pieces": 5102634.773453957,
+     "beyond_pieces": 3200539.431239605,
+     "under_without_safety_stock_pieces": -2.103400786879206e-11,
+     "total_error_pieces": 17303601.09778717,
+     "over_pesos": 117754157.47100641,
+     "absorbed_pesos": 64301227.36531657,
+     "beyond_pesos": 44356953.57552002,
+     "exceeds_safety_stock_months": 845,
+     "exceedance_rate": 0.1983568075117371
+    },
+    "B": {
+     "product_months": 5124,
+     "over_pieces": 681709.7317306525,
+     "absorbed_pieces": 349564.97739309963,
+     "beyond_pieces": 278043.0056229179,
+     "under_without_safety_stock_pieces": 2.200692753029365e-12,
+     "total_error_pieces": 1309317.7147466699,
+     "over_pesos": 20456380.306624934,
+     "absorbed_pesos": 10708697.433591599,
+     "beyond_pesos": 9340581.63851301,
+     "exceeds_safety_stock_months": 965,
+     "exceedance_rate": 0.1883294301327088
+    },
+    "C": {
+     "product_months": 11614,
+     "over_pieces": 379173.0016064633,
+     "absorbed_pieces": 155207.0553194702,
+     "beyond_pieces": 165790.38938675958,
+     "under_without_safety_stock_pieces": -8.927873631353611e-13,
+     "total_error_pieces": 700170.4463126931,
+     "over_pesos": 13411785.94800995,
+     "absorbed_pesos": 6598597.866982939,
+     "beyond_pesos": 7751529.34134289,
+     "exceeds_safety_stock_months": 1820,
+     "exceedance_rate": 0.15670742207680385
+    }
+   }
+  },
+  "published_doc_sections_verbatim": {
+   "source": "docs/ACCURACY_AS_SERVED.md",
+   "doc_sha256": "f6f8106c6c9bcf90e3bbea364f38c2e3482668dc2ec498efd7646f6dfaac3aef",
+   "Headline (quote these)": "| Run | Median product WAPE | Pooled WAPE (pieces) | Total WAPE (pesos) | Surplus share of miss (pesos) | Surplus share of miss (pieces) | Products | Product-months |\n|---|---|---|---|---|---|---|---|\n| **As served** (no calendar factor) | 37.91% | 29.44% | 10.01% | 55.43% | 55.50% | 291 | 4,260 |\n| **As served, calendar-adjusted** (the run 7 equivalent) | 36.05% | 28.21% | 8.23% | 52.01% | 52.01% | 291 | 4,260 |\n\n*As served* means: months after a product's last sale are scored (a forecast of 0 against 0 counts); the dead-SKU rule is applied as the live forecast applies it (6 months, positive sales only, returns and blanks are not sales); a net-negative month is 0 in both the history and the actual; a blank-quantity month is not scored. Total WAPE (pesos) is the WAPE of the monthly peso totals over products with a price; surplus share of miss is (over-forecast miss) / (total miss), in the unit named. Median product WAPE is over products whose scored actuals are not all 0 (12 of 291 products have an undefined WAPE in the plain run, 12 in the calendar run).",
+   "MASE pass rate (quote this one number)": "**108 of 167** Unilever Tier A products (as of 2026-02, basis `t12m_new`) have MASE < 1 (64.7%); median MASE 0.756. The cohort is 177 products, 167 with status ok; 167 have a defined MASE (0 undefined).\n\nDefinition (Hyndman & Koehler 2006, non-seasonal), the same call that writes `Forecast_Result.mase` (`run_baseline_forecast.served_forecasts`): MASE = MAE / scale. MAE is the served model's rolling one-step error over the last 20% of the product's own series (median 7 months, blank-quantity months not scored). The scale is the mean absolute lag-1 difference, mean |y(t) - y(t-1)|, of the first 80% of that series only (in-sample naive, training months). Calendar-adjusted, as the live forecast is served. The gate (MASE < 1, `analytics.params.MASE_GATE`) is unchanged.\n\nCross-check: `Forecast_Result` for 2026-03-01 stores 108 of 167 for the same cohort. Since the recomputation trains XGBoost on the runner's own pool (2026-11-11), every product's MASE equals the stored one (175 of 175 to three decimals, measured 2026-11-12, before the merged re-codes of 2026-12-02 changed the cohort); the pass count is what to quote. A rolling-origin MASE over the whole as-served window (scale taken before each product's first scored month) is a different protocol with a different count and is not quoted.",
+   "Per route (stored MASE definition)": "Same 167 products and the same scored product-months as the MASE figure above (the last 20% of each product's series, rolling one step, calendar-adjusted as served). Route = the bin the router assigns the product today (short / medium / long history). WAPE is pooled over the route's scored product-months: sum |actual - forecast| / sum |actual|. MASE is the median over the route's products, with each product's own scale. The MA3 columns score the plain 3-month moving average on exactly the same rows; it is not calendar-adjusted, so on rows where MA3 is the served model the two differ by the calendar factor alone.\n\n| Route | Served model(s) | Products | Scored product-months | WAPE, selected | WAPE, MA3 | Median MASE, selected | Median MASE, MA3 | MASE < 1, selected | MASE < 1, MA3 |\n|---|---|---|---|---|---|---|---|---|---|\n| short | ma3 27 | 27 | 53 | 49.29% | 54.69% | 0.767 | 0.714 | 16 of 27 | 14 of 27 |\n| medium | tsb 34 | 34 | 137 | 53.69% | 59.47% | 1.056 | 1.186 | 15 of 34 | 11 of 34 |\n| long | xgb_ma3_avg 106 | 106 | 789 | 32.45% | 37.38% | 0.691 | 0.888 | 77 of 106 | 67 of 106 |\n| all routes | xgb_ma3_avg 106, tsb 34, ma3 27 | 167 | 979 | 34.03% | 39.02% | 0.756 | 0.925 | 108 of 167 | 92 of 167 |"
+  }
  }
 }

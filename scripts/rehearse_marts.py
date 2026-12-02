@@ -84,8 +84,10 @@ CHECKS = [
         FROM public.inventory_fact_real inv JOIN public.product_dimension pd ON pd.product_key = inv.product_key
         WHERE inv.principal = 'unilever' GROUP BY inv._period, inv.product_key, pd.pack_size""",
      """SELECT period, product_key, pieces FROM {schema}.inventory_mart_real WHERE principal = 'unilever'"""),
+    # A merged re-code's old product is left out of accuracy_mart since migration 0083 (Yuan's R1, 2026-12-02).
     ("accuracy: one row per forecast history value",
-     """SELECT run_id, product_key, month FROM {schema}.forecast_run_value""",
+     """SELECT run_id, product_key, month FROM {schema}.forecast_run_value v
+        WHERE NOT EXISTS (SELECT 1 FROM public.product_recode rc WHERE rc.old_product_key = v.product_key)""",
      """SELECT run_id, product_key, month FROM {schema}.accuracy_mart"""),
     ("forecast history: stored run = forecast_result",
      """SELECT product_key, to_char(forecast_date, 'YYYY-MM'), forecast_value, status FROM public.forecast_result""",
@@ -96,22 +98,24 @@ CHECKS = [
 
 # kelvin/surplus-bias-experiment 3226cc4 README Part 0.2: on the 29-month backtest of the 107
 # products Tier A as of 2026-02 (2,419 product-months), 1,142 possibly stock-limited and
-# 1,277 not. Checked only when that run is in the history (copied, or live).
+# 1,277 not; 1,144 and 1,275 since the merged re-codes of 2026-12-02 (Yuan's R1: the same 2,419 product-months, the merged history
+# moves two months across the stock-limited rule). Checked only when that run is in the history (copied, or live).
 SURVIVOR_RUN = "backtest 2023-10..2026-02, Tier A as of 2026-02 (107, survivor cohort)"
 RECORDED_IF_HISTORY = [
     ("stock-limited (Part 0.1) on the fixed-107 backtest: true",
-     f"SELECT COUNT(*) FROM {{schema}}.accuracy_mart WHERE run_label = '{SURVIVOR_RUN}' AND possibly_stock_limited", 1142),
+     f"SELECT COUNT(*) FROM {{schema}}.accuracy_mart WHERE run_label = '{SURVIVOR_RUN}' AND possibly_stock_limited", 1144),
     ("stock-limited (Part 0.1) on the fixed-107 backtest: false",
-     f"SELECT COUNT(*) FROM {{schema}}.accuracy_mart WHERE run_label = '{SURVIVOR_RUN}' AND NOT possibly_stock_limited", 1277),
+     f"SELECT COUNT(*) FROM {{schema}}.accuracy_mart WHERE run_label = '{SURVIVOR_RUN}' AND NOT possibly_stock_limited", 1275),
 ]
 
 # Figures already on record, recomputed from the marts.
 RECORDED = [
     # 108 / PHP 1,689,351.75: Unilever products in the 2026-03 count (counted 2026-04-06) with no piece sold
-    # 2025-09..2026-02 - reproduced from inventory_fact_real + unilever_sku_demand_fact_real on 2026-10-04.
-    ("idle stock at the 2026-03 count: products", "SELECT COUNT(*) FROM {schema}.idle_stock WHERE count_period = '2026-03'", 108),
+    # 2025-09..2026-02 - reproduced from inventory_fact_real + unilever_sku_demand_fact_real on 2026-10-04. 106 / PHP 1,688,149.07
+    # since the merged re-codes of 2026-12-02 (Yuan's R1): a merged pair's two codes are one product in the count and the sales.
+    ("idle stock at the 2026-03 count: products", "SELECT COUNT(*) FROM {schema}.idle_stock WHERE count_period = '2026-03'", 106),
     ("idle stock at the 2026-03 count: pesos", "SELECT ROUND(SUM(pesos), 2) FROM {schema}.idle_stock WHERE count_period = '2026-03'",
-     1689351.75),
+     1688149.07),
 ]
 
 

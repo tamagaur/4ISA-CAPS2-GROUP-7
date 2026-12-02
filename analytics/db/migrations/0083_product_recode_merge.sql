@@ -13,7 +13,8 @@
 --                      blocked and PO quantities added. Only pairs of two Unilever products are accepted (the trigger below), so Del
 --                      Monte's rows read exactly as before.
 -- mart.refresh()       sales_mart and inventory_mart remap the old product the same way (from 0050's body, two FROM clauses changed),
---                      and its p_partial_counts default is analytics.params.POSSIBLY_PARTIAL_COUNTS since R2 (2024-03, 2024-04, 2025-05).
+--                      and its p_partial_counts default is analytics.params.POSSIBLY_PARTIAL_COUNTS since R2 (2024-03, 2024-04, 2025-05),
+--                      and accuracy_mart leaves a merged pair's old product out (a stored run's forecast for it would score against 0).
 -- mart.refresh_error_decomposition()   gains p_run_labels: the as-served backtest runs it scores are the ones named (analytics/marts
 --                      passes the three calendar-adjusted runs of the pair set in force, analytics/run_labels.py), so taking a pair out
 --                      and re-running gives back exactly the decomposition of before. NULL keeps 0077's rule (newest matching run).
@@ -411,6 +412,9 @@ BEGIN
         LEFT JOIN real_counts cc ON cc.period = fv.month
         LEFT JOIN mart.inventory_mart ci ON ci.principal = 'unilever' AND ci.data_kind = 'real'
               AND ci.period = fv.month AND ci.product_key = fv.product_key
+        -- 0083: a merged re-code's OLD product is not scored: its sales now count under the new product, so a stored run's
+        -- forecast for it would be scored against 0 (runs written before the merge, e.g. 20-23).
+        WHERE NOT EXISTS (SELECT 1 FROM product_recode rc WHERE rc.old_product_key = fv.product_key)
     ),
     -- The yardstick of kelvin/surplus-bias-experiment 3226cc4 README Part 0.1: the product's
     -- mean monthly pieces over the p_avg_months months BEFORE the month, counted from its

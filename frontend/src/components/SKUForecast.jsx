@@ -575,6 +575,17 @@ const SKUForecast = () => {
       if (!code) return null;
       return sourceSKUs.find((s) => s.code === code) ?? null;
     });
+    // A link to a merged re-code's OLD code (Yuan's R1): that code is no longer listed, its history counts under the new
+    // code, so open the new code (which says "merged from <old code>") instead of falling back to another product.
+    if (linked && !sourceSKUs.some((s) => s.code === linked)) {
+      getForecast(linked, { principal })
+        .then((res) => {
+          const m = res?.recode_merged;
+          const target = m?.role === 'old' ? sourceSKUs.find((s) => s.code === String(m.new_code)) : null;
+          if (target) setSelectedSKU(target);
+        })
+        .catch(() => {});
+    }
   }, [sourceSKUs]);
 
   // Pinned SKUs. localStorage, NOT sessionStorage or the module-scoped
@@ -2438,9 +2449,9 @@ const SKUForecast = () => {
                 </p>
               )}
 
-              {/* A merged re-code's old code (Yuan's R1): its history is counted under the new code, so it has no chart of
-                  its own; say where its sales went. */}
-              {!isForecastColdLoad && !forecastError && forecastResult && recodeMerged?.role === 'old' && (
+              {/* A merged re-code (Yuan's R1), when there is no chart to carry the note (an old code has no history of its
+                  own; a new code's merged history may not reach the picked range): say where the sales are counted. */}
+              {!isForecastColdLoad && !forecastError && forecastResult && recodeMergedText && (
                 <p className="forecast-subtitle">
                   {recodeMergedText} (switch around {formatPeriod(recodeMerged.switch_month)}; merged on Yuan&apos;s decision, not confirmed by SSM).
                 </p>

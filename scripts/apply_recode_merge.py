@@ -6,6 +6,8 @@ What it runs, in order (each a child process; it stops at the first failure):
   3. ABC           python -m analytics.classification.orchestrate_abc --period <every stored period> --method <m> --principal unilever
                    --schema public, for m = t12m_new (the plan's basis), single, t3m: every Unilever method with stored rows
                    (a period's rows = that run's output: an old code drops out). Del Monte's ABC is not run.
+  3b. segments    python -m analytics.segmentation.orchestrate_segment for each stored Unilever (cohort, method) run (sku_traits /
+                   sku_segment, the /segment panel's traits), so a merged old code leaves them too
   4. forecast      python -m scripts.run_baseline_forecast --calendar-factor --write
   5. review flags  python -m scripts.compute_review_flags --calendar-factor --write
   6. backtests     python -m scripts.accuracy_as_served --write-run --target-public      (NEW runs, labelled with the pair set)
@@ -86,6 +88,20 @@ def stored_runs(url: str) -> tuple[int, int]:
         conn.close()
 
 
+def segment_runs(url: str) -> list[tuple[str, str]]:
+    """(cohort_period, abc_method) of every stored Unilever segmentation run (sku_traits), rebuilt on the merged history."""
+    conn = psycopg2.connect(url)
+    try:
+        cur = conn.cursor()
+        cur.execute("SET TRANSACTION READ ONLY")
+        cur.execute("""SELECT DISTINCT t.cohort_period, t.abc_method FROM sku_traits t
+                       JOIN product_dimension p ON p.product_key = t.product_key AND p.principal = 'unilever' ORDER BY 1, 2""")
+        return [(a, b) for a, b in cur.fetchall()]
+    finally:
+        conn.rollback()
+        conn.close()
+
+
 def steps(url: str) -> list[tuple[str, list[str]]]:
     """The chain. The backtest steps are left out when every run label of the current pair set is already stored: a pair set
     that was applied before (e.g. the file taken back to no pairs: runs 20-23) already has its runs, and accuracy_as_served
@@ -97,6 +113,8 @@ def steps(url: str) -> list[tuple[str, list[str]]]:
         ("sync", ["-m", "scripts.recode_pairs_sync", "--write"]),
         *[(f"abc {m}", ["-m", "analytics.classification.orchestrate_abc", "--period", *periods(url, m), "--schema", "public",
                         "--method", m, "--principal", "unilever"]) for m in ABC_METHODS if periods(url, m)],
+        *[(f"segments {c} {m}", ["-m", "analytics.segmentation.orchestrate_segment", "--principal", "unilever", "--cohort-period", c,
+                                  "--abc-method", m, "--schema", "public"]) for c, m in segment_runs(url)],
         ("forecast", ["-m", "scripts.run_baseline_forecast", "--calendar-factor", "--write"]),
         ("review flags", ["-m", "scripts.compute_review_flags", "--calendar-factor", "--write"]),
     ]

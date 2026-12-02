@@ -59,7 +59,9 @@ def live():
 def test_live_product_demand_view_holds_only_real_rows(live):
     live.execute("""
         SELECT (SELECT COUNT(*) FROM product_demand_view),
-               (SELECT COUNT(*) FROM unilever_sku_demand_fact_real) + (SELECT COUNT(*) FROM sellout_fact_real)
+               -- the base tables' real rows: since migration 0083 unilever_sku_demand_fact_real merges re-coded products (Yuan's R1),
+               -- which product_demand_view does not, so the view's own rule (is_demo = false, 0074) is what it is held to
+               (SELECT COUNT(*) FROM unilever_sku_demand_fact WHERE is_demo = false) + (SELECT COUNT(*) FROM sellout_fact_real)
     """)
     in_view, real = live.fetchone()
     assert in_view == real, f"the view holds {in_view} rows, the _Real views {real}"

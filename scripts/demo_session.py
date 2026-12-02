@@ -281,11 +281,23 @@ def write_rows(conn, rows: list[dict], month: str) -> int:
     cur.execute("DELETE FROM unilever_sku_demand_fact WHERE calendar_month = %s AND is_demo AND fill_source IS NOT NULL", (month,))
     retired = cur.rowcount
     execute_values(cur, INSERT_SQL, values)
+    # What the view must show: one row per product, a merged re-code's old code counted under its new code (migration 0083, Yuan's
+    # R1, 2026-12-02: a file can still carry an old code's last sales, which the view adds into the new code's row). A database
+    # without product_recode (no 0083, e.g. the practice copy) shows one row per row written, as before.
+    cur.execute("SELECT to_regclass('product_recode') IS NOT NULL")
+    if cur.fetchone()[0]:
+        cur.execute("""SELECT count(DISTINCT COALESCE(rc.new_product_key, f.product_key)) FROM unilever_sku_demand_fact f
+                       LEFT JOIN product_recode rc ON rc.old_product_key = f.product_key
+                       WHERE f.calendar_month = %s AND f.is_demo AND f._src_file = %s""", (month, ds.TAG))
+        expected = cur.fetchone()[0]
+    else:
+        expected = len(values)
     cur.execute("SELECT count(*) FROM unilever_sku_demand_fact_real WHERE calendar_month = %s AND is_demo", (month,))
     seen = cur.fetchone()[0]
-    if seen != len(values):
+    if seen != expected:
         conn.rollback()
-        raise SystemExit(f"REFUSED: {len(values)} rows written but the demand view shows {seen}: nothing was loaded")
+        raise SystemExit(f"REFUSED: {len(values)} rows written ({expected} products once merged re-codes count as one) but the demand "
+                         f"view shows {seen}: nothing was loaded")
     conn.commit()
     if retired:
         say("load", f"{retired} retired placeholder rows for {month} set aside while it is loaded (a rollback puts them back)")

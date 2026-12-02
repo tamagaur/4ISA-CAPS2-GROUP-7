@@ -12,16 +12,16 @@ Figures keep the chapter's section-level scheme (Figure 4.2.N within §4.2, Figu
 |---|---|---|---|---|
 | Figure 4.2.1 | Figure 4.2.1 | Key Performance Indicators, Unilever (Dashboard) (screenshot) | unchanged position | n/a |
 | Figure 4.2.2 | Figure 4.2.2 | Monthly Sales versus Stock on Hand, Unilever (Dashboard) (screenshot) | unchanged position | n/a |
-| Figure 4.2.3 | new (a) | Monthly Pieces Sold and Stock on Hand, Unilever | §4.2.1.1.2, after Table 4.2.2, before the paragraph beginning "Monthly sales ranged from a low…" | pass |
+| Figure 4.2.3 | new (a) | Monthly Pieces Sold and Stock on Hand, Unilever | §4.2.1.1.2, after Table 4.2.2, before the paragraph beginning "Monthly sales ranged from a low…" | **HELD** |
 | Figure 4.2.4 | Figure 4.2.3 | Year-over-Year Monthly Sales, Unilever (Dashboard) (screenshot) | unchanged position | n/a |
 | Figure 4.2.5 | new (b) | Annual Sales Value and Volume, Unilever (Index, 2023 = 100) | §4.2.1.1.2, after Table 4.2.3, before the paragraph beginning "Sales grew by less than 2% a year…" | pass |
 | Figure 4.2.6 | Figure 4.2.4 | Sales by Category, Unilever (Category Trends page) (screenshot) | unchanged position | n/a |
-| Figure 4.2.7 | new (c) | Sales by Category, Unilever | §4.2.1.1.3, after Table 4.2.4 and its Note, before "Four categories, Cooking Aids (24.8%)…" | pass |
+| Figure 4.2.7 | new (c) | Sales by Category, Unilever | §4.2.1.1.3, after Table 4.2.4 and its Note, before "Four categories, Cooking Aids (24.8%)…" | **HELD** |
 | Figure 4.2.8 | Figure 4.2.5 | ABC Classification and Pareto Curve, Unilever (ABC Classification page) (screenshot) | unchanged position | n/a |
-| Figure 4.2.9 | new (d) | ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new) | §4.2.1.1.4, after Table 4.2.5, before "As of February 2026, 1,091 Unilever products were ranked…" | pass |
+| Figure 4.2.9 | new (d) | ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new) | §4.2.1.1.4, after Table 4.2.5, before "As of February 2026, 1,091 Unilever products were ranked…" | **HELD** |
 | Figure 4.2.10 | Figure 4.2.6 | Products Entering and Leaving Class A, Unilever (Dashboard) (screenshot) | unchanged position | n/a |
 | Figure 4.2.11 | Figure 4.2.7 | FSN Classification, Unilever (ABC Classification page) (screenshot) | unchanged position | n/a |
-| Figure 4.2.12 | new (e) | FSN Movement by ABC Class, Unilever (Tier A as of 2026-02) | §4.2.1.1.6, after Table 4.2.7, before "Of 1,091 products, 620 (56.8%) were Fast-moving…" | pass |
+| Figure 4.2.12 | new (e) | FSN Movement by ABC Class, Unilever (Tier A as of 2026-02) | §4.2.1.1.6, after Table 4.2.7, before "Of 1,091 products, 620 (56.8%) were Fast-moving…" | **HELD** |
 | Figure 4.2.13 | Figure 4.2.8 | Demand Pattern Panel of a Tier A Product (SKU Forecast page) (screenshot) | unchanged position | n/a |
 | Figure 4.2.14 | Figure 4.2.9 | Idle Stock and Stock Above Policy, Unilever (Dashboard) (screenshot) | unchanged position | n/a |
 | Figure 4.2.15 | Figure 4.2.10 | Key Performance Indicators, Del Monte (Dashboard) (screenshot) | unchanged position | n/a |
@@ -43,7 +43,7 @@ Figures keep the chapter's section-level scheme (Figure 4.2.N within §4.2, Figu
 | Figure 4.2.31 | Figure 4.2.17 | Order Plan for March 2026, Unilever (Reorder Recommendations page) (screenshot) | unchanged position | n/a |
 | Figure 4.2.32 | new (m) | Order Plan by Urgency, Unilever (cycle March 2026) | §4.2.3.1.2, after Table 4.2.19, before "Of the 110 rows in the cycle…" (that paragraph is itself rewritten by edit list item 9) | pass |
 | Figure 4.2.33 | new (n) | Order Plan by Category, Unilever (cycle March 2026) | §4.2.3.1.3, after Table 4.2.20, before Table 4.2.21 | pass |
-| Figure 4.2.34 | new (o) | Per-Product Plan against the 3-Week Rule (115 products, cycle March 2026) | §4.2.3.1.4, after Table 4.2.22, before "For the 109 planned products, the per-product target stock…" | **HELD** |
+| Figure 4.2.34 | new (o) | Per-Product Plan against the 3-Week Rule (108 products, cycle March 2026) | §4.2.3.1.4, after Table 4.2.22, before "For the 109 planned products, the per-product target stock…" | **HELD** |
 | Figure 4.2.35 | Figure 4.2.18 | Dismissing a Recommendation with a Reason (Reorder Recommendations page) (screenshot) | unchanged position | n/a |
 
 Figures 4.3.1 – 4.3.13: unchanged (old = new). Chapter 5: no figures, before or after.
@@ -86,14 +86,14 @@ No paragraph of Chapter 4 or 5 cites a Figure 4.2.x by number (searched the full
 | Figure 4.2.22 | "(Figure 4.2.22)" after "…109 passed the quality gate (MASE below 1), with a median MASE of 0.827" |
 | Figure 4.2.24 | "(Figure 4.2.24)" after "…the blocks" in §4.2.2.3.2's "For each history segment…" sentence — HELD, see the gate |
 | Figure 4.2.26 | "(Figures 4.2.26, 4.2.27 and 4.2.28)" after "The monthly table shows when the error was largest" |
-| Figure 4.2.29 | new sentence at the end of §4.2.3.1.1: "Figure 4.2.29 splits the backtest's forecast error for Tier A into over-buying (9,389,241 pieces), under-forecast absorbed by safety stock (5,083,650) and under-forecast beyond it (3,096,724); demand exceeded the forecast by more than the safety stock in 852 of 4,370 product-months (19.50%), worth ₱43,767,343 at average selling price, and Figure 4.2.30 shows how few products carry most of it." |
+| Figure 4.2.29 | new sentence at the end of §4.2.3.1.1: "Figure 4.2.29 splits the backtest's forecast error for Tier A into over-buying (9,000,427 pieces), under-forecast absorbed by safety stock (5,102,635) and under-forecast beyond it (3,200,539); demand exceeded the forecast by more than the safety stock in 845 of 4,260 product-months (19.84%), worth ₱44,356,954 at average selling price, and Figure 4.2.30 shows how few products carry most of it." |
 | Figure 4.2.32 | "(Figure 4.2.32)" after the first sentence of the rewritten urgency paragraph |
 | Figure 4.2.33 | "(Table 4.2.20, Figure 4.2.33)" in place of the first mention of the category orders |
 | Figure 4.2.34 | "(Figure 4.2.34)" after "…or 3.59 weeks of sales" |
 
 ## Captions and gate results
 
-### Figure 4.2.3 Monthly Pieces Sold and Stock on Hand, Unilever (gate: pass)
+### Figure 4.2.3 Monthly Pieces Sold and Stock on Hand, Unilever (HELD)
 
 File: `reports/figures/fig_a_monthly_sales_stock.png`
 
@@ -101,7 +101,19 @@ Caption: Figure 4.2.3 Monthly Pieces Sold and Stock on Hand, Unilever. Source: m
 
 Chart note: Two panels on one month axis instead of one chart with two y-axes: pieces and pesos do not share a scale, and a second axis makes the bar tops and the line appear to cross where nothing meets.
 
-Gate: 36 of 36 checks agree with the manuscript or the edit list.
+Gate: 24 of 36 checks agree with the manuscript or the edit list.
+- **Disagrees:** 2025-03 products sold: data gives `668`, Table 4.2.2 states `674`.
+- **Disagrees:** 2025-04 products sold: data gives `662`, Table 4.2.2 states `665`.
+- **Disagrees:** 2025-05 products sold: data gives `731`, Table 4.2.2 states `732`.
+- **Disagrees:** 2025-06 products sold: data gives `703`, Table 4.2.2 states `708`.
+- **Disagrees:** 2025-07 products sold: data gives `692`, Table 4.2.2 states `708`.
+- **Disagrees:** 2025-08 products sold: data gives `704`, Table 4.2.2 states `716`.
+- **Disagrees:** 2025-09 products sold: data gives `763`, Table 4.2.2 states `774`.
+- **Disagrees:** 2025-10 products sold: data gives `759`, Table 4.2.2 states `768`.
+- **Disagrees:** 2025-11 products sold: data gives `745`, Table 4.2.2 states `754`.
+- **Disagrees:** 2025-12 products sold: data gives `679`, Table 4.2.2 states `687`.
+- **Disagrees:** 2026-01 products sold: data gives `762`, Table 4.2.2 states `770`.
+- **Disagrees:** 2026-02 products sold: data gives `773`, Table 4.2.2 states `779`.
 
 ### Figure 4.2.5 Annual Sales Value and Volume, Unilever (Index, 2023 = 100) (gate: pass)
 
@@ -113,29 +125,49 @@ Chart note: Indexed to 2023 = 100 rather than pesos and pieces side by side on o
 
 Gate: 12 of 12 checks agree with the manuscript or the edit list.
 
-### Figure 4.2.7 Sales by Category, Unilever (gate: pass)
+### Figure 4.2.7 Sales by Category, Unilever (HELD)
 
 File: `reports/figures/fig_c_sales_by_category.png`
 
 Caption: Figure 4.2.7 Sales by Category, Unilever. Source: GET /category-trends (revenue over the last 12 observed months; a negative month counts as 0). Period: March 2025 – February 2026. Not shown: year-over-year change and trend (Table 4.2.4); categories under 0.1% of revenue have bars too short to see and are read from their labels; Other Nutrition sold nothing in the window.
 
-Gate: 17 of 17 checks agree with the manuscript or the edit list.
+Gate: 13 of 17 checks agree with the manuscript or the edit list.
+- **Disagrees:** COOKING AIDS sales (PHP): data gives `97376250`, Table 4.2.4 states `97376426`.
+- **Disagrees:** HAIR CARE sales (PHP): data gives `90232898`, Table 4.2.4 states `90239263`.
+- **Disagrees:** FABRIC CLEANING sales (PHP): data gives `79764971`, Table 4.2.4 states `79765275`.
+- **Disagrees:** FABRIC ENHANCERS sales (PHP): data gives `14271209`, Table 4.2.4 states `14277793`.
 
-### Figure 4.2.9 ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new) (gate: pass)
+### Figure 4.2.9 ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new) (HELD)
 
 File: `reports/figures/fig_d_abc_pareto.png`
 
-Caption: Figure 4.2.9 ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new). Source: unilever_sku_demand_fact_real, revenue by the classifier's rule (analytics/classification/orchestrate_abc._window_revenue); class from GET /abc (abc_classification, method t12m_new). Period: 2025-03 – 2026-02 (12 months to the classification period 2026-02). Not shown: products with no positive revenue in the window (not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 14 Class A products sit beyond the 80% line because the new-product rule added them.
+Caption: Figure 4.2.9 ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new). Source: unilever_sku_demand_fact_real, revenue by the classifier's rule (analytics/classification/orchestrate_abc._window_revenue); class from GET /abc (abc_classification, method t12m_new). Period: 2025-03 – 2026-02 (12 months to the classification period 2026-02). Not shown: products with no positive revenue in the window (not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 10 Class A products sit beyond the 80% line because the new-product rule added them.
 
-Gate: 10 of 10 checks agree with the manuscript or the edit list.
+Gate: 2 of 10 checks agree with the manuscript or the edit list.
+- **Disagrees:** Class A products: data gives `177`, Table 4.2.5 states `189`.
+- **Disagrees:** Class A share of revenue (%): data gives `80.7`, Table 4.2.5 states `81.0`.
+- **Disagrees:** Class B products: data gives `226`, Table 4.2.5 states `230`.
+- **Disagrees:** Class B share of revenue (%): data gives `14.3`, Table 4.2.5 states `14.0`.
+- **Disagrees:** Class C products: data gives `665`, Table 4.2.5 states `672`.
+- **Disagrees:** products ranked: data gives `1068`, Table 4.2.5 states `1091`.
+- **Disagrees:** top 20% count: data gives `214`, §4.2.1.1.4 prose states `219`.
+- **Disagrees:** top 20% share (%): data gives `84.8`, §4.2.1.1.4 prose states `84.4`.
 
-### Figure 4.2.12 FSN Movement by ABC Class, Unilever (Tier A as of 2026-02) (gate: pass)
+### Figure 4.2.12 FSN Movement by ABC Class, Unilever (Tier A as of 2026-02) (HELD)
 
 File: `reports/figures/fig_e_fsn_by_abc.png`
 
 Caption: Figure 4.2.12 FSN Movement by ABC Class, Unilever (Tier A as of 2026-02). Source: GET /fsn (movement over the latest 12 observed months) joined to GET /abc (class, t12m_new). Period: March 2025 – February 2026. Not shown: products with no ABC class (none in this period); movement in pieces or pesos; the ADI value behind each label.
 
-Gate: 9 of 9 checks agree with the manuscript or the edit list.
+Gate: 1 of 9 checks agree with the manuscript or the edit list.
+- **Disagrees:** Class A F: data gives `159`, Table 4.2.7 states `165`.
+- **Disagrees:** Class A S: data gives `15`, Table 4.2.7 states `19`.
+- **Disagrees:** Class A N: data gives `3`, Table 4.2.7 states `5`.
+- **Disagrees:** Class B F: data gives `194`, Table 4.2.7 states `190`.
+- **Disagrees:** Class B S: data gives `19`, Table 4.2.7 states `24`.
+- **Disagrees:** Class B N: data gives `13`, Table 4.2.7 states `16`.
+- **Disagrees:** Class C F: data gives `266`, Table 4.2.7 states `265`.
+- **Disagrees:** Class C N: data gives `92`, Table 4.2.7 states `100`.
 
 ### Figure 4.2.16 Monthly Sales, Del Monte (months not collected shown as gaps) (gate: pass)
 
@@ -157,11 +189,12 @@ Gate: 34 of 34 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_k_mase_distribution.png`
 
-Caption: Figure 4.2.22 MASE Distribution of the 175 Forecast Products, Unilever Tier A (as of 2026-02). Source: Forecast_Result of the latest Unilever forecast date, status ok, read from live (scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for 115 of 175'. Period: forecast month March 2026 (served model's rolling one-step holdout, DEC-25). Not shown: the 5 dead sku and 9 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales.
+Caption: Figure 4.2.22 MASE Distribution of the 175 Forecast Products, Unilever Tier A (as of 2026-02). Source: Forecast_Result of the latest Unilever forecast date, status ok, read from live (scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for 108 of 167'. Period: forecast month March 2026 (served model's rolling one-step holdout, DEC-25). Not shown: the 3 dead sku and 7 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales.
 
-Gate: 1 of 3 checks agree with the manuscript or the edit list.
-- **Disagrees:** MASE below 1: data gives `115`, Table 4.2.15 (the manuscript's value) states `109`.
-- **Disagrees:** median MASE: data gives `0.755`, §4.2.2.1.3 (the manuscript's value) states `0.827`.
+Gate: 0 of 3 checks agree with the manuscript or the edit list.
+- **Disagrees:** products with a MASE: data gives `167`, Table 4.2.15 states `175`.
+- **Disagrees:** MASE below 1: data gives `108`, Table 4.2.15 (the manuscript's value) states `109`.
+- **Disagrees:** median MASE: data gives `0.756`, §4.2.2.1.3 (the manuscript's value) states `0.827`.
 
 ### Figure 4.2.24 Half-Year Block Results of 36 Challengers against MA3, by History Bin (HELD)
 
@@ -176,46 +209,58 @@ Gate: 2 of 3 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_h_forecast_vs_actual.png`
 
-Caption: Figure 4.2.26 Forecast against Actual Pieces by Month, Unilever (as-served backtest). Source: the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17. Period: March 2025 – February 2026. Not shown: live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 33.2% over 222 products); products not forecast that month.
+Caption: Figure 4.2.26 Forecast against Actual Pieces by Month, Unilever (as-served backtest). Source: the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17. Period: March 2025 – February 2026. Not shown: live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 32.7% over 208 products); products not forecast that month.
 
-Gate: 20 of 37 checks agree with the manuscript or the edit list.
-- **Disagrees:** 2025-03 forecast: data gives `2344756`, Table 4.2.18 states `2603372`.
-- **Disagrees:** 2025-04 forecast: data gives `2414843`, Table 4.2.18 states `2381632`.
+Gate: 8 of 37 checks agree with the manuscript or the edit list.
+- **Disagrees:** 2025-03 forecast: data gives `2350008`, Table 4.2.18 states `2603372`.
+- **Disagrees:** 2025-03 actual: data gives `2800677`, Table 4.2.18 states `2778221`.
+- **Disagrees:** 2025-04 forecast: data gives `2473634`, Table 4.2.18 states `2381632`.
+- **Disagrees:** 2025-04 actual: data gives `2423110`, Table 4.2.18 states `2414740`.
 - **Disagrees:** 2025-04 direction: data gives `over`, Table 4.2.18 states `under`.
-- **Disagrees:** 2025-05 forecast: data gives `2520159`, Table 4.2.18 states `2626451`.
-- **Disagrees:** 2025-06 forecast: data gives `2622788`, Table 4.2.18 states `2694583`.
-- **Disagrees:** 2025-07 forecast: data gives `2288874`, Table 4.2.18 states `2365326`.
-- **Disagrees:** 2025-08 forecast: data gives `1946008`, Table 4.2.18 states `2125154`.
+- **Disagrees:** 2025-05 forecast: data gives `2575251`, Table 4.2.18 states `2626451`.
+- **Disagrees:** 2025-05 actual: data gives `2726403`, Table 4.2.18 states `2716507`.
+- **Disagrees:** 2025-06 forecast: data gives `2576077`, Table 4.2.18 states `2694583`.
+- **Disagrees:** 2025-06 actual: data gives `2457488`, Table 4.2.18 states `2410537`.
+- **Disagrees:** 2025-07 forecast: data gives `2295454`, Table 4.2.18 states `2365326`.
+- **Disagrees:** 2025-07 actual: data gives `1896096`, Table 4.2.18 states `1810204`.
+- **Disagrees:** 2025-08 forecast: data gives `1995470`, Table 4.2.18 states `2125154`.
+- **Disagrees:** 2025-08 actual: data gives `2176978`, Table 4.2.18 states `2020695`.
 - **Disagrees:** 2025-08 direction: data gives `under`, Table 4.2.18 states `over`.
-- **Disagrees:** 2025-09 forecast: data gives `2040539`, Table 4.2.18 states `2341533`.
-- **Disagrees:** 2025-10 forecast: data gives `1947698`, Table 4.2.18 states `1988739`.
-- **Disagrees:** 2025-11 forecast: data gives `2039632`, Table 4.2.18 states `2082199`.
-- **Disagrees:** 2025-12 forecast: data gives `1215264`, Table 4.2.18 states `1810379`.
+- **Disagrees:** 2025-09 forecast: data gives `2128005`, Table 4.2.18 states `2341533`.
+- **Disagrees:** 2025-09 actual: data gives `1931448`, Table 4.2.18 states `1858820`.
+- **Disagrees:** 2025-10 forecast: data gives `1928386`, Table 4.2.18 states `1988739`.
+- **Disagrees:** 2025-10 actual: data gives `1996620`, Table 4.2.18 states `1998704`.
+- **Disagrees:** 2025-11 forecast: data gives `1999098`, Table 4.2.18 states `2082199`.
+- **Disagrees:** 2025-11 actual: data gives `1895628`, Table 4.2.18 states `1887211`.
+- **Disagrees:** 2025-12 forecast: data gives `1220844`, Table 4.2.18 states `1810379`.
+- **Disagrees:** 2025-12 actual: data gives `1277867`, Table 4.2.18 states `1257232`.
 - **Disagrees:** 2025-12 direction: data gives `under`, Table 4.2.18 states `over`.
-- **Disagrees:** 2026-01 forecast: data gives `2156233`, Table 4.2.18 states `2274480`.
+- **Disagrees:** 2026-01 forecast: data gives `2201697`, Table 4.2.18 states `2274480`.
+- **Disagrees:** 2026-01 actual: data gives `2300092`, Table 4.2.18 states `2263527`.
 - **Disagrees:** 2026-01 direction: data gives `under`, Table 4.2.18 states `over`.
-- **Disagrees:** 2026-02 forecast: data gives `1824625`, Table 4.2.18 states `1887478`.
+- **Disagrees:** 2026-02 forecast: data gives `1834154`, Table 4.2.18 states `1887478`.
+- **Disagrees:** 2026-02 actual: data gives `1610730`, Table 4.2.18 states `1601138`.
 - **Disagrees:** over-forecast months: data gives `6`, edit list item 7 states `8`.
 
 ### Figure 4.2.27 Monthly WAPE in Pieces, Unilever (as-served backtest) (HELD)
 
 File: `reports/figures/fig_i_monthly_wape.png`
 
-Caption: Figure 4.2.27 Monthly WAPE in Pieces, Unilever (as-served backtest). Source: the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17. Period: March 2025 – February 2026. Not shown: live performance (a backtest); the median product WAPE (33.2% over 222 products for this window, a different measure); error in pesos; months before March 2025.
+Caption: Figure 4.2.27 Monthly WAPE in Pieces, Unilever (as-served backtest). Source: the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17. Period: March 2025 – February 2026. Not shown: live performance (a backtest); the median product WAPE (32.7% over 208 products for this window, a different measure); error in pesos; months before March 2025.
 
 Gate: 0 of 12 checks agree with the manuscript or the edit list.
-- **Disagrees:** 2025-03 WAPE (%): data gives `21.6`, Table 4.2.18 states `20.3`.
-- **Disagrees:** 2025-04 WAPE (%): data gives `21.6`, Table 4.2.18 states `22.1`.
-- **Disagrees:** 2025-05 WAPE (%): data gives `23.3`, Table 4.2.18 states `22.0`.
-- **Disagrees:** 2025-06 WAPE (%): data gives `37.2`, Table 4.2.18 states `37.1`.
-- **Disagrees:** 2025-07 WAPE (%): data gives `40.5`, Table 4.2.18 states `46.9`.
-- **Disagrees:** 2025-08 WAPE (%): data gives `32.6`, Table 4.2.18 states `41.4`.
-- **Disagrees:** 2025-09 WAPE (%): data gives `26.4`, Table 4.2.18 states `40.0`.
-- **Disagrees:** 2025-10 WAPE (%): data gives `40.1`, Table 4.2.18 states `41.7`.
-- **Disagrees:** 2025-11 WAPE (%): data gives `32.7`, Table 4.2.18 states `32.4`.
-- **Disagrees:** 2025-12 WAPE (%): data gives `44.6`, Table 4.2.18 states `58.3`.
-- **Disagrees:** 2026-01 WAPE (%): data gives `43.6`, Table 4.2.18 states `46.4`.
-- **Disagrees:** 2026-02 WAPE (%): data gives `32.0`, Table 4.2.18 states `35.2`.
+- **Disagrees:** 2025-03 WAPE (%): data gives `22.5`, Table 4.2.18 states `20.3`.
+- **Disagrees:** 2025-04 WAPE (%): data gives `22.0`, Table 4.2.18 states `22.1`.
+- **Disagrees:** 2025-05 WAPE (%): data gives `21.9`, Table 4.2.18 states `22.0`.
+- **Disagrees:** 2025-06 WAPE (%): data gives `34.1`, Table 4.2.18 states `37.1`.
+- **Disagrees:** 2025-07 WAPE (%): data gives `38.3`, Table 4.2.18 states `46.9`.
+- **Disagrees:** 2025-08 WAPE (%): data gives `28.5`, Table 4.2.18 states `41.4`.
+- **Disagrees:** 2025-09 WAPE (%): data gives `26.9`, Table 4.2.18 states `40.0`.
+- **Disagrees:** 2025-10 WAPE (%): data gives `38.8`, Table 4.2.18 states `41.7`.
+- **Disagrees:** 2025-11 WAPE (%): data gives `32.5`, Table 4.2.18 states `32.4`.
+- **Disagrees:** 2025-12 WAPE (%): data gives `43.8`, Table 4.2.18 states `58.3`.
+- **Disagrees:** 2026-01 WAPE (%): data gives `42.5`, Table 4.2.18 states `46.4`.
+- **Disagrees:** 2026-02 WAPE (%): data gives `31.1`, Table 4.2.18 states `35.2`.
 
 ### Figure 4.2.28 Surplus against Shortage by Month, Unilever (as-served backtest, pesos) (HELD)
 
@@ -224,41 +269,41 @@ File: `reports/figures/fig_j_surplus_shortage.png`
 Caption: Figure 4.2.28 Surplus against Shortage by Month, Unilever (as-served backtest, pesos). Source: the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17. Period: March 2025 – February 2026. Not shown: observed stockouts or overstock (these are forecast misses valued at each product's average selling price, not stock outcomes); live performance; products with no price (net pesos or pieces not positive).
 
 Gate: 0 of 24 checks agree with the manuscript or the edit list.
-- **Disagrees:** 2025-03 surplus: data gives `1993512`, Table 4.2.18 states `3376570`.
-- **Disagrees:** 2025-03 shortage: data gives `5483966`, Table 4.2.18 states `3851955`.
-- **Disagrees:** 2025-04 surplus: data gives `2712093`, Table 4.2.18 states `2486130`.
-- **Disagrees:** 2025-04 shortage: data gives `4588932`, Table 4.2.18 states `4944467`.
-- **Disagrees:** 2025-05 surplus: data gives `2533132`, Table 4.2.18 states `2911738`.
-- **Disagrees:** 2025-05 shortage: data gives `4493995`, Table 4.2.18 states `3752116`.
-- **Disagrees:** 2025-06 surplus: data gives `5266140`, Table 4.2.18 states `5365124`.
-- **Disagrees:** 2025-06 shortage: data gives `4775670`, Table 4.2.18 states `4403057`.
-- **Disagrees:** 2025-07 surplus: data gives `6877137`, Table 4.2.18 states `7375371`.
-- **Disagrees:** 2025-07 shortage: data gives `1303087`, Table 4.2.18 states `1509676`.
-- **Disagrees:** 2025-08 surplus: data gives `2706117`, Table 4.2.18 states `3848422`.
-- **Disagrees:** 2025-08 shortage: data gives `4525159`, Table 4.2.18 states `4247026`.
-- **Disagrees:** 2025-09 surplus: data gives `3342069`, Table 4.2.18 states `5252297`.
-- **Disagrees:** 2025-09 shortage: data gives `5674144`, Table 4.2.18 states `5056550`.
-- **Disagrees:** 2025-10 surplus: data gives `4133863`, Table 4.2.18 states `4291229`.
-- **Disagrees:** 2025-10 shortage: data gives `6893667`, Table 4.2.18 states `7385082`.
-- **Disagrees:** 2025-11 surplus: data gives `5163238`, Table 4.2.18 states `4944624`.
-- **Disagrees:** 2025-11 shortage: data gives `4297630`, Table 4.2.18 states `3907377`.
-- **Disagrees:** 2025-12 surplus: data gives `4595887`, Table 4.2.18 states `9967556`.
-- **Disagrees:** 2025-12 shortage: data gives `4556321`, Table 4.2.18 states `1931876`.
-- **Disagrees:** 2026-01 surplus: data gives `5951972`, Table 4.2.18 states `7527223`.
-- **Disagrees:** 2026-01 shortage: data gives `4778130`, Table 4.2.18 states `4485523`.
-- **Disagrees:** 2026-02 surplus: data gives `5393558`, Table 4.2.18 states `6421262`.
-- **Disagrees:** 2026-02 shortage: data gives `2091739`, Table 4.2.18 states `2481131`.
+- **Disagrees:** 2025-03 surplus: data gives `2037519`, Table 4.2.18 states `3376570`.
+- **Disagrees:** 2025-03 shortage: data gives `5571622`, Table 4.2.18 states `3851955`.
+- **Disagrees:** 2025-04 surplus: data gives `2941565`, Table 4.2.18 states `2486130`.
+- **Disagrees:** 2025-04 shortage: data gives `4348634`, Table 4.2.18 states `4944467`.
+- **Disagrees:** 2025-05 surplus: data gives `2589140`, Table 4.2.18 states `2911738`.
+- **Disagrees:** 2025-05 shortage: data gives `4208486`, Table 4.2.18 states `3752116`.
+- **Disagrees:** 2025-06 surplus: data gives `4676321`, Table 4.2.18 states `5365124`.
+- **Disagrees:** 2025-06 shortage: data gives `4904864`, Table 4.2.18 states `4403057`.
+- **Disagrees:** 2025-07 surplus: data gives `6605466`, Table 4.2.18 states `7375371`.
+- **Disagrees:** 2025-07 shortage: data gives `1495384`, Table 4.2.18 states `1509676`.
+- **Disagrees:** 2025-08 surplus: data gives `2352168`, Table 4.2.18 states `3848422`.
+- **Disagrees:** 2025-08 shortage: data gives `4612450`, Table 4.2.18 states `4247026`.
+- **Disagrees:** 2025-09 surplus: data gives `3391856`, Table 4.2.18 states `5252297`.
+- **Disagrees:** 2025-09 shortage: data gives `5714780`, Table 4.2.18 states `5056550`.
+- **Disagrees:** 2025-10 surplus: data gives `3969021`, Table 4.2.18 states `4291229`.
+- **Disagrees:** 2025-10 shortage: data gives `6893966`, Table 4.2.18 states `7385082`.
+- **Disagrees:** 2025-11 surplus: data gives `4993378`, Table 4.2.18 states `4944624`.
+- **Disagrees:** 2025-11 shortage: data gives `4418455`, Table 4.2.18 states `3907377`.
+- **Disagrees:** 2025-12 surplus: data gives `4560457`, Table 4.2.18 states `9967556`.
+- **Disagrees:** 2025-12 shortage: data gives `4596794`, Table 4.2.18 states `1931876`.
+- **Disagrees:** 2026-01 surplus: data gives `5498263`, Table 4.2.18 states `7527223`.
+- **Disagrees:** 2026-01 shortage: data gives `4939696`, Table 4.2.18 states `4485523`.
+- **Disagrees:** 2026-02 surplus: data gives `4926938`, Table 4.2.18 states `6421262`.
+- **Disagrees:** 2026-02 shortage: data gives `2150972`, Table 4.2.18 states `2481131`.
 
 ### Figure 4.2.29 Forecast Error Decomposition by Month, Unilever Tier A (pieces) (HELD)
 
 File: `reports/figures/fig_p_error_decomposition.png`
 
-Caption: Figure 4.2.29 Forecast Error Decomposition by Month, Unilever Tier A (pieces). Source: mart.error_decomposition_row on live (Tier A, calendar-adjusted as-served backtest; read by scripts.snapshot_published_figures.live_inputs since 2026-11-17, the frozen CSV before; its pinned figures are compared to live by scripts.snapshot_published_figures --verify). Period: January 2024 – February 2026 (26 scored months), 4,370 Tier A product-months. Not shown: Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, ₱43,767,343, are a separate figure); observed stockouts (a miss beyond safety stock is potential exposure, not a recorded stockout); live performance (a backtest).
+Caption: Figure 4.2.29 Forecast Error Decomposition by Month, Unilever Tier A (pieces). Source: mart.error_decomposition_row on live (Tier A, calendar-adjusted as-served backtest; read by scripts.snapshot_published_figures.live_inputs since 2026-11-17, the frozen CSV before; its pinned figures are compared to live by scripts.snapshot_published_figures --verify). Period: January 2024 – February 2026 (26 scored months), 4,260 Tier A product-months. Not shown: Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, ₱44,356,954, are a separate figure); observed stockouts (a miss beyond safety stock is potential exposure, not a recorded stockout); live performance (a backtest).
 
 Gate: 4 of 7 checks agree with the manuscript or the edit list.
-- **Disagrees:** over / absorbed / beyond as published: data gives `(9389241, 5083650, 3096724)`, manuscript as published 2026-10-24 (live and the pin moved since) states `(12242746, 4847983, 2669295)`.
-- **Disagrees:** months beyond safety stock: data gives `852`, manuscript as published 2026-10-24 (live and the pin moved since) states `749`.
-- **Disagrees:** pesos beyond safety stock: data gives `43767343`, manuscript as published 2026-10-24 (live and the pin moved since) states `38187551`.
+- **Disagrees:** over / absorbed / beyond as published: data gives `(9000427, 5102635, 3200539)`, manuscript as published 2026-10-24 (live and the pin moved since) states `(12242746, 4847983, 2669295)`.
+- **Disagrees:** months beyond safety stock: data gives `845`, manuscript as published 2026-10-24 (live and the pin moved since) states `749`.
+- **Disagrees:** pesos beyond safety stock: data gives `44356954`, manuscript as published 2026-10-24 (live and the pin moved since) states `38187551`.
 
 ### Figure 4.2.30 Concentration of Exposure beyond Safety Stock, Unilever Tier A (HELD)
 
@@ -266,16 +311,16 @@ File: `reports/figures/fig_q_exposure_concentration.png`
 
 Caption: Figure 4.2.30 Concentration of Exposure beyond Safety Stock, Unilever Tier A. Source: mart.error_decomposition_row on live (Tier A, calendar-adjusted as-served backtest; read by scripts.snapshot_published_figures.live_inputs since 2026-11-17, the frozen CSV before; its pinned figures are compared to live by scripts.snapshot_published_figures --verify). Period: January 2024 – February 2026 (26 scored months). Not shown: Tier B and C products; products with no miss beyond safety stock (not ranked); observed stockouts (exposure is potential, not recorded); pieces.
 
-Chart note: 17 products carry half and 53 carry 80% of the ₱43,767,343 beyond safety stock (218 products have any).
+Chart note: 17 products carry half and 54 carry 80% of the ₱44,356,954 beyond safety stock (208 products have any).
 
 Gate: 0 of 1 checks agree with the manuscript or the edit list.
-- **Disagrees:** pesos beyond safety stock: data gives `43767343`, manuscript as published 2026-10-24 (live and the pin moved since) states `38187551`.
+- **Disagrees:** pesos beyond safety stock: data gives `44356954`, manuscript as published 2026-10-24 (live and the pin moved since) states `38187551`.
 
 ### Figure 4.2.32 Order Plan by Urgency, Unilever (cycle March 2026) (gate: pass)
 
 File: `reports/figures/fig_m_plan_by_urgency.png`
 
-Caption: Figure 4.2.32 Order Plan by Urgency, Unilever (cycle March 2026). Source: GET /recommendations (lp_recommendation, lp_run 10; rows outside the plan excluded). Period: planning cycle March 2026 (stock count 2 March 2026; Tier A as of 2026-02). Not shown: safety stock and forecast per urgency (Table 4.2.19); peso value of the orders; whether SSM placed them (no decision is recorded in this cycle); cost inputs are set from SSM's records and not confirmed by SSM.
+Caption: Figure 4.2.32 Order Plan by Urgency, Unilever (cycle March 2026). Source: GET /recommendations (lp_recommendation, lp_run 11; rows outside the plan excluded). Period: planning cycle March 2026 (stock count 2 March 2026; Tier A as of 2026-02). Not shown: safety stock and forecast per urgency (Table 4.2.19); peso value of the orders; whether SSM placed them (no decision is recorded in this cycle); cost inputs are set from SSM's records and not confirmed by SSM.
 
 Chart note: Two panels instead of one grouped bar: product counts (tens) and order pieces (hundreds of thousands) on one axis would flatten the counts to nothing.
 
@@ -285,29 +330,29 @@ Gate: 20 of 20 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_n_plan_by_category.png`
 
-Caption: Figure 4.2.33 Order Plan by Category, Unilever (cycle March 2026). Source: GET /recommendations (lp_run 10) joined to product_dimension.category_path on sku_code. Period: planning cycle March 2026. Not shown: categories with no planned product (Skin Care and the other 9 Unilever categories have none this cycle); peso value of the orders; products with a zero order (in the labels only).
+Caption: Figure 4.2.33 Order Plan by Category, Unilever (cycle March 2026). Source: GET /recommendations (lp_run 11) joined to product_dimension.category_path on sku_code. Period: planning cycle March 2026. Not shown: categories with no planned product (Skin Care and the other 9 Unilever categories have none this cycle); peso value of the orders; products with a zero order (in the labels only).
 
 Gate: 9 of 9 checks agree with the manuscript or the edit list.
 
-### Figure 4.2.34 Per-Product Plan against the 3-Week Rule (115 products, cycle March 2026) (HELD)
+### Figure 4.2.34 Per-Product Plan against the 3-Week Rule (108 products, cycle March 2026) (HELD)
 
 File: `reports/figures/fig_o_plan_vs_rule.png`
 
-Caption: Figure 4.2.34 Per-Product Plan against the 3-Week Rule (115 products, cycle March 2026). Source: GET /policy-comparison (portfolio and pesos blocks; lp_recommendation ss_i, rop_i, forecast; prices are the last purchase price per piece from the stock file). Period: planning cycle March 2026. Not shown: the safety-stock comparison (the rule has no separate safety stock, so it is not comparable: edit list item 13); capital freed (none is claimed). The peso panel's bars are one row of GET /policy-comparison, the rule read as a peak: 3 weeks is the stock right after a delivery, and its average is half a weekly order lower. On the other reading, the rule read as an average, the plan's average is -24.7% and its peak -4.0%. Weekly ordering is assumed, not implemented; SSM has not confirmed the prices, its weekly ordering or which reading applies.
+Caption: Figure 4.2.34 Per-Product Plan against the 3-Week Rule (108 products, cycle March 2026). Source: GET /policy-comparison (portfolio and pesos blocks; lp_recommendation ss_i, rop_i, forecast; prices are the last purchase price per piece from the stock file). Period: planning cycle March 2026. Not shown: the safety-stock comparison (the rule has no separate safety stock, so it is not comparable: edit list item 13); capital freed (none is claimed). The peso panel's bars are one row of GET /policy-comparison, the rule read as a peak: 3 weeks is the stock right after a delivery, and its average is half a weekly order lower. On the other reading, the rule read as an average, the plan's average is -25.7% and its peak -4.9%. Weekly ordering is assumed, not implemented; SSM has not confirmed the prices, its weekly ordering or which reading applies.
 
 Chart note: Two panels: target stock is in pieces and average and peak stock are in pesos.
 
 Gate: 0 of 12 checks agree with the manuscript or the edit list.
-- **Disagrees:** target stock, plan (pieces): data gives `888137`, Table 4.2.22 states `1005661`.
-- **Disagrees:** target stock, rule (pieces): data gives `791209`, Table 4.2.22 states `840092`.
-- **Disagrees:** target vs rule (%): data gives `12.3`, Table 4.2.22 states `19.7`.
-- **Disagrees:** average stock, plan (PHP): data gives `6675571`, rule_read_as_peak states `7496532`.
-- **Disagrees:** average stock, rule (PHP): data gives `7384586`, rule_read_as_peak states `8066830`.
-- **Disagrees:** average vs rule (%): data gives `-9.6`, rule_read_as_peak states `-7.1`.
-- **Disagrees:** peak stock, plan (PHP): data gives `9924781`, rule_read_as_peak states `11045937`.
-- **Disagrees:** peak stock, rule (PHP): data gives `8861503`, rule_read_as_peak states `9680196`.
-- **Disagrees:** peak vs rule (%): data gives `12.0`, rule_read_as_peak states `14.1`.
-- **Disagrees:** the other reading's average vs rule (%), source note only: data gives `-24.7`, rule_read_as_average states `-22.6`.
-- **Disagrees:** the other reading's peak vs rule (%), source note only: data gives `-4.0`, rule_read_as_average states `-2.2`.
-- **Disagrees:** products holding less than the rule: data gives `48`, Table 4.2.22 states `56`.
+- **Disagrees:** target stock, plan (pieces): data gives `885786`, Table 4.2.22 states `1005661`.
+- **Disagrees:** target stock, rule (pieces): data gives `792629`, Table 4.2.22 states `840092`.
+- **Disagrees:** target vs rule (%): data gives `11.8`, Table 4.2.22 states `19.7`.
+- **Disagrees:** average stock, plan (PHP): data gives `6655630`, rule_read_as_peak states `7496532`.
+- **Disagrees:** average stock, rule (PHP): data gives `7463190`, rule_read_as_peak states `8066830`.
+- **Disagrees:** average vs rule (%): data gives `-10.8`, rule_read_as_peak states `-7.1`.
+- **Disagrees:** peak stock, plan (PHP): data gives `9939424`, rule_read_as_peak states `11045937`.
+- **Disagrees:** peak stock, rule (PHP): data gives `8955828`, rule_read_as_peak states `9680196`.
+- **Disagrees:** peak vs rule (%): data gives `11.0`, rule_read_as_peak states `14.1`.
+- **Disagrees:** the other reading's average vs rule (%), source note only: data gives `-25.7`, rule_read_as_average states `-22.6`.
+- **Disagrees:** the other reading's peak vs rule (%), source note only: data gives `-4.9`, rule_read_as_average states `-2.2`.
+- **Disagrees:** products holding less than the rule: data gives `46`, Table 4.2.22 states `56`.
 

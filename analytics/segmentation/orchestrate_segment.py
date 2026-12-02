@@ -22,7 +22,7 @@ from uuid import uuid4
 
 import numpy as np
 import pandas as pd
-from sqlalchemy import Engine, MetaData, Table, create_engine, select, and_
+from sqlalchemy import text, Engine, MetaData, Table, create_engine, select, and_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from analytics.config import get_settings
@@ -365,6 +365,22 @@ def run(
         ["run_id", "sku_code", "bin", "bin_reason"],
         schema=schema,
     )
+    if principal == "unilever":
+        # A cohort run is exactly this run's products (2026-12-02, merged re-codes R1, as orchestrate_abc does): a product no longer
+        # in the cohort, e.g. an old code whose sales now count under its new code (analytics/recode_pairs.py), must not keep an
+        # earlier run's traits or bins. Unilever only; the schemes not run here are untouched.
+        keys = [int(k) for k in traits_df["product_key"]]
+        q = "" if schema is None else f'"{schema}".'
+        with engine.begin() as conn:
+            gone = conn.execute(text(f"""DELETE FROM {q}sku_traits WHERE cohort_period = :c AND abc_method = :m
+                                         AND NOT (product_key = ANY(:k))
+                                         AND product_key IN (SELECT product_key FROM product_dimension WHERE principal = 'unilever')"""),
+                                {"c": cohort_period, "m": abc_method, "k": keys}).rowcount
+            gone += conn.execute(text(f"""DELETE FROM {q}sku_segment WHERE cohort_period = :c AND abc_method = :m AND scheme = ANY(:s)
+                                          AND NOT (product_key = ANY(:k))
+                                          AND product_key IN (SELECT product_key FROM product_dimension WHERE principal = 'unilever')"""),
+                                 {"c": cohort_period, "m": abc_method, "s": list(schemes), "k": keys}).rowcount
+        print(f"rows of products no longer in the cohort removed: {gone}")
     for s in schemes:
         report.scheme_bin_counts[s] = segments_df.loc[segments_df["scheme"] == s, "bin"].value_counts().to_dict()
     print(f"traits written: {traits_written}, segments written: {segments_written}")
