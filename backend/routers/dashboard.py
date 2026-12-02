@@ -401,7 +401,6 @@ from backend.abc_basis import dashboard_basis
 from analytics.params import (
     ALLOCATION_DEFAULT_PCT,
     CALENDAR_FACTOR_SIGNED_OFF,
-    COVER_KPI_HISTORY_MONTHS,
     DEAD_SKU_MONTHS,
     MASE_GATE,
     PLACEHOLDERS,
@@ -410,10 +409,11 @@ from analytics.params import (
 # SSM's "keep 3 weeks of sales" and the weeks-per-month convention, under
 # the names this module and policy_comparison.py already use.
 from analytics.params import POLICY_COVER_WEEKS as POLICY_WEEKS
-from analytics.params import WEEKS_PER_MONTH as AVG_WEEKS_PER_MONTH
+# AVG_WEEKS_PER_MONTH stays importable from here for older tests; the rule itself is backend/three_week_rule.
+from analytics.params import WEEKS_PER_MONTH as AVG_WEEKS_PER_MONTH  # noqa: F401
 from backend.chart_insights import kpi_trend, portfolio_forecast_insight, sales_vs_stock_insight
-from backend import dashboard_pieces, forecast_breakdown
-from backend.data_notes import COVER_CAVEATS, flagged_count_note, unusual_stock_snapshots
+from backend import dashboard_pieces, forecast_breakdown, three_week_rule
+from backend.data_notes import COVER_CAVEATS, flagged_count_note, partial_stock_counts, unusual_stock_snapshots
 from backend.periods import PERIOD_PATTERN
 from backend.deps import TokenPayload, get_db
 from backend.permissions import can_see_lp, require_permission
@@ -996,18 +996,6 @@ def _range_pareto(db: Session, start: str, end: str, scope: str, mode: str = REA
     return {who: marts.pareto(db, start, end, who, mode) for who in ("unilever", "delmonte") if scope in ("all", who)}
 
 
-def _avg_weekly_demand(period_values: dict[str, float | None]) -> tuple[float | None, str | None]:
-    """Mean of whatever non-null months exist in `period_values` (already
-    scoped to the trailing 12-month window by the caller), converted to a
-    weekly rate via AVG_WEEKS_PER_MONTH. A period with no source row stays
-    excluded — a real gap, never averaged in as 0 demand."""
-    non_null = [v for v in period_values.values() if v is not None]
-    if not non_null:
-        return None, "no sales data in the trailing 12 months to compute average weekly demand"
-    avg_monthly = sum(non_null) / len(non_null)
-    return avg_monthly / AVG_WEEKS_PER_MONTH, None
-
-
 def _weeks_of_cover(
     stock: float | None, stock_reason: str | None, weekly_demand: float | None, demand_reason: str | None
 ) -> tuple[float | None, str | None]:
@@ -1168,24 +1156,35 @@ def _gated_rows_query(scope: str, mode: str, forecast_date) -> tuple[str, dict]:
             """, {"forecast_date": forecast_date, "mase_gate": MASE_GATE, **fc_params}
 
 
-def _plan_blocks(db: Session, scope: str, rp_items: list, range_end: str | None) -> dict:
-    """GET /dashboard `plan_gaps` and `shelf_life_risk` (backend/dashboard_pieces.py, read only), priced once from the
-    range-end count. The full per-product list plan_gaps carries for the shelf-life read is not served."""
-    prices = _count_prices(db, scope, range_end)
-    gaps = dashboard_pieces.plan_gaps(rp_items if scope == "unilever" else [], POLICY_WEEKS, AVG_WEEKS_PER_MONTH, prices)
-    shelf = (dashboard_pieces.shelf_life_risk(db, gaps, POLICY_WEEKS, AVG_WEEKS_PER_MONTH, prices)
+def _plan_blocks(db: Session, scope: str, rp_items: list, plan_count: str | None) -> dict:
+    """GET /dashboard `plan_gaps` and `shelf_life_risk` (backend/dashboard_pieces.py, read only). Fixed to the current
+    plan (Yuan, D3, 2026-12-02): pieces AND prices come from the plan's own opening count (`plan_count`, the count of
+    2 Mar 2026 for the March 2026 plan), whatever the range. The full per-product list plan_gaps carries for the
+    shelf-life read is not served."""
+    prices = _count_prices(db, scope, plan_count)
+    count_label = None
+    if plan_count:
+        day = marts.count_dates(db, [plan_count], scope).get(plan_count) if scope == "unilever" else None
+        day_text = None
+        if day:
+            y, m, d = (int(x) for x in str(day)[:10].split("-"))
+            day_text = f"{marts.month_label(f'{y:04d}-{m:02d}').split(' ')[0]} {d}, {y}"
+        count_label = f"{marts.month_label(plan_count)} count" + (f", counted {day_text}" if day_text else "")
+    gaps = dashboard_pieces.plan_gaps(rp_items if scope == "unilever" else [], prices=prices, count_label=count_label)
+    shelf = (dashboard_pieces.shelf_life_risk(db, gaps, prices=prices)
              if gaps.get("available") else {"available": False, "reason": "No order plan for this scope."})
     gaps.pop("rows_all", None)
+    gaps["count_period"] = plan_count
     return {"plan_gaps": gaps, "shelf_life_risk": shelf}
 
 
-def _count_prices(db: Session, scope: str, range_end: str | None) -> dict[str, float]:
-    """Each product's last purchase price per piece in the stock count at the range's end: the count's own pesos over
-    its pieces (marts.stock_detail via stock_detail_for, read only). For the money tied up above target (B4)."""
-    if scope != "unilever":
+def _count_prices(db: Session, scope: str, count_period: str | None) -> dict[str, float]:
+    """Each product's last purchase price per piece in one stock count (the plan's own opening count, D3): the
+    count's own pesos over its pieces (marts.stock_detail via stock_detail_for, read only)."""
+    if scope != "unilever" or count_period is None:
         return {}
     from backend.routers.dashboard_range import stock_detail_for   # lazy: dashboard_range imports this module
-    detail = stock_detail_for(db, scope, range_end, with_items=True)
+    detail = stock_detail_for(db, scope, count_period, with_items=True)
     return {i["sku_id"]: i["pesos"] / i["pieces"] for i in detail.get("items") or []
             if i.get("pesos") is not None and i.get("pieces")}
 
@@ -1482,17 +1481,20 @@ def get_dashboard(
     # 2026-02, while Del Monte's end in 2025-12 — see
     # _nearest_abc_period_at_or_before's docstring), which was blanking this
     # card even when the rest of the selected range had plenty of real data.
-    current_period = next(
-        (p for p in reversed(periods) if sales_by_period.get(p) is not None),
-        periods[-1],
-    )
+    # The headline month (Yuan, D1, 2026-12-02): the range's LAST month, capped at the latest month this scope has
+    # sales for (a range may run past the data; months after it are unrecorded, not the headline). Every headline on
+    # the page reads this one month; a month inside the range with no sales row is the headline anyway and says so.
+    scope_latest = (latest_by_principal.get(scope) if scope in latest_by_principal
+                    else max(filter(None, latest_by_principal.values()), default=None))
+    headline_cap = min(periods[-1], scope_latest) if scope_latest else periods[-1]
+    current_period = headline_cap if headline_cap in periods else periods[-1]
     sales = sales_by_period[current_period]
     sales_blocked_reason = (
         None if sales is not None
         else (
-            f"No sales rows for {_scope_label(scope)} "
-            f"(Unilever_SKU_Demand_Fact_Real / SellOut_Fact_Real) "
-            f"anywhere from {periods[0]} through {periods[-1]} yet."
+            f"No sales recorded for {_scope_label(scope)} in {marts.month_label(current_period)}."
+            if any(sales_by_period.get(p) is not None for p in periods)
+            else f"No sales rows for {_scope_label(scope)} anywhere from {periods[0]} through {periods[-1]} yet."
         )
     )
     # The same card two ways (Technical Adviser, 2026-10: every card answers for
@@ -1679,7 +1681,10 @@ def get_dashboard(
     # (its ceiling is the last sales month, the count after it is the next
     # month's). Weeks of cover reads the same count (2026-10-04, DEC-36).
     range_end = periods[-1]
-    inventory_period = _latest_inventory_period(db, scope, end=range_end)
+    # D1 (Yuan, 2026-12-02): the stock headline is the headline month's OWN count, flagged or not; a month with no count
+    # has none (the card says so), never an earlier or later month's.
+    _count_at_headline = _latest_inventory_period(db, scope, end=current_period)
+    inventory_period = _count_at_headline if _count_at_headline == current_period else None
     soh_periods = sorted(set(periods) | ({inventory_period} if inventory_period else set()))
     # The chart's stock line. Under 'all' only months where both principals
     # have stock (_soh_value_by_period).
@@ -1710,7 +1715,7 @@ def get_dashboard(
     )
     if inventory_period is None:
         soh_value_blocked_reason = (
-            f"No stock count for {_scope_label(scope)} on or before {marts.month_label(range_end)}."
+            f"No stock count for {_scope_label(scope)} for {marts.month_label(current_period)}."
         )
     elif not UNILEVER_SOH_UNIT_CONFIRMED:
         soh_value_blocked_reason = _UNILEVER_SOH_UNIT_UNCONFIRMED_REASON
@@ -1940,29 +1945,15 @@ def get_dashboard(
     # is about, and is returned so the card can say so rather than implying
     # 'all'.
     def cover_at(count_period: str | None) -> dict:
-        """Weeks of cover at one count: that count's stock / the average weekly
-        sales of the 12 months ending at it (or at the last month with sales
-        before it), on the principals the count covers."""
+        """Weeks of cover at one count: that count's stock / the weekly sales of the count's own month (definition (a)
+        of backend/three_week_rule), on the principals the count covers."""
         coverage = _stock_valuation_coverage(db, count_period, scope)
         cover_scope = coverage[0] if len(coverage) == 1 else scope
         stock = (_soh_value_by_period(db, [count_period], cover_scope).get(count_period)
                  if count_period is not None else None)
-        cover_latest_sales = (
-            max(filter(None, latest_by_principal.values()), default=None)
-            if cover_scope == "all" else latest_by_principal.get(cover_scope)
-        )
-        cover_end = (
-            min(cover_latest_sales, count_period)
-            if cover_latest_sales is not None and count_period is not None
-            else cover_latest_sales
-        )
-        cover_periods: list[str] = []
-        if cover_end is not None:
-            end_index = int(cover_end[:4]) * 12 + int(cover_end[5:7]) - 1
-            # COVER_KPI_HISTORY_MONTHS (12) ending at the stock month: the
-            # portfolio KPI's window, which the range picker does not move.
-            start_index = end_index - (COVER_KPI_HISTORY_MONTHS - 1)
-            cover_periods = _month_range(f"{start_index // 12:04d}-{start_index % 12 + 1:02d}", cover_end)
+        # Definition (a) of backend/three_week_rule (D2, Yuan 2026-12-02): the count month's OWN sales ÷ (days in that
+        # month ÷ 7). It replaced the 12-month average ÷ 4.348 (COVER_KPI_HISTORY_MONTHS) the KPI used before.
+        cover_periods: list[str] = [count_period] if count_period is not None else []
         # The page's own sums are reused where they are the same scope's; only
         # the months they lack are fetched, in one call.
         # Unilever: stock and sales are both in PIECES. Stock was valued at purchase cost and
@@ -1984,7 +1975,10 @@ def get_dashboard(
             else _UNILEVER_SOH_UNIT_UNCONFIRMED_REASON if not UNILEVER_SOH_UNIT_CONFIRMED
             else f"No stock valuation for {_scope_label(scope)} in the {count_period} count."
         )
-        weekly_demand, demand_reason = _avg_weekly_demand(cover_demand)
+        weekly_demand = (three_week_rule.weekly_from_sales(cover_demand.get(count_period), count_period)
+                         if count_period is not None else None)
+        demand_reason = None if weekly_demand is not None else (
+            f"{three_week_rule.NO_SALES_REASON} for {marts.month_label(count_period)}" if count_period else "no stock count")
         value, reason = _weeks_of_cover(
             (stock_pieces if in_pieces else stock) if UNILEVER_SOH_UNIT_CONFIRMED else None, stock_reason,
             weekly_demand, demand_reason)
@@ -2006,8 +2000,8 @@ def get_dashboard(
             "basis": "pieces" if in_pieces else "pesos",
             "stock_count_date": (_stock_count_dates(db, [count_period], cover_scope).get(count_period)
                                  if count_period is not None else None),
-            # The 12 months the average weekly sales came from — fixed to the
-            # stock count, never the picker's range.
+            # The one month the weekly sales came from: the count's own month (definition a, D2).
+            "rule_definition": three_week_rule.DEFINITIONS["sales"],
             "sales_window": {"start": cover_periods[0], "end": cover_periods[-1]} if cover_periods else None,
             # Where the stock and the sales come from different places (data_notes.COVER_CAVEATS).
             "caveat": " · ".join(COVER_CAVEATS[p] for p in coverage if p in COVER_CAVEATS) or None,
@@ -2025,7 +2019,7 @@ def get_dashboard(
     # card shows and GET /dashboard/stock-detail lists, from the one function both call.
     # Imported here: backend.routers.dashboard_range imports this module.
     from backend.routers.dashboard_range import stock_detail_for
-    _detail = stock_detail_for(db, scope, range_end, with_items=False)
+    _detail = stock_detail_for(db, scope, current_period, with_items=False)
     above_policy = (
         {"pesos": _detail["totals"]["above_rule_pesos"], "products": _detail["totals"]["above_rule_products"],
          "no_sale_products": _detail["totals"]["no_sale_products"], "policy_weeks": _detail["policy_weeks"],
@@ -2137,6 +2131,8 @@ def get_dashboard(
         if soh_by_period.get(p) is not None
     }
     stock_on_hand_flags = [{"period": p, "reason": chart_unusual_stock[p]} for p in sorted(chart_unusual_stock)]
+    # Counts that miss a large share of the month's sales (data_notes.PARTIAL_STOCK_COUNTS): labelled "partial count".
+    stock_partial_counts = [{"period": p, "reason": r} for p, r in sorted(partial_stock_counts(scope, periods).items())]
 
     # ---- chart story fields (backend/chart_insights.py) -----------------
     # The hero chart's one-sentence takeaway + its peak/low sales months,
@@ -2184,14 +2180,15 @@ def get_dashboard(
             row["revenue_share_pct"] = None
             row["revenue"] = None
     # The same classes' share of pieces sold and of stock pieces (2026-11-30, adviser C1/C2; dashboard_pieces, read only).
-    abc_pieces_shares = dashboard_pieces.class_shares(db, scope, ranked_rows, range_end)
+    abc_pieces_shares = dashboard_pieces.class_shares(db, scope, ranked_rows, current_period)
 
     # ---- abc_revenue (donut centre) -------------------------------------
     # `total` is the range's NET sales (returns included, the sales card's own
     # sum); `ranked_total` is what the ring's shares are shares OF — the
     # products that sold more than they took back over the range. The card
     # multiplies shares by ranked_total, never total.
-    range_text = marts.range_label(range_start, range_end)
+    # The months the ranking actually has sales for: a range running past the data is labelled to its last data month.
+    range_text = marts.range_label(range_start, current_period if current_period >= range_start else range_end)
     if not abc_coverage:
         # One reason per principal in scope (B3, 2026-10-16): a principal with no real sales
         # row at all in the range (Del Monte: not collected; Unilever: nothing sold) is a
@@ -2295,11 +2292,19 @@ def get_dashboard(
             f"(MASE < {MASE_GATE:g})."
         )
 
+    # The forecast card always shows the latest forecast (Mar 2026), whatever the range (Yuan, 2026-12-02). Its actual
+    # sales follow the range when the range reaches the latest month with sales; otherwise they are the same number of
+    # months ending at that month, so the forecast never sits right after an older range as if it were the next month.
+    forecast_anchor = latest_by_principal.get(marts.ACCURACY_PRINCIPAL)
+    forecast_card_periods = (
+        periods if forecast_anchor is None or periods[-1] >= forecast_anchor
+        else _month_range(marts.month_add(forecast_anchor, -(len(periods) - 1)), forecast_anchor)
+    )
     series_by_period: dict[str, dict] = {}
+    actual_totals: dict[str, float] = {}
     if gated_rows:
         gated_product_keys = sorted({r["product_key"] for r in gated_rows})
 
-        actual_totals: dict[str, float] = {}
         rows = batch.rows(db, *_portfolio_actuals_query(mode, gated_product_keys))
         for r in rows:
             actual_totals[r["period"]] = actual_totals.get(r["period"], 0.0) + float(r["qty"] or 0)
@@ -2312,7 +2317,7 @@ def get_dashboard(
         # (not omitted) for a period with no real sales among the gated
         # SKUs, so a genuine gap breaks the line (connectNulls={false} on
         # the frontend) instead of silently being skipped over.
-        for p in periods:
+        for p in forecast_card_periods:
             series_by_period[p] = {"period": p, "actual": actual_totals.get(p), "forecast": None,
                                     "confidence_lower": None, "confidence_upper": None}
 
@@ -2366,9 +2371,16 @@ def get_dashboard(
         # The card opened up (2026-11-30, adviser D1/D2/I1; backend/forecast_breakdown.py, stored values only):
         # each product's forecast and model, and the steps from the latest month's sales to the forecast.
         "by_product": forecast_breakdown.by_product(db, mode, gated_rows),
-        "movement": forecast_breakdown.movement(gated_rows, next(
-            ({"period": e["period"], "label": marts.month_label(e["period"]), "pieces": e["actual"]}
-             for e in reversed(portfolio_series) if e.get("actual") is not None), None)),
+        # The steps always start from the latest month with sales (never the range's last month): the month the
+        # forecast follows (Yuan, 2026-12-02; it read "Dec 2023's sales -> Mar 2026's forecast" on a 2023 range).
+        "movement": forecast_breakdown.movement(gated_rows, (
+            {"period": forecast_anchor, "label": marts.month_label(forecast_anchor), "pieces": actual_totals[forecast_anchor]}
+            if forecast_anchor and actual_totals.get(forecast_anchor) is not None else None)),
+        "actual_window": ({"start_period": forecast_card_periods[0], "end_period": forecast_card_periods[-1],
+                           "label": marts.range_label(forecast_card_periods[0], min(forecast_card_periods[-1], forecast_anchor)
+                                                      if forecast_anchor else forecast_card_periods[-1]),
+                           "follows_range": forecast_card_periods is periods}
+                          if forecast_card_periods else None),
     }
 
     # ---- reorder_preview -------------------------------------------------
@@ -2492,7 +2504,7 @@ def get_dashboard(
         # 35.2% "less" when the targets actually hold 18.2% more.
         target_units = sum(float(r["rop_i"]) for r in policy_rows)
         forecast_units = sum(float(r["forecast_value"]) for r in policy_rows)
-        rule_units = POLICY_WEEKS * forecast_units / AVG_WEEKS_PER_MONTH
+        rule_units = three_week_rule.rule_from_forecast(forecast_units)      # definition (b), D2
         policy_comparison = {
             "cycle_date": cycle.isoformat() if hasattr(cycle, "isoformat") else str(cycle),
             "sku_count": len(policy_rows),
@@ -2507,12 +2519,14 @@ def get_dashboard(
             # one-number headline IMPLEMENTATION_PLAN Phase 1.1 asks for.
             "target_vs_rule_pct": round((rule_units - target_units) / rule_units * 100, 1) if rule_units > 0 else None,
             # The targets as weeks of the same forecast, beside rule_weeks.
-            "lp_target_weeks": round(target_units / (forecast_units / AVG_WEEKS_PER_MONTH), 2) if forecast_units > 0 else None,
+            "lp_target_weeks": (round(three_week_rule.weeks_of_cover(target_units, three_week_rule.weekly_from_forecast(forecast_units)), 2)
+                                if forecast_units > 0 else None),
             "skus_above_rule": sum(
                 1 for r in policy_rows
-                if float(r["rop_i"]) > POLICY_WEEKS * float(r["forecast_value"]) / AVG_WEEKS_PER_MONTH
+                if float(r["rop_i"]) > three_week_rule.rule_from_forecast(float(r["forecast_value"]))
             ),
             "rule_weeks": POLICY_WEEKS,
+            "rule_definition": three_week_rule.DEFINITIONS["forecast"],
             # The window the safety stock covers, from the same placeholder
             # dict the run takes its defaults from (lp_model_info).
             "window_business_days": PLACEHOLDERS["review_days"] + PLACEHOLDERS["lead_days"],
@@ -2534,8 +2548,10 @@ def get_dashboard(
             "window_business_days": PLACEHOLDERS["review_days"] + PLACEHOLDERS["lead_days"],
             "inputs_are_placeholders": True,
             "blocked_reason": (
-                f"No pending LP_Recommendation for {_scope_label(scope)} has a Forecast_Result "
-                "for its own planning-cycle month, so the two policies can't be compared."
+                "Del Monte has no order plan: its sales are by product category, so no per-product forecast "
+                "or plan exists, and the two policies can't be compared." if scope == "delmonte" else
+                f"No product in the current order plan for {_scope_label(scope)} has a forecast for the plan's "
+                "month, so the two policies can't be compared."
             ),
         }
 
@@ -2576,7 +2592,9 @@ def get_dashboard(
             "Del Monte's sales are by product category, so no product can be shown to have gone unsold."
         )
     else:
-        idle = marts.idle_stock(db, marts.stock_period_at_or_before(db, range_end, "unilever"), limit=10)
+        # Every idle product is served (108 at most so far), so the card's "Others" row can give its real pieces.
+        idle = marts.idle_stock(db, current_period if marts.stock_period_at_or_before(db, current_period, "unilever") == current_period else None)
+        idle["unusual"] = unusual_stock_snapshots("unilever", [current_period]).get(current_period)
     idle["window_rule_months"] = DEAD_SKU_MONTHS
     idle["coverage"] = [] if scope == "delmonte" else ["unilever"]
 
@@ -2666,13 +2684,13 @@ def get_dashboard(
         # The Summary tiles in pieces (2026-11-30, adviser A1/A5): the range's end month sold and the count at the
         # range's end, each beside the month before and the same month a year earlier (backend/dashboard_pieces.py,
         # read only). Unilever only; any other scope says why instead of a zero.
-        "pieces_summary": dashboard_pieces.summary(db, scope, current_period, range_end, mode),
+        "pieces_summary": dashboard_pieces.summary(db, scope, current_period, current_period, mode),
         # Stock against SSM's 3-week rule, month by month in pieces (B2), and the plan's products against their need
         # and the rule, with the money tied up above target (B3/B4). D2b and D3 on the mockup's defaults (Kelvin,
         # 2026-11-30, pending Audrey). Read only; backend/dashboard_pieces.py.
         "pieces_series": dashboard_pieces.stock_rule_series(db, scope, periods, mode, POLICY_WEEKS),
         # plan_gaps, and shelf_life_risk derived from it (2026-11-30, adviser 0:24:27 / 0:26:14: could the extra spoil?).
-        **_plan_blocks(db, scope, rp_items, range_end),
+        **_plan_blocks(db, scope, rp_items, rp_stock_period),
         # Sales against SSM's allocation rule (prior-year sales x 103/105/
         # 108% — client meeting, Sep 2026), per principal.
         "allocation": allocation,
@@ -2693,6 +2711,7 @@ def get_dashboard(
         # and judged unusual (backend/data_notes.py). The point stays; the
         # chart marks it and gives the reason in its tooltip.
         "stock_on_hand_flags": stock_on_hand_flags,
+        "stock_partial_counts": stock_partial_counts,
         # {text, peak, low} — the hero chart's takeaway sentence and the
         # sales months it should label, from the same rows it plots.
         "sales_vs_stock_insight": svs_insight,

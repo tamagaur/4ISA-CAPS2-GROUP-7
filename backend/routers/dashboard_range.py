@@ -40,7 +40,8 @@ from backend.periods import PERIOD_PATTERN
 from backend.deps import TokenPayload, get_db
 from backend.permissions import require_permission
 from backend.principals import PrincipalQuery, normalize_principal
-from analytics.params import COVER_KPI_HISTORY_MONTHS, POLICY_COVER_WEEKS, WEEKS_PER_MONTH
+from backend import recode_candidates, three_week_rule
+from backend.data_notes import unusual_stock_snapshots
 from backend.response_cache import cached
 from backend.routers.dashboard import (
     _entry_test, _forecast_counts_query, _last_12_periods, _latest_sales_period, _month_range, _resolve_sales_anchor,
@@ -72,6 +73,13 @@ def resolve_range(db: Session, period: str | None, start_period: str | None, sco
 
 def _principals(scope: str) -> list[str]:
     return ["unilever", "delmonte"] if scope == "all" else [scope]
+
+
+def headline_month(db: Session, scope: str, end: str) -> str:
+    """The month every headline reads (Yuan, D1, 2026-12-02): the range's last month, capped at the scope's latest
+    month with sales (GET /dashboard's own `current_period`)."""
+    latest = _latest_sales_period(db, scope)
+    return min(end, latest) if latest else end
 
 
 @router.get("/pareto")
@@ -135,7 +143,12 @@ def get_range_yoy(
     a year earlier. A side with no real month is null, never 0; months / prior_months say
     how many months each side has."""
     scope = normalize_principal(principal) or "all"
-    start, end = resolve_range(db, period, start_period, scope)
+    start, asked_end = resolve_range(db, period, start_period, scope)
+    # Equal periods (Yuan, 2026-12-02; the same rule as /class-changes): a range that runs past the scope's last month
+    # of sales ends at that month, and the earlier side is the same months a year before, so two months are never set
+    # against twelve.
+    end = headline_month(db, scope, asked_end)
+    end = end if end >= start else asked_end
     prior_start, prior_end = marts.month_add(start, -12), marts.month_add(end, -12)
     out = []
     firsts = {r["principal"]: r["first"] for r in batch.rows(db, marts.REAL_COVERAGE_SQL) if r["first"]}
@@ -155,8 +168,8 @@ def get_range_yoy(
             "pesos_basis": marts.PESOS_BASIS_LABEL["ex_vat" if who == "delmonte" else "vat_inclusive"],
             "rows": rows,
         })
-    payload = {"start_period": start, "end_period": end, "label": marts.range_label(start, end),
-               "prior_start_period": prior_start, "prior_end_period": prior_end,
+    payload = {"start_period": start, "end_period": end, "requested_end_period": asked_end,
+               "label": marts.range_label(start, end), "prior_start_period": prior_start, "prior_end_period": prior_end,
                "prior_label": marts.range_label(prior_start, prior_end), "principals": out}
     note = gap_note(v for block in out for r in block["rows"] for k, v in r.items() if k.endswith("_reason"))
     if note:
@@ -165,8 +178,30 @@ def get_range_yoy(
 
 
 def _price_per_piece(pesos: float | None, pieces: float | None) -> float | None:
-    """Pesos over pieces, or None when either is missing or no piece was sold (never a price made up from a 0)."""
-    return round(pesos / pieces, 4) if pesos is not None and pieces else None
+    """Pesos over pieces, only when both are positive: a side with no sale, or with returns at or above sales (net
+    pieces or pesos at or below 0), has no meaningful price (2026-12-02: the -103.6% price change was a returns-only
+    side). Never a price made up from a 0 or a negative."""
+    return round(pesos / pieces, 4) if pesos is not None and pieces is not None and pesos > 0 and pieces > 0 else None
+
+
+def _price_reason(pesos: float | None, pieces: float | None) -> str | None:
+    """Why a side has no price per piece, in the card's words; None when it has one."""
+    if pesos is None or pieces is None:
+        return "no sales recorded"
+    if pieces <= 0 or pesos <= 0:
+        return "returns at or above sales (net pieces or pesos at or below 0)"
+    return None
+
+
+def _recode_flag(sku_code: str | None) -> dict | None:
+    """A possible code change (backend/recode_candidates, Yuan's D5): an unconfirmed candidate pair this product is in."""
+    old = recode_candidates.as_old_code(sku_code)
+    if old:
+        return {**old, "role": "old", "text": f"possible code change to {old['new_code']}"}
+    new = recode_candidates.as_new_code(sku_code)
+    if new:
+        return {**new, "role": "new", "text": f"possible code change from {new['old_code']}"}
+    return None
 
 
 def _with_pieces(block: dict, yoy_rows: list[dict]) -> None:
@@ -179,11 +214,15 @@ def _with_pieces(block: dict, yoy_rows: list[dict]) -> None:
         r = by_key.get(int(item["product_key"])) or {}
         now, before = r.get("pieces"), r.get("prior_pieces")
         price, compare_price = _price_per_piece(r.get("pesos"), now), _price_per_piece(r.get("prior_pesos"), before)
+        price_why = _price_reason(r.get("pesos"), now)
+        compare_why = _price_reason(r.get("prior_pesos"), before)
         item.update({
             "pieces": now, "compare_pieces": before,
             "change_pieces": round(now - before, 2) if now is not None and before is not None else None,
             "price_per_piece": price, "compare_price_per_piece": compare_price,
             "change_price_pct": round((price - compare_price) / compare_price * 100, 1) if price and compare_price else None,
+            "change_price_reason": None if price and compare_price else (
+                f"n/a: {'this period' if price_why else 'a year earlier'}: {price_why or compare_why}"),
         })
     block["pieces_basis"] = "net pieces sold (sales minus returns), the same months a year apart"
 
@@ -258,6 +297,12 @@ def get_class_changes(
             # The default window is the same months a year earlier, exactly marts.product_yoy's own prior window.
             _with_pieces(block, marts.product_yoy(db, start, w_end, who))
         block["pesos_basis"] = marts.PESOS_BASIS_LABEL["ex_vat" if who == "delmonte" else "vat_inclusive"]
+        if who == "unilever":
+            # Possible code changes (D5): flagged, never treated as a real entry or exit until Yuan confirms the pair.
+            for item in [*block.get("entered", []), *block.get("left", [])]:
+                item["recode_candidate"] = _recode_flag(item.get("sku_id") or item.get("sku_code"))
+            block["recode_candidates_flagged"] = sum(
+                1 for item in [*block.get("entered", []), *block.get("left", [])] if item.get("recode_candidate"))
         block["blocked_reason"] = None if block["class_a_count"] or block["compare_class_a_count"] else (
             f"No {who} product is ranked in {marts.range_label(start, w_end)} or "
             f"{marts.range_label(compare_start, compare_end)}.")
@@ -513,32 +558,78 @@ def get_idle_stock(
     db: Session = Depends(get_db),
     current_user: TokenPayload = Depends(require_permission("dashboard.view")),
 ) -> dict:
-    """Unilever products in its last real count on or before `period` with no piece sold in
-    the 6 (DEAD_SKU_MONTHS) sales months up to it, each at last purchase price."""
+    """Unilever products in the headline month's own count (D1: the range's last month, capped at the latest sales
+    month) with no piece sold in the 6 (DEAD_SKU_MONTHS) sales months up to it, each at last purchase price. A count
+    flagged unusual is used and says so (`unusual`); a month with no count has no list."""
     scope = normalize_principal(principal) or "all"
     if scope == "delmonte":
         out = marts.idle_stock(db, None)
         out["blocked_reason"] = "Del Monte's sales are by product category, so no product can be shown to have gone unsold."
         return {**out, "window_rule_months": DEAD_SKU_MONTHS}
-    end = _resolve_sales_anchor(db, period, "unilever")
-    return {**marts.idle_stock(db, marts.stock_period_at_or_before(db, end, "unilever")),
-            "window_rule_months": DEAD_SKU_MONTHS}
+    month = headline_month(db, "unilever", _resolve_sales_anchor(db, period, "unilever"))
+    count = month if marts.stock_period_at_or_before(db, month, "unilever") == month else None
+    return {**marts.idle_stock(db, count), "window_rule_months": DEAD_SKU_MONTHS,
+            "unusual": unusual_stock_snapshots("unilever", [month]).get(month)}
 
 
-def stock_detail_for(db: Session, scope: str, range_end: str | None, with_items: bool = True) -> dict:
-    """marts.stock_detail at the count GET /dashboard's stock cards read: the latest real
-    count on or before the range's end, over the 12 months of sales ending at that count
-    (or at the last month with sales before it) — kpis.weeks_of_cover's own window."""
-    count_period = marts.stock_period_at_or_before(db, range_end, scope)
+def stock_detail_for(db: Session, scope: str, month: str | None, with_items: bool = True) -> dict:
+    """The products in the stock count of `month` (that month's own count, never a neighbour's), each with its stock
+    value and pieces and, for Unilever, its weekly sales, weeks of cover and pesos above SSM's rule, all from
+    definition (a) of backend/three_week_rule (D2): 3 weeks of that month's own pieces sold, per product, the piece
+    rule priced at the product's own price per piece in the count. A month with no sales recorded has no rule."""
+    count_period = month if month and marts.stock_period_at_or_before(db, month, scope) == month else None
     coverage = marts.stock_coverage(db, count_period, scope)
     if len(coverage) != 1:
         return {"principal": scope, "count_period": count_period, "totals": None, "items": [],
-                "blocked_reason": "Pick one principal to list its products: their stock counts are separate."}
+                "blocked_reason": ("Pick one principal to list its products: their stock counts are separate."
+                                   if count_period else f"No stock count for {marts.month_label(month) or 'this month'}.")}
     who = coverage[0]
-    latest = _latest_sales_period(db, who)
-    cover_end = min(latest, count_period) if latest and count_period else latest
-    window = _month_range(marts.month_add(cover_end, -(COVER_KPI_HISTORY_MONTHS - 1)), cover_end) if cover_end else []
-    return marts.stock_detail(db, who, count_period, window, POLICY_COVER_WEEKS, WEEKS_PER_MONTH, with_items)
+    detail = marts.stock_detail(db, who, count_period, with_items=True)
+    detail.update({"policy_weeks": three_week_rule.RULE_WEEKS, "rule_definition": three_week_rule.DEFINITIONS["sales"],
+                   "sales_window": {"start": count_period, "end": count_period} if count_period else None,
+                   "months_used": 0, "cover_blocked_reason": None})
+    if who != "unilever":
+        detail["cover_blocked_reason"] = "Del Monte's sales are by product category, so no product's weeks of cover can be worked out."
+    elif count_period is not None:
+        month_sold = marts.pieces_by_period(db, [count_period], "unilever").get(count_period)
+        if month_sold is None:
+            detail["cover_blocked_reason"] = f"{three_week_rule.NO_SALES_REASON} for {marts.month_label(count_period)}"
+        else:
+            detail["months_used"] = 1
+            sold = {}
+            for r in marts.product_sales(db, count_period, count_period, "unilever"):
+                if not r.get("estimated") and r.get("pieces") is not None:
+                    sold[int(r["product_key"])] = sold.get(int(r["product_key"]), 0.0) + r["pieces"]
+            for it in detail["items"]:
+                pieces, pesos = it.get("pieces"), it.get("pesos")
+                price = pesos / pieces if pesos is not None and pieces else None
+                k_sold = max(sold.get(it["product_key"], 0.0), 0.0)
+                weekly = three_week_rule.weekly_from_sales(k_sold, count_period)
+                rule_pcs = three_week_rule.rule_from_sales(k_sold, count_period)
+                cover = three_week_rule.weeks_of_cover(pieces, weekly)
+                above_pcs = max((pieces or 0.0) - rule_pcs, 0.0)
+                it.update({"weekly_sales": round(weekly, 2), "weeks_of_cover": round(cover, 2) if cover is not None else None,
+                           "rule_pieces": round(rule_pcs, 2), "above_rule_pieces": round(above_pcs, 2),
+                           "above_rule_pesos": round(three_week_rule.rule_pesos(above_pcs, price), 2) if price is not None else None,
+                           "no_sale_in_window": k_sold == 0})
+            above = [i for i in detail["items"] if i.get("above_rule_pesos")]
+            weekly_total = three_week_rule.weekly_from_sales(month_sold, count_period)
+            stock_pcs = detail["totals"]["pieces"] if detail.get("totals") else None
+            cover_total = three_week_rule.weeks_of_cover(stock_pcs, weekly_total)
+            detail["totals"].update({
+                "weekly_sales": round(weekly_total, 2) if weekly_total else None,
+                "weeks_of_cover": round(cover_total, 2) if cover_total is not None else None,
+                "above_rule_pesos": round(sum(i["above_rule_pesos"] for i in above), 2),
+                "above_rule_products": len(above),
+                "no_sale_products": sum(1 for i in detail["items"] if i.get("no_sale_in_window")),
+            })
+    if detail.get("totals") is not None:
+        detail["totals"].setdefault("above_rule_pesos", None)
+        detail["totals"].setdefault("above_rule_products", None)
+        detail["totals"].setdefault("no_sale_products", None)
+    if not with_items:
+        detail["items"] = []
+    return detail
 
 
 @router.get("/stock-detail")
@@ -550,13 +641,12 @@ def get_stock_detail(
     db: Session = Depends(get_db),
     current_user: TokenPayload = Depends(require_permission("dashboard.view")),
 ) -> dict:
-    """The products behind the Inventory value and Stock cover cards (2026-10-19): each
-    product in the stock count at the range's end with its stock value, its weekly sales,
-    its weeks of cover and the pesos it holds beyond SSM's 3-week rule. The totals are the
-    cards' own figures."""
+    """The products behind the stock cards: each product in the headline month's own stock count (D1) with its stock
+    value, its weekly sales, its weeks of cover and the pesos it holds beyond SSM's rule (definition a). The totals
+    are the cards' own figures."""
     scope = normalize_principal(principal) or "all"
     _, end = resolve_range(db, period, start_period, scope)
-    return stock_detail_for(db, scope, end)
+    return stock_detail_for(db, scope, headline_month(db, scope, end))
 
 
 @router.get("/product-sales")

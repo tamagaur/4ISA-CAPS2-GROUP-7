@@ -25,7 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from analytics.params import POLICY_COVER_WEEKS as POLICY_WEEKS
-from analytics.params import WEEKS_PER_MONTH as AVG_WEEKS_PER_MONTH
+from backend import three_week_rule
 from backend.series_gaps import (
     REASON_BLANK_CAPTURE, REASON_BRIDGED, REASON_FORWARD_FILLED, REASON_INTERPOLATED, REASON_NO_DATA_BEFORE_2023,
     REASON_NO_OBSERVATION_BEFORE_START, gap_note, unilever_points,
@@ -341,7 +341,7 @@ def policy_comparison(db: Session) -> dict:
     lp_units = sum(float(r["safety_stock"]) for r in rows)
     target_units = sum(float(r["target_stock"]) for r in rows)
     forecast_units = sum(float(r["forecast_quantity"]) for r in rows)
-    rule_units = POLICY_WEEKS * forecast_units / AVG_WEEKS_PER_MONTH
+    rule_units = three_week_rule.rule_from_forecast(forecast_units)      # definition (b), D2
     return {
         "available": True, "demonstration": True, "demonstration_note": ORDER_PLAN_NOTE,
         "category_count": len(rows),
@@ -351,7 +351,7 @@ def policy_comparison(db: Session) -> dict:
         "target_vs_rule_blocked_reason": TARGET_VS_RULE_BLOCKED_REASON,
         "safety_stock_vs_rule_pct": round((rule_units - lp_units) / rule_units * 100, 1) if rule_units > 0 else None,
         "categories_above_rule": sum(1 for r in rows if float(r["target_stock"]) >
-                                     POLICY_WEEKS * float(r["forecast_quantity"]) / AVG_WEEKS_PER_MONTH),
+                                     three_week_rule.rule_from_forecast(float(r["forecast_quantity"]))),
         "rule_weeks": POLICY_WEEKS,
     }
 

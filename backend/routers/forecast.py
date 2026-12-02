@@ -46,6 +46,7 @@ from backend.permissions import require_permission
 from backend.principals import PrincipalQuery, normalize_principal, principal_clause
 from backend import demo_data
 from backend.schemas.forecast import ActualPoint, ForecastPoint, ForecastResponse
+from backend import recode_candidates
 from backend.series_gaps import gap_note, unilever_points
 from backend.response_cache import cached
 
@@ -210,6 +211,7 @@ def get_forecast(
         interval=dict(FORECAST_INTERVAL),
         gap_note=gap_note(pt["reason"] for pt in points if pt["reason"]),
         calendar_signed_off=CALENDAR_FACTOR_SIGNED_OFF,
+        recode_candidate=recode_candidates.as_old_code(sku_id) or recode_candidates.as_new_code(sku_id),
     )
     if mode != PREVIEW:
         return response

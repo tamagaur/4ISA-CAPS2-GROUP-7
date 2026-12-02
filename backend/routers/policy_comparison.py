@@ -9,7 +9,7 @@ GET /dashboard's policy_comparison sums (dashboard.py) — every product in the
 latest pending LP planning cycle that also has a Forecast_Result for that
 month. Keep the two queries in step.
 
-  rule_stock_units        = POLICY_WEEKS x forecast / AVG_WEEKS_PER_MONTH
+  rule_stock_units        = three_week_rule.rule_from_forecast(forecast)  (definition b, D2)
                             (also as rule_safety_stock_units, its old name)
   lp_target_stock_units   = LP_Recommendation.rop_i — the order-up-to
                             target T_i since the 2026-09-30 run
@@ -63,7 +63,8 @@ from backend.permissions import require_permission
 from backend.principals import PrincipalQuery, principal_clause
 from backend.data_mode import PREVIEW, get_data_mode, forecast_source, lp_source, predictive_preview, preview_block
 from backend.lp_cycle import CURRENT_CYCLE_CLAUSE, PLAN_STATUS_SQL, current_cycle
-from backend.routers.dashboard import AVG_WEEKS_PER_MONTH, POLICY_WEEKS
+from backend.routers.dashboard import POLICY_WEEKS
+from backend import three_week_rule
 from backend.stock_units import last_purchase_price_sql
 from analytics.params import BUSINESS_DAYS_PER_WEEK, PLACEHOLDERS
 
@@ -195,8 +196,8 @@ def get_policy_comparison(
     for r in rows:
         lp_units = float(r["ss_i"])
         target_units = float(r["rop_i"])
-        weekly_units = float(r["forecast_value"]) / AVG_WEEKS_PER_MONTH
-        rule_units = POLICY_WEEKS * weekly_units
+        weekly_units = three_week_rule.weekly_from_forecast(float(r["forecast_value"]))
+        rule_units = three_week_rule.rule_from_forecast(float(r["forecast_value"]))      # definition (b), D2
         average_units = lp_units + weekly_units * ORDER_WEEKS / 2
         price = float(r["price_per_piece"]) if r.get("price_per_piece") is not None else None
         peso_rows.append({"ss_units": lp_units, "target_units": target_units, "weekly_units": weekly_units,
@@ -245,8 +246,8 @@ def get_policy_comparison(
         "est_stockout_rate": None,
         "valuation_blocked_reason": VALUATION_BLOCKED_REASON,
         "blocked_reason": None if items else (
-            "No pending LP_Recommendation in scope has a Forecast_Result for its own planning-cycle "
-            "month, so the two policies can't be compared."
+            "No product in the current order plan for this scope has a forecast for the plan's month, "
+            "so the two policies can't be compared."
         ),
     }
     if mode == PREVIEW:

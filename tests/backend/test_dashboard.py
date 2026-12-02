@@ -537,7 +537,17 @@ def test_kpis_sales_null_when_no_current_period_data():
         resp = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"})
     kpis = resp.json()["kpis"]
     assert kpis["sales"] is None
-    assert "Unilever_SKU_Demand_Fact_Real" in kpis["sales_blocked_reason"]
+    assert kpis["sales_blocked_reason"] == "No sales rows for unilever anywhere from 2023-03 through 2024-02 yet."
+
+
+def test_kpis_sales_headline_month_without_sales_says_so_never_an_earlier_month():
+    """D1 (Yuan, 2026-12-02): the headline month (the range's last, capped at the latest sales month) stays the
+    headline even with no sales row; it says so instead of walking back to an earlier month."""
+    periods = _periods()
+    session = FakeSession(sales={periods[0]: 500.0})
+    kpis = _get(session, "principal=unilever")["kpis"]
+    assert kpis["sales"] is None and kpis["sales_period"] == periods[-1]
+    assert kpis["sales_blocked_reason"] == "No sales recorded for unilever in Feb 2024."
 
 
 # ---- kpis.soh_value ----------------------------------------------------
@@ -557,7 +567,15 @@ def test_kpis_soh_value_null_when_inventory_fact_real_empty():
         resp = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"})
     kpis = resp.json()["kpis"]
     assert kpis["soh_value"] is None
-    assert kpis["soh_value_blocked_reason"] == "No stock count for unilever on or before Feb 2024."
+    assert kpis["soh_value_blocked_reason"] == "No stock count for unilever for Feb 2024."
+
+
+def test_kpis_soh_value_is_the_headline_months_own_count_never_an_earlier_one():
+    """D1 (Yuan, 2026-12-02): the Jan 2024 count is not shown for a headline month (Feb 2024) that has none."""
+    session = FakeSession(latest_inventory_period="2024-01", soh={"2024-01": 2000.0})
+    kpis = _get(session, "principal=unilever")["kpis"]
+    assert kpis["soh_value"] is None and kpis["soh_period"] is None
+    assert kpis["soh_value_blocked_reason"] == "No stock count for unilever for Feb 2024."
 
 
 # ---- kpis.safety_stock_rate --------------------------------------------
@@ -606,12 +624,15 @@ def test_kpis_safety_stock_rate_null_when_no_abc_classification_at_all():
 # ---- kpis.weeks_of_cover -------------------------------------------------
 
 def test_kpis_weeks_of_cover_real_value():
+    """D2 definition (a) (Yuan, 2026-12-02): the count's stock / (the count month's OWN sales / (days in it / 7)).
+    Feb 2024 has 29 days; earlier months' sales do not enter."""
+    from backend.three_week_rule import weeks_in_month
+    feb = weeks_in_month("2024-02")
     periods = _periods()
-    p1, p2 = periods[0], periods[1]
     session = FakeSession(
-        # avg monthly = weekly_target * AVG_WEEKS_PER_MONTH -> weekly demand = weekly_target exactly.
-        sales={p1: AVG_WEEKS_PER_MONTH * 10, p2: AVG_WEEKS_PER_MONTH * 10},  # weekly demand = 10
-        sales_pieces={p1: AVG_WEEKS_PER_MONTH * 10, p2: AVG_WEEKS_PER_MONTH * 10},
+        # Feb 2024's pieces = 10 a week exactly; an earlier month sells more and must not move the ratio.
+        sales={periods[0]: 999.0, "2024-02": feb * 10},
+        sales_pieces={periods[0]: 999.0, "2024-02": feb * 10},
         latest_inventory_period="2024-02",
         soh={"2024-02": 100.0},
         soh_pieces={"2024-02": 100.0},  # -> 100/10 = 10.0 weeks
@@ -621,16 +642,15 @@ def test_kpis_weeks_of_cover_real_value():
     wc = resp.json()["kpis"]["weeks_of_cover"]
     assert wc["value"] == pytest.approx(10.0)
     assert wc["blocked_reason"] is None
+    assert wc["sales_window"] == {"start": "2024-02", "end": "2024-02"} and wc["months_used"] == 1
     # QA finding 10 (2026-10-30): the pesos value is labelled and the pieces the ratio used are beside it.
     assert wc["basis"] == "pieces" and wc["stock_value_unit"] == "pesos" and wc["stock_pieces"] == pytest.approx(100.0)
 
 
 def test_kpis_weeks_of_cover_null_when_weekly_demand_is_zero():
-    periods = _periods()
-    p1 = periods[0]
     session = FakeSession(
-        sales={p1: 0.0},
-        sales_pieces={p1: 0.0},
+        sales={"2024-02": 0.0},
+        sales_pieces={"2024-02": 0.0},
         latest_inventory_period="2024-02",
         soh={"2024-02": 100.0},
         soh_pieces={"2024-02": 100.0},
@@ -640,6 +660,16 @@ def test_kpis_weeks_of_cover_null_when_weekly_demand_is_zero():
     wc = resp.json()["kpis"]["weeks_of_cover"]
     assert wc["value"] is None
     assert "zero" in wc["blocked_reason"]
+
+
+def test_kpis_weeks_of_cover_null_when_the_count_month_has_no_sales_recorded():
+    """D2 definition (a): a count month with no sales recorded has no rule and no cover, never one from other months."""
+    periods = _periods()
+    session = FakeSession(sales={periods[0]: 100.0}, sales_pieces={periods[0]: 100.0},
+                          latest_inventory_period="2024-02", soh={"2024-02": 100.0}, soh_pieces={"2024-02": 100.0})
+    wc = _get(session, "principal=unilever")["kpis"]["weeks_of_cover"]
+    assert wc["value"] is None
+    assert wc["blocked_reason"] == "no sales recorded for Feb 2024"
 
 
 def test_kpis_weeks_of_cover_null_when_no_inventory_data_at_all():
@@ -652,28 +682,29 @@ def test_kpis_weeks_of_cover_null_when_no_inventory_data_at_all():
 
 
 def test_weeks_of_cover_reads_the_stock_cards_count():
-    """Weeks of cover is the stock card's own count — the one at the range's end —
-    over the 12 months of sales up to it (DEC-36, 2026-10-04; supersedes the
-    2026-09-29 latest-count rule). Ranges of any width that end at the same count
-    give the same weeks: the denominator never follows the range's width (it used
-    to average the picker's months, reading 3.0-3.5 weeks for one count)."""
+    """Weeks of cover is the stock card's own count — the headline month's own
+    count (D1, Yuan 2026-12-02) — over that month's own sales, definition (a) of
+    backend/three_week_rule (D2): sales / (days in the month / 7). Ranges of any
+    width that end at the same month give the same weeks: the denominator never
+    follows the range's width."""
+    from backend.three_week_rule import weeks_in_month
     periods = _periods()  # 2023-03 .. 2024-02
     sales = {p: 100.0 for p in periods}
-    sales[periods[-1]] = 400.0  # one unusual month
-    expected = round(1000.0 / ((sum(sales.values()) / 12) / AVG_WEEKS_PER_MONTH), 2)
+    sales[periods[-1]] = 400.0  # the count month's own sales; the other months do not enter
+    expected = round(1000.0 / (400.0 / weeks_in_month("2024-02")), 2)
     for query in ("", "&start_period=2024-01&period=2024-02", "&start_period=2021-01&period=2024-02"):
         session = FakeSession(latest_inventory_period="2024-02", soh={"2023-07": 300.0, "2024-02": 1000.0},
                               soh_pieces={"2023-07": 300.0, "2024-02": 1000.0}, sales=dict(sales), sales_pieces=dict(sales))
         wc = _get(session, f"principal=unilever{query}")["kpis"]["weeks_of_cover"]
         assert wc["value"] == pytest.approx(expected), query
-        assert wc["stock_period"] == "2024-02" and wc["sales_window"] == {"start": periods[0], "end": periods[-1]}
-        assert wc["months_used"] == 12, query
-    # A range ending at the July 2023 count reads that count, over the sales up to it.
+        assert wc["stock_period"] == "2024-02" and wc["sales_window"] == {"start": "2024-02", "end": "2024-02"}
+        assert wc["months_used"] == 1, query
+    # A range ending at the July 2023 count reads that count, over July 2023's own sales.
     session = FakeSession(latest_inventory_period="2024-02", soh={"2023-07": 300.0, "2024-02": 1000.0},
                           soh_pieces={"2023-07": 300.0, "2024-02": 1000.0}, sales=dict(sales), sales_pieces=dict(sales))
     wc = _get(session, "principal=unilever&start_period=2023-01&period=2023-07")["kpis"]["weeks_of_cover"]
     assert wc["stock_period"] == "2023-07"
-    assert wc["value"] == pytest.approx(round(300.0 / (100.0 / AVG_WEEKS_PER_MONTH), 2))
+    assert wc["value"] == pytest.approx(round(300.0 / (100.0 / weeks_in_month("2023-07")), 2))
     body = _get(FakeSession(latest_inventory_period="2024-02", soh={"2024-02": 1000.0},
                             soh_pieces={"2024-02": 1000.0}, sales=dict(sales), sales_pieces=dict(sales)),
                 "principal=unilever")["kpis"]
@@ -692,20 +723,23 @@ def test_weeks_of_cover_carries_the_territory_caveat_for_unilever_only():
     assert _get(dm, "principal=delmonte")["kpis"]["weeks_of_cover"]["caveat"] is None
 
 
-def test_weeks_of_cover_sales_year_ends_at_the_stock_count():
-    """Stock and sales must describe the same moment: a snapshot older than
-    the latest sales month is measured against the 12 months up to itself."""
+def test_weeks_of_cover_sales_month_is_the_stock_counts_own_month():
+    """Stock and sales must describe the same moment (D1/D2, Yuan 2026-12-02): the
+    Dec 2023 count is measured against Dec 2023's own sales, and only on a range
+    whose headline month is Dec 2023; a later headline month with no count of its
+    own has no cover, never the older count's."""
+    from backend.three_week_rule import weeks_in_month
     session = FakeSession(
         latest_inventory_period="2023-12", soh={"2023-12": 1000.0}, soh_pieces={"2023-12": 1000.0},
         sales={p: 100.0 for p in _periods()}, sales_pieces={p: 100.0 for p in _periods()},
     )
-    with make_client(session) as c:
-        wc = c.get(
-            "/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"}
-        ).json()["kpis"]["weeks_of_cover"]
-    assert wc["sales_window"] == {"start": "2023-01", "end": "2023-12"}
-    assert wc["months_used"] == 10  # 2023-01 and 2023-02 have no rows: gaps, never zeros
-    assert wc["value"] == pytest.approx(round(1000.0 / (100.0 / AVG_WEEKS_PER_MONTH), 2))
+    wc = _get(session, "principal=unilever&start_period=2023-01&period=2023-12")["kpis"]["weeks_of_cover"]
+    assert wc["stock_period"] == "2023-12"
+    assert wc["sales_window"] == {"start": "2023-12", "end": "2023-12"}
+    assert wc["months_used"] == 1
+    assert wc["value"] == pytest.approx(round(1000.0 / (100.0 / weeks_in_month("2023-12")), 2))
+    later = _get(session, "principal=unilever")["kpis"]["weeks_of_cover"]          # headline Feb 2024: no count
+    assert later["value"] is None and later["stock_period"] is None
 
 
 # ---- sales_vs_stock ------------------------------------------------------
@@ -1048,6 +1082,9 @@ def test_portfolio_forecast_empty_when_nothing_passes_the_gate():
         # Nothing gated, so nothing to open up by product or step (2026-11-30, forecast_breakdown).
         "by_product": {"available": False, "rows": [], "others": None, "total": None},
         "movement": {"available": False},
+        # The months of actual sales beside the forecast: the range itself, since it reaches the latest sales month.
+        "actual_window": {"start_period": "2023-03", "end_period": "2024-02", "label": "Mar 2023 – Feb 2024",
+                          "follows_range": True},
     }
 
 
@@ -1192,12 +1229,12 @@ def test_reorder_preview_empty_when_no_pending_recommendations():
     }
 
 
-def test_stock_cards_read_the_count_at_the_ranges_end():
-    """Every card answers for the selected range (2026-10-04): the stock card
-    and the safety-stock check read the latest count on or before the range's
-    end — 2026-02, counted 2026-03-02, for a range ending Feb 2026 — not the
-    2026-03 count after it. Weeks of cover keeps the latest count (its
-    2026-09-29 rule) and offers the range-end figure beside it."""
+def test_stock_cards_read_the_headline_months_own_count():
+    """Every headline reads the headline month (D1, Yuan 2026-12-02): the range's
+    last month, capped at the latest month with sales. The stock card and the
+    safety-stock check read that month's own count — 2026-02, counted 2026-03-02,
+    for a range ending Feb 2026 — not the 2026-03 count after it, flagged or not.
+    Weeks of cover reads the same count."""
     session = FakeSession(
         latest_sales_period="2026-02", sales={"2026-02": 27_914_343.91},
         latest_inventory_period="2026-03", soh={"2026-02": 46_576_778.51, "2026-03": 22_700_825.83},
@@ -1224,8 +1261,16 @@ def test_stock_cards_read_the_count_at_the_ranges_end():
     assert kpis["soh_count_note"] == (
         "Counted 2 Mar 2026: unusually high (₱46.6M), accepted pending SSM confirmation")
     assert kpis["soh_snapshot"]["note"] == kpis["soh_count_note"]
-    # A range ending at the next count has nothing to note.
-    later = _get(session, "principal=unilever&period=2026-03&start_period=2025-04")["kpis"]
+    # A range running past the latest sales month (Feb 2026) is capped there: still the Feb 2026 count.
+    capped = _get(session, "principal=unilever&period=2026-03&start_period=2025-04")["kpis"]
+    assert capped["soh_period"] == "2026-02" and capped["soh_count_note"] == kpis["soh_count_note"]
+    # Once Mar 2026 has sales it is the headline month, and its own count has nothing to note.
+    with_march = FakeSession(
+        latest_sales_period="2026-03", sales={"2026-02": 27_914_343.91, "2026-03": 25_000_000.0},
+        latest_inventory_period="2026-03", soh={"2026-02": 46_576_778.51, "2026-03": 22_700_825.83},
+        stock_counts=session.stock_counts,
+    )
+    later = _get(with_march, "principal=unilever&period=2026-03&start_period=2025-04")["kpis"]
     assert later["soh_period"] == "2026-03" and later["soh_count_note"] is None
 
 
@@ -1573,13 +1618,18 @@ def test_lp_rerun_that_left_rows_behind_is_still_flagged():
 
 def test_sales_card_reports_the_month_it_is_actually_showing():
     """The caption said "This period's total sales" while the value could be
-    any earlier month the walk-back landed on."""
+    any earlier month the walk-back landed on. Since D1 (Yuan, 2026-12-02) there
+    is no walk-back: the card shows the headline month, and says it has no sales."""
     periods = _periods()
     session = FakeSession(sales={periods[-3]: 1000.0})  # newest two months missing
     with make_client(session) as c:
         body = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"}).json()
-    assert body["kpis"]["sales"] == 1000.0
-    assert body["kpis"]["sales_period"] == periods[-3]
+    assert body["kpis"]["sales"] is None
+    assert body["kpis"]["sales_period"] == periods[-1]
+    assert body["kpis"]["sales_blocked_reason"] == "No sales recorded for unilever in Feb 2024."
+    # A range ending at the month with sales shows it.
+    kpis = _get(session, f"principal=unilever&period={periods[-3]}")["kpis"]
+    assert (kpis["sales"], kpis["sales_period"]) == (1000.0, periods[-3])
 
 
 def test_weeks_of_cover_denominator_follows_the_stock_coverage():
@@ -1603,7 +1653,9 @@ def test_weeks_of_cover_denominator_follows_the_stock_coverage():
         body = c.get("/dashboard", headers={"Authorization": f"Bearer {user_token()}"}).json()
     wc = body["kpis"]["weeks_of_cover"]
     assert wc["coverage"] == ["unilever"], "the card must say which principals it covers"
-    expected = 500_000.0 / (100_000.0 / AVG_WEEKS_PER_MONTH)
+    # Definition (a) (D2, Yuan 2026-12-02): the count month's own Unilever pieces sold / (days in it / 7).
+    from backend.three_week_rule import weeks_in_month
+    expected = 500_000.0 / (100_000.0 / weeks_in_month(periods[-1]))
     assert wc["basis"] == "pieces"
     assert wc["value"] == pytest.approx(round(expected, 2)), "Del Monte demand must not enter a Unilever-only ratio"
 
@@ -1711,13 +1763,19 @@ def test_forecast_block_reports_its_mase_gate():
     assert body["forecast"]["mase_gate"] == 1.0
 
 
-def test_tier_stock_period_names_the_count_at_the_ranges_end():
-    session = FakeSession(latest_inventory_period="2024-03", range_revenue={"unilever": {1: 10.0}},
-                          stock_status={1: (True, False)})
+def test_tier_stock_period_names_the_headline_months_own_count():
+    """D1 (Yuan, 2026-12-02): the headline month's own count, never a neighbour's."""
+    session = FakeSession(latest_sales_period="2024-03", latest_inventory_period="2024-03",
+                          range_revenue={"unilever": {1: 10.0}}, stock_status={1: (True, False)})
     body = _get(session, "principal=unilever&period=2024-03")
     assert body["tier_stock_period"] == "2024-03"
     body = _get(session, "principal=unilever&period=2024-02")
-    assert body["tier_stock_period"] is None, "no count on or before Feb 2024"
+    assert body["tier_stock_period"] is None, "no count for Feb 2024"
+    # A range past the latest sales month is capped there; Mar 2024's count is not shown for Feb 2024.
+    capped = FakeSession(latest_sales_period="2024-02", latest_inventory_period="2024-03",
+                         range_revenue={"unilever": {1: 10.0}}, stock_status={1: (True, False)})
+    body = _get(capped, "principal=unilever&period=2024-03")
+    assert body["tier_stock_period"] is None, "headline capped at Feb 2024, which has no count"
 
 
 # ---- stock on hand under 'all', and the reorder card's order (2026-09-29) ---
@@ -2004,13 +2062,14 @@ def test_stock_card_compares_with_the_last_count_not_flagged_as_unusual():
     2026"; it now compares Mar 2026 with Jan 2026 and says it skipped Feb.
     The point itself stays — on the sparkline and on the chart, flagged."""
     session = FakeSession(
-        latest_sales_period="2026-02",
-        sales={"2026-01": 37_165_964.39, "2026-02": 27_914_343.91},
+        latest_sales_period="2026-03",
+        sales={"2026-01": 37_165_964.39, "2026-02": 27_914_343.91, "2026-03": 25_000_000.0},
         latest_inventory_period="2026-03",
         soh={"2026-01": 24_339_386.24, "2026-02": 46_576_778.51, "2026-03": 22_700_825.83},
     )
-    # The stock card reads the count at the range's end, so the range ends
-    # Mar 2026 to put the Mar 2026 count on it.
+    # The stock card reads the headline month's own count (D1: the range's last
+    # month, capped at the latest sales month), so the range ends Mar 2026 and
+    # Mar 2026 has sales, to put the Mar 2026 count on it.
     body = _get(session, "principal=unilever&period=2026-03&start_period=2025-04")
     trend = body["kpis"]["soh_trend"]
     assert trend["latest_period"] == "2026-03"

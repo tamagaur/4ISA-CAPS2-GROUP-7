@@ -31,7 +31,7 @@ export function calendarYearsText({ years = null, years_min: min = null, years_m
 // has. Worded as the app's other open decision is (TierBasisLabel.jsx's
 // "team decision, adviser sign-off pending"): the dashboard is SSM's, so it names the
 // role, not the person.
-export const CALENDAR_PENDING = 'a team decision, adviser sign-off pending';
+export const CALENDAR_PENDING = 'a team decision';
 export function calendarSignoffText(signedOff) {
   return signedOff === false ? CALENDAR_PENDING : '';
 }

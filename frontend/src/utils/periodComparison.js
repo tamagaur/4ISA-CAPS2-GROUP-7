@@ -128,7 +128,7 @@ const monthFigures = (pt, { isReal, weeksOf, recorded }) => {
     stockest: pt.stockEstimated ?? null,
     returns: pt.returns ?? null,
     retest: pt.returnsEstimated ?? null,
-    weeks: real ? weeksOf(pt.stockOnHand, pt.sales) : null,
+    weeks: real ? weeksOf(pt.stockOnHand, pt.sales, pt.period) : null,
     purch,
     bought: purch != null && real ? Math.max(0, purch) : null,
     flagged: Boolean(pt.stockFlagged ?? pt.stockUnusual),

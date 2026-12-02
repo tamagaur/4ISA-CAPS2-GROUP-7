@@ -27,6 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from analytics.params import POLICY_COVER_WEEKS, WEEKS_PER_MONTH
+from backend import three_week_rule
 from backend.marts import PESOS_BASIS_LABEL, month_add, month_label, range_label
 
 MAX_MONTHS = 60
@@ -537,7 +538,7 @@ def stock_lines(db: Session, start: str, end: str, principal: str, level: str = 
             f, fsrc = backtest[pk][m], f"as-served backtest, forecast run {run_id}"
         else:
             f, fsrc = None, None
-        rule = (POLICY_COVER_WEEKS * f / WEEKS_PER_MONTH, None) if f is not None else (None, "no_stored_forecast")
+        rule = (three_week_rule.rule_from_forecast(f), None) if f is not None else (None, "no_stored_forecast")   # D2 (b)
         if not can_see_lp:
             t = (None, "needs_lp_view")
         elif p is not None and p["target_stock"] is not None:

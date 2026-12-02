@@ -21,8 +21,9 @@ import { formatUnits } from '../utils/formatNumber';
 import { formatExactPesos } from '../utils/formatters';
 import InfoTip from './InfoTip';
 import './PendingCards.css';
+import { weeklyFromForecast } from '../utils/threeWeekRule';
 
-const WEEKS_PER_MONTH = 4.3;
+// A forecast month's weekly rate: definition (b) of SSM's rule, from utils/threeWeekRule.js (no divisor written here).
 const pesos = formatExactPesos;
 
 // How far off the forecast is, in the units a buyer orders in and in money,
@@ -51,7 +52,7 @@ export const ForecastErrorCard = ({ error, detailed = false, showShare = true })
       <p className="pending-error-line">
         Off by about <strong>{formatUnits(perMonth)} pcs</strong>
         {error.pesos_per_month != null && <> ({pesos(error.pesos_per_month)})</>} per month, or about{' '}
-        <strong>{formatUnits(perMonth / WEEKS_PER_MONTH)} pcs</strong> per week
+        <strong>{formatUnits(weeklyFromForecast(perMonth))} pcs</strong> per week
         {share != null && <> &middot; <strong>~{Math.round(share * 100)}%</strong> of the forecast</>}
         .
         {/* The direction, months and source sit behind the "?" (2026-10-19),

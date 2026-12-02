@@ -36,9 +36,12 @@ def test_a_count_flagged_unusual_is_never_the_point_compared_with(fake_marts, mo
     counts.update({"2026-03": 1685621.0, "2026-02": 3800930.0, "2026-01": 262000.0})
     monkeypatch.setattr(dashboard_pieces, "unusual_stock_snapshots",
                         lambda who, periods: {p: "flagged" for p in periods if p == "2026-02"})
-    out = dashboard_pieces.stock_pieces(None, "unilever", "2026-12")
+    out = dashboard_pieces.stock_pieces(None, "unilever", "2026-03")
     assert out["period"] == "2026-03" and out["unusual"] is None
     assert out["previous"]["label"] == "Jan 2026", "Feb 2026 is flagged, so the point is Jan 2026"
+    # D1 (Yuan, 2026-12-02): as the headline month itself, a flagged count is shown, with its flag.
+    flagged = dashboard_pieces.stock_pieces(None, "unilever", "2026-02")
+    assert (flagged["period"], flagged["pieces"], flagged["unusual"]) == ("2026-02", 3800930.0, "flagged")
 
 
 def test_sold_pieces_compare_with_the_month_before_and_a_year_earlier(fake_marts):
@@ -64,11 +67,18 @@ def test_pieces_are_unilevers_and_other_scopes_say_why(fake_marts, scope):
 
 
 def test_the_year_ago_stock_point_is_that_months_count_or_says_there_is_none(fake_marts):
-    out = dashboard_pieces.stock_pieces(None, "unilever", "2026-12")       # a range past the last count
-    assert (out["period"], out["pieces"]) == ("2026-02", 271000.0), "the count at or before the range's end"
+    out = dashboard_pieces.stock_pieces(None, "unilever", "2026-02")
+    assert (out["period"], out["pieces"]) == ("2026-02", 271000.0), "the headline month's own count"
     assert (out["previous"]["label"], out["previous"]["change_pct"]) == ("Jan 2026", 3.4)
     assert out["year_ago"]["pieces"] is None and out["year_ago"]["reason"] == "No count for Feb 2025"
     assert out["better"] is None and "D2b" in out["better_note"], "no direction until the team picks the rule"
+
+
+def test_the_headline_stock_is_the_months_own_count_never_an_earlier_one(fake_marts):
+    """D1 (Yuan, 2026-12-02): a headline month with no count has no stock headline; Feb 2026's count is not borrowed."""
+    out = dashboard_pieces.stock_pieces(None, "unilever", "2026-12")
+    assert out["available"] is False and "pieces" not in out
+    assert (out["period"], out["reason"]) == ("2026-12", "No Unilever stock count for Dec 2026.")
 
 
 def test_class_shares_show_the_pesos_classes_share_of_pieces_never_a_re_ranking(fake_marts, monkeypatch):
@@ -91,17 +101,23 @@ def _item(sku, on_hand, ss, target, forecast, not_counted=False, tier="A"):
 
 
 def test_plan_gaps_measure_more_than_needed_against_the_plans_own_need():
-    """D3 on the mockup's wording (Kelvin, 2026-11-30): the plan's need is this month's forecast plus target stock
-    (lp.py: need = F + T - S). Stock above target but within the month's demand is not "more than needed"."""
+    """D3 (Yuan, 2026-12-02): the plan's need is this month's forecast plus target stock (lp.py: need = F + T - S).
+    Statuses: could_run_out (on hand < safety stock), more_than_needed (gap_plan > 0), below_required otherwise, so
+    stock above target but within the month's demand is "below required", never "more than needed"."""
     items = [_item("1", 500, 100, 300, 100),     # 500 > 300 + 100: 100 more than needed
-             _item("2", 350, 100, 300, 100),     # above target, within this month's demand: covered, not excess
+             _item("2", 350, 100, 300, 100),     # above target, within this month's demand: below required, not excess
              _item("3", 50, 100, 300, 100),      # below safety stock: could run out, 50 short
              _item("4", None, 100, 300, 100, not_counted=True)]   # not in the count: read as 0, as the plan reads it
     out = dashboard_pieces.plan_gaps(items, 3, 4.33, prices={"1": 2.5})
     assert out["more_than_needed"] == {"products": 1, "pieces": 100.0, "value": 250.0, "valued_products": 1}
     assert out["could_run_out"] == {"products": 2, "pieces_short": 150.0, "not_in_count": 1}
     status = {r["sku_id"]: r["status"] for r in out["by_plan"]}
-    assert status["2"] == "covered" and status["4"] == "could_run_out"
+    assert status == {"1": "more_than_needed", "2": "below_required", "3": "could_run_out", "4": "could_run_out"}
+    assert out["below_required"] == {"products": 1}
+    # Against the rule (definition b, 3 x 100 / 4.348214 = 69.0 pieces): its own status on its own baseline.
+    rule_status = {r["sku_id"]: r["status_rule"] for r in out["by_rule"]}
+    assert rule_status == {"1": "above_rule", "2": "above_rule", "3": "below_rule", "4": "below_rule"}
+    assert len(out["by_plan"]) == len(out["by_rule"]) == 4, "every row is listed, no top-N cut"
 
 
 def test_the_rule_series_sums_above_and_below_product_by_product(monkeypatch):
@@ -114,11 +130,28 @@ def test_the_rule_series_sums_above_and_below_product_by_product(monkeypatch):
     monkeypatch.setattr(marts, "stock_pieces_by_product", lambda db, p, keys: {1: 100.0, 2: 0.0})
     monkeypatch.setattr(marts, "stock_pieces_at", lambda db, p, who: 100.0)
     monkeypatch.setattr(dashboard_pieces, "unusual_stock_snapshots", lambda who, periods: {})
+    # Counted products outside the series' product set: one query per month, answered here without a database.
+    monkeypatch.setattr(dashboard_pieces.batch, "first", lambda db, sql, params=None: {"products": 0, "pieces": None})
     out = dashboard_pieces.stock_rule_series(None, "unilever", ["2026-02"], "real", 3)
     pt = out["points"][0]
     assert pt["rule"] == 60.0, "3 weeks of 40 pieces over the 4 weeks of Feb, per product, summed"
     assert (pt["above_rule"], pt["below_rule"]) == (70.0, 30.0), "never netted to 40"
     assert (pt["products_above"], pt["products_below"]) == (1, 1)
+    assert pt["outside_set"] == {"products": 0, "pieces": 0.0}
+    assert out["rule_definition"]["key"] == "sales"
+
+
+def test_a_month_with_no_sales_recorded_has_no_rule_never_zero(monkeypatch):
+    """D2 definition (a): no sales recorded means no rule value (None, "no sales recorded"); the stock still shows."""
+    monkeypatch.setattr(marts, "product_sales", lambda db, s, e, who, mode="real": [
+        {"product_key": 1, "period": "2026-01", "pieces": 40.0, "estimated": False}])
+    monkeypatch.setattr(marts, "pieces_by_period", lambda db, periods, who, mode="real": {p: None for p in periods})
+    monkeypatch.setattr(marts, "stock_period_at_or_before", lambda db, end, scope: end)
+    monkeypatch.setattr(marts, "stock_pieces_at", lambda db, p, who: 100.0)
+    monkeypatch.setattr(dashboard_pieces, "unusual_stock_snapshots", lambda who, periods: {})
+    pt = dashboard_pieces.stock_rule_series(None, "unilever", ["2026-02"], "real")["points"][0]
+    assert (pt["stock"], pt["rule"], pt["rule_reason"]) == (100.0, None, "no sales recorded")
+    assert pt["above_rule"] is None and pt["below_rule"] is None
 
 
 class _CatSession:
@@ -133,14 +166,25 @@ class _CatSession:
 
 def test_shelf_life_risk_splits_the_excess_by_whether_the_goods_expire():
     """Adviser 0:24:27 / 0:26:14: spoilage differs by product; over-cover is fine for goods that keep. SSM sends no
-    spoilage figure, so the split is by category (the team's grouping); only stock above SSM's rule counts."""
-    items = [_item("F1", 300, 10, 50, 43.3),      # food, on hand 300 vs rule 3 x 43.3 / 4.33 = 30: 270 above, 30 weeks
-             _item("H1", 500, 10, 50, 43.3),      # household, 470 above: money tied up, keeps
-             _item("F2", 20, 10, 50, 43.3)]       # food under the rule: not at risk
-    gaps = dashboard_pieces.plan_gaps(items, 3, 4.33)
-    session = _CatSession({"F1": "COOKING AIDS", "H1": "FABRIC CLEANING", "F2": "CONDIMENTS"})
-    out = dashboard_pieces.shelf_life_risk(session, gaps, 3, 4.33, prices={"F1": 2.0})
-    assert (out["expiring"]["products"], out["expiring"]["pieces"], out["expiring"]["value"]) == (1, 270.0, 540.0)
+    spoilage figure, so the split is by category (Yuan's grouping D4, 2026-12-02); only stock above SSM's rule counts,
+    the rule being definition (b), 3 x forecast / 4.348214. Unclassified is its own 'unknown' group (also served as
+    'not_grouped'), and at_risk is sorted by value above the rule, highest first, unpriced last."""
+    from analytics.params import WEEKS_PER_MONTH
+    f = 10 * WEEKS_PER_MONTH                     # a forecast of 10 a week: the rule is 30 pieces
+    items = [_item("F1", 300, 10, 50, f),        # food, 270 above, 30 weeks, priced 2.0 -> 540
+             _item("F3", 130, 10, 50, f),        # food (Mini Meals, added by D4), 100 above, priced 9.0 -> 900
+             _item("F4", 80, 10, 50, f),         # food, 50 above, no price -> listed last
+             _item("H1", 500, 10, 50, f),        # Home & Hygiene, 470 above: money tied up, keeps
+             _item("U1", 60, 10, 50, f),         # Unclassified: 30 above, unknown
+             _item("F2", 20, 10, 50, f)]         # food under the rule: not at risk
+    gaps = dashboard_pieces.plan_gaps(items)
+    session = _CatSession({"F1": "COOKING AIDS", "F3": "MINI MEALS", "F4": "CONDIMENTS", "H1": "HOME & HYGIENE",
+                           "U1": "UNCLASSIFIED", "F2": "CONDIMENTS"})
+    out = dashboard_pieces.shelf_life_risk(session, gaps, prices={"F1": 2.0, "F3": 9.0})
+    assert (out["expiring"]["products"], out["expiring"]["pieces"], out["expiring"]["value"]) == (3, 420.0, 1440.0)
+    assert out["expiring"]["unpriced_products"] == 1
     assert out["keeping"]["products"] == 1 and out["keeping"]["value"] is None, "no price: no value, never a 0"
-    assert [r["sku_id"] for r in out["at_risk"]] == ["F1"] and out["at_risk"][0]["weeks_of_cover"] == 30.0
-    assert "assumption" in out["basis"]
+    assert out["unknown"]["products"] == 1 and out["not_grouped"] == out["unknown"]
+    assert [r["sku_id"] for r in out["at_risk"]] == ["F3", "F1", "F4"], "by value at risk, unpriced last"
+    assert out["at_risk"][1]["weeks_of_cover"] == 30.0
+    assert "assumed from category" in out["basis"]

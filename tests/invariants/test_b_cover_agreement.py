@@ -10,10 +10,12 @@ Guards against: the freeze-package 1a bug - cover was stock valued at purchase c
 price, which understated it by the margin (3.0285 -> 3.1321 weeks once both were in pieces). A basis slip between
 the stock side and the sales side moves the figure with no error anywhere.
 """
+import calendar
+
 import pytest
 
 from backend import marts
-from analytics.params import DAYS_PER_MONTH as AVG_DAYS_PER_MONTH, WEEKS_PER_MONTH as AVG_WEEKS_PER_MONTH  # the single source, not the endpoints own alias
+from analytics.params import DAYS_PER_MONTH as AVG_DAYS_PER_MONTH  # the single source, not the endpoints own alias
 
 
 def test_sku_days_of_cover_reproduces_from_pieces(plan, sql):
@@ -53,5 +55,9 @@ def test_dashboard_weeks_of_cover_is_pieces_over_pieces_for_its_stated_window(ge
     sales = [v for v in marts.pieces_by_period(db, months, "unilever").values() if v is not None]
     assert len(sales) == card["months_used"]
     stock = marts.stock_pieces_at(db, card["stock_period"], "unilever")
-    expected = stock / ((sum(sales) / len(sales)) / AVG_WEEKS_PER_MONTH)
+    # Definition (a) of SSM's rule (Yuan, D2, 2026-12-02; backend/three_week_rule.py): the count month's own sales, turned
+    # weekly by that month's days / 7. The stated window is that one month.
+    assert start == end == card["stock_period"], "cover reads the count month's own sales (definition a)"
+    days = calendar.monthrange(int(end[:4]), int(end[5:7]))[1]
+    expected = stock / (sales[0] / (days / 7))
     assert card["value"] == pytest.approx(expected, abs=0.006)

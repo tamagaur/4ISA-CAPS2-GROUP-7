@@ -45,7 +45,7 @@ const ClassShareCard = ({
     },
     pcs ? {
       key: 'stock',
-      label: `Share of stock on hand (pieces${piecesShares.count_label ? `, ${piecesShares.count_label} count` : ''})`,
+      label: `Share of stock on hand (pieces${piecesShares.count_label ? `, ${piecesShares.count_label} count` : ''}${piecesShares.count_unusual ? ', count flagged' : ''}${piecesShares.count_partial ? ', partial count' : ''})`,
       measure: 'stock pieces',
       values: pcsRow('stock_pieces_share_pct'),
     } : null,
@@ -147,7 +147,7 @@ const ClassShareCard = ({
         </p>
         {/* Moved here from under the bars (2026-11-25, Audrey: no long text below the graphs). */}
         {planningNote && <p>{planningNote}</p>}
-        <p>The Unilever Tier A rule is a team decision; the adviser&apos;s sign-off is pending. Stock value by class is not served, so it is not drawn.</p>
+        <p>The Unilever Tier A rule is a team decision. Stock value by class is not served, so it is not drawn.</p>
       </HowMeasured>
     </div>
   );

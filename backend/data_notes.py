@@ -12,9 +12,14 @@ calling a real restock an error would be worse than the problem it fixes.
 
 What the Dashboard does with a flagged snapshot (backend/routers/dashboard.py,
 backend/chart_insights.py): the point stays on the chart, marked, with the
-reason in its tooltip — the data is not deleted or smoothed — but it is never
+reason in its tooltip — the data is not deleted or smoothed — and it is not
 used as the month a change is measured against ("−51.3% vs Feb 2026" compared
-Mar 2026 with the outlier), nor as "the" stock figure a sentence quotes.
+Mar 2026 with the outlier). When it is the headline month (the range's last
+month, Yuan's decision D1, 2026-12-02) it IS the headline, shown with its
+flag, and the page adds one line for the last unflagged month in the range.
+
+PARTIAL_STOCK_COUNTS lists counts that cover far fewer of the month's sales
+than usual; the page labels them "partial count". Same review rule as above.
 
 Add an entry only after the team has reviewed the month, and write the reason
 for a planner, with the figures that make it unusual. Figures checked against
@@ -32,6 +37,25 @@ UNUSUAL_STOCK_SNAPSHOTS: dict[tuple[str, str], str] = {
         "other months)."
     ),
 }
+
+# Counts that miss a large share of the month's sales (products sold that month but absent from the count), labelled
+# "partial count" on the page (Yuan, 2026-12-02: "months whose stock count covers far fewer products (e.g. Mar-Apr
+# 2024)"). 2024-03 and 2024-04 are named by that decision; 2025-05 is analytics.params.POSSIBLY_PARTIAL_COUNTS, on
+# record since 2026-10. Figures: Inventory_Fact_Real against Unilever_SKU_Demand_Fact_Real, read 2026-12-02 on the
+# local copy of live (local/dashboard_audit_2026-12-02/salesprod r2_coverage).
+PARTIAL_STOCK_COUNTS: dict[tuple[str, str], str] = {
+    ("unilever", "2024-03"): "Partial count: products holding 17.8% of the month's sales pesos are not in it (typically 2-6%; measured 2026-12-02).",
+    ("unilever", "2024-04"): "Partial count: products holding 20.7% of the month's sales pesos are not in it (typically 2-6%; measured 2026-12-02).",
+    ("unilever", "2025-05"): "Partial count: products holding 34.4% of the month's sales pesos are not in it (typically 2-6%; measured 2026-12-02).",
+}
+
+
+def partial_stock_counts(principal: str, periods) -> dict[str, str]:
+    """{period: note} for the counts in PARTIAL_STOCK_COUNTS among `periods` ('all' takes either principal's)."""
+    wanted = set(periods)
+    return {period: note for (who, period), note in PARTIAL_STOCK_COUNTS.items()
+            if period in wanted and (principal == "all" or who == principal)}
+
 
 # How the order plan treats a reviewed count when it is the count that OPENS a
 # planning month (backend/stock_units.stock_count_info, scripts/run_lp.py):

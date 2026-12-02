@@ -669,7 +669,7 @@ export const ForecastErrorSummaryCard = ({
                     ? <strong>Mixed: adjusted and unadjusted</strong>
                     : <strong>Calendar-adjusted</strong>}
                 {!showingBefore && served.calendar_adjusted === 'yes'
-                  && (calendarSignoffText(calendar?.signed_off) ? ' · team decision, adviser sign-off pending' : '')}
+                  && (calendarSignoffText(calendar?.signed_off) ? ' · team decision' : '')}
               </p>
             </div>
             <details className="fc-read-more">
@@ -1042,20 +1042,30 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
     cells: withPieces ? [
       { text: signedCount(item.change_pieces), on: byPieces, tone: toneOf(item.change_pieces) },
       { text: signedPesos(item.change_pesos), on: !byPieces, tone: toneOf(item.change_pesos) },
-      { text: signedPctText(item.change_price_pct) },
+      // Price/pc only where both sides have a price; otherwise "n/a" (a side with no sale, or returns at or above sales).
+      { text: item.change_price_pct == null && item.change_price_reason ? 'n/a' : signedPctText(item.change_price_pct) },
     ] : null,
-    tag: side === 'entered' ? 'Joined' : 'Left',
+    // A possible code change (backend/recode_candidates, Yuan's D5) is flagged, not read as a real entry or exit.
+    tag: item.recode_candidate ? 'Possible code change' : side === 'entered' ? 'Joined' : 'Left',
+    recode: item.recode_candidate || null,
+    priceNa: item.change_price_pct == null && item.change_price_reason ? item.change_price_reason : null,
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
   });
   const items = [...entered.map(row('entered')), ...left.map(row('left'))];
   const valued = items.filter((it) => typeof it.value === 'number');
+  // Possible code changes stay in the list, flagged, but never lead the headline (D5): until Yuan confirms a pair,
+  // an old code's "drop" may be the same product sold under its new code.
+  const leadPool = valued.filter((it) => !it.recode);
+  const leftOut = valued.length - leadPool.length;
+  const recodeCount = items.filter((it) => it.recode).length;
+  const priceNaCount = items.filter((it) => it.priceNa).length;
   // The headline follows the sort switch (2026-11-25, Audrey: it showed the
   // biggest drop whatever was picked, so every switch read negative).
   const [sort, setSort] = useState('size');
   if (items.length === 0) return <p className="pending-change-empty">None joined or left.</p>;
-  const drop = valued.reduce((m, it) => (it.value < (m?.value ?? 0) ? it : m), null);
-  const rise = valued.reduce((m, it) => (it.value > (m?.value ?? 0) ? it : m), null);
-  const biggest = valued.reduce((m, it) => (Math.abs(it.value) > Math.abs(m?.value ?? 0) ? it : m), null);
+  const drop = leadPool.reduce((m, it) => (it.value < (m?.value ?? 0) ? it : m), null);
+  const rise = leadPool.reduce((m, it) => (it.value > (m?.value ?? 0) ? it : m), null);
+  const biggest = leadPool.reduce((m, it) => (Math.abs(it.value) > Math.abs(m?.value ?? 0) ? it : m), null);
   const lead = { size: biggest, up: rise, down: drop }[sort];
   const leadWords = {
     size: lead && lead.value < 0 ? 'the biggest change, a drop' : 'the biggest change, a rise',
@@ -1067,6 +1077,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
       {lead ? (
         <CardLede num={format(lead.value)}>
           <strong>{lead.name}</strong>, {leadWords} ({lead.tag === 'Joined' ? 'joined' : 'left'} the top sellers)
+          {leftOut > 0 ? ` · ${leftOut} possible code ${leftOut === 1 ? 'change' : 'changes'} left out of this headline` : ''}
         </CardLede>
       ) : valued.length > 0 && (
         <CardLede num="—">
@@ -1089,6 +1100,15 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
         <p className="range-note">
           {(items.length - valued.length).toLocaleString()} without a {byPieces ? 'pieces' : 'revenue'} figure on both sides are not drawn.
         </p>
+      )}
+      {recodeCount > 0 && (
+        <p className="range-note">
+          {recodeCount.toLocaleString()} marked &quot;Possible code change&quot;: the product stopped selling while a near-identical code
+          started around the same month (or the reverse). Unconfirmed until Yuan reviews the pair (docs/RECODE_CANDIDATES.md).
+        </p>
+      )}
+      {withPieces && priceNaCount > 0 && (
+        <p className="range-note">Price/pc n/a: a side with no sale, or with returns at or above sales, has no meaningful price per piece.</p>
       )}
     </>
   );

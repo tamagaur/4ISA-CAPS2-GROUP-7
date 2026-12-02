@@ -60,3 +60,6 @@ class ForecastResponse(BaseModel):
     # forecast row's model_params.calendar_factor records (analytics.params.
     # CALENDAR_FACTOR_SIGNED_OFF, 2026-10-19); None outside real forecasts.
     calendar_signed_off: bool | None = None
+    # A possible code change (backend/recode_candidates, Yuan's D5, 2026-12-02): the unconfirmed candidate pair this
+    # product is in, so the page says "stopped selling - possible code change to <new code>" instead of a stock-out.
+    recode_candidate: dict | None = None

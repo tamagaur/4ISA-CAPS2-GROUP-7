@@ -52,6 +52,7 @@ import { formatCompactQty } from '../utils/formatters';
 import { demandHighlights } from '../utils/forecastHighlights';
 import { ActionCard, NeedsDataCard } from './ui/cardParts';
 import { calendarYearView } from './calendarYearView';
+import { LABEL_SALES } from '../utils/threeWeekRule';
 import './Dashboard.css';
 import './Charts.css';
 
@@ -1186,16 +1187,23 @@ const Dashboard = () => {
   // stock change it carried until 2026-11-30 is gone: the adviser called that
   // comparison misleading (29 Nov, A5: compare the month before or the same
   // month a year earlier, which the tiles and the comparison strip do).
+  // D1 (Yuan, 2026-12-02): the headline is the range's LAST month with sales, and the stock is that month's own count,
+  // shown with its flag when flagged, beside the last unflagged count in the range.
+  const svsFlags = Object.fromEntries((data.stock_on_hand_flags || []).map((f) => [f.period, f.reason]));
   const svsLede = (() => {
     const real = salesVsStock.filter((p) => typeof p.sales === 'number' && !p.salesSynthetic);
-    if (real.length < 2) return null;
-    const top = real.reduce((m, p) => (p.sales > m.sales ? p : m), real[0]);
-    const stocked = salesVsStock.filter((p) => typeof p.stockOnHand === 'number' && p.stockOnHand > 0);
-    const latestStock = stocked[stocked.length - 1] || null;
-    const stockText = latestStock
-      ? ` · stock value ${formatCompactPesos(latestStock.stockOnHand)} at the ${periodLabel(latestStock.period)} count`
-      : '';
-    return { num: formatCompactPesos(top.sales), text: `sales in ${periodLabel(top.period)}, the highest month shown${stockText}` };
+    if (!real.length) return null;
+    const head = real[real.length - 1];
+    const headStock = salesVsStock.find((p) => p.period === head.period && typeof p.stockOnHand === 'number' && p.stockOnHand > 0) || null;
+    const flag = headStock ? svsFlags[head.period] : null;
+    const clean = [...salesVsStock].reverse()
+      .find((p) => typeof p.stockOnHand === 'number' && p.stockOnHand > 0 && p.period <= head.period && !svsFlags[p.period]) || null;
+    const stockText = headStock
+      ? ` · stock value ${formatCompactPesos(headStock.stockOnHand)} at the ${periodLabel(head.period)} count${flag ? ' (count flagged)' : ''}`
+      : ` · no stock count for ${periodLabel(head.period)}`;
+    const cleanText = flag && clean && clean.period !== head.period
+      ? ` · last unflagged count, ${periodLabel(clean.period)}: ${formatCompactPesos(clean.stockOnHand)}` : '';
+    return { num: formatCompactPesos(head.sales), text: `sales in ${periodLabel(head.period)}, the range's last month${stockText}${cleanText}` };
   })();
   // Every month on record (heatLoaded above), for the heatmap.
   const heatPoints = heatReady && heatLoaded.data
@@ -1262,16 +1270,15 @@ const Dashboard = () => {
   // an earlier range would put Mar 2026 right after its last month, as if
   // the next month (2024 then Mar 2026). The card says where to look then.
   const forecastPeriod = portfolioForecast.insight?.forecast_period ?? null;
-  const monthAfter = (p) => {
-    const y = Number(p.slice(0, 4));
-    const m = Number(p.slice(5, 7));
-    return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-  };
-  const forecastBeyondRange = Boolean(forecastPeriod && period && monthAfter(period) < forecastPeriod);
-  const forecastNote = forecastBeyondRange
-    ? `The forecast is for ${periodLabel(forecastPeriod)}, the month after the latest sales, so it is drawn only `
-      + `when the range ends there. How forecasts did in ${periodLabel(startPeriod)} – ${periodLabel(period)}: `
-      + '"How far off were the forecasts?" below.'
+  // The forecast card always shows the latest forecast whatever the range (Yuan, 2026-12-02). When the range does not
+  // reach the latest month with sales, the actual sales beside it are the same number of months ending there
+  // (GET /dashboard portfolio_forecast.actual_window), and the card says so.
+  const forecastBeyondRange = false;
+  const forecastNote = null;
+  const actualWindow = portfolioForecast.actual_window || null;
+  const forecastWindowNote = actualWindow && !actualWindow.follows_range && forecastPeriod
+    ? `The forecast is for ${periodLabel(forecastPeriod)}, the month after the latest sales, whatever the range; `
+      + `the actual sales beside it are ${actualWindow.label}, the months before it.`
     : null;
   // The calendar factor inside the forecast (GET /dashboard's
   // portfolio_forecast.calendar_adjustment, 2026-10-19): the forecast card,
@@ -1948,9 +1955,13 @@ const Dashboard = () => {
   // rule (D2b on the mockup's default): this month's pieces above the rule against the month before, product by
   // product (pieces_series). Further above the rule is worse.
   const planGaps = data.plan_gaps || null;
+  // Counts that miss a large share of the month's sales (GET /dashboard stock_partial_counts): labelled "partial count".
+  const partialCountNote = (data.stock_partial_counts || []).length
+    ? `Partial count: ${data.stock_partial_counts.map((c) => `${periodLabel(c.period)} (${c.reason.replace(/^Partial count: /, '')})`).join(' · ')}`
+    : null;
   // The Sales vs Inventory Value chart (unchanged): Sales & stock's own card, and the pesos view of Summary's pieces chart.
   const salesVsStockChart = (
-    <SalesVsStockWidget data={salesVsStock} gapNote={data.gap_note ?? null} placeholder={placeholder} insight={data.sales_vs_stock_insight} syntheticNote={chartSyntheticNote} note={vatNote} basis={data.sales_vs_stock_basis} compare={chartCompare} range={chartRange} policyWeeks={policyWeeks} lede={svsLede}
+    <SalesVsStockWidget data={salesVsStock} gapNote={data.gap_note ?? null} placeholder={placeholder} insight={data.sales_vs_stock_insight} syntheticNote={chartSyntheticNote} note={[vatNote, partialCountNote].filter(Boolean).join(' ') || null} basis={data.sales_vs_stock_basis} compare={chartCompare} range={chartRange} policyWeeks={policyWeeks} lede={svsLede}
       latestPeriod={principalLatest ? periodToParam(principalLatest.month, principalLatest.year) : null} />
   );
   // The count the plan reads (reorder_preview.stock_counts, role 'opening'): named on every plan-based card.
@@ -1958,13 +1969,28 @@ const Dashboard = () => {
   const planCountLabel = planCount
     ? `the plan's opening count, ${periodLabel(planCount.period)}${planCount.counted_on ? ` (counted ${dayLabel(planCount.counted_on)})` : ''}${planCount.flag ? `, ${planCount.flag}` : ''}`
     : null;
-  const rulePoints = (data.pieces_series?.points || []).filter((p) => p.above_rule != null && !p.unusual);
-  const ruleNow = rulePoints[rulePoints.length - 1] || null;
-  const rulePrev = rulePoints[rulePoints.length - 2] || null;
-  const stockVerdict = ruleNow && rulePrev && ruleNow.above_rule !== rulePrev.above_rule
-    ? `${ruleNow.above_rule > rulePrev.above_rule ? 'Further above' : 'Closer to'} SSM's 3-week rule than in ${rulePrev.label} `
-      + `(${ruleNow.above_rule > rulePrev.above_rule ? 'worse' : 'better'})`
+  // The stock tile's verdict (D1): the headline month's count against SSM's rule (3 weeks of that month's sales) beside
+  // the month before, both sides of the rule; only when the comparison asks for the previous month.
+  const seriesPts = data.pieces_series?.points || [];
+  const kTh = (v) => `${(v / 1000).toFixed(Math.abs(v) >= 100000 ? 0 : 1)}k`;
+  const monthBefore = (p) => {
+    const y = Number(p.slice(0, 4)); const m = Number(p.slice(5, 7));
+    return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  };
+  const ruleNow = stockPcs ? seriesPts.find((p) => p.period === stockPcs.period && p.above_rule != null) || null : null;
+  const rulePrev = ruleNow ? seriesPts.find((p) => p.period === monthBefore(ruleNow.period) && p.above_rule != null) || null : null;
+  const stockVerdict = showPrevPill && ruleNow && rulePrev
+    ? `${ruleNow.above_rule > rulePrev.above_rule ? 'Further above' : 'Closer to'} SSM's rule than in ${rulePrev.label}: `
+      + `+${kTh(ruleNow.above_rule)} above / −${kTh(ruleNow.below_rule)} below, against +${kTh(rulePrev.above_rule)} / −${kTh(rulePrev.below_rule)}`
     : null;
+  const cleanPt = stockPcs?.unusual
+    ? [...seriesPts].reverse().find((p) => p.above_rule != null && !p.unusual && p.period < stockPcs.period) || null : null;
+  const cleanPct = cleanPt && cleanPt.rule > 0 ? ((cleanPt.stock - cleanPt.rule) / cleanPt.rule) * 100 : null;
+  const flaggedLine = cleanPt && cleanPct != null
+    ? `Last unflagged month, ${cleanPt.label}: ${cleanPct >= 0 ? '+' : '−'}${Math.abs(cleanPct).toFixed(1)}% overall, `
+      + `yet +${kTh(cleanPt.above_rule)} above the rule and −${kTh(cleanPt.below_rule)} below`
+    : null;
+  const planFixed = lpCycleLabel ? `${lpCycleLabel} plan · fixed` : 'current plan · fixed';
   const tiles = [
     soldPcs ? {
       key: 'sales',
@@ -1980,7 +2006,7 @@ const Dashboard = () => {
       second: salesMonthPesos != null ? `${formatCompactPesos(salesMonthPesos)} in sales` : null,
       pills: monthPills(soldPcs),
       verdict: monthVerdict(soldPcs),
-      context: soldPcs.label,
+      context: `${soldPcs.label} · all Unilever products sold`,
       onOpen: () => goTo('dash-sales'),
     } : {
       key: 'sales',
@@ -2001,7 +2027,8 @@ const Dashboard = () => {
       label: 'Stock on hand',
       Icon: Package,
       tooltip: [
-        `Pieces in the ${stockPcs.label} stock count (cases × pack size + loose pieces), Unilever products.`,
+        `Pieces in the ${stockPcs.label} stock count (cases × pack size + loose pieces), every Unilever product in the count.`,
+        `SSM's rule here is ${LABEL_SALES}.`,
         'Compared with the count before and the count a year earlier.',
         stockPcs.better_note || null,
         ...(Array.isArray(inventoryTooltip) ? inventoryTooltip : [inventoryTooltip]),
@@ -2011,9 +2038,10 @@ const Dashboard = () => {
       // The mockup's words; "value of inventory, an estimate" is in the tooltip (inventoryTooltip).
       second: hasStock && sohValue.value !== '—' ? `${sohValue.value} at last purchase price` : null,
       pills: monthPills(stockPcs),
-      verdict: stockVerdict,
-      // A count flagged unusual (backend/data_notes) says so with its reason, never hidden.
-      context: [countChip ? countChip.replace(/^Stock counted/, 'counted') : null, stockPcs.unusual ? `count flagged: ${stockPcs.unusual}` : null].filter(Boolean).join(' · ') || null,
+      verdict: [stockVerdict, flaggedLine].filter(Boolean).join(' · ') || null,
+      // A count flagged unusual (backend/data_notes) is the headline when it is the headline month's (D1), with its reason.
+      context: [countChip ? countChip.replace(/^Stock counted/, 'counted') : null, 'all counted products',
+        stockPcs.unusual ? `count flagged: ${stockPcs.unusual}` : null, stockPcs.partial || null].filter(Boolean).join(' · ') || null,
       onOpen: () => goTo('dash-sales'),
     } : {
       key: 'inventory',
@@ -2044,7 +2072,7 @@ const Dashboard = () => {
       value: Math.round(planGaps.more_than_needed.pieces).toLocaleString(),
       unit: 'pcs',
       second: `in ${planGaps.more_than_needed.products.toLocaleString()} products${planGaps.more_than_needed.value != null ? ` · ${formatCompactPesos(planGaps.more_than_needed.value)} tied up` : ''}`,
-      context: `of ${planGaps.products.toLocaleString()} products in the plan${planCount ? ` · ${periodLabel(planCount.period)} count` : ''}`,
+      context: `of ${planGaps.products.toLocaleString()} products in the plan · ${planFixed}${planCount ? ` · ${periodLabel(planCount.period)} count` : ''}`,
       onOpen: () => goTo('dash-stock-need'),
     } : {
       key: 'cover',
@@ -2085,7 +2113,7 @@ const Dashboard = () => {
         ? `${Math.round(planGaps.could_run_out.pieces_short).toLocaleString()} pcs short of safety stock` : null,
       pills: planGaps.could_run_out.not_in_count > 0
         ? [{ text: `${planGaps.could_run_out.not_in_count} not in stock count`, tone: 'danger' }] : [],
-      context: [planGaps.could_run_out.not_in_count > 0 ? 'treated as 0 on hand' : null, planCount ? `${periodLabel(planCount.period)} count` : null].filter(Boolean).join(' · ') || null,
+      context: [planGaps.could_run_out.not_in_count > 0 ? 'treated as 0 on hand' : null, `of ${planGaps.products} plan products`, planFixed, planCount ? `${periodLabel(planCount.period)} count` : null].filter(Boolean).join(' · ') || null,
       onOpen: () => goTo('dash-stock-need'),
     } : {
       key: 'below',
@@ -2146,7 +2174,7 @@ const Dashboard = () => {
       ) : null,
       // The mockup's foot: one pill that opens the list, most urgent first (the act-now split is on the Reorder page).
       pills: toOrderCount != null ? [{ text: 'See each product', tone: 'plan' }] : [],
-      context: 'most urgent first',
+      context: `${planFixed} · most urgent first`,
       reason: lpHidden ? LP_HIDDEN_NOTE : noPlan ? (categoryOnly ? DEL_MONTE_NO_ORDERS_REASON : noPlanNote) : null,
       to: hasPermission(P.LP_VIEW) && !noPlan ? '/reorder' : null,
     },
@@ -2405,7 +2433,7 @@ const Dashboard = () => {
           {/* The mockup's heading over the tiles (2026-11-30), on Summary: where things stand in the latest month. */}
           {tab === 'summary' && (
             <div className="dash-summary-head">
-              <span className="dash-summary-eyebrow">Where things stand · {soldPcs?.label || periodLabel(period)}, the latest month</span>
+              <span className="dash-summary-eyebrow">Where things stand · {soldPcs?.label || periodLabel(period)}, the range&apos;s last month with sales</span>
               <h2>How far is our stock from <span className="title-accent">what each product needs</span>?</h2>
               {/* The problem first (2026-11-30, the adviser at 1:08:47: start from the problem you solve). Words only: the
                   rule's weeks come from the API (policyWeeks), no figure is written here. */}
@@ -2421,6 +2449,9 @@ const Dashboard = () => {
                   no inline chart; the trends are on the tabs' own charts. */}
               {tiles.map(({ key, Icon: _icon, iconTone: _tone, visual: _visual, ...tile }) => <KpiTile key={key} {...tile} />)}
             </div>
+          )}
+          {showsSummary(tab) && soldPcs && (
+            <p className="pieces-foot dash-tiles-foot">Pieces = the selling unit SSM records; sizes differ by product.</p>
           )}
 
           {/* Summary, under the tiles (2026-11-30, Kelvin: the new stock cards belong on Summary, Sales & stock keeps
@@ -2594,6 +2625,7 @@ const Dashboard = () => {
                 tierLabel={planScope?.tierLabel ?? (pagePrincipal === ALL_PRINCIPALS ? `Unilever's ${planTierPhrase}` : null)}
                 planLabel={lpCycleLabel ? `${lpCycleLabel} plan` : null}
                 forecastNote={forecastNote}
+                windowNote={forecastWindowNote}
                 piecesShare={piecesShare}
                 calendar={forecastBeyondRange ? null : calendarAdj}
                 // The plan's entry test as served, for the evidence boxes (2026-11-25).
@@ -2656,12 +2688,21 @@ const Dashboard = () => {
                             ? `${reorderRows[0].product} · ${reorderRows[0].notInCount ? 'not in the stock count' : reorderRows[0].stock != null ? `${Math.round(reorderRows[0].stock).toLocaleString()} on hand` : 'stock unknown'}`
                             : null,
                         },
-                        { label: 'Below target stock', value: actNowCount != null ? `${actNowCount.toLocaleString()} ${actNowCount === 1 ? 'product' : 'products'}` : null, tone: actNowCount > 0 ? 'danger' : null },
                         {
-                          label: 'Top sellers below safety stock',
-                          value: !belowBlocked && exposure.below_count != null && exposure.comparable_count > 0
-                            ? `${exposure.below_count.toLocaleString()} of ${exposure.comparable_count.toLocaleString()} checked` : null,
-                          tone: exposure.below_count > 0 ? 'danger' : null,
+                          label: 'Below target stock',
+                          value: actNowCount != null
+                            ? `${actNowCount.toLocaleString()} ${actNowCount === 1 ? 'product' : 'products'}`
+                              + (reorderPreview.critical_count != null && reorderPreview.critical_count <= actNowCount
+                                ? ` (${reorderPreview.critical_count} below safety stock + ${actNowCount - reorderPreview.critical_count} below target)` : '')
+                            : null,
+                          tone: actNowCount > 0 ? 'danger' : null,
+                        },
+                        {
+                          // The same products as the Summary tile "Could run out" (D3): the plan's own count, every tab.
+                          label: 'Could run out (below safety stock)',
+                          value: planGaps?.available
+                            ? `${planGaps.could_run_out.products.toLocaleString()} of ${planGaps.products.toLocaleString()} plan products · ${planFixed}` : null,
+                          tone: planGaps?.could_run_out?.products > 0 ? 'danger' : null,
                         },
                       ]}
                       action={hasPermission(P.LP_VIEW) ? (

@@ -41,6 +41,7 @@ import {
   CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarFactorText, calendarSignoffText, calendarYearsText,
 } from '../utils/calendarAdjustment';
 import './Charts.css';
+import { LABEL_FORECAST, LABEL_SALES, coverWeeks, weeklyFromSales } from '../utils/threeWeekRule';
 
 // X-axis tick + tooltip header for every period-keyed chart on this page:
 // "Jan · 2026" — short month, middle dot, full year. Was the raw 'YYYY-MM'
@@ -308,14 +309,11 @@ export const AllocationVarianceWidget = ({ rows = [], classACount }) => {
   );
 };
 
-// Weeks of stock (the "Weeks of stock" view): month-end stock ÷ that month's
-// average weekly sales, with monthly sales turned weekly by the backend's own
-// convention, analytics/params.py WEEKS_PER_MONTH = (365.25 / 12) / 7 (about
-// 4.35; GET /dashboard does not send it, so it is copied here: change both
-// together). Real months only: a month without both a real stock count and
-// real sales has no point (CLAUDE.md rule 2: no generated figure feeds it).
-const WEEKS_PER_MONTH = 365.25 / 12 / 7;
-const weeksOfStock = (stock, sales) => (stock != null && sales != null && sales > 0 ? stock / (sales / WEEKS_PER_MONTH) : null);
+// Weeks of stock (the "Weeks of stock" view): month-end stock ÷ that month's weekly sales. Real months only: a month
+// without both a real stock count and real sales has no point (CLAUDE.md rule 2: no generated figure feeds it).
+// Definition (a) of SSM's rule (D2, Yuan 2026-12-02; utils/threeWeekRule.js): a past month's weekly sales are that
+// month's sales ÷ (days in the month ÷ 7). The plan's 4.348-week convention is definition (b), not used here.
+const weeksOfStock = (stock, sales, period) => (sales != null && sales > 0 ? coverWeeks(stock, weeklyFromSales(sales, period)) : null);
 // The weeks axis: 0 to past the highest value and the rule, in 1, 2 or 5
 // week steps.
 const weekTicks = (values, policy) => {
@@ -1321,7 +1319,7 @@ export const SalesVsStockWidget = ({
               <InfoTip
                 label="About Sales vs Inventory Value"
                 // The title names the unit the axis shows (2026-11-30, adviser A4: a pesos title over a weeks axis).
-                trigger={<span>{weeksView ? 'Weeks of cover, by month (weeks)' : 'Sales vs Inventory Value (₱)'}<i className="dash-info-i" aria-hidden="true">i</i></span>}
+                trigger={<span>{weeksView ? 'Weeks of cover, by month (weeks)' : `Sales${basis?.sales ? ` (${basis.sales})` : ''} vs Inventory Value (${basis?.stock_on_hand || 'last purchase price'}) (₱)`}<i className="dash-info-i" aria-hidden="true">i</i></span>}
                 triggerClassName="dash-tip-title"
                 className="dash-tip-wrap"
               >
@@ -1335,10 +1333,10 @@ export const SalesVsStockWidget = ({
                 )}
                 {weeksView && (
                   <span className="chart-tip-line">
-                    How many weeks the stock would last: each month&apos;s stock value ÷ that month&apos;s average weekly
-                    sales (monthly sales ÷ {WEEKS_PER_MONTH.toFixed(2)} weeks). It uses that month&apos;s own sales, so it
-                    moves more than the Summary card&apos;s stock cover, which averages 12 months. Only months with both a
-                    real stock count and real sales have a bar.
+                    How many weeks the stock would last: each month&apos;s stock value ÷ that month&apos;s weekly sales
+                    (the month&apos;s sales ÷ (days in the month ÷ 7)), the same definition as SSM&apos;s rule here
+                    ({LABEL_SALES}). Stock is valued at last purchase price and sales at selling price, so in pesos it
+                    reads lower than in pieces. Only months with both a real stock count and real sales have a bar.
                   </span>
                 )}
                 {salesBars && (
@@ -2695,6 +2693,7 @@ export const PortfolioForecastWidget = ({
   // Why the forecast point is not drawn (a range ending before the latest
   // month: the one forecast is for the month after the latest sales).
   forecastNote = null,
+  windowNote = null,
   // The summed SKUs' share of the latest month's pieces across every
   // product ({ pct, period, all, theirs }, Dashboard.jsx), so this chart's
   // "actual" is never mistaken for the summary card's: 965,554 pieces here
@@ -2963,6 +2962,7 @@ export const PortfolioForecastWidget = ({
             </CardLede>
           )}
           {hasData && forecastNote && <p className="chart-insight keep-visible">{forecastNote}</p>}
+          {hasData && windowNote && <p className="chart-insight keep-visible">{windowNote}</p>}
           {/* Said upfront (adviser, 0:55:54: "upfront you're gonna tell that this graph is a champion model"), as a short
               tag: the picture of it (how many products each model serves, and one product worked through) is under
               the chart (DashboardPieces ModelMix / ForecastRecipe). */}
@@ -3427,7 +3427,7 @@ export const ReorderRecommendationWidget = ({
                   <th role="columnheader">Urgency</th>
                   <th role="columnheader">Stock vs safety stock</th>
                   <th role="columnheader" className="reorder-mini-num">Stock (pieces)</th>
-                  <th role="columnheader" className="reorder-mini-num">Need, target (pieces)</th>
+                  <th role="columnheader" className="reorder-mini-num">Target stock (pieces)</th>
                   <th role="columnheader" className="reorder-mini-num">Order (pieces)</th>
                 </tr>
               </thead>
@@ -3503,7 +3503,7 @@ export const ReorderRecommendationWidget = ({
                         ? <span className="reorder-mini-nocount" title="Not in the cycle's opening stock count; the plan reads it as 0 on hand. Check the shelf before ordering.">{OUT_OF_STOCK_NOT_COUNTED}</span>
                         : r.stock != null ? formatUnits(r.stock) : '—'}
                     </td>
-                    <td role="cell" className="reorder-mini-qty" data-label="Need, target (pieces)">
+                    <td role="cell" className="reorder-mini-qty" data-label="Target stock (pieces)">
                       {r.target != null ? formatUnits(r.target) : '—'}
                     </td>
                     <td role="cell" className="reorder-mini-qty" data-label="Order (pieces)">
@@ -3622,8 +3622,8 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
     ]
     : [{ key: 'target', label: 'LP target stock', value: c.lp_target_stock_units, color: SEMANTIC.recommendation }];
   const rows = [
-    { key: 'rule', label: `SSM ${ruleWeeks}-week policy`, value: ruleUnits, color: SEMANTIC.noData,
-      parts: [{ key: 'rule', label: `SSM ${ruleWeeks}-week policy`, value: ruleUnits, color: SEMANTIC.noData }] },
+    { key: 'rule', label: `SSM's rule (${LABEL_FORECAST})`, value: ruleUnits, color: SEMANTIC.noData,
+      parts: [{ key: 'rule', label: `SSM's rule (${LABEL_FORECAST})`, value: ruleUnits, color: SEMANTIC.noData }] },
     { key: 'target', label: 'LP target stock', value: c.lp_target_stock_units, color: SEMANTIC.recommendation, parts: lpParts },
   ].filter((r) => r.value != null);
   const pieces = (v) => `${Math.round(v).toLocaleString()} pieces`;
@@ -3635,7 +3635,7 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
           <h4>Stock target: LP vs SSM&apos;s 3-week policy</h4>
           <p>
             How much stock each policy would hold across the latest planning cycle, in pieces.
-            SSM&apos;s policy keeps three weeks of each SKU&apos;s own forecast in stock; the LP sets a
+            SSM&apos;s rule here is {LABEL_FORECAST} for each SKU (3 × the month&apos;s forecast ÷ 4.348214 weeks); the LP sets a
             per-SKU target instead — the demand expected before the next delivery plus a safety buffer.
           </p>
         </div>

@@ -58,6 +58,7 @@ import { forecastLabels, SYNTHETIC_FORECAST_LABELS } from '../utils/syntheticFor
 import { formatCompactQty, isMissing, NOT_COLLECTED } from '../utils/formatters';
 import { calendarFactorText, calendarSignoffText } from '../utils/calendarAdjustment';
 import { AccuracyLevels, ForecastErrorCard, StockLimitedNote, STOCK_LIMITED_TEXT } from './PendingCards';
+import { FORECAST_WEEKS_PER_MONTH, coverWeeks, weeklyFromForecast } from '../utils/threeWeekRule';
 import { CATEGORY_MISS_COLUMNS, OVER_RUN_COLUMNS, ProductListModal } from './RangeCards';
 import ExactValue from './ExactValue';
 import { formatApprox } from '../utils/formatNumber';
@@ -74,9 +75,8 @@ import { URGENCY_HOVER, getUrgencyBadge } from '../utils/urgency';
 // recomputed on the fairer test — see the stat block that reads this.
 const SHOW_ACCURACY_PCT = false;
 
-// Weeks in an average month (analytics/params.py WEEKS_PER_MONTH, 365.25/12/7):
-// a product outside the order plan has its weeks left as stock ÷ (forecast ÷ this).
-const WEEKS_PER_MONTH = 365.25 / 12 / 7;
+// A product outside the order plan has its weeks left as stock ÷ (forecast ÷ weeks in an average month): definition (b)
+// of SSM's rule, from utils/threeWeekRule.js (no copy of the divisor here).
 
 // The order plan's urgency (GET /recommendations), most urgent first, and its
 // pill: the Reorder page's own order and classes.
@@ -301,7 +301,7 @@ const formatAxisQty = (value) => {
   return `${Math.round(value)}`;
 };
 
-const CustomTooltip = ({ active, payload, label, bandLevel = null }) => {
+const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = null }) => {
   if (active && payload && payload.length) {
     // Each line is drawn twice — the Line, plus the Area shading under it —
     // so the raw payload carries every value twice over. The fills declare
@@ -336,7 +336,7 @@ const CustomTooltip = ({ active, payload, label, bandLevel = null }) => {
           <p className="tooltip-item tooltip-gap">{gapLabel(point.reason)}</p>
         )}
         {point?.stockLimited && (
-          <p className="tooltip-item tooltip-gap tooltip-stock">Possibly stock-limited: {STOCK_LIMITED_TEXT}.</p>
+          <p className="tooltip-item tooltip-gap tooltip-stock">{recodeText ? `${recodeText}.` : `Possibly stock-limited: ${STOCK_LIMITED_TEXT}.`}</p>
         )}
         <dl className="tooltip-rows">
           {displayPayload.map((entry, index) => (
@@ -1244,6 +1244,11 @@ const SKUForecast = () => {
   // rows (productAccuracy below; GET /dashboard/accuracy, migration 0043's
   // stock-limited rule).
   const stockLimitedPeriods = useMemo(() => productAccuracy?.stockLimited || [], [productAccuracy]);
+  // A possible code change (GET /forecast/{sku} recode_candidate, Yuan's D5): an old code that stopped selling while a
+  // near-identical code started says so, in place of "stock may have run out".
+  const recodeCandidate = forecastResult?.recode_candidate || null;
+  const recodeStopText = recodeCandidate && selectedSKU && String(recodeCandidate.old_code) === String(selectedSKU.code)
+    ? `Stopped selling - possible code change to ${recodeCandidate.new_code}` : null;
   // The chart below depends on the months themselves, not on the array's
   // identity, so a refetch with the same months doesn't rebuild it.
   const stockLimitedKey = stockLimitedPeriods.join(',');
@@ -1578,7 +1583,7 @@ const SKUForecast = () => {
     ? skuStock.map?.get(String(selectedSKU.code)) ?? null : null;
   const outsideForecast = servedModel?.kind === 'forecast' ? headlineStoredValue ?? null : null;
   const outsideWeeks = outsideStock != null && outsideForecast > 0
-    ? outsideStock / (outsideForecast / WEEKS_PER_MONTH) : null;
+    ? coverWeeks(outsideStock, weeklyFromForecast(outsideForecast)) : null;
   const notPlannedReason = (() => {
     if (!selectedSKU) return null;
     if (selectedSKU.cat !== 'A') return `The plan covers top sellers only; this one is a ${tierSingular(selectedSKU.cat)}.`;
@@ -1720,12 +1725,12 @@ const SKUForecast = () => {
                 ]}
               />
               <KpiTile
-                label="Company-wide miss"
+                label="Miss on the company total"
                 value={wape != null ? `${(wape * 100).toFixed(1)}%` : null}
                 pill={months.length ? { text: `above sales in ${above} of ${months.length} months`, tone: above > months.length / 2 ? 'down' : 'neutral' } : null}
-                context={overviewData?.label ? `WAPE · ${overviewData.label}` : 'WAPE'}
+                context={overviewData?.label ? `all products added up, in pesos · ${overviewData.label}` : 'all products added up, in pesos'}
                 reason={overviewError || overviewData?.blocked_reason || (canSeeAccuracy ? 'Loading…' : 'Needs the forecast accuracy permission')}
-                tooltip="Company-total WAPE: the forecasts' total miss as a share of total sales, in pesos, over the months shown. A forecast estimates demand; it is not a sales target."
+                tooltip="The forecasts' total miss as a share of total sales, every product added up first (the company total), in pesos, over the months shown. It is not the product-level WAPE reported as forecast accuracy, which scores each product's own miss. A forecast estimates demand; it is not a sales target."
               />
               <KpiTile
                 label="Passed the check"
@@ -1841,7 +1846,7 @@ const SKUForecast = () => {
                       key: target.code,
                       sku: target,
                       name: target.name,
-                      sub: item.forecast_units != null ? `${formatApprox(item.forecast_units)} pcs next month` : 'No forecast',
+                      sub: item.forecast_units != null ? `${formatApprox(item.forecast_units)} pcs forecast next month (not the order)` : 'No forecast',
                       badge: item.urgency,
                       badgeClass: getUrgencyBadge(item.urgency),
                     };
@@ -2099,7 +2104,7 @@ const SKUForecast = () => {
                             domain={[0, 'auto']}
                             allowDataOverflow
                           />
-                          <Tooltip content={<CustomTooltip bandLevel={bandLevel} />} cursor={{ stroke: '#CBD2DC', strokeDasharray: '3 3' }} />
+                          <Tooltip content={<CustomTooltip bandLevel={bandLevel} recodeText={recodeStopText} />} cursor={{ stroke: '#CBD2DC', strokeDasharray: '3 3' }} />
                           {/* The next month's most likely range: a pale bar through
                               its dot, as on the Dashboard's forecast (it was a cone
                               from the last actual month). The axis stretches to hold it. */}
@@ -2196,7 +2201,7 @@ const SKUForecast = () => {
                           <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
                             <circle cx="14" cy="6" r="4" fill="#fff" stroke={STOCK_LIMITED_FILL} strokeWidth="2.2" />
                           </svg>
-                          <span className="legend-label">Stock may have run out</span>
+                          <span className="legend-label">{recodeStopText || 'Stock may have run out'}</span>
                         </div>
                       )}
                       {chartData.some((pt) => GENERATED_REASONS.has(pt.reason) || isPlaceholderPeriod(pt.label, placeholder)) && (
@@ -2218,7 +2223,13 @@ const SKUForecast = () => {
                     the calendar adjustment, an unchecked or withheld score, and
                     what the picked range changes. */}
                 <div className="forecast-notes">
-                  <StockLimitedNote periods={stockLimitedPeriods} />
+                  {recodeStopText ? (
+                    <p className="pending-stock-limited">
+                      <span>
+                        <strong>{recodeStopText}</strong> (switch around {formatPeriod(recodeCandidate.switch_month)}; unconfirmed until Yuan reviews the pair).
+                      </span>
+                    </p>
+                  ) : <StockLimitedNote periods={stockLimitedPeriods} />}
                   {/* The headline is the adjusted figure the order plan uses;
                       the figure before it is in "Show details". */}
                   {/* A treatment set the figure (2026-11-29): said first, with the
@@ -2648,7 +2659,7 @@ const SKUForecast = () => {
                           <span className="forecast-order-icon is-cover" aria-hidden="true"><Clock size={20} /></span>
                           Lasts about
                           <InfoTip label="About how long stock lasts" size={12}>
-                            Stock on hand ÷ (this forecast ÷ {WEEKS_PER_MONTH.toFixed(2)} weeks a month): how long the stock
+                            Stock on hand ÷ (this forecast ÷ {FORECAST_WEEKS_PER_MONTH.toFixed(2)} weeks a month): how long the stock
                             lasts if sales match the forecast. Not from the plan.
                           </InfoTip>
                         </dt>
@@ -2864,7 +2875,7 @@ const SKUForecast = () => {
                     {tierAPeriods?.Unilever && (
                       <p className="forecast-details-note">
                         Unilever&apos;s rule (Class A over the last 12 months, plus new products that are Class A over the
-                        last 3) is a team decision; adviser sign-off is pending.
+                        last 3) is a team decision.
                       </p>
                     )}
                   </div>

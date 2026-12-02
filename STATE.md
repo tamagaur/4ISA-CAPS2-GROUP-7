@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-02 (Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -19,6 +19,30 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was then
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+DASHBOARD FIXES, YUAN'S DECISIONS D1-D5 (2026-12-02, Kelvin's run-through; no live write, no Render/Vercel/Supabase change; plan 115 /
+  330,212 unchanged on the local copy ssm_check). Record for Audrey: docs/DASHBOARD_FIXES_2026-12-02.md; the audit before it and the
+  evidence (control grid before/after, screenshots at 1366/1536/1920, recomputation) are in local/dashboard_audit_2026-12-02/ and
+  local/dashboard_fix_2026-12-02/ (git-ignored).
+  D1: every Dashboard headline reads the range's last month, capped at the latest sales month (GET /dashboard current_period); the stock
+     headline is that month's OWN count, flagged or not, with one line for the last unflagged month (the "never the headline" rule is
+     gone from backend/data_notes.py and the page). Last 6/12/24 and the calendar year now give the same Feb 2026 headline.
+  D2: SSM's 3-week rule has two definitions, one function each: backend/three_week_rule.py (mirrored in frontend/src/utils/
+     threeWeekRule.js): (a) a past month, 3 x that month's pieces / (days / 7); (b) the plan, 3 x forecast / (365.25 / 12 / 7). Every
+     route and view calls them (search: local/dashboard_fix_2026-12-02/rule_search.txt; the LP's own constraint in lp.py is untouched).
+     A month with no sales has no rule ("no sales recorded"). kpis.weeks_of_cover now uses (a) on the count month (was the 12-month
+     average / 4.348); marts.stock_detail returns stock only, the rule moved to dashboard_range.stock_detail_for.
+  D3: plan cards read and are priced at the plan's own count (2 Mar 2026) and say "Mar 2026 plan · fixed"; What to order's cell is the
+     same "Could run out" (15 of 115) as Summary.
+  D4: spoilage groups food / longer shelf life / unknown as decided; sorted by value at risk.
+  D5: 101 re-code candidates (38 HIGH, 63 MEDIUM) in docs/RECODE_CANDIDATES.md and backend/recode_candidates.py, all "unconfirmed";
+     flagged on the Changes card (left out of its headline) and on SKU Forecast. Reported, not changed: 8 stopped codes are in the
+     March plan, and re-codes are scored as forecast misses (mainly "all scored"); changing that would move a manuscript figure.
+  MONTH LOAD: data_notes.py, marts.py and demo_data.py are in the load's closure (three_week_rule.py joined it), so the load was
+     re-rehearsed on backup full_backup_20261117T083516Z: EVERY STEP EXACT, docs/MONTH_LOAD_REHEARSAL.json rewritten.
+  CHECKS: check.sh --full on the local copy: 13 of 14 then the pytest totals re-pinned (+8 new tests: collected 3,083 to 3,091 and the
+     three figures derived from it, chapter_figures --write --junit); nothing else re-pinned. Control grid 211 combinations: 6 FAIL, all
+     "Changes in the top sellers compares overlapping windows for ranges over 12 months" (a decision for Yuan, not changed).
 
 MERGE OF THE DASHBOARD-TABS WORK INTO KELVIN-BE (2026-12-01, about 00:45 Manila; Yuan's option 1; no live write; plan 115 / 330,212 on ssm_check).
   team/thea-dashboardedits moved to a84ae68 while 0082 was being applied (e1319f9, tamagaur: dashboard tabs, backend/dashboard_pieces.py,
