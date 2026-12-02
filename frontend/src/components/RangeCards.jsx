@@ -1053,9 +1053,11 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
       // Price/pc only where both sides have a price; otherwise "n/a" (a side with no sale, or returns at or above sales).
       { text: item.change_price_pct == null && item.change_price_reason ? 'n/a' : signedPctText(item.change_price_pct) },
     ] : null,
-    // A possible code change (backend/recode_candidates, Yuan's D5) is flagged, not read as a real entry or exit.
-    tag: item.recode_candidate ? 'Possible code change' : side === 'entered' ? 'Joined' : 'Left',
-    recode: item.recode_candidate || null,
+    // A possible code change (backend/recode_candidates, Yuan's D5) is flagged, not read as a real entry or exit. A MERGED
+    // pair (Yuan's R1) is a real entry or exit: its old code's history is counted under the new code, said on the second line.
+    tag: item.recode_candidate && !item.recode_candidate.merged ? 'Possible code change' : side === 'entered' ? 'Joined' : 'Left',
+    recode: item.recode_candidate && !item.recode_candidate.merged ? item.recode_candidate : null,
+    detail: item.recode_candidate?.merged ? `Merged from ${item.recode_candidate.old_code}` : undefined,
     priceNa: item.change_price_pct == null && item.change_price_reason ? item.change_price_reason : null,
     noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,

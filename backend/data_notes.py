@@ -40,8 +40,9 @@ UNUSUAL_STOCK_SNAPSHOTS: dict[tuple[str, str], str] = {
 
 # Counts that miss a large share of the month's sales (products sold that month but absent from the count), labelled
 # "partial count" on the page (Yuan, 2026-12-02: "months whose stock count covers far fewer products (e.g. Mar-Apr
-# 2024)"). 2024-03 and 2024-04 are named by that decision; 2025-05 is analytics.params.POSSIBLY_PARTIAL_COUNTS, on
-# record since 2026-10. Figures: Inventory_Fact_Real against Unilever_SKU_Demand_Fact_Real, read 2026-12-02 on the
+# 2024)"). 2024-03 and 2024-04 are named by that decision; 2025-05 is on record since 2026-10. Since 2026-12-02 (Yuan's R2)
+# all three are analytics.params.POSSIBLY_PARTIAL_COUNTS too, so the analytics flag them the same way
+# (tests/test_partial_counts_agree.py keeps the two lists equal). Figures: Inventory_Fact_Real against Unilever_SKU_Demand_Fact_Real, read 2026-12-02 on the
 # local copy of live (local/dashboard_audit_2026-12-02/salesprod r2_coverage).
 PARTIAL_STOCK_COUNTS: dict[tuple[str, str], str] = {
     ("unilever", "2024-03"): "Partial count: products holding 17.8% of the month's sales pesos are not in it (typically 2-6%; measured 2026-12-02).",

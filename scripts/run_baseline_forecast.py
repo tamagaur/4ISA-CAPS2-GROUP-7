@@ -1144,18 +1144,30 @@ def _keep_forecast_history(conn) -> None:
         vacuum_marts(os.environ["SUPABASE_DB_URL"])
 
 
-def _flag_retired_own_cycle(cur, planning_date, target_keys, run_meta) -> int:
-    """Flag (never delete) this cycle's existing rows whose product is not in the current Tier A set.
-    Scoped to forecast_date = planning_date; the LP's candidate query already joins the current Tier A,
-    so a flagged row cannot reach a plan. Returns the number flagged."""
-    cur.execute("""
+def _flag_retired_own_cycle(cur, planning_date, target_keys, run_meta) -> tuple[int, int]:
+    """This cycle's existing Unilever rows whose product is not in the current Tier A set: (removed, flagged).
+
+    Removed (2026-12-02, merged re-codes R1): a row that no decided plan row of this cycle rests on. Such a row is no forecast of
+    this cycle any more (an old code whose sales now count under its new code, analytics/recode_pairs.py, or a product that left
+    Tier A on a re-run), and every reader counts Forecast_Result rows, so a kept row would be counted as a forecast. Re-running
+    brings it back if the product returns. Flagged, never removed: a row an accepted or dismissed plan row of this cycle rests on
+    (that decision is a record). Scoped to forecast_date = planning_date and Unilever; earlier cycles are never touched. The LP's
+    candidate query joins the current Tier A, so a flagged row cannot reach a plan."""
+    unilever_not_target = """forecast_date = %s AND NOT (product_key = ANY(%s))
+          AND product_key IN (SELECT product_key FROM product_dimension WHERE principal = 'unilever')"""
+    decided = """product_key IN (SELECT product_key FROM lp_recommendation
+                                WHERE planning_cycle_date = %s AND status IN ('accepted', 'dismissed'))"""
+    cur.execute(f"DELETE FROM forecast_result WHERE {unilever_not_target} AND NOT {decided}",
+                (planning_date, target_keys, planning_date))
+    removed = cur.rowcount
+    cur.execute(f"""
         UPDATE forecast_result
-        SET model_params = COALESCE(model_params, '{}'::jsonb) || %s::jsonb
-        WHERE forecast_date = %s AND NOT (product_key = ANY(%s))
-    """, (json.dumps({"retired": {"reason": "not in the Tier A set of a later run of this cycle",
+        SET model_params = COALESCE(model_params, '{{}}'::jsonb) || %s::jsonb
+        WHERE {unilever_not_target}
+    """, (json.dumps({"retired": {"reason": "not in the Tier A set of a later run of this cycle; kept because a decided plan row rests on it",
                                    "at": run_meta["written_at"], "code_version": run_meta["code_version"]}}),
           planning_date, target_keys))
-    return cur.rowcount
+    return removed, cur.rowcount
 
 
 def _write_forecast_result(cur, df, calendar: bool = False):
@@ -1223,14 +1235,15 @@ def _write_forecast_result(cur, df, calendar: bool = False):
     conn = cur.connection
     prev_autocommit = conn.autocommit
     conn.autocommit = False
-    counts = {"ok": 0, "insufficient_data": 0, "dead_sku": 0, "skipped_no_demand": 0, "flagged_retired": 0}
+    counts = {"ok": 0, "insufficient_data": 0, "dead_sku": 0, "skipped_no_demand": 0, "removed_retired": 0, "flagged_retired": 0}
     stage_clock.begin("forecast_write", kind="write")
     written = False
     try:
         # --- a run writes its own cycle only. Rows of an earlier cycle are never touched, even for a
         #     product that has since left Tier A (a published figure may rest on them). A row of THIS
-        #     cycle for a product outside the current Tier A set is flagged, never deleted.
-        counts["flagged_retired"] = _flag_retired_own_cycle(cur, planning_date, target_keys, run_meta)
+        #     cycle for a product outside the current Tier A set is removed, or flagged when a decided
+        #     plan row rests on it (_flag_retired_own_cycle).
+        counts["removed_retired"], counts["flagged_retired"] = _flag_retired_own_cycle(cur, planning_date, target_keys, run_meta)
 
         for _, r in df.iterrows():
             p_key = int(r["product_key"])
@@ -1359,7 +1372,8 @@ def _write_forecast_result(cur, df, calendar: bool = False):
     print(f"--write: committed {total} rows at {planning_date} — "
           f"ok={counts['ok']}, insufficient_data={counts['insufficient_data']}, "
           f"dead_sku={counts['dead_sku']}, skipped(no demand)={counts['skipped_no_demand']}; "
-          f"this-cycle rows flagged retired (not deleted)={counts['flagged_retired']}; other cycles untouched.")
+          f"this-cycle rows outside Tier A: removed={counts['removed_retired']}, flagged retired (a decided plan row rests on "
+          f"them)={counts['flagged_retired']}; other cycles untouched.")
 
 
 if __name__ == "__main__":

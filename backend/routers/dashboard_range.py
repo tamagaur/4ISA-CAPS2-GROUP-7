@@ -194,7 +194,14 @@ def _price_reason(pesos: float | None, pieces: float | None) -> str | None:
 
 
 def _recode_flag(sku_code: str | None) -> dict | None:
-    """A possible code change (backend/recode_candidates, Yuan's D5): an unconfirmed candidate pair this product is in."""
+    """A possible code change (backend/recode_candidates, Yuan's D5): an unconfirmed candidate pair this product is in. A MERGED
+    pair (Yuan's R1, analytics/recode_pairs.py) is not a possible change: its old code's history is counted under the new code, so
+    the row is a real entry or exit; it carries merged=True and "merged from <old code>" (the old code itself has no history left
+    under its own code, so it does not appear)."""
+    merged = recode_candidates.merged_pair(sku_code)
+    if merged:
+        text = (f"merged from {merged['old_code']}" if merged["role"] == "new" else f"merged into {merged['new_code']}")
+        return {**merged, "merged": True, "text": text}
     old = recode_candidates.as_old_code(sku_code)
     if old:
         return {**old, "role": "old", "text": f"possible code change to {old['new_code']}"}
@@ -346,7 +353,8 @@ def get_class_changes(
             for item in [*block.get("entered", []), *block.get("left", [])]:
                 item["recode_candidate"] = _recode_flag(item.get("sku_id") or item.get("sku_code"))
             block["recode_candidates_flagged"] = sum(
-                1 for item in [*block.get("entered", []), *block.get("left", [])] if item.get("recode_candidate"))
+                1 for item in [*block.get("entered", []), *block.get("left", [])]
+                if item.get("recode_candidate") and not item["recode_candidate"].get("merged"))
         block["blocked_reason"] = None if block["class_a_count"] or block["compare_class_a_count"] else (
             f"No {who} product is ranked in {marts.range_label(w_start, w_end)} or "
             f"{marts.range_label(compare_start, compare_end)}.")

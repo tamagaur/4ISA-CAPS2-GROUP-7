@@ -48,6 +48,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 import analytics.forecasting.global_model as gm  # noqa: E402
+from analytics import run_labels  # noqa: E402
 from analytics.classification.fsn import no_sale_in_last_months  # noqa: E402
 from analytics.forecasting import selection_rule  # noqa: E402
 from analytics.forecasting.calendar import calendar_basis, for_product  # noqa: E402
@@ -60,8 +61,7 @@ from scripts.run_baseline_forecast import build_series, fetch_contexts, fetch_de
 # The run the dashboard card defaults to (backend/marts.DEFAULT_BACKTEST_LABEL): the served forecast as it is served now, with the
 # succession / fading treatments and each product's own calendar factor. Was run 11 (company factor, no treatments) until
 # 2026-11-13; the served side here could no longer reproduce Forecast_Result once either of those went live.
-AS_SERVED_CAL_LABEL = ("as-served backtest 2023-10..2026-02, Tier A the month before each month, succession + fading, "
-                       "product calendar, calendar-adjusted")
+AS_SERVED_CAL_LABEL = run_labels.as_served_labels()["as_served_calendar"]
 TOL_BACKTEST = 1e-4
 STORED_DECIMALS = 2
 THROWAWAY = ("127.0.0.1", 55432)

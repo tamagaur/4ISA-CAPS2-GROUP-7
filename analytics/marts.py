@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import re
 
-from analytics import stage_clock
+from analytics import run_labels, stage_clock
 
 from analytics.params import (
     DEAD_SKU_MONTHS,
@@ -58,16 +58,17 @@ PLANNING_SIGNATURE = "refresh_planning(text,integer,text[],text)"
 # has 0 on hand: backend/stock_status.COUNT_OMITS_ZERO_STOCK (pinned by tests/test_planning_mart.py).
 PLANNING_ZERO_OMITTING = ("unilever",)
 
-# mart.refresh_error_decomposition()'s arguments (migration 0063).
-DECOMPOSITION_SIGNATURE = "refresh_error_decomposition(text,numeric,integer,text)"
+# mart.refresh_error_decomposition()'s arguments (migration 0063; p_run_labels since 0083).
+DECOMPOSITION_SIGNATURE = "refresh_error_decomposition(text,numeric,integer,text,text[])"
 
 
 def decomposition_params(trigger: str) -> dict:
     """The arguments mart.refresh_error_decomposition() takes, from analytics.params — one definition: the
-    safety-stock z and protected days the LP uses, and the ABC basis the as-served backtests were cohorted on."""
+    safety-stock z and protected days the LP uses, the ABC basis the as-served backtests were cohorted on, and (since 0083) the
+    backtest runs it scores: the three calendar-adjusted runs of the merged re-codes in force (analytics/run_labels.py)."""
     return {"trigger": trigger, "service_z": SERVICE_Z,
             "protect_days": int(PLACEHOLDERS["review_days"] + PLACEHOLDERS["lead_days"]),
-            "tier_a_basis": abc_method("unilever")}
+            "tier_a_basis": abc_method("unilever"), "run_labels": run_labels.decomposition_labels()}
 
 
 def planning_params(trigger: str) -> dict:
@@ -127,7 +128,7 @@ def refresh_error_decomposition_cursor(cur, trigger: str, schema: str | None = "
     if reason is None:
         cur.execute(f"SELECT to_regprocedure('{mart}.{DECOMPOSITION_SIGNATURE}') IS NOT NULL")
         if not cur.fetchone()[0]:
-            reason = "migration 0063 (error decomposition) is not applied"
+            reason = "migration 0063 / 0083 (error decomposition, its run labels) is not applied"
     if reason is not None:
         print(f"[marts] error decomposition refresh skipped: {reason}")
         return None
@@ -135,7 +136,8 @@ def refresh_error_decomposition_cursor(cur, trigger: str, schema: str | None = "
     # dashboard reads); the decomposition keeps its previous rows and the failure is printed.
     cur.execute("SAVEPOINT error_decomposition")
     try:
-        cur.execute(f"SELECT {mart}.refresh_error_decomposition(%(trigger)s, %(service_z)s, %(protect_days)s, %(tier_a_basis)s)",
+        cur.execute(f"SELECT {mart}.refresh_error_decomposition(%(trigger)s, %(service_z)s, %(protect_days)s, %(tier_a_basis)s, "
+                    "%(run_labels)s)",
                     decomposition_params(trigger))
         counts = cur.fetchone()[0]
     except Exception as exc:  # noqa: BLE001 - see comment above

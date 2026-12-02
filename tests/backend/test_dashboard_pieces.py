@@ -196,6 +196,8 @@ def test_beverages_are_food_that_expires():
     assert dashboard_pieces.shelf_group("BEVERAGES") == "expiring"
     assert dashboard_pieces.shelf_group("Beverage") == "expiring"
     assert dashboard_pieces.shelf_group("UNCLASSIFIED") == "unknown"
+    # R3 (Yuan, 2026-12-02): Unilever's category is named with "CATEGORY" at the end (2 products); longer shelf life.
+    assert dashboard_pieces.shelf_group("NON CORPORATE PERSONAL CARE CATEGORY") == "keeping"
     from analytics.params import WEEKS_PER_MONTH
     f = 10 * WEEKS_PER_MONTH
     gaps = dashboard_pieces.plan_gaps([_item("B1", 130, 10, 50, f), _item("H1", 500, 10, 50, f)])

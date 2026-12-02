@@ -74,6 +74,13 @@
   },
   {
    "globs": [
+    "analytics/recode_pairs_confirmed.csv"
+   ],
+   "class": "data",
+   "note": "The merged re-code pairs (Yuan's R1, 2026-12-02): product codes, names and switch months, the single source analytics/recode_pairs.py reads and validates (tests/test_recode_merge.py); no measured figure."
+  },
+  {
+   "globs": [
     "reports/preview/*"
    ],
    "class": "generated",

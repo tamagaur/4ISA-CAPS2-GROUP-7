@@ -76,7 +76,10 @@ DEAD_SKU_MONTHS = 6
 # count was partial (Yuan). A product missing from one of these is unknown,
 # not 0 on hand, in scripts/fill_missing.py; mart.accuracy_mart counts it as 0
 # (the stock-limited rule below) and flags the row count_possibly_partial.
-POSSIBLY_PARTIAL_COUNTS = ("2025-05",)
+# 2024-03 and 2024-04 added 2026-12-02 (Yuan's decision R2: partial counts, flagged the same way as 2025-05). Products holding
+# 17.8% and 20.7% of those months' sales pesos are not in the count, against 2-6% in a typical month (backend/data_notes.py
+# PARTIAL_STOCK_COUNTS, which labels the same three months on the page).
+POSSIBLY_PARTIAL_COUNTS = ("2024-03", "2024-04", "2025-05")
 
 # TEAM: "possibly stock-limited" (kelvin/surplus-bias-experiment 3226cc4,
 # README Part 0.1; adopted for mart.accuracy_mart by Yuan 2026-10-04,

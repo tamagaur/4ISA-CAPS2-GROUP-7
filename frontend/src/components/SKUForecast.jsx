@@ -1249,6 +1249,14 @@ const SKUForecast = () => {
   const recodeCandidate = forecastResult?.recode_candidate || null;
   const recodeStopText = recodeCandidate && selectedSKU && String(recodeCandidate.old_code) === String(selectedSKU.code)
     ? `Stopped selling - possible code change to ${recodeCandidate.new_code}` : null;
+  // A MERGED re-code (GET /forecast/{sku} recode_merged, Yuan's R1): the new code's history includes the old code's sales and
+  // stock counts; the old code's history is counted under the new code.
+  const recodeMerged = forecastResult?.recode_merged || null;
+  const recodeMergedText = recodeMerged
+    ? (recodeMerged.role === 'new'
+      ? `Merged from ${recodeMerged.old_code} (${recodeMerged.old_name}): its sales and stock counts before the switch are counted here`
+      : `Merged into ${recodeMerged.new_code} (${recodeMerged.new_name}): this code's sales and stock counts are counted there`)
+    : null;
   // The chart below depends on the months themselves, not on the array's
   // identity, so a refetch with the same months doesn't rebuild it.
   const stockLimitedKey = stockLimitedPeriods.join(',');
@@ -2219,6 +2227,13 @@ const SKUForecast = () => {
                     the calendar adjustment, an unchecked or withheld score, and
                     what the picked range changes. */}
                 <div className="forecast-notes">
+                  {recodeMergedText && (
+                    <p className="pending-stock-limited">
+                      <span>
+                        <strong>{recodeMergedText}</strong> (switch around {formatPeriod(recodeMerged.switch_month)}; merged on Yuan&apos;s decision, not confirmed by SSM).
+                      </span>
+                    </p>
+                  )}
                   {recodeStopText ? (
                     <p className="pending-stock-limited">
                       <span>
@@ -2420,6 +2435,14 @@ const SKUForecast = () => {
                   {selectedSKU.principal === 'delmonte'
                     ? `${DEL_MONTE_NO_FORECAST} ${selectedSKU.name} is a product category, not a product.`
                     : `No product record was found for ${selectedSKU.code}, so there is no forecast to show.`}
+                </p>
+              )}
+
+              {/* A merged re-code's old code (Yuan's R1): its history is counted under the new code, so it has no chart of
+                  its own; say where its sales went. */}
+              {!isForecastColdLoad && !forecastError && forecastResult && recodeMerged?.role === 'old' && (
+                <p className="forecast-subtitle">
+                  {recodeMergedText} (switch around {formatPeriod(recodeMerged.switch_month)}; merged on Yuan&apos;s decision, not confirmed by SSM).
                 </p>
               )}
 

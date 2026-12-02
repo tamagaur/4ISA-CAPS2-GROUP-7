@@ -417,6 +417,19 @@ def _upsert_abc_classification(
             },
         )
         conn.execute(stmt)
+        if principal == "unilever":
+            # A period's classification is exactly this run's output (2026-12-02, merged re-codes R1): a product with no revenue
+            # left in the period's input, e.g. an old code whose sales now count under its new code (analytics/recode_pairs.py),
+            # must not keep an earlier run's tier. Re-running after an un-merge brings its rows back. Unilever only: Del Monte's
+            # path is unchanged (out of scope of R1).
+            keys = [r["product_key"] for r in records]
+            conn.execute(
+                abc_table.delete()
+                .where(abc_table.c.principal == principal)
+                .where(abc_table.c.classification_period == classification_period)
+                .where(abc_table.c.method == method)
+                .where(abc_table.c.product_key.not_in(keys))
+            )
     return len(records)
 
 

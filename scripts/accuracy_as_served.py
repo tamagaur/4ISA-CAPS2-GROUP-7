@@ -42,7 +42,7 @@ import psycopg2
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from analytics import actuals_version  # noqa: E402
+from analytics import actuals_version, run_labels  # noqa: E402
 import analytics.forecasting.global_model as gm  # noqa: E402
 from analytics.classification.fsn import no_sale_in_last_months  # noqa: E402
 from analytics.forecasting.calendar import calendar_basis, for_product  # noqa: E402
@@ -434,25 +434,25 @@ def render(res: dict, ver: dict, today: str) -> str:
 # (11, 12, 13 and twin 10) stay stored and selectable by run_id. scripts/challenger_forecast.py reads the card's default by its label.
 # The label still matches 0064's pattern (as-served backtest .*calendar-adjusted), and the error decomposition takes the
 # newest matching run per product-month, so the new runs supersede the old ones there with no migration.
-TREATED = ", succession + fading"
-# ", product calendar" since 2026-11-12 (analytics/forecasting/calendar.py GRAIN: the calendar factor computed per product, with the
-# December rule on it): NEW labels, so runs 15-18 (company factor) stay stored and selectable; 0064's pattern still matches.
-PRODUCT_CAL = ", product calendar"
+# The labels live in analytics/run_labels.py since 2026-12-02 (one definition: the card, the challenger and the error
+# decomposition read them too). TREATED, PRODUCT_CAL: as there; the pair set of the merged re-codes (Yuan's R1) is in each label.
+TREATED, PRODUCT_CAL = run_labels.TREATED, run_labels.PRODUCT_CAL
+_LABELS = run_labels.as_served_labels()
 AS_SERVED_RUNS = {
     # No calendar factor in this run, and its label says so (backend/marts.CALENDAR_OFF_SUFFIX, migration 0080): without the factor
     # the grain changes nothing, so it equals the run labelled without PRODUCT_CAL. It is the card default's "before" twin.
-    "as_served": ("as-served backtest 2023-10..2026-02, Tier A the month before each month" + TREATED + PRODUCT_CAL + ", calendar factor not applied",
+    "as_served": (_LABELS["as_served"],
                   "Tier A (current basis) the month before each test month; months after a product's last sale "
                   "scored; dead-SKU rule applied as the live forecast applies it; succession and fading applied as served; "
                   "no calendar factor: the same forecasts as the run labelled without ', product calendar'"),
-    "as_served_calendar": ("as-served backtest 2023-10..2026-02, Tier A the month before each month" + TREATED + PRODUCT_CAL + ", calendar-adjusted",
+    "as_served_calendar": (_LABELS["as_served_calendar"],
                            "as above; served value x each product's own calendar factor"),
     # Tier B and C cohorts (the error decomposition, migration 0063, scores every tier). Calendar-adjusted only,
     # the form the live forecast is served in; XGBoost pool = Tier A, as the live runner trains it.
-    "as_served_calendar_B": ("COUNTERFACTUAL (never served: the live runner forecasts Tier A only) - as-served backtest 2023-10..2026-02, Tier B the month before each month" + TREATED + PRODUCT_CAL + ", calendar-adjusted",
+    "as_served_calendar_B": (_LABELS["as_served_calendar_B"],
                              "COUNTERFACTUAL, NOT SERVED - Tier B (current basis) the month before each test month; XGBoost pool Tier A; dead-SKU rule applied; "
                              "succession and fading applied; served value x each product's own calendar factor"),
-    "as_served_calendar_C": ("COUNTERFACTUAL (never served: the live runner forecasts Tier A only) - as-served backtest 2023-10..2026-02, Tier C the month before each month" + TREATED + PRODUCT_CAL + ", calendar-adjusted",
+    "as_served_calendar_C": (_LABELS["as_served_calendar_C"],
                              "COUNTERFACTUAL, NOT SERVED - Tier C (current basis) the month before each test month; XGBoost pool Tier A; dead-SKU rule applied; "
                              "succession and fading applied; served value x each product's own calendar factor"),
 }

@@ -23,6 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from analytics import actuals_version as _av
+from analytics import run_labels as _run_labels
 from analytics.classification.abc import TIER_A_CUTOFF, TIER_B_CUTOFF
 from backend import batch, stock_signal
 from backend.data_mode import PREVIEW, REAL
@@ -945,8 +946,9 @@ def idle_items_query(count_period: str, limit: int | None = None) -> tuple[str, 
 # never scored a month with no sales row; they stay stored and selectable under their own labels.
 # Since 2026-11-10 the run with succession + fading applied, as the forecast is served (scripts/accuracy_as_served.py
 # AS_SERVED_RUNS); the untreated run of that window stays selectable by run_id.
-DEFAULT_BACKTEST_LABEL = ("as-served backtest 2023-10..2026-02, Tier A the month before each month, succession + fading, "
-                          "product calendar, calendar-adjusted")
+# Since 2026-12-02 its label also names the merged re-codes (Yuan's R1), from analytics/run_labels.py, the labels
+# scripts/accuracy_as_served.AS_SERVED_RUNS writes, so the card defaults to the run scored on the pairs in force.
+DEFAULT_BACKTEST_LABEL = _run_labels.as_served_labels()["as_served_calendar"]
 # A calendar-adjusted run is the at-the-time run with this suffix on its label
 # (scripts/backtest_forecast_run.py's at_the_time_calendar); its unadjusted twin is
 # the same label without it, so the card can show both from the run list alone.

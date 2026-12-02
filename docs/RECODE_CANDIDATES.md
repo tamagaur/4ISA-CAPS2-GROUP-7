@@ -1,6 +1,8 @@
 # Re-code candidates for Yuan to confirm
 
-Dated record (2026-12-02, Kelvin's run-through of Yuan's decision D5, on the local copy of live restored from full_backup_20261130T163346Z). Nothing here is confirmed; nothing in the app pairs these codes.
+Dated record (2026-12-02, Kelvin's run-through of Yuan's decision D5, on the local copy of live restored from full_backup_20261130T163346Z).
+
+**Update, 2026-12-02 (Yuan's decision R1): the 38 HIGH pairs are MERGED.** They are listed in `analytics/recode_pairs_confirmed.csv`, the single source of merged pairs (`analytics/recode_pairs.py`); migration 0083 and `scripts/recode_pairs_sync.py` count each old code's sales and stock counts under its new code in every reader (classification, forecasts, backtests, the plan, the dashboard), and the pages say "merged from <old code>". Removing a row from that file and re-running `scripts/apply_recode_merge.py` un-merges it. The 63 MEDIUM pairs stay flagged and are not merged. No pair is confirmed by SSM.
 
 Figures as of 2026-12-02 (the local copy of live; nothing was read from live).
 

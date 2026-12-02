@@ -68,10 +68,15 @@ def test_defaults_are_the_values_the_code_passes_and_the_signature_matches():
     assert f"p_service_z numeric DEFAULT {SERVICE_Z:g}" in sql
     assert f"p_protect_days integer DEFAULT {int(PLACEHOLDERS['review_days'] + PLACEHOLDERS['lead_days'])}" in sql
     assert f"p_tier_a_basis text DEFAULT '{abc_method('unilever')}'" in sql
+    # p_run_labels since 0083 (merged re-codes R1): the three calendar-adjusted runs of the pair set in force
+    from analytics.run_labels import decomposition_labels
     assert amarts.decomposition_params("t") == {
         "trigger": "t", "service_z": SERVICE_Z,
-        "protect_days": 8, "tier_a_basis": abc_method("unilever")}
-    assert amarts.DECOMPOSITION_SIGNATURE.count(",") == sql.split("FUNCTION mart.refresh_error_decomposition(")[1].split(") RETURNS")[0].count("DEFAULT") - 1
+        "protect_days": 8, "tier_a_basis": abc_method("unilever"), "run_labels": decomposition_labels()}
+    assert decomposition_labels() == [AS_SERVED_RUNS[k][0] for k in ("as_served_calendar", "as_served_calendar_B", "as_served_calendar_C")]
+    latest = _latest()
+    assert "p_run_labels text[] DEFAULT NULL" in latest and "AND (p_run_labels IS NULL OR r.label = ANY(p_run_labels))" in latest
+    assert amarts.DECOMPOSITION_SIGNATURE.count(",") == latest.split("FUNCTION mart.refresh_error_decomposition(")[1].split(") RETURNS")[0].count("DEFAULT") - 1
 
 
 def test_the_forecast_source_pattern_matches_every_as_served_calendar_label_and_no_other():
@@ -349,7 +354,8 @@ def test_the_accuracy_card_flags_a_counterfactual_run_and_the_decomposition_mark
 # ---- 0077: the rebuilt safety stock follows the level, as the plan's does ------------------------------------------
 
 def test_the_latest_body_is_0077_and_scales_rebuilt_safety_stock_for_zero_and_treated_forecasts():
-    assert LATEST.name.startswith("0077_")
+    # 0083 (2026-12-02) re-creates it with 0077's body and one more argument, p_run_labels
+    assert LATEST.name.startswith("0083_")
     sql = _latest()
     # the same set as scripts/run_lp.TREATMENT_QUERY: a zero forecast, or succession / fading
     assert "fc.forecast_pieces = 0 OR fc.treatment IN ('succession', 'fading')" in sql
@@ -359,8 +365,8 @@ def test_the_latest_body_is_0077_and_scales_rebuilt_safety_stock_for_zero_and_tr
     assert "rb.ss * COALESCE(lv.factor, 1) AS ss_rebuilt" in sql
     # a stored plan figure already carries the plan's scaling: the factor is recorded only on rebuilt rows
     assert "CASE WHEN ss_stored IS NULL THEN level_factor END" in sql
-    # same signature: every caller and DECOMPOSITION_SIGNATURE unchanged
-    assert "p_trigger text DEFAULT 'manual'" in sql and amarts.DECOMPOSITION_SIGNATURE == "refresh_error_decomposition(text,numeric,integer,text)"
+    # 0077's four arguments, plus 0083's p_run_labels
+    assert "p_trigger text DEFAULT 'manual'" in sql and amarts.DECOMPOSITION_SIGNATURE == "refresh_error_decomposition(text,numeric,integer,text,text[])"
 
 
 def test_the_decomposition_rule_is_held_to_the_plan_setting():

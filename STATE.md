@@ -13,12 +13,35 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
    110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988. A re-plan rewrites the cycle's rows in place: lp_run 9's row values
    are in backups/full_backup_20261113T075729Z, its three products that left in reports/lp_runs/retired_2026-03-01_20261113T080859Z.csv
    (git-ignored).)
-  Next migration: 0083 (ledger ends at 0082, 83 rows; 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
+  Next migration: 0084 (ledger ends at 0082, 83 rows; written and NOT applied on live: 0083 (0083_product_recode_merge, the merged re-codes R1, 2026-12-02: Phase 3 of that brief applies it after a backup); 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
   16:10:06 UTC), applied by a session on Yuan's authorisation exactly as docs/RUNBOOK_MONTH_LOAD_RENDER.md 1b (1b.1 rehearsal rolled back, then 1b.2)
   after backup full_backup_20261130T160701Z (RESULT: PASS): public.month_upload and public.batch_run, row-level security on, 0 rows each; nothing
   else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was then
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+MERGED RE-CODES R1, PARTIAL COUNTS R2, CATEGORY NAME R3: PHASE 1 (2026-12-02, evening; Yuan's decisions; starting commit 18e0237 =
+  team/thea-dashboardedits = team/kelvin-be; committed locally, NOT pushed; NO live write, NO Render/Vercel/Supabase change; live still
+  115 / 330,212, lp_run 10, 0083 not applied). Evidence (git-ignored): local/recode_merge_2026-12-02/ (PHASE1_REPORT.md).
+  R1 CODE: analytics/recode_pairs_confirmed.csv (the 38 HIGH pairs) is the ONE source, read by analytics/recode_pairs.py. Migration 0083
+     (written, applied only on local scratch copies) adds product_recode (filled only by scripts/recode_pairs_sync.py from the file) and
+     makes unilever_sku_demand_fact_real, inventory_fact_real and mart.refresh count an old code's rows under its new code (a month both
+     sold = one row, quantities added); mart.refresh_error_decomposition takes the run labels of the pair set in force (p_run_labels).
+     Backtest run labels name the pair set (analytics/run_labels.py, ", re-codes merged (38 pairs, 67bf0c23)"). ABC drops a Unilever
+     product with no input left from a period; the forecast runner removes this cycle's rows outside Tier A unless a decided plan row
+     rests on one (then flags it); review flags skip a flagged row. Pages: "merged from <old code>" on Changes and SKU Forecast; the 63
+     MEDIUM pairs stay "possible code change". scripts/apply_recode_merge.py --local DB runs migration, sync, ABC (t12m_new, single, t3m),
+     forecast, review flags, both backtests, tier runs, re-plan, marts. tests/test_recode_merge.py: merge, un-merge, MEDIUM stays separate.
+  R2: analytics.params.POSSIBLY_PARTIAL_COUNTS = 2024-03, 2024-04, 2025-05 (backend/data_notes already labels all three; test keeps them
+     equal). R3: dashboard_pieces names NON CORPORATE PERSONAL CARE CATEGORY (2 products, longer shelf life).
+  RESULTS on fresh copies of ssm_check (BEFORE = every pin, 625 figures + 265 checks): R2 alone moves one cited figure (error card
+     2024-01..2025-08 MAPE with stock-limited months apart 33.79% -> 34.30%, 348 -> 304 months apart). Merged (final code, ssm_recode_final):
+     plan 115 -> 108 rows, 330,212 -> 323,868 pcs, 64 -> 61 ordering, Critical 15 -> 12, Tier A as of 2026-02 189 -> 177, MASE < 1 115 of 175
+     -> 108 of 167, pooled WAPE 28.87% -> 28.21%, plan target vs rule -12.3% -> -11.8%; equals Part A's data-level merge on every figure
+     except the 132-product seasonality cohort (now 131: the single-method ABC is rebuilt too). Undo (file emptied, chain re-run): 0 of
+     616 figures and 0 of 265 checks differ from BEFORE. Not run in Phase 1: band coverage, scenarios, bootstrap, the full Holm.
+  KNOWN RED UNTIL PHASE 2: check.sh against ssm_check (the unmerged copy: no merged runs, no 0083), tests/test_marts recorded idle stock
+     (108 -> 106 products) and stock-limited split, tests/test_published_snapshot, tests/test_demo_rehearsal (load closure edited).
 
 D6-D8, DATA MANAGEMENT TIMER, RE-CODE IMPACT (2026-12-02, afternoon; Kelvin's run-through; starting commit 86ac3e1; no live write, no
   Render/Vercel/Supabase change; plan 115 / 330,212 unchanged on the local copy ssm_check). Record for Audrey: docs/DASHBOARD_FIXES_2026-12-02.md

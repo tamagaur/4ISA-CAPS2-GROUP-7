@@ -32,6 +32,8 @@ load_dotenv()
 REPO = Path(__file__).resolve().parents[1]
 MIGRATION = REPO / "analytics" / "db" / "migrations" / "0041_data_marts.sql"
 REFRESH_0043 = REPO / "analytics" / "db" / "migrations" / "0043_mart_stock_limited_rule.sql"
+# The refresh() in force since 2026-12-02 (merged re-codes R1, partial counts R2): 0050's body with the old products remapped.
+REFRESH_LATEST = REPO / "analytics" / "db" / "migrations" / "0083_product_recode_merge.sql"
 SCHEMA = os.environ.get("MART_TEST_SCHEMA", "mart")
 
 
@@ -54,9 +56,9 @@ def test_migration_creates_and_writes_only_inside_the_mart_schema():
 
 
 def test_refresh_defaults_are_the_params_values():
-    """0043's refresh() is the live one; its defaults and what analytics/marts.py passes
+    """The newest refresh() (0083) is the one in force; its defaults and what analytics/marts.py passes
     are analytics.params' values."""
-    sql = _sql(REFRESH_0043)
+    sql = _sql(REFRESH_LATEST)
     assert f"p_idle_months integer DEFAULT {DEAD_SKU_MONTHS}" in sql
     assert "p_partial_counts text[] DEFAULT ARRAY[" + ", ".join(f"'{p}'" for p in POSSIBLY_PARTIAL_COUNTS) + "]" in sql
     assert f"p_low_weeks numeric DEFAULT {STOCK_LIMITED_WEEKS}" in sql

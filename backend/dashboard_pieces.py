@@ -312,10 +312,12 @@ def summary(db: Session, scope: str, sales_period: str | None, headline_month: s
 # categories have a longer shelf life; Unclassified, and any category in neither list, is its own "unknown" group,
 # shown separately, never folded into either.
 # Beverages are food, they expire (Yuan's D8, 2026-12-02): Unilever's category reads BEVERAGES, Del Monte's BEVERAGE.
+# Unilever's category is named "NON CORPORATE PERSONAL CARE CATEGORY" in product_dimension (2 products): longer shelf life
+# (Yuan's R3, 2026-12-02; the D4 list said "NON CORPORATE PERSONAL CARE", which matched nothing).
 FOOD_CATEGORIES = ("CONDIMENTS", "COOKING AIDS", "DRESSINGS", "SCRATCH COOKING AIDS", "MINI MEALS", "OTHER FOODS",
                    "OTHER NUTRITION", "BEVERAGES", "BEVERAGE")
 LONGER_SHELF_LIFE_CATEGORIES = ("HOME & HYGIENE", "FABRIC CLEANING", "FABRIC ENHANCERS", "HAIR CARE", "SKIN CARE",
-                                "SKIN CLEANSING", "DEODORANTS & FRAGRANCES", "ORAL CARE", "NON CORPORATE PERSONAL CARE")
+                                "SKIN CLEANSING", "DEODORANTS & FRAGRANCES", "ORAL CARE", "NON CORPORATE PERSONAL CARE CATEGORY")
 # Old names, kept for any caller that imported them.
 EXPIRING_CATEGORIES = FOOD_CATEGORIES
 KEEPING_CATEGORIES = LONGER_SHELF_LIFE_CATEGORIES

@@ -63,3 +63,6 @@ class ForecastResponse(BaseModel):
     # A possible code change (backend/recode_candidates, Yuan's D5, 2026-12-02): the unconfirmed candidate pair this
     # product is in, so the page says "stopped selling - possible code change to <new code>" instead of a stock-out.
     recode_candidate: dict | None = None
+    # A MERGED re-code (Yuan's R1, 2026-12-02, analytics/recode_pairs.py): role 'new' = this code's history includes the old
+    # code's sales and stock counts ("merged from <old code>"); role 'old' = this code's history is counted under the new code.
+    recode_merged: dict | None = None

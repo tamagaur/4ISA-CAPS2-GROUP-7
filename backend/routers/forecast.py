@@ -212,6 +212,7 @@ def get_forecast(
         gap_note=gap_note(pt["reason"] for pt in points if pt["reason"]),
         calendar_signed_off=CALENDAR_FACTOR_SIGNED_OFF,
         recode_candidate=recode_candidates.as_old_code(sku_id) or recode_candidates.as_new_code(sku_id),
+        recode_merged=recode_candidates.merged_pair(sku_id),
     )
     if mode != PREVIEW:
         return response

@@ -3,6 +3,7 @@ calendar_adjustment, summed from each forecast row's own model_params, and the e
 card's adjusted / unadjusted runs, told apart by the run label's suffix. Pure: no DB."""
 from datetime import date
 
+from analytics import recode_pairs
 from backend import marts
 from backend.routers.dashboard import calendar_adjustment
 
@@ -65,7 +66,9 @@ def test_the_unadjusted_twin_is_the_label_without_the_suffix():
     # The default is the as-served run since 2026-10-21 (Kelvin); treated since 2026-11-10; with the calendar factor at product grain
     # since 2026-11-12 (scripts/apply_calendar_grain.py): its twin is the same series' run without the calendar factor, labelled
     # ", calendar factor not applied" since migration 0080 (2026-11-13), the bare label kept as the fallback (run 16's twin, run 15).
-    base = "as-served backtest 2023-10..2026-02, Tier A the month before each month, succession + fading, product calendar"
+    # Since 2026-12-02 the label names the merged re-codes too (analytics/recode_pairs.label_suffix, Yuan's R1).
+    base = ("as-served backtest 2023-10..2026-02, Tier A the month before each month, succession + fading, product calendar"
+            + recode_pairs.label_suffix())
     assert params == {"off": base + ", calendar factor not applied", "base": base}
     assert "mart.forecast_run" in sql and "ORDER BY (label = :off) DESC" in sql
     company = "as-served backtest 2023-10..2026-02, Tier A the month before each month, succession + fading"

@@ -9,9 +9,17 @@ leaves it out of the biggest-drop headline, and SKU Forecast says "stopped selli
 
 Generated 2026-12-02 from the local copy of live (local/dashboard_fix_2026-12-02/recode/, git-ignored, which also holds
 the pieces before and after each switch and the 626 LOW-confidence rows not listed here). The method and every pair are
-in docs/RECODE_CANDIDATES.md. To confirm or reject a pair, Yuan edits `status` here (and only then may code act on it).
+in docs/RECODE_CANDIDATES.md.
+
+MERGED (Yuan's decision R1, 2026-12-02): a pair listed in analytics/recode_pairs_confirmed.csv, the single source of merged
+pairs (analytics/recode_pairs.py), reads status "merged" here whatever its stored status says: its old code's history is
+counted under the new code everywhere, and the pages say "merged from <old code>" instead of "possible code change". The 38
+HIGH pairs are merged; the MEDIUM candidates stay "unconfirmed" and flagged. A pair is merged or un-merged only by editing
+that file, never here.
 """
 from __future__ import annotations
+
+from analytics import recode_pairs
 
 # (old_code, old_name, new_code, new_name, switch_month, confidence, status)
 CANDIDATES: tuple[tuple[str, str, str, str, str, str, str], ...] = (
@@ -122,18 +130,33 @@ _BY_OLD = {c[0]: c for c in CANDIDATES}
 _BY_NEW = {c[2]: c for c in CANDIDATES}
 
 
+def _status(c: tuple) -> str:
+    """'merged' when the pair is in the merged-pairs file (analytics/recode_pairs.py), else the stored status."""
+    return "merged" if (c[0], c[2]) in set(recode_pairs.code_pairs()) else c[6]
+
+
 def _entry(c: tuple) -> dict:
     return {"old_code": c[0], "old_name": c[1], "new_code": c[2], "new_name": c[3], "switch_month": c[4],
-            "confidence": c[5].lower(), "status": c[6]}
+            "confidence": c[5].lower(), "status": _status(c)}
+
+
+def merged_pair(sku_code: str | None) -> dict | None:
+    """The merged pair `sku_code` is in, either side, with its role ('new' = the code the history is counted under), or None."""
+    for role, lookup in (("new", recode_pairs.merged_from), ("old", recode_pairs.merged_into)):
+        r = lookup(sku_code)
+        if r:
+            return {"old_code": r["old_code"], "old_name": r["old_name"], "new_code": r["new_code"], "new_name": r["new_name"],
+                    "switch_month": r["switch_month"], "status": "merged", "role": role}
+    return None
 
 
 def as_old_code(sku_code: str | None) -> dict | None:
-    """The candidate pair in which `sku_code` is the code that stopped selling, or None."""
+    """The UNMERGED candidate pair in which `sku_code` is the code that stopped selling, or None (a merged pair: merged_pair)."""
     c = _BY_OLD.get(str(sku_code)) if sku_code is not None else None
-    return _entry(c) if c and c[6] != "rejected" else None
+    return _entry(c) if c and c[6] != "rejected" and _status(c) != "merged" else None
 
 
 def as_new_code(sku_code: str | None) -> dict | None:
-    """The candidate pair in which `sku_code` is the code that started selling, or None."""
+    """The UNMERGED candidate pair in which `sku_code` is the code that started selling, or None (a merged pair: merged_pair)."""
     c = _BY_NEW.get(str(sku_code)) if sku_code is not None else None
-    return _entry(c) if c and c[6] != "rejected" else None
+    return _entry(c) if c and c[6] != "rejected" and _status(c) != "merged" else None

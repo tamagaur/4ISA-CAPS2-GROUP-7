@@ -78,8 +78,11 @@ def test_the_rehearsal_started_from_live_and_changed_only_what_its_steps_write()
 
 
 def test_the_card_default_is_a_run_the_apply_writes():
+    # Since 2026-12-02 the card defaults to the run scripts/apply_recode_merge.py writes: the same label with the merged
+    # re-codes named in it (analytics/recode_pairs.label_suffix). Without that suffix it is the run this apply wrote.
+    from analytics import recode_pairs
     from backend.marts import DEFAULT_BACKTEST_LABEL
-    assert DEFAULT_BACKTEST_LABEL in [r[0] for r in _att()["expected"]["grain_runs"]]
+    assert DEFAULT_BACKTEST_LABEL.replace(recode_pairs.label_suffix(), "") in [r[0] for r in _att()["expected"]["grain_runs"]]
 
 
 def test_the_live_run_refuses_without_target_public_before_writing(monkeypatch):

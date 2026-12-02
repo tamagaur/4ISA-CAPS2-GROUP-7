@@ -87,6 +87,9 @@ def read_inputs(conn, cycle: str | None):
             FROM forecast_result fr
             JOIN product_dimension pd ON pd.product_key = fr.product_key
             WHERE fr.forecast_date = %s AND pd.principal = %s
+              -- a row kept only because a decided plan row rests on it is out of the cycle's Tier A set: the forecast runner
+              -- trained without it (run_baseline_forecast._flag_retired_own_cycle), so the reproduce check leaves it out too
+              AND NOT COALESCE(fr.model_params ? 'retired', false)
             ORDER BY fr.product_key
         """, (cycle_date, PRINCIPAL))
         fr = pd.DataFrame(cur.fetchall(), columns=["product_key", "sku_code", "product_name", "status",
