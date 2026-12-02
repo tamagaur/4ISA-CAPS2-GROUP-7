@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canRunAnalytics, fileCheckText, runComparison, runReasons, secondsText, storageNote, timingRows } from './monthFiles.js';
+import { canRunAnalytics, clockSkewMs, fileCheckText, runClock, runComparison, runReasons, secondsText, storageNote, timingRows } from './monthFiles.js';
 
 const ready = { can_run: true, validated: true, status: 'ready' };
 const files = (over = {}) => ({ run_blocked: [], durable: true, ...over });
@@ -62,4 +62,54 @@ test('the comparison lists loads only, one column per stage they reached, with X
   assert.deepEqual(columns.map((c) => c.key), ['abc', 'forecast', 'xgboost', 'writes']);
   assert.deepEqual(table.map((t) => [t.id, t.cells.forecast, t.cells.xgboost, t.total]),
     [['r2', '1 min 20 s', '30 s', '2 min 30 s'], ['rs', null, null, '15 s'], ['r1', '1 min 14 s', '30 s', '2 min 30 s']]);
+});
+
+// -- the Run progress timer (2026-12-02) ----------------------------------------------------------------------------------------------------
+const T0 = Date.parse('2026-12-02T10:00:00Z');
+const runningJob = (overrides = {}) => ({
+  status: 'running', started_at: '2026-12-02T10:00:00.000Z', server_now: '2026-12-02T10:00:00.000Z',
+  timing: { rows: [
+    { key: 'abc', level: 0, label: 'Classification (ABC)', state: 'done', started_at: '2026-12-02T10:00:10.000Z' },
+    { key: 'forecast', level: 0, label: 'Forecast', state: 'running', started_at: '2026-12-02T10:00:20.000Z' },
+    { key: 'xgboost', level: 1, label: 'XGBoost', state: 'running', started_at: '2026-12-02T10:00:25.000Z' },
+  ] },
+  ...overrides,
+});
+
+test('timer, no past run: total and stage elapsed only, no "usually"', () => {
+  const c = runClock(runningJob(), { runs: 0, total_seconds: null, stages: {} }, T0 + 65_000);
+  assert.deepEqual([c.total, c.stageLabel, c.stage], ['1 min 05 s', 'Forecast', '45 s']);
+  assert.equal(c.usualTotal, null); assert.equal(c.usualStage, null); assert.equal(c.basedOn, 0); assert.equal(c.slow, false);
+  assert.equal(runClock(runningJob(), undefined, T0 + 65_000).usualTotal, null, 'no runs answer at all: elapsed only');
+});
+
+test('timer, one past run: usually about its time, per stage too', () => {
+  const c = runClock(runningJob(), { runs: 1, total_seconds: 139, stages: { forecast: 61 } }, T0 + 30_000);
+  assert.deepEqual([c.usualTotal, c.usualStage, c.basedOn, c.slow], ['about 2 min', '1 min 01 s', 1, false]);
+});
+
+test('timer, several past runs: the median the server sent, and the clock ticks each second', () => {
+  const typical = { runs: 4, total_seconds: 143.5, stages: { forecast: 62.5 } };
+  const a = runClock(runningJob(), typical, T0 + 40_000);
+  const b = runClock(runningJob(), typical, T0 + 41_000);
+  assert.deepEqual([a.total, b.total], ['40 s', '41 s']);
+  assert.deepEqual([a.usualTotal, a.usualStage, a.basedOn], ['about 2 min', '1 min 03 s', 4]);
+});
+
+test('timer, a forced slow stage: past twice the usual total it says longer than usual, still running', () => {
+  const typical = { runs: 3, total_seconds: 140, stages: { forecast: 60 } };
+  assert.equal(runClock(runningJob(), typical, T0 + 280_000).slow, false, 'exactly twice is not yet past it');
+  const slow = runClock(runningJob(), typical, T0 + 600_000);
+  assert.equal(slow.slow, true);
+  assert.equal(slow.stage, '9 min 40 s');
+});
+
+test('timer, a reload or a second viewer: the same time from the server start, whatever the browser clock says', () => {
+  const job = runningJob({ server_now: '2026-12-02T10:01:00.000Z' });
+  const browserBehind = T0;                 // this browser's clock reads 10:00:00 when the server says 10:01:00
+  const skew = clockSkewMs(job, browserBehind);
+  assert.equal(skew, 60_000);
+  assert.equal(runClock(job, null, browserBehind, skew).total, '1 min 00 s');
+  assert.equal(runClock(job, null, T0 + 60_000, clockSkewMs(job, T0 + 60_000)).total, '1 min 00 s');
+  assert.equal(runClock({ status: 'done' }, null, T0), null, 'no clock once the job has ended');
 });

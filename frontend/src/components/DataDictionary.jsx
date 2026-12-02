@@ -292,8 +292,8 @@ const entries = {
       term: 'Could the extra stock spoil? (shelf life)',
       caveat: 'Grouping by category is a team assumption; SSM has not sent shelf lives',
       definition: 'The plan’s products holding more than SSM’s 3-week rule, split by whether their goods expire.',
-      plain: 'Food products (condiments, cooking aids, dressings) can expire, so a lot of extra stock there is watched first. Household and personal-care products keep, so extra stock there ties up money but rarely spoils.',
-      technical: 'Weeks of cover per product = stock on hand ÷ (this month’s forecast ÷ weeks in a month). Pieces above the rule = stock on hand minus 3 weeks of that forecast. SSM sends no spoilage figure per product, so the food group is the team’s grouping by category (Condiments, Cooking Aids, Dressings, Scratch Cooking Aids), pending SSM’s shelf-life list.',
+      plain: 'Food products (condiments, cooking aids, dressings, beverages) can expire, so a lot of extra stock there is watched first. Household and personal-care products keep, so extra stock there ties up money but rarely spoils.',
+      technical: 'Weeks of cover per product = stock on hand ÷ (this month’s forecast ÷ weeks in a month). Pieces above the rule = stock on hand minus 3 weeks of that forecast. SSM sends no spoilage figure per product, so the food group is Yuan’s grouping by category (Condiments, Cooking Aids, Dressings, Scratch Cooking Aids, Mini Meals, Other Foods, Other Nutrition, Beverages), pending SSM’s shelf-life list.',
     },
     {
       term: 'Annual sales and allocation',

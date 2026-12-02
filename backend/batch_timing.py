@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from statistics import median
 
 from analytics.stage_clock import MARK   # a constant only: the API never runs a step through this import
 
@@ -156,3 +157,35 @@ def _row(k: tuple, occurrences: list[dict], level: int) -> dict:
     return {"key": key, "parent": parent, "level": level, "label": label, "kind": merged.get("kind") or kind,
             "started_at": _iso(merged["start"]), "finished_at": _iso(merged["end"]), "seconds": round(merged["seconds"], 3),
             "count": merged["count"], "state": "running" if merged["running"] else ("done" if merged["ok"] else "stopped")}
+
+
+# -- What a load usually takes (2026-12-02, Kelvin's brief: the Data Management timer) ------------------------------------------------------
+# Only from THIS deployment's own run records (backend/month_store: the database's batch_run table, or this server's disk), so a rehearsal on a
+# copy or a run on another machine never sets the expectation. Only completed loads count: a load that stopped, a rollback, or a run whose total
+# was not recorded does not. With none, there is no "usually": the page shows elapsed time only.
+TYPICAL_FROM_RUNS = 20
+
+
+def _top_seconds(run: dict) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for row in ((run.get("timing") or {}).get("rows") or []):
+        if row.get("level") == 0 and row.get("seconds") is not None:
+            out[row["key"]] = out.get(row["key"], 0.0) + float(row["seconds"])
+    return out
+
+
+def typical(runs: list[dict]) -> dict:
+    """{"runs": N, "total_seconds": median or None, "stages": {top-level key: median seconds}, "basis": words}. The median of the completed
+    loads among `runs` (the newest TYPICAL_FROM_RUNS); a stage's median is over the completed loads that reached it."""
+    done = [r for r in runs if r.get("kind") == "plan" and r.get("status") == "done" and r.get("total_seconds") is not None]
+    done = sorted(done, key=lambda r: r.get("started_at") or "", reverse=True)[:TYPICAL_FROM_RUNS]
+    if not done:
+        return {"runs": 0, "total_seconds": None, "stages": {},
+                "basis": "No completed load on this deployment yet, so there is no usual time: elapsed time only."}
+    per_stage: dict[str, list[float]] = {}
+    for run in done:
+        for key, seconds in _top_seconds(run).items():
+            per_stage.setdefault(key, []).append(seconds)
+    return {"runs": len(done), "total_seconds": round(median(float(r["total_seconds"]) for r in done), 1),
+            "stages": {k: round(median(v), 1) for k, v in per_stage.items()},
+            "basis": f"The median of the {len(done)} completed load{'s' if len(done) != 1 else ''} recorded on this deployment."}

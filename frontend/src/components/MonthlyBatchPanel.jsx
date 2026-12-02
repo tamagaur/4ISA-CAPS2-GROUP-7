@@ -16,7 +16,7 @@ import { invalidateCache } from '../api/cache';
 import {
   closeBatch, generatePracticeMonth, getBatchChecklist, getBatchFeedback, getBatchJob, getBatchRuns, getBatchStatus, removeBatchFile, rollbackMonth, runBatch, signoffBatch, uploadBatchFile, validateBatch,
 } from '../api/monthlyBatch';
-import { canRunAnalytics, runReasons } from '../utils/monthFiles';
+import { canRunAnalytics, clockSkewMs, runClock, runReasons } from '../utils/monthFiles';
 import {
   batchStage, canRun, decisionsBlocked, durationText, elapsedText, fileRefusals, formatBytes, formatWhen, monthName, planChange, processingFacts, removedWith, reorderPath, runHint, runningStage, runTracker, STEP_STATE, WORKFLOW, workflowStages,
 } from '../utils/monthlyBatchSteps';
@@ -242,6 +242,35 @@ const Elapsed = ({ since }) => {
   return text ? <span aria-hidden="true"> {text} so far.</span> : null;
 };
 
+// The Run progress timer (2026-12-02): total elapsed and the running stage's elapsed, ticking every second from the start times the server
+// recorded (corrected by the server's clock, so a reload or a second viewer shows the same time); "usually about" only from this deployment's
+// own completed loads (GET /batch/runs `typical`), never a rehearsal or another machine's figure. The ticking numbers stay out of the screen
+// reader's live region, as Elapsed above does.
+const RunClock = ({ job, typical }) => {
+  const [now, setNow] = useState(() => Date.now());
+  const [skew, setSkew] = useState(0);
+  // The gap between the server's clock and this browser's, taken each time a new job answer arrives.
+  useEffect(() => { setSkew(clockSkewMs(job, Date.now())); }, [job]);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const clock = runClock(job, typical, now, skew);
+  if (!clock?.total) return null;
+  return (
+    <div className="mb-run-clock">
+      <p className="mb-small" aria-hidden="true">
+        Total elapsed <strong>{clock.total}</strong>
+        {clock.stageLabel && clock.stage && <> · {clock.stageLabel}: <strong>{clock.stage}</strong>{clock.usualStage && ` (usually ${clock.usualStage})`}</>}
+      </p>
+      {clock.usualTotal && (
+        <p className="mb-small">Usually {clock.usualTotal} (based on {clock.basedOn} past {clock.basedOn === 1 ? 'run' : 'runs'}).</p>
+      )}
+      {clock.slow && <p className="mb-small" role="status">Taking longer than usual, still running.</p>}
+    </div>
+  );
+};
+
 const OUTPUT_KIND = { plan: 'Run the month', validate: 'Validation', practice: 'Practice sales', close: 'Close the month', rollback: 'Roll back a month' };
 const OUTPUT_STATUS = { running: 'Running', done: 'Finished', failed: 'Stopped' };
 
@@ -390,6 +419,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
   const [lostJob, setLostJob] = useState(null);     // a job this page saw running that the server no longer knows (it restarted), { kind, month }
   const [rejectedFiles, setRejectedFiles] = useState([]);   // live: files an upload turned away, each with its reason
   const [runs, setRuns] = useState([]);                     // live: the newest runs with their stage timing (GET /batch/runs)
+  const [typical, setTypical] = useState(null);             // live: what a load usually takes here (GET /batch/runs `typical`)
   const followed = useRef(null);                      // the running job being followed: { kind, month }
   const uploadStep = useRef(null);
   const live = status.mode === 'live';             // the database the pages read: months are loaded and rolled back, not closed
@@ -413,9 +443,12 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
   const readRuns = useCallback(async () => {
     if (initialStatus.mode !== 'live') return;
     try {
-      setRuns((await getBatchRuns(10)).runs || []);
+      const body = await getBatchRuns(10);
+      setRuns(body.runs || []);
+      setTypical(body.typical || null);
     } catch {
       setRuns([]);      // the comparison is a reading aid: a failure to read it never blocks the page
+      setTypical(null);
     }
   }, [initialStatus.mode]);
   useEffect(() => { readRuns(); }, [readRuns]);
@@ -766,6 +799,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
               </div>
               <div className="mb-run-progress">
                 <h5 className="mb-subhead">Run progress</h5>
+                {running && <RunClock job={job} typical={typical} />}
                 {nodes.length > 0 && <RunTracker nodes={nodes} />}
               </div>
             </div>
@@ -775,6 +809,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
                 timing={shownTiming}
                 title={timingTitle}
                 runs={runs}
+                typical={typical}
               />
             )}
           </li>

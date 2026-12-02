@@ -188,3 +188,19 @@ def test_shelf_life_risk_splits_the_excess_by_whether_the_goods_expire():
     assert [r["sku_id"] for r in out["at_risk"]] == ["F3", "F1", "F4"], "by value at risk, unpriced last"
     assert out["at_risk"][1]["weeks_of_cover"] == 30.0
     assert "assumed from category" in out["basis"]
+
+
+def test_beverages_are_food_that_expires():
+    """Yuan's D8 (2026-12-02): Beverages = food (expires). Unilever's category reads BEVERAGES, Del Monte's BEVERAGE;
+    both are in the food group, listed once as 'Beverages'."""
+    assert dashboard_pieces.shelf_group("BEVERAGES") == "expiring"
+    assert dashboard_pieces.shelf_group("Beverage") == "expiring"
+    assert dashboard_pieces.shelf_group("UNCLASSIFIED") == "unknown"
+    from analytics.params import WEEKS_PER_MONTH
+    f = 10 * WEEKS_PER_MONTH
+    gaps = dashboard_pieces.plan_gaps([_item("B1", 130, 10, 50, f), _item("H1", 500, 10, 50, f)])
+    out = dashboard_pieces.shelf_life_risk(_CatSession({"B1": "BEVERAGES", "H1": "HOME & HYGIENE"}), gaps,
+                                           prices={"B1": 3.0})
+    assert (out["expiring"]["products"], out["expiring"]["pieces"]) == (1, 100.0)
+    assert [r["sku_id"] for r in out["at_risk"]] == ["B1"]
+    assert out["expiring_categories"].count("Beverages") == 1 and "Beverage" not in out["expiring_categories"]

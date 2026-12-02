@@ -188,3 +188,7 @@ def test_a_jobs_stage_times_show_while_it_runs_and_are_kept_as_a_run_afterwards(
     finally:
         app.dependency_overrides.clear()
     assert body["storage"] == "server_disk" and body["runs"][0]["run_id"] == job.id
+    # the timer's "usually about" (2026-12-02): this deployment's one completed load is the usual time, stage by stage
+    assert body["typical"]["runs"] == 1 and body["typical"]["total_seconds"] == round(kept["total_seconds"], 1)
+    assert set(body["typical"]["stages"]) == {"check_before_run", "validation", "abc"}
+    assert datetime.fromisoformat(state["server_now"]) <= datetime.now(timezone.utc), "the server's clock rides on every job answer"

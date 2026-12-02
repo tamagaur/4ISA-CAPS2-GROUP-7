@@ -547,3 +547,96 @@ def test_error_decomposition_needs_lp_view_not_just_dashboard_view(path):
             assert c.get(path + "?principal=unilever").status_code != 403, path   # past the gate; the fake session then has no mart to answer
     finally:
         app.dependency_overrides.clear()
+
+
+# ---- Yuan's D6 and D7 (2026-12-02) ------------------------------------------------------------------------------
+
+def test_class_changes_compare_at_most_the_last_12_months_of_a_longer_range():
+    """D6: a range longer than 12 months (the quick range 'Last 24', or Jan 2024 - Jun 2025) compares its LAST 12
+    months with the same 12 months a year earlier, so the two windows never overlap; the response says so."""
+    ranked_windows = []
+
+    def answer(params):
+        ranked_windows.append((params["start"], params["end"]))
+        return _ranked("unilever", [(1, 600.0, 0.6, 0.6, "A"), (2, 400.0, 0.4, 1.0, "A")])(params) \
+            if params["principal"] == "unilever" else []
+    session = FakeSession([("WITH rev AS", answer), ("WITH cur AS", [])])
+    body = get(session, "/dashboard/class-changes?principal=unilever&period=2026-02&start_period=2024-03")
+    assert (body["requested_start_period"], body["start_period"], body["end_period"]) == ("2024-03", "2025-03", "2026-02")
+    assert (body["compare_start_period"], body["compare_end_period"]) == ("2024-03", "2025-02")
+    assert body["compare_end_period"] < body["start_period"], "the windows never overlap"
+    assert body["capped_to_12_months"] is True and body["max_compare_months"] == 12
+    assert body["label"] == "Mar 2025 – Feb 2026"
+    assert body["principals"][0]["capped_to_12_months"] is True
+    assert sorted(ranked_windows) == [("2024-03", "2025-02"), ("2025-03", "2026-02")], "twelve against twelve"
+    # 12 months or fewer: unchanged
+    twelve = get(FakeSession([("WITH rev AS", answer), ("WITH cur AS", [])]),
+                 "/dashboard/class-changes?principal=unilever&period=2025-12&start_period=2025-01")
+    assert (twelve["start_period"], twelve["capped_to_12_months"]) == ("2025-01", False)
+    # a range that runs past the latest sales month is capped to its last 12 months up to that month
+    past = get(FakeSession([("WITH rev AS", answer), ("WITH cur AS", [])]),
+               "/dashboard/class-changes?principal=unilever&period=2026-12&start_period=2024-07")
+    assert (past["start_period"], past["end_period"], past["compare_start_period"]) == ("2025-03", "2026-02", "2024-03")
+    # an explicit compare window is the caller's own choice and stays as asked
+    asked = get(FakeSession([("WITH rev AS", answer)]),
+                "/dashboard/class-changes?principal=unilever&period=2026-02&start_period=2024-03&compare_period=2024-02")
+    assert (asked["start_period"], asked["capped_to_12_months"]) == ("2024-03", False)
+
+
+def _d7_session(collected_months):
+    """Product 2 entered Class A with no sales row a year earlier; product 3 left with no row in this period.
+    `collected_months(start, end)` answers marts.PRINCIPAL_MONTHS_SQL."""
+    now = [(1, 600.0, 0.6, 0.6, "A"), (2, 200.0, 0.2, 0.8, "A")]
+    before = [(1, 500.0, 0.5, 0.5, "A"), (3, 300.0, 0.3, 0.8, "A")]
+
+    def yoy_row(key, pesos, pieces, months, prior_pesos, prior_pieces, prior_months):
+        return {"product_key": key, "sku_code": f"S{key}", "product_name": f"P{key}", "category_path": "C",
+                "pesos": pesos, "pieces": pieces, "months": months, "prior_pesos": prior_pesos,
+                "prior_pieces": prior_pieces, "prior_months": prior_months, "first_period": "2023-01",
+                "last_period": "2026-02", "principal_months": 12, "principal_prior_months": 12}
+    yoy = [yoy_row(2, 200.0, 40.0, 12, None, None, None), yoy_row(3, None, None, None, 300.0, 60.0, 12)]
+    asked = []
+
+    def months(params):
+        asked.append((params["start"], params["end"]))
+        return [{"months": collected_months(params["start"], params["end"])}]
+    session = FakeSession([("WITH rev AS", _two_ranges(now, before)), ("WITH cur AS", yoy),
+                           ("bool_or(s.pesos IS NULL)", []), ("COUNT(DISTINCT period) AS months", months)])
+    return session, asked
+
+
+def test_a_side_with_no_sales_is_zero_pieces_when_its_months_were_collected():
+    """D7: a product side with no sales row counts as 0 pieces when that period's data was collected (Unilever: a
+    month without a sales row is a sale of nothing), so it is drawn; it still has no price per piece."""
+    session, asked = _d7_session(lambda start, end: 12)
+    uni = get(session, "/dashboard/class-changes?principal=unilever&period=2025-12&start_period=2025-01")["principals"][0]
+    entered, left = uni["entered"][0], uni["left"][0]
+    assert (entered["sku_id"], entered["pieces"], entered["compare_pieces"], entered["change_pieces"]) == ("S2", 40.0, 0.0, 40.0)
+    assert entered["compare_pieces_note"].startswith("no sales recorded") and entered["pieces_note"] is None
+    assert entered["compare_price_per_piece"] is None and "no sales recorded" in entered["change_price_reason"]
+    assert (left["sku_id"], left["pieces"], left["compare_pieces"], left["change_pieces"]) == ("S3", 0.0, 60.0, -60.0)
+    assert sorted(set(asked)) == [("2024-01", "2024-12"), ("2025-01", "2025-12")], "each side's own months"
+    assert "only where that period's data was collected" in uni["pieces_basis"]
+
+
+def test_a_side_with_no_sales_is_no_data_when_a_month_was_not_collected():
+    """D7: if any month of that side was not collected, a missing sales row is unknown: pieces None with a 'no data'
+    note, never 0, and no change in pieces or price is worked out."""
+    session, _ = _d7_session(lambda start, end: 11 if start == "2024-01" else 12)   # one month of 2024 not collected
+    uni = get(session, "/dashboard/class-changes?principal=unilever&period=2025-12&start_period=2025-01")["principals"][0]
+    entered, left = uni["entered"][0], uni["left"][0]
+    assert entered["compare_pieces"] is None and entered["change_pieces"] is None
+    assert entered["compare_pieces_note"].startswith("no data")
+    assert "no data (not collected)" in entered["change_price_reason"]
+    assert (left["pieces"], left["change_pieces"]) == (0.0, -60.0), "the collected side is still a real 0"
+
+
+def test_a_side_with_rows_but_blank_pieces_stays_blank_not_zero():
+    """D7 applies to a side with NO sales row only; a side with rows whose pieces are blank is a blank capture."""
+    from backend.routers.dashboard_range import _with_pieces
+    block = {"entered": [{"product_key": 5}], "left": []}
+    rows = [{"product_key": 5, "pesos": 100.0, "pieces": 10.0, "months": 12, "prior_pesos": 50.0, "prior_pieces": None,
+             "prior_months": 3}]
+    _with_pieces(block, rows, collected=lambda side: True)
+    item = block["entered"][0]
+    assert item["compare_pieces"] is None and item["compare_pieces_note"] is None and item["change_pieces"] is None

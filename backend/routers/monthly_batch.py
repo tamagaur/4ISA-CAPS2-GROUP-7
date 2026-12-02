@@ -291,7 +291,10 @@ class Job:
             marks = list(self.marks)
             snapshot = {"practice_note": None if is_live() else PRACTICE_NOTE, "id": self.id, "status": self.status, "kind": self.kind,
                         "month": self.month, "exit_code": self.exit_code, "started_at": self.started_at, "finished_at": self.finished_at,
-                        "steps": steps, "failed_stage": failed_stage}
+                        "steps": steps, "failed_stage": failed_stage,
+                        # The server's clock when it answered: the page ticks the elapsed time from the job's own start times, corrected by
+                        # the gap between this and the browser's clock, so every viewer and every reload shows the same time (2026-12-02).
+                        "server_now": datetime.now(timezone.utc).isoformat(timespec="milliseconds")}
         snapshot["timing"] = (batch_timing.build(marks, snapshot["started_at"], snapshot["finished_at"], now=datetime.now(timezone.utc).timestamp())
                               if snapshot["id"] else None)
         return snapshot
@@ -804,7 +807,9 @@ def runs(limit: int = Query(default=10, ge=1, le=50), _user: TokenPayload = Depe
     """The newest runs (loads and rollbacks) with their stage tables, newest first, for comparison. The running job is in GET /batch/job."""
     require_available()
     used = store()
-    return {"storage": used.name, "durable": used.durable, "runs": used.runs(limit)}
+    newest = used.runs(max(limit, batch_timing.TYPICAL_FROM_RUNS))
+    # What a load usually takes, from this deployment's own completed loads (backend/batch_timing.typical): the Run progress timer.
+    return {"storage": used.name, "durable": used.durable, "runs": newest[:limit], "typical": batch_timing.typical(newest)}
 
 
 def _validate_live(month: str, user: TokenPayload) -> dict:

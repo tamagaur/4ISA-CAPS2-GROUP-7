@@ -1029,6 +1029,12 @@ const signedPctText = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+'
 const signedCount = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+' : '−'}${Math.round(Math.abs(value)).toLocaleString()}`);
 const toneOf = (value) => (isMissing(value) ? null : value >= 0 ? 'up' : 'down');
 
+// D7: which side, if any, has no data because its months were not all collected (backend NOT_COLLECTED_TEXT).
+const noDataSide = (item) => [item.pieces_note, item.compare_pieces_note].some((n) => typeof n === 'string' && n.startsWith('no data'));
+// Del Monte (pesos only): a side not collected, or a category absent from a reported month, is "no data", never 0.
+const NO_DATA_NOTES = new Set(['not_collected', 'category_absent']);
+const hasNoDataSide = (item) => NO_DATA_NOTES.has(item.class_note) || NO_DATA_NOTES.has(item.compare_class_note) || noDataSide(item);
+
 const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
   const byPieces = view === VIEW_BY.PIECES;
   const format = byPieces ? signedPiecesPcs : signedPesos;
@@ -1040,7 +1046,9 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
     name: item.sku_id ? (item.product_name || item.category_path) : categoryLabel(item.product_name || item.category_path),
     value: byPieces ? item.change_pieces : item.change_pesos,
     cells: withPieces ? [
-      { text: signedCount(item.change_pieces), on: byPieces, tone: toneOf(item.change_pieces) },
+      // D7 (Yuan, 2026-12-02): a side with no sales row is 0 pieces only where its months were collected; otherwise
+      // the backend sends no pieces and a note, shown as "no data", never 0.
+      { text: isMissing(item.change_pieces) && noDataSide(item) ? 'no data' : signedCount(item.change_pieces), on: byPieces, tone: toneOf(item.change_pieces) },
       { text: signedPesos(item.change_pesos), on: !byPieces, tone: toneOf(item.change_pesos) },
       // Price/pc only where both sides have a price; otherwise "n/a" (a side with no sale, or returns at or above sales).
       { text: item.change_price_pct == null && item.change_price_reason ? 'n/a' : signedPctText(item.change_price_pct) },
@@ -1049,6 +1057,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
     tag: item.recode_candidate ? 'Possible code change' : side === 'entered' ? 'Joined' : 'Left',
     recode: item.recode_candidate || null,
     priceNa: item.change_price_pct == null && item.change_price_reason ? item.change_price_reason : null,
+    noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
   });
   const items = [...entered.map(row('entered')), ...left.map(row('left'))];
@@ -1098,7 +1107,9 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
       />
       {valued.length < items.length && (
         <p className="range-note">
-          {(items.length - valued.length).toLocaleString()} without a {byPieces ? 'pieces' : 'revenue'} figure on both sides are not drawn.
+          {(items.length - valued.length).toLocaleString()} without a {byPieces ? 'pieces' : 'revenue'} figure on both sides are not drawn
+          {items.some((it) => it.noData && typeof it.value !== 'number')
+            ? ': "no data" where the sales of a period were not collected (never counted as 0).' : '.'}
         </p>
       )}
       {recodeCount > 0 && (
@@ -1170,7 +1181,8 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
       // The order each list is in, said on the card (F4b, 2026-11-09): byChange below.
       // "Same months, a year apart" with the months named (2026-11-30, adviser A5): the backend ends both windows
       // at the last month with sales, so the label is the months actually compared.
-      lead={compact ? `Same months, a year apart: ${changes.label} vs ${changes.compare_label}` : `${changes.label}, compared with ${changes.compare_label}. Each list starts with the biggest change in revenue.`
+      // D6 (Yuan, 2026-12-02): at most 12 months a year apart; a longer range compares its last 12 months.
+      lead={(compact ? `Same months a year earlier, compares up to 12 months${changes.capped_to_12_months ? ' (the last 12 months of the range)' : ''}: ${changes.label} vs ${changes.compare_label}` : `${changes.label}, compared with ${changes.compare_label} (compares up to 12 months${changes.capped_to_12_months ? ': the last 12 months of the range' : ''}). Each list starts with the biggest change in revenue.`)
         + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')}
       leadVisible
       controls={compact ? (

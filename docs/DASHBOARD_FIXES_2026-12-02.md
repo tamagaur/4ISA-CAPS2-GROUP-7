@@ -74,16 +74,42 @@ SKU Forecast
 - Tab repetition: the five tiles repeat on Summary, Sales & stock and Top products; the Summary's pesos view is the Sales & stock
   chart; 330,212 / 64 appears three times.
 - "At a glance" placement at the bottom of Summary.
-- The real Mar 2026 stock count (counted 6 Apr 2026) is drawn inside the "NOT YET HAPPENED" shading on Sales & stock.
+- The real Mar 2026 stock count (counted 6 Apr 2026) is drawn inside the "NOT YET HAPPENED" shading on Sales & stock. It is SSM's
+  own count (data/raw/SSIS/2026/SSIS MARCH 2026.xlsx, sheet "SOH(APRIL 06, 2026)", 785 rows, is_demo false), served on live with
+  sample data off (read 2026-12-02), so it has happened: only the March SALES are missing.
 - Product names in Money tied up and Stock with no sale are cut to a few letters at 1366 px (the full name is the hover title).
 - The flagged-count banner at the top of the page now shows whenever the headline month is Feb 2026 (D1); its placement is yours.
 
 ## Left for Yuan (decisions)
 - Confirm or reject each re-code pair (backend/recode_candidates.py). Stopped codes still in the March plan and re-codes scored as
-  forecast misses are reported in docs/RECODE_CANDIDATES.md and NOT changed (that would move a manuscript accuracy figure).
-- "Changes in the top sellers" compares overlapping windows when the range is longer than 12 months (same months a year apart).
-- Whether a product side with no sales row counts as 0 pieces in that card (63 products are not drawn in the pieces view).
-- Beverages has no D4 group (none is in a count today); it would read "unknown".
+  forecast misses are reported in docs/RECODE_CANDIDATES.md and NOT changed (that would move a manuscript accuracy figure). The
+  measured effect of merging the 38 HIGH pairs is in the git-ignored local/recode_impact_2026-12-02/ (Part A of the second run).
+- Decided later the same day, applied in the second run below: D6 (overlapping windows), D7 (a side with no sales), D8 (Beverages).
+
+## Second run, 2026-12-02 (Yuan's D6, D7, D8 and the Data Management timer; starting commit 86ac3e1)
+Same fence: no live write, no Render/Vercel/Supabase change, no visual redesign; the only new text outside the cards below is the
+timer inside Data Management's existing Run progress panel.
+- D6, Changes in the top sellers (backend/routers/dashboard_range.py, RangeCards.jsx): a range longer than 12 months compares its
+  LAST 12 months with the same 12 months a year earlier, so the windows never overlap (Last 24: Mar 2025 - Feb 2026 against Mar
+  2024 - Feb 2025). The card says "compares up to 12 months" and, when it cut the range, "the last 12 months of the range". The
+  response carries start_period (the window used), requested_start_period, capped_to_12_months and max_compare_months.
+- D7, a side with no sales row (same files): counts as 0 pieces only if every month of that side was collected (the principal has
+  real sales rows in every month of it); otherwise pieces stay empty with the note "no data", never 0. The card's pieces cell
+  then reads "no data". A side with rows whose pieces are blank stays blank (a blank capture, not a 0). Del Monte (pesos only):
+  a side not collected or a category absent from a reported month reads "no data" in the not-drawn note. On SKU Forecast, "same
+  month last year" is 0 in a collected month with no sale (before the product's first sale too) and empty outside the collected
+  months (frontend/src/utils/collectedMonths.js).
+- D8, Beverages = food (backend/dashboard_pieces.py): BEVERAGES (Unilever) and BEVERAGE (Del Monte) are in the food group of
+  "Could the extra stock spoil?", listed once as "Beverages"; the Reference Guide's spoilage entry names the food categories.
+- Data Management timer (backend/batch_timing.typical, monthly_batch.py, MonthlyBatchPanel.jsx RunClock, StageTiming.jsx, utils/
+  monthFiles.js runClock): while a run is in progress, the Run progress panel shows the total elapsed time and the running stage's
+  elapsed time, ticking every second from the start times the server records; every job answer carries the server's clock
+  (server_now) so a reload or a second viewer shows the same time. "Usually about X min (based on N past runs)" and the running
+  stage's usual time appear only when this deployment has at least one completed load (GET /batch/runs `typical`: the median of
+  the newest 20 completed loads recorded in its own batch_run table, or on its own disk before migration 0082; a stopped load or a
+  rollback does not count; nothing from a rehearsal or another machine). Past twice the usual total: "Taking longer than usual,
+  still running." After a run, the existing stage table gains a "Usually" column beside each top-level stage and the total, with the
+  earlier loads below it as before.
 
 ## Verification (2026-12-02, local copy only)
 - Control grid, the audit's every combination again plus SKU Forecast: 211 combinations, 205 PASS, 6 FAIL. Of the audit's 37 FAILs,
@@ -98,3 +124,14 @@ SKU Forecast
   the machine. The March 2026 plan is still 115 rows / 330,212 pieces.
 - Month load: three of the changed files are in the load's import closure, so it was re-rehearsed: every step exact, attestation
   rewritten (docs/MONTH_LOAD_REHEARSAL.json).
+
+### Verification of the second run (2026-12-02, local copy only)
+- Control grid, the same 211 combinations: 0 FAIL (the 6 of the first run were the overlapping-windows item, now D6). In the pieces view
+  the products not drawn fell from 37 / 29 / 20 (Last 12 / 2025 / Last 24) to 0 / 2 / 0; the 2 left in 2025 are blank captures (a sales
+  row with pesos and no pieces), which stay blank. Evidence local/grid_d6d8_2026-12-02/ (git-ignored).
+- Timer: two loads of a generated March through the API on a throwaway copy: the first (no completed run) showed elapsed time only,
+  the second "Usually about 2 min (based on 1 past run)" and the stage's usual time; both ticked each second and showed the same time
+  after a reload and in a second browser; the stage table then had a "Usually" column (median of the 2 completed loads, 1 min 40 s).
+  Evidence local/timer_2026-12-02/ (git-ignored).
+- scripts/check.sh --full on the local copy: every check passes once the pytest totals were re-pinned for the 9 new tests (3,091 to
+  3,100 collected); the March 2026 plan is still 115 rows / 330,212 pieces; no manuscript figure moved.

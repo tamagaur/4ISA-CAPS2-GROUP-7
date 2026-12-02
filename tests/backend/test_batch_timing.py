@@ -3,6 +3,7 @@ them, XGBoost's summed seconds, the database-write and summary-table totals, and
 from __future__ import annotations
 
 import json
+from statistics import median
 
 from analytics.stage_clock import MARK
 from backend import batch_timing as bt
@@ -95,3 +96,42 @@ def test_the_job_start_and_end_may_be_iso_text():
     table = bt.build([ev("start", "abc", 1_700_000_001.0), ev("end", "abc", 1_700_000_011.0)],
                      started_at="2023-11-14T22:13:20+00:00", finished_at="2023-11-14T22:13:40+00:00")
     assert table["totals"]["total_seconds"] == 20 and table["rows"][0]["seconds"] == 10
+
+
+# -- what a load usually takes (2026-12-02: the Data Management timer) --------------------------------------------------------------------
+
+def _run(run_id, total, forecast, status="done", kind="plan", started=None):
+    return {"run_id": run_id, "kind": kind, "status": status, "total_seconds": total, "started_at": started or run_id,
+            "timing": {"rows": [{"key": "forecast", "level": 0, "seconds": forecast},
+                                {"key": "xgboost", "level": 1, "seconds": 5.0},
+                                {"key": "abc", "level": 0, "seconds": 6.0}]}}
+
+
+def test_with_no_completed_load_there_is_no_usual_time():
+    out = bt.typical([])
+    assert (out["runs"], out["total_seconds"], out["stages"]) == (0, None, {})
+    # a stopped load, a rollback and a load whose total was never recorded do not count either
+    out = bt.typical([_run("a", 15, 2, status="failed"), _run("b", 40, 0, kind="rollback"), _run("c", None, 60)])
+    assert out["runs"] == 0 and out["total_seconds"] is None and "elapsed time only" in out["basis"]
+
+
+def test_one_completed_load_is_the_usual_time():
+    out = bt.typical([_run("2026-12-01T10:00", 139.0, 61.0)])
+    assert (out["runs"], out["total_seconds"]) == (1, 139.0)
+    assert out["stages"] == {"forecast": 61.0, "abc": 6.0}, "top-level stages only (XGBoost runs inside the forecast)"
+    assert "1 completed load " in out["basis"]
+
+
+def test_several_loads_give_the_median_so_one_slow_load_does_not_move_it():
+    runs = [_run("r1", 139.0, 61.0), _run("r2", 146.0, 64.0), _run("r3", 600.0, 500.0),     # r3: a forced slow forecast
+            _run("r4", 141.0, 60.0), _run("r5", 15.0, 2.0, status="failed")]
+    out = bt.typical(runs)
+    assert out["runs"] == 4
+    assert out["total_seconds"] == 143.5 and out["stages"]["forecast"] == 62.5, "median, not mean (mean would be 256.5)"
+
+
+def test_the_usual_time_reads_the_newest_completed_loads_only():
+    runs = [_run(f"2026-12-{d:02d}", 100.0 + d, 50.0, started=f"2026-12-{d:02d}") for d in range(1, 26)]
+    out = bt.typical(runs)
+    assert out["runs"] == bt.TYPICAL_FROM_RUNS
+    assert out["total_seconds"] == float(median(100 + d for d in range(6, 26)))

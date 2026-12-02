@@ -46,6 +46,7 @@ export function timingRows(timing) {
   if (!timing?.rows) return { rows: [], totals: [] };
   const rows = timing.rows.map((r) => ({
     key: `${r.parent || ''}/${r.key}`,
+    stage: r.key,
     label: r.count > 1 ? `${r.label} (${r.count} times)` : r.label,
     level: r.level,
     started: r.started_at,
@@ -55,7 +56,7 @@ export function timingRows(timing) {
   }));
   const t = timing.totals || {};
   const totals = [
-    { label: t.finished ? 'Total' : 'Total so far', value: secondsText(t.total_seconds) },
+    { label: t.finished ? 'Total' : 'Total so far', value: secondsText(t.total_seconds), total: true },
     { label: 'Database writes, all', value: secondsText(t.database_writes_seconds) },
     { label: 'Summary tables, all', value: secondsText(t.summary_tables_seconds) },
     { label: 'Not in any stage (start-up, reads between stages)', value: secondsText(t.not_in_a_stage_seconds) },
@@ -90,4 +91,45 @@ export function runComparison(runs) {
     return { id: r.run_id, month: r.month, status: r.status, startedAt: r.started_at, total: secondsText(r.total_seconds), cells };
   });
   return { columns, table };
+}
+
+// The Run progress timer (2026-12-02). Everything comes from the server: the job's start, the running stage's start (its stage table), the
+// server's clock when it answered (`server_now`, so a browser whose clock is off still shows what every other viewer sees), and what a load
+// usually takes on this deployment (GET /batch/runs `typical`, the median of its completed loads; none means elapsed time only).
+// Returns null when no job is running.
+export const SLOW_FACTOR = 2;   // past twice the usual total: "taking longer than usual" (still running, not an error)
+
+export function clockSkewMs(job, receivedAtMs) {
+  const server = Date.parse(job?.server_now ?? '');
+  return Number.isNaN(server) || !Number.isFinite(receivedAtMs) ? 0 : server - receivedAtMs;
+}
+
+export function usuallyText(seconds) {
+  if (seconds == null || !Number.isFinite(Number(seconds))) return null;
+  const s = Number(seconds);
+  return s >= 90 ? `about ${Math.round(s / 60)} min` : `about ${secondsText(s)}`;
+}
+
+export function runClock(job, typical, nowMs, skewMs = 0) {
+  if (job?.status !== 'running') return null;
+  const now = nowMs + (skewMs || 0);
+  const since = (iso) => {
+    const t = Date.parse(iso ?? '');
+    return Number.isNaN(t) ? null : Math.max(0, (now - t) / 1000);
+  };
+  const total = since(job.started_at);
+  const stageRow = (job.timing?.rows || []).filter((r) => r.level === 0 && r.state === 'running').at(-1) || null;
+  const stageSeconds = stageRow ? since(stageRow.started_at) : null;
+  const past = typical?.runs > 0 ? typical : null;
+  const usualTotal = past?.total_seconds ?? null;
+  const usualStage = past && stageRow ? past.stages?.[stageRow.key] ?? null : null;
+  return {
+    total: secondsText(total == null ? null : Math.floor(total)),
+    stageLabel: stageRow?.label ?? null,
+    stage: secondsText(stageSeconds == null ? null : Math.floor(stageSeconds)),
+    usualTotal: usuallyText(usualTotal),
+    usualStage: usualStage == null ? null : secondsText(usualStage),
+    basedOn: past ? past.runs : 0,
+    slow: usualTotal != null && total != null && total > SLOW_FACTOR * usualTotal,
+  };
 }

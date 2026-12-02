@@ -56,6 +56,7 @@ import { DemoCategoryForecast, SyntheticForecastBanner, SyntheticTag } from './D
 import { gapLabel, originLabel } from '../utils/gapReasons';
 import { forecastLabels, SYNTHETIC_FORECAST_LABELS } from '../utils/syntheticForecast';
 import { formatCompactQty, isMissing, NOT_COLLECTED } from '../utils/formatters';
+import { sameMonthLastYear, yearEarlier } from '../utils/collectedMonths';
 import { calendarFactorText, calendarSignoffText } from '../utils/calendarAdjustment';
 import { AccuracyLevels, ForecastErrorCard, StockLimitedNote, STOCK_LIMITED_TEXT } from './PendingCards';
 import { FORECAST_WEEKS_PER_MONTH, coverWeeks, weeklyFromForecast } from '../utils/threeWeekRule';
@@ -241,11 +242,6 @@ const latestForecastRow = (result) => {
 // window ending at `period`. Used by the too-short fix button to widen a
 // range by pulling the start back, keeping the end (what the user actually
 // picked) untouched.
-// The same month a year earlier: "2026-02" -> "2025-02".
-const yearEarlier = (period) => {
-  const [y, m] = period.split('-');
-  return `${parseInt(y, 10) - 1}-${m}`;
-};
 
 const periodMinusMonths = (period, count) => {
   const [y, m] = period.split('-').map(Number);
@@ -1043,8 +1039,12 @@ const SKUForecast = () => {
         // year-earlier comparison, the last actual), so those are dropped
         // here, once. A zero-sale month (no_sale, 0) and a blank capture
         // (null) stay, with their reasons.
+        // The whole grid is the months whose data was collected (the demand series' first to last month); kept
+        // apart so "same month last year" can tell a collected month with no sale (0) from no data (D7).
         setForecastResult(res
-          ? { ...res, actuals: (res.actuals || []).filter((a) => a.reason !== 'outside_product_lifespan') }
+          ? { ...res,
+            collectedPeriods: (res.actuals || []).map((a) => a.period),
+            actuals: (res.actuals || []).filter((a) => a.reason !== 'outside_product_lifespan') }
           : res);
         setForecastFor({ sku: selectedSKU.code, principal });
       })
@@ -1343,19 +1343,15 @@ const SKUForecast = () => {
 
     // Same month last year (Technical Adviser, 2 Oct 2026: "2025 vs 2024,
     // per product?"), read from the product's whole history, not just the
-    // range. A month before the product's first record has no comparison
-    // and stays empty; a month inside its history with no row counts as 0,
-    // the same rule this chart uses for its own gaps.
+    // range. Yuan's D7 (2026-12-02): a month with no sales row counts as 0
+    // only if that month's data was collected (inside the demand series'
+    // collected months, before the product's first sale too); a month
+    // outside them has no data and stays empty, never 0.
     const allActuals = forecastResult.actuals || [];
     const qtyAll = new Map(allActuals.map((a) => [a.period, a.quantity]));
-    const firstRecord = allActuals.reduce((min, a) => (min == null || a.period < min ? a.period : min), null);
-    const lastYearOf = (period) => {
-      const prior = yearEarlier(period);
-      if (firstRecord == null || prior < firstRecord) return null;
-      // A month with no row inside the history is 0; a blank capture (a row
-      // whose quantity was never recorded) stays empty, never 0.
-      return qtyAll.has(prior) ? qtyAll.get(prior) : 0;
-    };
+    const collected = new Set(forecastResult.collectedPeriods || allActuals.map((a) => a.period));
+    // A blank capture (a row whose quantity was never recorded) stays empty, never 0.
+    const lastYearOf = (period) => sameMonthLastYear(period, qtyAll, collected);
 
     const actualPoints = [];
     if (sortedActuals.length > 0) {

@@ -311,8 +311,9 @@ def summary(db: Session, scope: str, sales_period: str | None, headline_month: s
 # shelf-life list: food categories have a shelf life to watch; Home & Hygiene and the personal-care and fabric
 # categories have a longer shelf life; Unclassified, and any category in neither list, is its own "unknown" group,
 # shown separately, never folded into either.
+# Beverages are food, they expire (Yuan's D8, 2026-12-02): Unilever's category reads BEVERAGES, Del Monte's BEVERAGE.
 FOOD_CATEGORIES = ("CONDIMENTS", "COOKING AIDS", "DRESSINGS", "SCRATCH COOKING AIDS", "MINI MEALS", "OTHER FOODS",
-                   "OTHER NUTRITION")
+                   "OTHER NUTRITION", "BEVERAGES", "BEVERAGE")
 LONGER_SHELF_LIFE_CATEGORIES = ("HOME & HYGIENE", "FABRIC CLEANING", "FABRIC ENHANCERS", "HAIR CARE", "SKIN CARE",
                                 "SKIN CLEANSING", "DEODORANTS & FRAGRANCES", "ORAL CARE", "NON CORPORATE PERSONAL CARE")
 # Old names, kept for any caller that imported them.
@@ -370,7 +371,7 @@ def shelf_life_risk(db: Session, gaps: dict, policy_weeks: float | None = None, 
         "expiring": summary("expiring"), "keeping": summary("keeping"), "unknown": unknown,
         "not_grouped": unknown,            # old name of the unknown group
         "at_risk": at_risk[:top], "at_risk_more": max(0, len(at_risk) - top),
-        "expiring_categories": [c.title() for c in FOOD_CATEGORIES],
+        "expiring_categories": [c.title() for c in FOOD_CATEGORIES if c != "BEVERAGE"],  # one "Beverages" label
         "keeping_categories": [c.title() for c in LONGER_SHELF_LIFE_CATEGORIES],
         "sort": "value at risk, highest first",
         "product_set": (f"The {len(rows):,} products in the current plan, on the plan's own stock count; the "

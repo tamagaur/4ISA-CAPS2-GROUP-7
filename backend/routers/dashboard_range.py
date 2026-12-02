@@ -204,27 +204,65 @@ def _recode_flag(sku_code: str | None) -> dict | None:
     return None
 
 
-def _with_pieces(block: dict, yoy_rows: list[dict]) -> None:
+NOT_COLLECTED_TEXT = "no data: sales were not collected for every month of this period"
+NO_SALE_TEXT = "no sales recorded (0 pieces: the data for these months was collected)"
+
+
+def _window_collected(db: Session, principal: str, start: str, end: str) -> bool:
+    """Whether the principal has real sales rows in EVERY month of start..end (Yuan's D7, 2026-12-02): only then is a
+    product's missing sales row a sale of 0 pieces. A month nobody reported (a collection gap, e.g. Del Monte's) leaves
+    the side unknown. Read only, through marts.PRINCIPAL_MONTHS_SQL."""
+    row = batch.first(db, marts.PRINCIPAL_MONTHS_SQL, {"principal": principal, "start": start, "end": end})
+    return bool(row) and int(row["months"] or 0) >= len(_month_range(start, end))
+
+
+def _with_pieces(block: dict, yoy_rows: list[dict], collected=None) -> None:
     """Each changed product's pieces beside its pesos (2026-11-30, adviser B1/B2: "price or quantity?"), from
     marts.product_yoy over the same two windows (read only; marts is in the month-load closure). Adds pieces,
-    compare_pieces, change_pieces, price_per_piece, compare_price_per_piece and change_price_pct; a missing side
-    stays None. Pesos for the price come from the same product_yoy row, so price and pieces share one source."""
+    compare_pieces, change_pieces, price_per_piece, compare_price_per_piece and change_price_pct. Pesos for the price
+    come from the same product_yoy row, so price and pieces share one source.
+    A side with NO sales row (Yuan's D7, 2026-12-02): 0 pieces when that side's months were all collected
+    (`collected(side)` -> bool, asked only when needed), with pieces_note NO_SALE_TEXT; otherwise None with
+    NOT_COLLECTED_TEXT, shown as "no data", never 0. A side with rows whose pieces are blank stays None (a blank
+    capture, not a sale of 0). A 0-piece side still has no price."""
     by_key = {int(r["product_key"]): r for r in yoy_rows}
+    known: dict[str, bool] = {}
+
+    def side_collected(side: str) -> bool:
+        if side not in known:
+            known[side] = bool(collected(side)) if collected else False
+        return known[side]
+
+    def side(r: dict, pieces_key: str, months_key: str, which: str) -> tuple[float | None, str | None]:
+        pieces = r.get(pieces_key)
+        if not r or pieces is not None or int(r.get(months_key) or 0) > 0:
+            return pieces, None
+        return (0.0, NO_SALE_TEXT) if side_collected(which) else (None, NOT_COLLECTED_TEXT)
+
     for item in [*block.get("entered", []), *block.get("left", [])]:
         r = by_key.get(int(item["product_key"])) or {}
-        now, before = r.get("pieces"), r.get("prior_pieces")
+        now, now_note = side(r, "pieces", "months", "now")
+        before, before_note = side(r, "prior_pieces", "prior_months", "compare")
         price, compare_price = _price_per_piece(r.get("pesos"), now), _price_per_piece(r.get("prior_pesos"), before)
-        price_why = _price_reason(r.get("pesos"), now)
-        compare_why = _price_reason(r.get("prior_pesos"), before)
+        price_why = "no data (not collected)" if now_note == NOT_COLLECTED_TEXT else _price_reason(r.get("pesos"), now)
+        compare_why = ("no data (not collected)" if before_note == NOT_COLLECTED_TEXT
+                       else _price_reason(r.get("prior_pesos"), before))
         item.update({
             "pieces": now, "compare_pieces": before,
+            "pieces_note": now_note, "compare_pieces_note": before_note,
             "change_pieces": round(now - before, 2) if now is not None and before is not None else None,
             "price_per_piece": price, "compare_price_per_piece": compare_price,
             "change_price_pct": round((price - compare_price) / compare_price * 100, 1) if price and compare_price else None,
             "change_price_reason": None if price and compare_price else (
                 f"n/a: {'this period' if price_why else 'a year earlier'}: {price_why or compare_why}"),
         })
-    block["pieces_basis"] = "net pieces sold (sales minus returns), the same months a year apart"
+    block["pieces_basis"] = ("net pieces sold (sales minus returns), the same months a year apart; a product with no "
+                             "sales row counts as 0 pieces only where that period's data was collected, otherwise "
+                             "no data")
+
+
+# Yuan's D6 (2026-12-02): "Changes in the top sellers" compares at most 12 months with the same months a year earlier.
+MAX_COMPARE_MONTHS = 12
 
 
 @router.get("/class-changes")
@@ -260,21 +298,25 @@ def get_class_changes(
     firsts = {r["principal"]: r["first"] for r in coverage if r["first"]}
     latests = {r["principal"]: r["latest"] for r in coverage if r["latest"]}
 
-    def window(who: str) -> tuple[str, str, str]:
-        """(end, compare_start, compare_end) for one principal. Equal months (2026-11-30, adviser A5): a range that runs
-        past the principal's last month of real sales (a calendar year still in progress) ends at that month, and the
-        default comparison is the same months a year earlier, so two months are never ranked against twelve. An explicit
-        compare_period is the caller's own window and is left as asked."""
+    def window(who: str) -> tuple[str, str, str, str]:
+        """(start, end, compare_start, compare_end) for one principal. Equal months (2026-11-30, adviser A5): a range
+        that runs past the principal's last month of real sales (a calendar year still in progress) ends at that month,
+        and the default comparison is the same months a year earlier, so two months are never ranked against twelve.
+        At most 12 months (Yuan's D6, 2026-12-02): a longer range compares its LAST 12 months with the same 12 months a
+        year earlier, so the two windows never overlap. An explicit compare_period is the caller's own window and is
+        left as asked."""
         if compare_period is not None:
-            return end, asked_compare_start, asked_compare_end
+            return start, end, asked_compare_start, asked_compare_end
         latest = latests.get(who)
         w_end = latest if latest and start <= latest < end else end
-        return w_end, marts.month_add(start, -12), marts.month_add(w_end, -12)
+        w_start = max(start, marts.month_add(w_end, 1 - MAX_COMPARE_MONTHS))
+        return w_start, w_end, marts.month_add(w_start, -12), marts.month_add(w_end, -12)
 
     out = []
     for who in _principals(scope):
-        w_end, compare_start, compare_end = window(who)
-        months = {"end_period": w_end, "label": marts.range_label(start, w_end), "ends_at_latest_sales": w_end != end,
+        w_start, w_end, compare_start, compare_end = window(who)
+        months = {"start_period": w_start, "end_period": w_end, "label": marts.range_label(w_start, w_end),
+                  "ends_at_latest_sales": w_end != end, "capped_to_12_months": w_start != start,
                   "compare_start_period": compare_start, "compare_end_period": compare_end,
                   "compare_label": marts.range_label(compare_start, compare_end)}
         # A compare window that starts before the principal's first real month is not a window of sales: ranked
@@ -291,11 +333,13 @@ def get_class_changes(
                                    "to rank against."),
             })
             continue
-        block = marts.class_changes(db, start, w_end, compare_start, compare_end, who)
+        block = marts.class_changes(db, w_start, w_end, compare_start, compare_end, who)
         block.update(months)
         if compare_period is None and who == "unilever":
             # The default window is the same months a year earlier, exactly marts.product_yoy's own prior window.
-            _with_pieces(block, marts.product_yoy(db, start, w_end, who))
+            sides = {"now": (w_start, w_end), "compare": (compare_start, compare_end)}
+            _with_pieces(block, marts.product_yoy(db, w_start, w_end, who),
+                         collected=lambda side, who=who: _window_collected(db, who, *sides[side]))
         block["pesos_basis"] = marts.PESOS_BASIS_LABEL["ex_vat" if who == "delmonte" else "vat_inclusive"]
         if who == "unilever":
             # Possible code changes (D5): flagged, never treated as a real entry or exit until Yuan confirms the pair.
@@ -304,13 +348,15 @@ def get_class_changes(
             block["recode_candidates_flagged"] = sum(
                 1 for item in [*block.get("entered", []), *block.get("left", [])] if item.get("recode_candidate"))
         block["blocked_reason"] = None if block["class_a_count"] or block["compare_class_a_count"] else (
-            f"No {who} product is ranked in {marts.range_label(start, w_end)} or "
+            f"No {who} product is ranked in {marts.range_label(w_start, w_end)} or "
             f"{marts.range_label(compare_start, compare_end)}.")
         out.append(block)
     # The response's own window: the one principal's, or under All the later of the two.
-    top_end, top_compare_start, top_compare_end = max(window(who) for who in _principals(scope))
-    return {"start_period": start, "end_period": top_end, "requested_end_period": end,
-            "label": marts.range_label(start, top_end),
+    top_start, top_end, top_compare_start, top_compare_end = max(
+        (window(who) for who in _principals(scope)), key=lambda w: (w[1], w[0]))
+    return {"start_period": top_start, "end_period": top_end, "requested_start_period": start,
+            "requested_end_period": end, "label": marts.range_label(top_start, top_end),
+            "capped_to_12_months": top_start != start, "max_compare_months": MAX_COMPARE_MONTHS,
             "compare_start_period": top_compare_start, "compare_end_period": top_compare_end,
             "compare_label": marts.range_label(top_compare_start, top_compare_end),
             "cutoffs": {"A": TIER_A_CUTOFF, "B": TIER_B_CUTOFF}, "principals": out}

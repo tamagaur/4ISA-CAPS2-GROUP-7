@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-02 (Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-02 (D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
@@ -19,6 +19,35 @@ plan: rows=115 pieces=330212 cycle=2026-03-01 lp_run=10
   else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was then
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+D6-D8, DATA MANAGEMENT TIMER, RE-CODE IMPACT (2026-12-02, afternoon; Kelvin's run-through; starting commit 86ac3e1; no live write, no
+  Render/Vercel/Supabase change; plan 115 / 330,212 unchanged on the local copy ssm_check). Record for Audrey: docs/DASHBOARD_FIXES_2026-12-02.md
+  "Second run". Evidence (git-ignored): local/recode_impact_2026-12-02/, local/timer_2026-12-02/, local/partc_2026-12-02/,
+  local/grid_d6d8_2026-12-02/, local/check_d6d8_2026-12-02/.
+  D6: Changes in the top sellers compares at most 12 months: a longer range uses its last 12 months against the same 12 a year earlier
+     (backend/routers/dashboard_range.py MAX_COMPARE_MONTHS; response start_period / requested_start_period / capped_to_12_months).
+  D7: a product side with no sales row is 0 pieces only if every month of that side was collected (marts.PRINCIPAL_MONTHS_SQL, read only),
+     else no pieces and "no data"; SKU Forecast's same-month-last-year follows the same rule (frontend/src/utils/collectedMonths.js).
+  D8: BEVERAGES / BEVERAGE are food in the spoilage groups (backend/dashboard_pieces.FOOD_CATEGORIES).
+  TIMER: backend/batch_timing.typical (median of this deployment's newest 20 completed loads), GET /batch/runs `typical`, every job answer
+     carries server_now; MonthlyBatchPanel RunClock in the Run progress panel; StageTiming "Usually" column. None of these files is in the
+     month-load closure (checked against scripts/demo_rehearsal.FILES, 102 files), so docs/MONTH_LOAD_REHEARSAL.json stays valid.
+     Local run on a throwaway copy through the API (local/timer_2026-12-02/run2.log): load A with no completed run showed elapsed only,
+     load B "Usually about 2 min (based on 1 past run)", both ticking, the same after a reload and for a second viewer; each load 100 s.
+  RE-CODE IMPACT (Part A, measure only, scratch ssm_recode_impact, left in place, 397 MB): merging the 38 HIGH pairs moves the plan to
+     108 / 323,868 / 61 ordering, MASE < 1 115 to 108 of 167, Tier A 189 to 177, pooled WAPE 28.87% to 28.21%; plan vs rule keeps its
+     sign (target -12.3% to -11.8%); Holm rerun for 57 of 127 alternatives (none wins; 2e's nominal win gone), the other 70 not rerun.
+     local/recode_impact_2026-12-02/BEFORE_AFTER.md. Nothing switched; no pair confirmed.
+  CHECKS: control grid 211 combinations, 0 FAIL (was 6: the overlapping-windows item, now D6; its check rewritten to D6's rule and a D8
+     check added; the D6 check ran on 51 combinations). check.sh --full on the LOCAL COPY ssm_check: 13 of 14, the one failure the pytest
+     totals (+9 new tests: collected 3,091 to 3,100); re-pinned with chapter_figures --write --junit from a fenced local-copy run (3,082
+     passed, 18 opt-in skips, 0 failed; --verify-junit OK); no data figure changed. Pinned figures, the six metrics, manuscript statements
+     (193 agree, 72 on record), frontend 337/337 and the build pass; 0 connections beyond the machine. Not a check of live.
+  SIDE FINDINGS (not investigated): a first local HTTP load (run while Part A loaded the same Postgres server) finished every stage and
+     wrote the attested plan, then its demo_session process sat blocked 25+ min with no output and no CPU (idle READ ONLY transaction)
+     and was killed; the two loads after it on the same copy finished normally. Unilever's NON CORPORATE PERSONAL CARE CATEGORY (2 products)
+     does not match D4's "NON CORPORATE PERSONAL CARE", so it reads "unknown". compute_review_flags refuses a re-run after Tier A shrinks
+     (Part A, scratch only). (Known since 2026-11-19, seen again: the card render tests fail from a lower-case c:\ path.)
 
 DASHBOARD FIXES, YUAN'S DECISIONS D1-D5 (2026-12-02, Kelvin's run-through; no live write, no Render/Vercel/Supabase change; plan 115 /
   330,212 unchanged on the local copy ssm_check). Record for Audrey: docs/DASHBOARD_FIXES_2026-12-02.md; the audit before it and the
