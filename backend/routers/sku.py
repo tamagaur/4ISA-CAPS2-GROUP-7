@@ -18,7 +18,7 @@ to one method: since migration 0044 each principal's Tier A basis
 """
 from __future__ import annotations
 
-from analytics import recode_pairs
+from backend import recode_state
 
 import re
 
@@ -290,8 +290,9 @@ def get_skus(
 
     rows = db.execute(text(query), params).mappings().all()
     # A merged re-code's OLD code is not listed (Yuan's R1, 2026-12-02): its sales and stock counts are counted under the new
-    # code, which is listed and says "merged from <old code>". The single source of merged pairs is analytics/recode_pairs.py.
-    merged_old = {old for old, _new in recode_pairs.code_pairs()}
+    # code, which is listed and says "merged from <old code>". Only pairs the database has merged (backend/recode_state): the
+    # file's pairs before the database's merge are still two products with their own histories.
+    merged_old = {old for old, _new in recode_state.code_pairs_in_force(db)}
     rows = [r for r in rows if not (r["principal"] == "unilever" and str(r["sku_id"]) in merged_old)]
     items = [_to_item(r) for r in rows]
     lp_visible = can_see_lp(db, current_user)

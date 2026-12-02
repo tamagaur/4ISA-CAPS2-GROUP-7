@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from analytics import actuals_version as _av
 from analytics import run_labels as _run_labels
 from analytics.classification.abc import TIER_A_CUTOFF, TIER_B_CUTOFF
-from backend import batch, stock_signal
+from backend import batch, recode_state, stock_signal
 from backend.data_mode import PREVIEW, REAL
 from backend.demo_flag import demo_enabled
 from backend.lp_cycle import PLAN_STATUS_SQL
@@ -949,6 +949,15 @@ def idle_items_query(count_period: str, limit: int | None = None) -> tuple[str, 
 # Since 2026-12-02 its label also names the merged re-codes (Yuan's R1), from analytics/run_labels.py, the labels
 # scripts/accuracy_as_served.AS_SERVED_RUNS writes, so the card defaults to the run scored on the pairs in force.
 DEFAULT_BACKTEST_LABEL = _run_labels.as_served_labels()["as_served_calendar"]
+
+
+def default_backtest_label(db) -> str:
+    """The card's default run for the pairs the DATABASE has merged (backend/recode_state), which routes use: before a database's
+    merge (no migration 0083, or the file edited and not synced) its runs carry no merged-pairs suffix, and DEFAULT_BACKTEST_LABEL
+    (the file's pairs) would name a run that is not there, so each month would fall back to the newest stored run (2026-12-03)."""
+    return _run_labels.as_served_labels(recode_state.code_pairs_in_force(db))["as_served_calendar"]
+
+
 # A calendar-adjusted run is the at-the-time run with this suffix on its label
 # (scripts/backtest_forecast_run.py's at_the_time_calendar); its unadjusted twin is
 # the same label without it, so the card can show both from the run list alone.
@@ -998,6 +1007,7 @@ def accuracy_comparison(db: Session, summary: dict) -> dict | None:
 
 
 def accuracy_runs(db: Session) -> list[dict]:
+    default = default_backtest_label(db)
     rows = db.execute(text("""
         SELECT r.run_id, r.kind, r.label, r.cohort, r.window_start, r.window_end, r.created_at,
                r.source_generated_at, r.notes, COUNT(v.*) AS rows
@@ -1007,7 +1017,7 @@ def accuracy_runs(db: Session) -> list[dict]:
     return [
         {"run_id": int(r["run_id"]), "forecast_source": r["kind"], "label": r["label"], "cohort": r["cohort"],
          "window_start": r["window_start"], "window_end": r["window_end"], "rows": int(r["rows"]),
-         "default": r["label"] == DEFAULT_BACKTEST_LABEL,
+         "default": r["label"] == default,
          # a backtest of a tier the live runner does not forecast (migration 0064): never deployed accuracy
          "counterfactual": bool((r.get("notes") or {}).get("counterfactual"))}
         for r in rows
@@ -1033,10 +1043,11 @@ def accuracy_rows(db: Session, start: str, end: str, run_id: int | None = None) 
     the default backtest when it covers the month, else from the newest stored run that
     forecast it — so the card never mixes two forecasts for one month."""
     # The stock-limited label as served (backend/stock_signal: the candidate rule since 2026-11-15; the stored column stays selectable).
-    return stock_signal.apply_to_rows([dict(r) for r in batch.rows(db, *accuracy_rows_query(start, end, run_id))])
+    return stock_signal.apply_to_rows([dict(r) for r in batch.rows(db, *accuracy_rows_query(start, end, run_id, default_backtest_label(db)))])
 
 
-def accuracy_rows_query(start: str, end: str, run_id: int | None = None) -> tuple[str, dict]:
+def accuracy_rows_query(start: str, end: str, run_id: int | None = None, default_label: str | None = None) -> tuple[str, dict]:
+    """default_label: the default run's label (routes: default_backtest_label(db)); None = DEFAULT_BACKTEST_LABEL, the file's pairs."""
     if run_id is not None:
         return f"""
             SELECT a.*, pd.sku_code, pd.product_name
@@ -1084,7 +1095,7 @@ def accuracy_rows_query(start: str, end: str, run_id: int | None = None) -> tupl
         WHERE a.month BETWEEN :start AND :end AND a.actual_pieces IS NOT NULL
               AND a.forecast_pieces IS NOT NULL AND pd.principal = :principal
         ORDER BY a.product_key, a.month
-    """, {"default_label": DEFAULT_BACKTEST_LABEL, "start": start, "end": end, "principal": ACCURACY_PRINCIPAL}
+    """, {"default_label": default_label or DEFAULT_BACKTEST_LABEL, "start": start, "end": end, "principal": ACCURACY_PRINCIPAL}
 
 
 def _wape(abs_miss: float, actual: float) -> float | None:
@@ -1349,8 +1360,8 @@ _SUM_KEYS = ("forecast_pieces", "actual_pieces", "net_miss_pieces", "abs_miss_pi
 POOLED_WAPE_RULE = "a net-negative month counts as 0 sold"
 
 
-def accuracy_summary_query(start: str, end: str, run_id: int | None = None) -> tuple[str, dict]:
-    sql, params = accuracy_rows_query(start, end, run_id)
+def accuracy_summary_query(start: str, end: str, run_id: int | None = None, default_label: str | None = None) -> tuple[str, dict]:
+    sql, params = accuracy_rows_query(start, end, run_id, default_label)
     # backend/stock_signal's switches. At today's values these are the stored column and the zero-count test, so the SQL is the
     # same text as before they existed (tests/backend/test_stock_signal.py).
     flag = stock_signal.flag_sql()

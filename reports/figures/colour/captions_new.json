@@ -106,53 +106,53 @@
  "r_to_v": {
   "fig_r_plan_vs_rule_stock_lost_sales": {
    "title": "Order Plan against SSM's Three-Week Rule: Stock Held, Lost Sales and the Stock the Rule Needs for Equal Service",
-   "population": "Unilever, 115 planned products (lp_run 10, Tier A as of 2026-02); product-months with a backtest row and at least six earlier errors: 92 products / 985 product-months (audit), 91 / 508 (held out)",
+   "population": "Unilever, 108 planned products (the March 2026 plan, Tier A as of 2026-02); product-months with a backtest row and at least six earlier errors: 94 products / 1,015 product-months (audit), 94 / 526 (held out)",
    "window": "Audit Mar 2025-Feb 2026; held out Sep 2025-Feb 2026",
    "interval": "95% product bootstrap, 10,000 resamples",
-   "source": "local/prescriptive_sweep_2026-11-25/inventory/inv.out (results.md sections 1, 2, 5)",
+   "source": "local/recode_merge_2026-12-02/holm/sweep_m/inventory/inv.out (results.md sections 1, 2, 5)",
    "values": {
     "AUDIT": {
      "stock_pct": [
-      3.155,
-      -1.497,
-      7.705
+      2.744,
+      -1.717,
+      7.337
      ],
      "lost_pct": [
-      -39.893,
-      -58.305,
-      -24.444
+      -40.328,
+      -59.173,
+      -23.867
      ],
      "rule_extra_stock_M": [
-      3.169,
-      0.764,
-      7.884
+      2.63,
+      0.68,
+      7.298
      ]
     },
     "TEST": {
      "stock_pct": [
-      8.934,
-      1.476,
-      17.513
+      9.137,
+      1.911,
+      17.722
      ],
      "lost_pct": [
-      -57.267,
-      -86.325,
-      -34.093
+      -56.534,
+      -82.019,
+      -30.752
      ],
      "rule_extra_stock_M": [
-      7.497,
-      0.533,
-      11.27
+      5.953,
+      0.021,
+      10.397
      ]
     }
    }
   },
   "fig_s_accuracy_by_population": {
    "title": "Forecast Accuracy as Served by Population: Median MAPE with Intervals, Pooled WAPE and Median MASE",
-   "population": "Unilever; all scored 233 products (MAPE 218), forecastable 179, forecastable decided in advance 198 (MAPE 194), order plan 100",
+   "population": "Unilever; all scored 219 products (MAPE 206), forecastable 176, forecastable decided in advance 189 (MAPE 187), order plan 97",
    "window": "Mar 2025-Feb 2026, run 21 one-step backtest",
    "interval": "MAPE: 95% product bootstrap, 10,000 resamples; WAPE and MASE: point values",
-   "source": "docs/EVALUATION_METRICS.json; local/prescriptive_sweep_2026-11-25/h1_final/final_values.json, mape_ci.json",
+   "source": "docs/EVALUATION_METRICS.json; local/recode_merge_2026-12-02/holm/sweep_m/h1_final/final_values.json, mape_ci.json",
    "values": {
     "cells": {
      "all scored": {
@@ -184,363 +184,361 @@
      }
     },
     "e4": {
-     "wape": 30.560033502492068,
-     "mase": 0.7528438776639652,
-     "mase_lt1": 68.20809248554913,
-     "mape": 36.75101270805658,
-     "products": 198,
-     "mape_products": 194,
-     "mase_products": 173
+     "wape": 29.757832838534632,
+     "mase": 0.7265272238763116,
+     "mase_lt1": 71.9298245614035,
+     "mape": 34.79536110310711,
+     "products": 189,
+     "mape_products": 187,
+     "mase_products": 171
     },
     "mape_ci": {
      "(a) card rule, hindsight": [
-      0.3242425638889637,
-      0.29534093161618236,
-      0.36690700092511147,
-      179
+      0.32036020443302815,
+      0.2820077097182411,
+      0.36944326744257905,
+      176
      ],
      "(b) ex-ante E4": [
-      0.3675101270805658,
-      0.31737329904517875,
-      0.4026972269192406,
-      194
+      0.3479536110310711,
+      0.29756634678050137,
+      0.3905053470121498,
+      187
      ],
      "order plan (a)": [
-      0.27206529046290445,
-      0.24128869689205315,
-      0.3065396940028125,
-      100
+      0.274282477336152,
+      0.24024503911304454,
+      0.30554224208165215,
+      97
      ],
      "order plan (b)": [
-      0.2840298196873066,
-      0.24356137456586768,
-      0.3153621262188147,
-      103
+      0.2740883960887624,
+      0.24024503911304454,
+      0.32436970402575,
+      99
      ],
      "all scored": [
-      0.3869772592113582,
-      0.34031674467183953,
-      0.4190291477582124,
-      218
+      0.37302278674754424,
+      0.32263142433541436,
+      0.40369110642776757,
+      206
      ]
     }
    }
   },
   "fig_t_shortage_scenarios": {
    "title": "Supply-Shortage Scenarios: Lost Sales and Stock of the Served LP against Three Rationing Rules",
-   "population": "Unilever, 115 planned products; 508 product-months with a backtest row and at least six earlier errors",
+   "population": "Unilever, 108 planned products; 526 product-months (94 products) with a backtest row and at least six earlier errors",
    "window": "Held out Sep 2025-Feb 2026; ceilings 10/15/20/25% of the active products' prior-year pieces / 12; review 5 days (21 days gives the same LP values)",
    "interval": "95% product bootstrap of the paired difference, 2,000 resamples",
-   "source": "local/prescriptive_sweep_2026-11-25/f1_supply/results_f1.out",
+   "source": "local/recode_merge_2026-12-02/holm/sweep_m/f1_supply/results_f1.out",
    "values": [
     {
      "alloc": 10,
      "R": 5,
      "cands": {
       "proportional rationing": {
-       "stock": 0.106,
-       "lost": 58.195,
+       "stock": 0.078,
+       "lost": 61.406,
        "d_stock": [
-        -0.791,
-        -1.3,
-        -0.397
+        -0.708,
+        -1.124,
+        -0.373
        ],
        "d_lost": [
-        27.126,
-        12.916,
-        44.379
+        27.187,
+        13.383,
+        43.563
        ]
       },
       "greedy lost-at-cost per piece": {
-       "stock": 2.27,
-       "lost": 27.076,
+       "stock": 2.504,
+       "lost": 29.704,
        "d_stock": [
-        1.373,
-        0.836,
-        2.008
+        1.718,
+        1.053,
+        2.469
        ],
        "d_lost": [
-        -3.993,
-        -7.347,
-        -1.074
+        -4.515,
+        -7.68,
+        -1.702
        ]
       },
       "equal weeks of cover": {
-       "stock": 0.061,
-       "lost": 57.474,
+       "stock": 0.05,
+       "lost": 60.808,
        "d_stock": [
-        -0.835,
-        -1.362,
-        -0.438
+        -0.736,
+        -1.177,
+        -0.392
        ],
        "d_lost": [
-        26.405,
-        12.506,
-        43.069
+        26.589,
+        13.043,
+        42.5
        ]
       }
      },
-     "ref_stock": 0.896,
-     "ref_lost": 31.069
+     "ref_stock": 0.786,
+     "ref_lost": 34.219
     },
     {
      "alloc": 15,
      "R": 5,
      "cands": {
       "proportional rationing": {
-       "stock": 0.187,
-       "lost": 53.919,
+       "stock": 0.135,
+       "lost": 56.633,
        "d_stock": [
-        -0.869,
-        -1.328,
-        -0.496
+        -0.806,
+        -1.174,
+        -0.505
        ],
        "d_lost": [
-        27.285,
-        13.77,
-        44.229
+        26.497,
+        13.32,
+        42.311
        ]
       },
       "greedy lost-at-cost per piece": {
-       "stock": 3.752,
-       "lost": 22.189,
+       "stock": 3.839,
+       "lost": 25.25,
        "d_stock": [
-        2.696,
-        1.621,
-        3.96
+        2.897,
+        1.707,
+        4.333
        ],
        "d_lost": [
-        -4.446,
-        -7.975,
-        -1.521
+        -4.886,
+        -8.173,
+        -2.071
        ]
       },
       "equal weeks of cover": {
-       "stock": 0.112,
-       "lost": 52.843,
+       "stock": 0.089,
+       "lost": 55.714,
        "d_stock": [
-        -0.944,
-        -1.439,
-        -0.546
+        -0.853,
+        -1.277,
+        -0.513
        ],
        "d_lost": [
-        26.208,
-        13.24,
-        42.537
+        25.577,
+        12.85,
+        40.964
        ]
       }
      },
-     "ref_stock": 1.056,
-     "ref_lost": 26.634
+     "ref_stock": 0.942,
+     "ref_lost": 30.136
     },
     {
      "alloc": 20,
      "R": 5,
      "cands": {
       "proportional rationing": {
-       "stock": 0.279,
-       "lost": 49.693,
+       "stock": 0.193,
+       "lost": 51.843,
        "d_stock": [
-        -0.826,
-        -1.235,
-        -0.476
+        -0.774,
+        -1.099,
+        -0.5
        ],
        "d_lost": [
-        25.06,
-        12.626,
-        40.64
+        24.108,
+        12.188,
+        38.688
        ]
       },
       "greedy lost-at-cost per piece": {
-       "stock": 4.191,
-       "lost": 19.878,
+       "stock": 4.05,
+       "lost": 22.74,
        "d_stock": [
-        3.086,
-        1.853,
-        4.464
+        3.083,
+        1.83,
+        4.555
        ],
        "d_lost": [
-        -4.755,
-        -8.501,
-        -1.753
+        -4.995,
+        -8.502,
+        -1.999
        ]
       },
       "equal weeks of cover": {
-       "stock": 0.179,
-       "lost": 48.236,
+       "stock": 0.133,
+       "lost": 50.641,
        "d_stock": [
-        -0.926,
-        -1.387,
-        -0.552
+        -0.834,
+        -1.22,
+        -0.523
        ],
        "d_lost": [
-        23.603,
-        11.78,
-        38.215
+        22.906,
+        11.577,
+        36.641
        ]
       }
      },
-     "ref_stock": 1.105,
-     "ref_lost": 24.633
+     "ref_stock": 0.967,
+     "ref_lost": 27.735
     },
     {
      "alloc": 25,
      "R": 5,
      "cands": {
       "proportional rationing": {
-       "stock": 0.38,
-       "lost": 45.459,
+       "stock": 0.264,
+       "lost": 47.109,
        "d_stock": [
-        -0.761,
-        -1.13,
-        -0.45
+        -0.756,
+        -1.038,
+        -0.515
        ],
        "d_lost": [
-        23.105,
-        11.417,
-        37.283
+        21.81,
+        10.689,
+        34.896
        ]
       },
       "greedy lost-at-cost per piece": {
-       "stock": 4.335,
-       "lost": 17.611,
+       "stock": 4.164,
+       "lost": 20.231,
        "d_stock": [
-        3.194,
-        1.928,
-        4.675
+        3.143,
+        1.875,
+        4.665
        ],
        "d_lost": [
-        -4.743,
-        -8.805,
-        -1.091
+        -5.068,
+        -9.073,
+        -1.033
        ]
       },
       "equal weeks of cover": {
-       "stock": 0.248,
-       "lost": 43.604,
+       "stock": 0.182,
+       "lost": 45.512,
        "d_stock": [
-        -0.893,
-        -1.334,
-        -0.54
+        -0.838,
+        -1.19,
+        -0.553
        ],
        "d_lost": [
-        21.249,
-        10.497,
-        34.385
+        20.213,
+        9.833,
+        32.468
        ]
       }
      },
-     "ref_stock": 1.141,
-     "ref_lost": 22.354
+     "ref_stock": 1.02,
+     "ref_lost": 25.299
     }
    ]
   },
   "fig_u_band_coverage": {
    "title": "Calibration of the Forecast Range: Stated against Actual Coverage",
-   "population": "Unilever; 115 planned products (580 held-out product-months); the card's 218 MAPE products (995 held-out; 1,762 in Mar 2025-Feb 2026, 200 products)",
+   "population": "Unilever; 108 planned products (576 held-out product-months); the card's 206 scored products (965 held-out; 1,727 in Mar 2025-Feb 2026, 191 products)",
    "window": "Held out Sep 2025-Feb 2026; Mar 2025-Feb 2026",
    "interval": "95% product bootstrap",
-   "source": "local/prescriptive_sweep_2026-11-25/g2_intervals/calib.csv, fig10.out, results.md section 10",
+   "source": "local/recode_merge_2026-12-02/holm/sweep_m/g2_intervals/calib.csv, fig10.out, results.md section 10",
    "values": {
     "115 TEST 50": [
-     56.896551724137936,
-     53.079337356278074,
-     60.65878105141537,
-     580,
-     109
+     59.201388888888886,
+     55.24450278962914,
+     62.897668984383905,
+     576,
+     105
     ],
     "115 TEST 80": [
-     79.65517241379311,
-     76.55128843520478,
-     82.47087069514482,
-     580,
-     109
+     81.07638888888889,
+     77.99295774647888,
+     84.06787160641967,
+     576,
+     105
     ],
     "115 TEST 90": [
-     87.93103448275862,
-     85.45134752829064,
-     90.5085043638855,
-     580,
-     109
+     88.88888888888889,
+     86.42835097001765,
+     91.2310286677909,
+     576,
+     105
     ],
     "115 AUDIT 50": [
-     53.228782287822874,
+     54.31192660550459,
      null,
      null,
-     1084,
-     111
+     1090,
+     106
     ],
     "115 AUDIT 80": [
-     77.58302583025831,
+     78.25688073394495,
      null,
      null,
-     1084,
-     111
+     1090,
+     106
     ],
     "115 AUDIT 90": [
-     86.71586715867159,
+     86.69724770642202,
      null,
      null,
-     1084,
-     111
+     1090,
+     106
     ],
     "218 TEST 50": [
-     51.95979899497487,
-     48.30625343874258,
-     55.678477615349465,
-     995,
-     192
+     52.02072538860104,
+     48.232756193693696,
+     55.59119170984456,
+     965,
+     184
     ],
     "218 TEST 80": [
-     75.97989949748744,
-     73.20187042084468,
-     78.6680206992707,
-     995,
-     192
+     76.16580310880829,
+     73.4646552754474,
+     78.77250654305806,
+     965,
+     184
     ],
     "218 TEST 90": [
-     83.01507537688441,
-     80.57727506806441,
-     85.36357918714403,
-     995,
-     192
+     83.41968911917098,
+     81.020312896943,
+     85.80123257784675,
+     965,
+     184
     ],
     "218 AUDIT 50": [
-     49.48921679909194,
+     49.3341053850608,
      null,
      null,
-     1762,
-     200
+     1727,
+     191
     ],
     "218 AUDIT 80": [
-     74.2905788876277,
+     74.81181239143022,
      null,
      null,
-     1762,
-     200
+     1727,
+     191
     ],
     "218 AUDIT 90": [
-     82.46311010215665,
+     82.33931673422119,
      null,
      null,
-     1762,
-     200
+     1727,
+     191
     ]
    }
   },
   "fig_v_holm_127_alternatives": {
    "title": "One Hundred Twenty-Seven Alternatives Tested against the Served Method, with Holm Thresholds",
-   "population": "Unilever; 115 planned products (policy, LP and shortage candidates) or the card's 218 products (forecast candidates)",
+   "population": "Unilever; 108 planned products (policy, LP and shortage candidates) or the card's 206 scored products (forecast candidates)",
    "window": "Win test on held-out Sep 2025-Feb 2026; settings chosen on Jul 2024-Aug 2025",
-   "interval": "two-sided product-bootstrap p values, 10,000 resamples (2,000 for two candidates)",
-   "source": "local/prescriptive_sweep_2026-11-25/holm4.json",
+   "interval": "two-sided product-bootstrap p values, 10,000 resamples (2,000 for 2 candidates)",
+   "source": "local/recode_merge_2026-12-02/holm/sweep_m/holm4.json",
    "values": {
     "n": 127,
-    "holm_rejections": 70,
+    "holm_rejections": 71,
     "wins_surviving_holm": 0,
-    "nominal_wins": [
-     "2e (s,S) minimum order"
-    ],
+    "nominal_wins": [],
     "inert": 9
    }
   }

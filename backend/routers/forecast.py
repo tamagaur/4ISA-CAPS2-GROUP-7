@@ -46,7 +46,7 @@ from backend.permissions import require_permission
 from backend.principals import PrincipalQuery, normalize_principal, principal_clause
 from backend import demo_data
 from backend.schemas.forecast import ActualPoint, ForecastPoint, ForecastResponse
-from backend import recode_candidates
+from backend import recode_candidates, recode_state
 from backend.series_gaps import gap_note, unilever_points
 from backend.response_cache import cached
 
@@ -201,6 +201,7 @@ def get_forecast(
     grid = (actual_rows[0].get("series_start"), actual_rows[0].get("series_end")) if actual_rows else (None, None)
     points = unilever_points(by_period, *grid)
     actuals = [ActualPoint(**pt) for pt in points]
+    in_force = recode_state.code_pairs_in_force(db)   # the pairs the database merges (backend/recode_state)
 
     response = ForecastResponse(
         sku_id=sku_id,
@@ -211,8 +212,8 @@ def get_forecast(
         interval=dict(FORECAST_INTERVAL),
         gap_note=gap_note(pt["reason"] for pt in points if pt["reason"]),
         calendar_signed_off=CALENDAR_FACTOR_SIGNED_OFF,
-        recode_candidate=recode_candidates.as_old_code(sku_id) or recode_candidates.as_new_code(sku_id),
-        recode_merged=recode_candidates.merged_pair(sku_id),
+        recode_candidate=recode_candidates.as_old_code(sku_id, in_force) or recode_candidates.as_new_code(sku_id, in_force),
+        recode_merged=recode_candidates.merged_pair(sku_id, in_force),
     )
     if mode != PREVIEW:
         return response

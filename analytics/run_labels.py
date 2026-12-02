@@ -24,9 +24,10 @@ WINDOW_TEXT = "as-served backtest 2023-10..2026-02"
 COUNTERFACTUAL = "COUNTERFACTUAL (never served: the live runner forecasts Tier A only) - "
 
 
-def as_served_labels() -> dict[str, str]:
-    """{run name: label} for the pair set in force (analytics/recode_pairs_confirmed.csv)."""
-    recodes = recode_pairs.label_suffix()
+def as_served_labels(rows: tuple[tuple[str, str], ...] | None = None) -> dict[str, str]:
+    """{run name: label} for a pair set: `rows` ((old_code, new_code), ...), default the file's pairs
+    (analytics/recode_pairs_confirmed.csv); the backend passes the pairs the database has merged (backend/recode_state)."""
+    recodes = recode_pairs.label_suffix(rows)
 
     def tier(t: str) -> str:
         return f"{WINDOW_TEXT}, Tier {t} the month before each month" + TREATED + PRODUCT_CAL + recodes

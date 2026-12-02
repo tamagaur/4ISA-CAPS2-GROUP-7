@@ -9,8 +9,11 @@ What it does
      sent here as 300 dpi PNG + SVG. Nothing in scripts/ is edited; the committed reports/figures/*.png, FIGURES.md and
      docs/MANUSCRIPT_TABLE_DATA_2026-10-30.md are untouched (manifest and tables go to this folder's own files). The
      functions' manuscript checks are recorded in held_checks_now.json, beside docs/MANUSCRIPT_HELD_CHECKS.json.
-  2. New figures r-v from the git-ignored offline harness outputs in local/prescriptive_sweep_2026-11-25/ (named per
-     figure; every interval there is a 95% product bootstrap) and docs/EVALUATION_METRICS.json (pinned, verified vs live).
+  2. New figures r-v from the git-ignored offline harness outputs in SWEEP (named per figure; every interval there is a
+     95% product bootstrap) and docs/EVALUATION_METRICS.json (pinned, verified vs live). SWEEP is the re-run on the merged
+     re-codes (Yuan's R1, 2026-12-03: local/recode_merge_2026-12-02/holm/sweep_m); the run of 2026-11-29 read
+     local/prescriptive_sweep_2026-11-25/. Every population count on a chart or in a caption is read from those outputs
+     (SWEEP/populations.json for the planned and scored products), never typed here.
      If a local file is absent (a clean clone), that figure is skipped and the run says so.
 
 Colour: Okabe-Ito (colour-blind safe). Greyscale: the three fills step in lightness (blue L*~45, orange ~75, yellow ~89),
@@ -28,7 +31,8 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO))
 import scripts.manuscript_figures as mf  # noqa: E402
 
-SWEEP = REPO / "local" / "prescriptive_sweep_2026-11-25"
+SWEEP = REPO / "local" / "recode_merge_2026-12-02" / "holm" / "sweep_m"
+SRC = SWEEP.relative_to(REPO).as_posix()
 EVAL = REPO / "docs" / "EVALUATION_METRICS.json"
 DPI = 300
 OI = {"black": "#000000", "orange": "#E69F00", "sky": "#56B4E9", "green": "#009E73", "yellow": "#F0E442",
@@ -137,11 +141,15 @@ NUM = r"([+-]?\d+(?:\.\d+)?)"
 
 def inv_blocks() -> dict:
     """inventory/inv.out: {(reading, window): {measure: (diff, lo, hi, served, rule)}} and the equal-service lines."""
-    out, eq, key = {}, {}, None
+    out, eq, counts, key = {}, {}, {}, None
     for line in (SWEEP / "inventory" / "inv.out").read_text(encoding="utf-8").splitlines():
         m = re.match(r"=== served minus (rule_[xp]) .*?, (TEST|AUDIT) ", line)
         if m:
-            key = (m.group(1), m.group(2)); out[key] = {}; continue
+            key = (m.group(1), m.group(2)); out[key] = {}
+            c = re.search(r"bar population, (\d+) product-months, (\d+) products", line)
+            if c:
+                counts[key] = (int(c.group(1)), int(c.group(2)))
+            continue
         m = re.match(r"\s+-- (rule_[xp]), (TEST|AUDIT):", line)
         if m:
             key = ("eq", m.group(1), m.group(2)); continue
@@ -152,7 +160,13 @@ def inv_blocks() -> dict:
         m = re.match(rf"\s+\(a\) served setting: rule family needs {NUM}M/mo .*?minus that {NUM} \[{NUM}, {NUM}\]", line)
         if m and key and key[0] == "eq":
             eq[key[1:]] = tuple(float(x) for x in m.groups())
-    return {"blocks": out, "equal_service_a": eq}
+    return {"blocks": out, "equal_service_a": eq, "counts": counts}
+
+
+def pops() -> dict:
+    """SWEEP/populations.json (written by the sweep's pops.py from its own inputs): planned = the plan's products of the
+    latest cycle, scored_card = products with a positive actual in the card window."""
+    return json.loads((SWEEP / "populations.json").read_text(encoding="utf-8"))
 
 
 def f1_cells() -> list[dict]:
@@ -204,17 +218,19 @@ PLAIN = {
     "o": (f"{UL}, the stock count of 2 March 2026 and purchase prices", "planning cycle March 2026"),
     "p": (f"{UL}, 4,370 Tier A product-months, each forecast from the months before it", "January 2024 to February 2026"),
     "q": (f"{UL}, Tier A products, each month forecast from the months before it", "January 2024 to February 2026"),
-    "r": ("SSM's Unilever sales and stock records, 115 planned products, plan and rule simulated", f"{YR}; {HO}"),
+    "r": ("SSM's Unilever sales and stock records, {planned} planned products, plan and rule simulated", f"{YR}; {HO}"),
     "s": (f"{UL}, every scored product, each month forecast from the months before it", YR),
-    "t": ("SSM's Unilever sales and stock records, 115 planned products, supply shortages simulated", HO),
-    "u": (f"{UL}, 115 planned and 218 scored products, forecast ranges against actual sales", f"{YR}; {HO}"),
-    "v": ("SSM's Unilever sales and stock records, 115 planned or 218 scored products, 127 alternatives tested",
+    "t": ("SSM's Unilever sales and stock records, {planned} planned products, supply shortages simulated", HO),
+    "u": (UL + ", {planned} planned and {scored_card} scored products, forecast ranges against actual sales", f"{YR}; {HO}"),
+    "v": ("SSM's Unilever sales and stock records, {planned} planned or {scored_card} scored products, {n} alternatives tested",
           "settings chosen July 2024 to August 2025; tested September 2025 to February 2026"),
 }
 
 
 def foot(fig, letter: str) -> int:
     source, period = PLAIN[letter]
+    if "{" in source:                                   # r-v: counts read from the sweep's outputs
+        source = source.format(**pops(), **FOOT_EXTRA)
     line = f"Source: {source}. Period: {period}."
     size = 6.0
     t = fig.text(0.01, 0.008, line, fontsize=size, color="#555555", ha="left", va="bottom")
@@ -236,6 +252,7 @@ def finish(plt, fig, name: str, n_lines: int, axis_room=0.6, top=0.88, left=None
 
 
 CAPTIONS: dict[str, dict] = {}
+FOOT_EXTRA: dict = {}
 
 
 def fig_r(plt):
@@ -269,10 +286,10 @@ def fig_r(plt):
     finish(plt, fig, "fig_r_plan_vs_rule_stock_lost_sales", n, axis_room=0.55, top=0.80)
     CAPTIONS["fig_r_plan_vs_rule_stock_lost_sales"] = {
         "title": "Order Plan against SSM's Three-Week Rule: Stock Held, Lost Sales and the Stock the Rule Needs for Equal Service",
-        "population": "Unilever, 115 planned products (lp_run 10, Tier A as of 2026-02); product-months with a backtest row and at least six earlier errors: 92 products / 985 product-months (audit), 91 / 508 (held out)",
+        "population": f"Unilever, {pops()['planned']} planned products (the March 2026 plan, Tier A as of 2026-02); product-months with a backtest row and at least six earlier errors: {inv['counts'][('rule_x', 'AUDIT')][1]} products / {inv['counts'][('rule_x', 'AUDIT')][0]:,} product-months (audit), {inv['counts'][('rule_x', 'TEST')][1]} / {inv['counts'][('rule_x', 'TEST')][0]:,} (held out)",
         "window": "Audit Mar 2025-Feb 2026; held out Sep 2025-Feb 2026",
         "interval": "95% product bootstrap, 10,000 resamples",
-        "source": "local/prescriptive_sweep_2026-11-25/inventory/inv.out (results.md sections 1, 2, 5)",
+        "source": f"{SRC}/inventory/inv.out (results.md sections 1, 2, 5)",
         "values": {w: {"stock_pct": b[("rule_x", w)]["avg_stock_pct"][:3], "lost_pct": b[("rule_x", w)]["lost_cost_pct"][:3],
                        "rule_extra_stock_M": tuple(-x for x in (eq[("rule_x", w)][1], eq[("rule_x", w)][3], eq[("rule_x", w)][2]))}
                    for w, _ in wins}}
@@ -283,15 +300,18 @@ def fig_s(plt):
     ev = json.loads(EVAL.read_text(encoding="utf-8"))
     ci = json.loads((SWEEP / "h1_final" / "mape_ci.json").read_text(encoding="utf-8"))
     fv = json.loads((SWEEP / "h1_final" / "final_values.json").read_text(encoding="utf-8"))
-    pops = [("all scored", "All scored\n(MAPE: 218 products)", "all scored"), ("forecastable", "Forecastable, hindsight\nrule (179 products)", "(a) card rule, hindsight"),
-            ("e4", "Forecastable, decided\nin advance (194)", "(b) ex-ante E4"), ("order plan", "Order plan\n(100 of the 115)", "order plan (a)")]
+    n_ = {k: ci[k][3] for k in ci}
+    pops_ = [("all scored", f"All scored\n(MAPE: {n_['all scored']} products)", "all scored"),
+             ("forecastable", f"Forecastable, hindsight\nrule ({n_['(a) card rule, hindsight']} products)", "(a) card rule, hindsight"),
+             ("e4", f"Forecastable, decided\nin advance ({n_['(b) ex-ante E4']})", "(b) ex-ante E4"),
+             ("order plan", f"Order plan\n({n_['order plan (a)']} of the {pops()['planned']})", "order plan (a)")]
     cells = _eval_cells(ev)
     e4 = _e4_cells(fv)
     fig, axes = plt.subplots(1, 3, figsize=(6.5, 3.6), sharey=True)
-    y = list(range(len(pops)))[::-1]
+    y = list(range(len(pops_)))[::-1]
     cols = [OI["blue"], OI["vermillion"], OI["green"], OI["orange"]]
     marks = ["o", "s", "D", "^"]
-    for i, (key, label, cikey) in enumerate(pops):
+    for i, (key, label, cikey) in enumerate(pops_):
         c = e4 if key == "e4" else cells[key]
         med, lo, hi, n = ci[cikey]
         axes[0].errorbar([med * 100], [y[i]], xerr=[[med * 100 - lo * 100], [hi * 100 - med * 100]], fmt=marks[i], color=cols[i],
@@ -304,7 +324,7 @@ def fig_s(plt):
         axes[2].annotate(f"{c['mase']:.3f}; {c['mase_lt1']:.0f}% < 1", (c["mase"], y[i]), xytext=(3, 0),
                          textcoords="offset points", fontsize=6.4, va="center", zorder=5,
                          bbox=dict(boxstyle="square,pad=0.1", facecolor="white", edgecolor="none"))   # over the 1.0 line
-    axes[0].set_yticks(y); axes[0].set_yticklabels([p[1] for p in pops], fontsize=7)
+    axes[0].set_yticks(y); axes[0].set_yticklabels([p[1] for p in pops_], fontsize=7)
     axes[0].set_title("Median product MAPE, %\n(95% interval)", fontsize=7.8); axes[0].set_xlim(15, 50)
     axes[1].set_title("Pooled WAPE, %", fontsize=7.8); axes[1].set_xlim(0, 45)
     axes[2].set_title("Median MASE\n(share of products below 1)", fontsize=7.8); axes[2].set_xlim(0, 1.25)
@@ -316,9 +336,11 @@ def fig_s(plt):
     finish(plt, fig, "fig_s_accuracy_by_population", n, axis_room=0.45, top=0.82, left=0.23)
     CAPTIONS["fig_s_accuracy_by_population"] = {
         "title": "Forecast Accuracy as Served by Population: Median MAPE with Intervals, Pooled WAPE and Median MASE",
-        "population": "Unilever; all scored 233 products (MAPE 218), forecastable 179, forecastable decided in advance 198 (MAPE 194), order plan 100",
+        "population": (f"Unilever; all scored {cells['all scored']['products']} products (MAPE {cells['all scored']['mape_products']}), "
+                       f"forecastable {cells['forecastable']['products']}, forecastable decided in advance {e4['products']} (MAPE {e4['mape_products']}), "
+                       f"order plan {cells['order plan']['products']}"),
         "window": "Mar 2025-Feb 2026, run 21 one-step backtest", "interval": "MAPE: 95% product bootstrap, 10,000 resamples; WAPE and MASE: point values",
-        "source": "docs/EVALUATION_METRICS.json; local/prescriptive_sweep_2026-11-25/h1_final/final_values.json, mape_ci.json",
+        "source": f"docs/EVALUATION_METRICS.json; {SRC}/h1_final/final_values.json, mape_ci.json",
         "values": {"cells": cells, "e4": e4, "mape_ci": ci}}
 
 
@@ -341,6 +363,7 @@ def _e4_cells(fv) -> dict:
 def fig_t(plt):
     """Shortage scenarios: lost sales and stock under a supplier ceiling, production LP against three rationing rules."""
     cells = [c for c in f1_cells() if c["R"] == 5]
+    held = inv_blocks()["counts"][("rule_x", "TEST")]      # the same bar population (backtest row, >= 6 earlier errors)
     names = [("production staged LP", None, OI["blue"], "o", "-"), ("proportional rationing", "proportional rationing", OI["orange"], "s", "--"),
              ("equal weeks of cover", "equal weeks of cover", OI["green"], "D", ":"),
              ("greedy lost-at-cost per piece", "greedy lost-at-cost per piece", OI["vermillion"], "^", "-.")]
@@ -368,10 +391,10 @@ def fig_t(plt):
     finish(plt, fig, "fig_t_shortage_scenarios", n, axis_room=0.75, top=0.76)
     CAPTIONS["fig_t_shortage_scenarios"] = {
         "title": "Supply-Shortage Scenarios: Lost Sales and Stock of the Served LP against Three Rationing Rules",
-        "population": "Unilever, 115 planned products; 508 product-months with a backtest row and at least six earlier errors",
+        "population": f"Unilever, {pops()['planned']} planned products; {held[0]:,} product-months ({held[1]} products) with a backtest row and at least six earlier errors",
         "window": "Held out Sep 2025-Feb 2026; ceilings 10/15/20/25% of the active products' prior-year pieces / 12; review 5 days (21 days gives the same LP values)",
         "interval": "95% product bootstrap of the paired difference, 2,000 resamples",
-        "source": "local/prescriptive_sweep_2026-11-25/f1_supply/results_f1.out",
+        "source": f"{SRC}/f1_supply/results_f1.out",
         "values": cells}
 
 
@@ -386,9 +409,11 @@ def fig_u(plt):
                     (SWEEP / "g2_intervals" / "fig10.out").read_text(encoding="utf-8"))
     fig, ax = plt.subplots(figsize=(6.5, 3.6))
     ax.plot([45, 95], [45, 95], color="#555555", linestyle=":", linewidth=1, label="Perfect calibration")
-    series = [(("115", "TEST"), "115 planned products, held out (580 p-m)", OI["blue"], "o", "-"),
-              (("218", "TEST"), "218 products, held out (995 p-m)", OI["vermillion"], "s", "--"),
-              (("218", "AUDIT"), "218 products, Mar 2025-Feb 2026 (1,762 p-m)", OI["green"], "D", "-.")]
+    P = pops()
+    pm = lambda popn, win: rows[(popn, win, 90)][3]       # product-months scored at that level (same at 50/80/90)
+    series = [(("115", "TEST"), f"{P['planned']} planned products, held out ({pm('115', 'TEST'):,} p-m)", OI["blue"], "o", "-"),
+              (("218", "TEST"), f"{P['scored_card']} scored products, held out ({pm('218', 'TEST'):,} p-m)", OI["vermillion"], "s", "--"),
+              (("218", "AUDIT"), f"{P['scored_card']} scored products, Mar 2025-Feb 2026 ({pm('218', 'AUDIT'):,} p-m)", OI["green"], "D", "-.")]
     for (popn, win), label, col, mk, ls in series:
         lv = [50, 80, 90]
         ys = [rows[(popn, win, l)][0] for l in lv]
@@ -412,9 +437,10 @@ def fig_u(plt):
     finish(plt, fig, "fig_u_band_coverage", n, axis_room=0.5, top=0.9)
     CAPTIONS["fig_u_band_coverage"] = {
         "title": "Calibration of the Forecast Range: Stated against Actual Coverage",
-        "population": "Unilever; 115 planned products (580 held-out product-months); the card's 218 MAPE products (995 held-out; 1,762 in Mar 2025-Feb 2026, 200 products)",
+        "population": (f"Unilever; {P['planned']} planned products ({pm('115', 'TEST'):,} held-out product-months); the card's {P['scored_card']} scored products "
+                       f"({pm('218', 'TEST'):,} held-out; {pm('218', 'AUDIT'):,} in Mar 2025-Feb 2026, {rows[('218', 'AUDIT', 90)][4]} products)"),
         "window": "Held out Sep 2025-Feb 2026; Mar 2025-Feb 2026", "interval": "95% product bootstrap",
-        "source": "local/prescriptive_sweep_2026-11-25/g2_intervals/calib.csv, fig10.out, results.md section 10",
+        "source": f"{SRC}/g2_intervals/calib.csv, fig10.out, results.md section 10",
         "values": {f"{k[0]} {k[1]} {k[2]}": v for k, v in rows.items() if k[0] in ("115", "218") and k[1] in ("TEST", "AUDIT")}}
 
 
@@ -422,6 +448,8 @@ def fig_v(plt):
     """127 alternatives tested against the served method: p values against the Holm thresholds."""
     h = json.loads((SWEEP / "holm4.json").read_text(encoding="utf-8"))
     rows = sorted(h["rows"].items(), key=lambda kv: kv[1]["rank"])
+    FOOT_EXTRA["n"] = h["n"]
+    passes = sum(1 for _, r in rows if r["H1_pass"] or r["H2_pass"])
     fig, ax = plt.subplots(figsize=(6.5, 3.6))
     ranks = [r["rank"] for _, r in rows]
     ax.plot(ranks, [r["holm_threshold"] for _, r in rows], color="#333333", linestyle="--", linewidth=1, label="Holm threshold at rank")
@@ -433,18 +461,21 @@ def fig_v(plt):
             ax.scatter([p[0] for p in pts], [p[1] for p in pts], color=col, marker=mk, s=40 if mk == "*" else 14,
                        edgecolor="#222222" if mk != "o" else "none", linewidth=0.4, label=label, zorder=3)
     rej = sum(1 for _, r in rows if r["holm_rejects_null"])
-    ax.set_yscale("log"); ax.set_xlabel("Rank by p value (127 alternatives)"); ax.set_ylabel("Two-sided bootstrap p value")
+    ax.set_yscale("log"); ax.set_xlabel(f"Rank by p value ({h['n']} alternatives)"); ax.set_ylabel("Two-sided bootstrap p value")
     ax.axvline(rej + 0.5, color="#777777", linewidth=0.7, linestyle=":")
-    ax.text(rej - 1.5, 3e-3, f"{rej} differ significantly\nafter Holm, all in the\nlosing direction", fontsize=6.6, va="bottom", ha="right")
+    # Not "all in the losing direction" (the 2026-11-29 text): greedy rationing's rejected cells lose less at cost and hold more
+    # stock (a trade-off the bar scores as no win). holm4.json carries no direction, so the chart says only what it holds.
+    ax.text(rej - 1.5, 3e-3, f"{rej} differ significantly\nafter Holm; none is\na win under the bar", fontsize=6.6, va="bottom", ha="right")
     ax.legend(fontsize=6.6, loc="upper left"); mf.ygrid(ax)
-    ax.set_title("Every alternative forecast, policy and LP variant against the served method (none passes)", fontsize=8.5)
+    ax.set_title("Every alternative forecast, policy and LP variant against the served method "
+                 + ("(none passes)" if passes == 0 else f"({passes} pass)"), fontsize=8.5)
     n = foot(fig, "v")
     finish(plt, fig, "fig_v_holm_127_alternatives", n, axis_room=0.5, top=0.9)
     CAPTIONS["fig_v_holm_127_alternatives"] = {
         "title": "One Hundred Twenty-Seven Alternatives Tested against the Served Method, with Holm Thresholds",
-        "population": "Unilever; 115 planned products (policy, LP and shortage candidates) or the card's 218 products (forecast candidates)",
-        "window": "Win test on held-out Sep 2025-Feb 2026; settings chosen on Jul 2024-Aug 2025", "interval": "two-sided product-bootstrap p values, 10,000 resamples (2,000 for two candidates)",
-        "source": "local/prescriptive_sweep_2026-11-25/holm4.json", "values": {"n": h["n"], "holm_rejections": rej,
+        "population": f"Unilever; {pops()['planned']} planned products (policy, LP and shortage candidates) or the card's {pops()['scored_card']} scored products (forecast candidates)",
+        "window": "Win test on held-out Sep 2025-Feb 2026; settings chosen on Jul 2024-Aug 2025", "interval": f"two-sided product-bootstrap p values, 10,000 resamples (2,000 for {sum(1 for _, r in rows if r['B'] == 2000)} candidates)",
+        "source": f"{SRC}/holm4.json", "values": {"n": h["n"], "holm_rejections": rej,
         "wins_surviving_holm": sum(1 for _, r in rows if r["verdict"] == "WIN" and r["holm_rejects_null"]),
         "nominal_wins": [k for k, r in rows if r["verdict"] == "WIN"], "inert": sum(1 for _, r in rows if r["verdict"] == "inert")}}
 

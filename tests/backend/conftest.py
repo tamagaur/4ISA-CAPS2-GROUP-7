@@ -43,6 +43,9 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_mfa: two-step sign-in reads its table instead of acting as if 0035 weren't applied"
     )
+    config.addinivalue_line(
+        "markers", "real_recode_state: read the merged re-codes from the database instead of the synced-database stub"
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -121,6 +124,19 @@ def no_generated_sales_in_whatever_database_the_environment_names(monkeypatch):
     suite would fail for a reason that is not in the code under test (found 2026-11-06). A test of the label asks for its own labels (_demo_app)."""
     from backend import practice_copy
     monkeypatch.setattr(practice_copy, "demo_labels", lambda now=None: ([], []))
+
+
+@pytest.fixture(autouse=True)
+def recodes_synced(request, monkeypatch):
+    """backend/recode_state asks the database which re-coded pairs it merges (public.product_recode). The backend tests' fake sessions answer only the
+    queries of the code under test, so every backend test sees a database that merges exactly the pairs file's pairs (a synced database, 2026-12-03),
+    read lazily so a test that replaces analytics.recode_pairs.code_pairs moves both. tests/backend/test_recode_state.py tests the real reading and
+    opts out with the marker `real_recode_state`."""
+    if request.node.get_closest_marker("real_recode_state"):
+        return
+    from analytics import recode_pairs
+    from backend import recode_state
+    monkeypatch.setattr(recode_state, "code_pairs_in_force", lambda db, fresh=False: tuple(sorted(recode_pairs.code_pairs())))
 
 
 @pytest.fixture(autouse=True)

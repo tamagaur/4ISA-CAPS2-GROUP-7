@@ -49,7 +49,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend import audit, batch_checklist, batch_timing, month_calendar, month_store, practice_copy, response_cache
+from backend import audit, batch_checklist, batch_timing, month_calendar, month_store, practice_copy, recode_state, response_cache
 from backend.api_errors import ApiError
 from backend.auth_utils import TokenPayload
 from backend.deps import get_db
@@ -955,12 +955,24 @@ def _run_input(month: str) -> Path:
     return out
 
 
+def _refuse_unsynced_recodes(db: Session) -> None:
+    """A month is loaded only when the database merges exactly the pairs of analytics/recode_pairs_confirmed.csv (Yuan's R1,
+    backend/recode_state.in_sync): the load's forecast, backtests and plan read the file's pairs, so on a database that has not
+    applied them (a deploy before the live merge, 2026-12-03) its results would be labelled for pairs its data does not merge."""
+    synced, held, listed = recode_state.in_sync(db)
+    if not synced:
+        raise ApiError(409, f"The database merges {held} re-coded product pairs and analytics/recode_pairs_confirmed.csv lists {listed}. "
+                       "Apply the merge first (scripts/recode_pairs_sync.py, then scripts/apply_recode_merge.py), then load the month.",
+                       code="recode_pairs_not_synced")
+
+
 @router.post("/run", status_code=202)
 def run(body: RunBody, user: TokenPayload = Depends(require_permission("upload.run")), db: Session = Depends(get_db)) -> dict:
     """Asks every check again, whatever the page last saw: a validation on record is not permission. scripts.run_month then applies
     its own refusals when it starts."""
     found = require_available()
     _refuse_while_running()
+    _refuse_unsynced_recodes(db)
     if found == "live":
         return _run_live(body, user, "lp.decide" in permissions_for(db, user))
     replay = replay_decisions(body.month)

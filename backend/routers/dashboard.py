@@ -1365,7 +1365,7 @@ def _prefetch(db: Session, scope: str, mode: str, period: str | None, start_peri
         wave2 += [_gated_rows_query(scope, mode, forecast_date),
                   _scoped_forecast_count_query(scope, mode, forecast_date)]
     if scope != "delmonte":
-        wave2.append(marts.accuracy_summary_query(range_start, range_end))
+        wave2.append(marts.accuracy_summary_query(range_start, range_end, None, marts.default_backtest_label(db)))
         if marts.present_known():
             wave2.append((marts.ACTUALS_VERSION_SQL, {}))   # the accuracy card's stamp, in the same round trip
     if idle_period is not None:
@@ -2569,7 +2569,7 @@ def get_dashboard(
         )
     else:
         forecast_accuracy = marts.accuracy_summary_from(
-            marts.accuracy_aggregates_from_query(batch.rows(db, *marts.accuracy_summary_query(range_start, range_end))),
+            marts.accuracy_aggregates_from_query(batch.rows(db, *marts.accuracy_summary_query(range_start, range_end, None, marts.default_backtest_label(db)))),
             range_start, range_end, REVIEW_OVER_RUN_MONTHS,
         )
     # coverage (the principals the figures cover) comes with the summary, from the scored rows (marts.accuracy_coverage).

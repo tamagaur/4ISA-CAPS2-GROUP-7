@@ -1,12 +1,12 @@
 # Manuscript changes: merged re-codes (R1) and partial counts (R2), 2026-12-02
 
-Dated record (2026-12-02, Phase 2a of Yuan's decisions R1-R4; commit beside this file). For whoever updates Chapters 4 and 5.
+Dated record (2026-12-02, Phase 2a of Yuan's decisions R1-R4; Phase 2b rows filled 2026-12-03; commit beside this file). For whoever updates Chapters 4 and 5.
 
 **What changed in the data.** Yuan merged the 38 HIGH re-code pairs (analytics/recode_pairs_confirmed.csv): each old product code's sales and stock counts are now counted under the code that replaced it, everywhere (classification, forecasts, backtests, the plan, the dashboard). The 63 MEDIUM pairs are not merged. Mar 2024 and Apr 2024 are flagged as partial stock counts, as May 2025 was (R2). The pairs are Yuan's decision; SSM has not confirmed them.
 
 **Where the 'after' values come from.** A copy of live (backup full_backup_20261130T163346Z, restored locally) with the merge applied by `python -m scripts.apply_recode_merge --local` from this commit, and measured with the repository's own figure code. Live itself is changed in Phase 3; until then live still shows the 'before' column. Every 'before' value equals the pins of 18e0237.
 
-**Does any conclusion change?** Not in direction (section 1). The Holm test over all 127 alternatives, the band coverage, the bootstrap intervals and the supply-shortage scenarios are re-run in Phase 2b: their rows read **pending 2b**.
+**Does any conclusion change?** Not in direction, and none loses significance (section 1). The Holm test over all 127 alternatives, the band coverage, the bootstrap intervals and the supply-shortage scenarios were re-run on the merged data in Phase 2b (2026-12-03; section 9). One wording in the chapter pack is wrong and was wrong before the merge too: "all in the losing direction" (section 9.4).
 
 ## 1. Conclusions (Chapters 4-5)
 
@@ -16,8 +16,10 @@ Dated record (2026-12-02, Phase 2a of Yuan's decisions R1-R4; commit beside this
 | Average stock below the rule, rule read as peak (pesos) | -9.6% | -10.8% | unchanged |
 | Peak stock above the rule, rule read as peak (pesos) | +12.0% | +11.0% | unchanged |
 | Forecast accuracy (pooled WAPE, as served, calendar) | 28.87% | 28.21% | slightly better |
-| No alternative passes Holm (127 alternatives) | 0 pass | **pending 2b** | pending 2b |
-| Plan vs rule: stock and lost-sales bootstrap intervals (Figure r) | (record) | **pending 2b** | pending 2b |
+| No alternative passes Holm (127 alternatives) | 0 pass (H1 and H2); 70 differ significantly; 1 nominal win (2e, p 0.0048) | 0 pass (H1 and H2); 71 differ significantly; 0 nominal wins | unchanged (none passes) |
+| Plan vs rule, held out: plan stock minus rule, % (Figure r) | +8.9 [+1.5, +17.5] | +9.1 [+1.9, +17.7] | unchanged (more stock, significant) |
+| Plan vs rule, held out: plan lost sales minus rule, % (Figure r) | -57.3 [-86.3, -34.1] | -56.5 [-82.0, -30.8] | unchanged (fewer lost sales, significant) |
+| Plan vs rule, held out: stock the rule needs to match the plan's fill rate, PHP M/month (Figure r) | 7.50 [0.53, 11.27] | 5.95 [0.02, 10.40] | unchanged (still above 0; the lower bound is now close to 0) |
 
 ## 2. The March 2026 plan (Tables 4.2.19, 4.2.20, 4.2.22; plan totals in the text)
 
@@ -499,15 +501,80 @@ The 'Chapter states' column is the value in the chapter text the check compares 
 - **May 2025** (on record since 2026-10): Table 4.2.2 and Figure 4.2.3 already carry it as a partial count (products holding 34.4% of the month's sales pesos are not in it, against 2-6% in a typical month).
 - **March 2024 and April 2024** (new, Yuan's R2): partial counts, 17.8% and 20.7% of the month's sales pesos missing from the count. They take the same note in Table 4.2.2 and Figure 4.2.3 as May 2025. In the analytics they are now treated the same way: a product missing from those counts is unknown, not 0 on hand, so it is not set apart as stock-limited (section 4's table: the 2024-01..2025-08 window's months set apart fall from 348 to 304).
 
-## 9. Rows pending Phase 2b
+## 9. Phase 2b: Holm, band coverage, bootstrap intervals, scenarios (2026-12-03)
 
-| Item | Chapter location | Status |
+Re-run on the merged data: the prescriptive sweep re-run on an export of the merged check copy (its `_real` views, so the merged
+codes are read as one product), local evidence local/recode_merge_2026-12-02/holm/ (sweep_m, compare_2b.json, holm4.md). Same code,
+same pre-registered bars, same seeds; B = 10,000 product-bootstrap resamples for 125 candidates, 2,000 for 2 (f5 and 15d, which have
+no 10,000 scorer). Populations moved with the merge: 108 planned products (was 115), 206 scored products in the card window (was 218).
+Every interval is a 95% product bootstrap.
+
+### 9.1 Holm over all 127 alternatives (Chapter 4 prescriptive evaluation; Figure v)
+
+| Figure | Before | After |
+|---|---:|---:|
+| Alternatives tested | 127 | 127 |
+| Pass H1 (a win that Holm keeps) | 0 | 0 |
+| Pass H2 (a win at p <= 0.05/127 = 0.000394) | 0 | 0 |
+| Holm rejections (either direction) | 70 | 71 |
+| Nominal wins (WIN verdict, not kept by Holm) | 1 (2e (s,S) minimum order, p 0.0048) | 0 |
+| Inert (identical to the served method) | 9 | 9 |
+
+Rejected before only: 3a budgeted allocation (sigma from error), 4F F3 alpha=0.3. Rejected after only: greedy rationing at 20%/R21,
+15c(ii) at 15%/R5 and at 25%/R21. 15d chose the served z 1.28 again (inert); the band family again fell back to the pre-registered
+iv_grpconf (no method passes the interval bar on TEST; iv_grpconf is still the narrowest of the two that pass on TRAIN).
+
+### 9.2 Plan vs SSM's 3-week rule, ex-VAT reading (Figure r)
+
+| Figure | Before | After |
+|---|---:|---:|
+| Population: products / product-months, 12 months (Mar 2025-Feb 2026) | 92 / 985 | 94 / 1,015 |
+| Population: products / product-months, held out (Sep 2025-Feb 2026) | 91 / 508 | 94 / 526 |
+| Stock held, plan minus rule, %, 12 months | +3.2 [-1.5, +7.7] | +2.7 [-1.7, +7.3] |
+| Stock held, plan minus rule, %, held out | +8.9 [+1.5, +17.5] | +9.1 [+1.9, +17.7] |
+| Lost sales at cost, plan minus rule, %, 12 months | -39.9 [-58.3, -24.4] | -40.3 [-59.2, -23.9] |
+| Lost sales at cost, plan minus rule, %, held out | -57.3 [-86.3, -34.1] | -56.5 [-82.0, -30.8] |
+| Extra stock the rule needs for the plan's fill rate, PHP M/month, 12 months | 3.17 [0.76, 7.88] | 2.63 [0.68, 7.30] |
+| Extra stock the rule needs for the plan's fill rate, PHP M/month, held out | 7.50 [0.53, 11.27] | 5.95 [0.02, 10.40] |
+
+### 9.3 Supply-shortage scenarios, review 5 days, held out (Figure t; lost sales at cost, PHP M over 6 months)
+
+| Ceiling | Served LP lost, before -> after | Proportional rationing minus LP | Equal weeks of cover minus LP | Greedy lost-at-cost minus LP |
+|---|---|---|---|---|
+| 10% | 31.07 -> 34.22 | +27.1 [+12.9, +44.4] -> +27.2 [+13.4, +43.6] | +26.4 [+12.5, +43.1] -> +26.6 [+13.0, +42.5] | -4.0 [-7.3, -1.1] -> -4.5 [-7.7, -1.7] |
+| 15% | 26.63 -> 30.14 | +27.3 [+13.8, +44.2] -> +26.5 [+13.3, +42.3] | +26.2 [+13.2, +42.5] -> +25.6 [+12.9, +41.0] | -4.4 [-8.0, -1.5] -> -4.9 [-8.2, -2.1] |
+| 20% | 24.63 -> 27.74 | +25.1 [+12.6, +40.6] -> +24.1 [+12.2, +38.7] | +23.6 [+11.8, +38.2] -> +22.9 [+11.6, +36.6] | -4.8 [-8.5, -1.8] -> -5.0 [-8.5, -2.0] |
+| 25% | 22.35 -> 25.30 | +23.1 [+11.4, +37.3] -> +21.8 [+10.7, +34.9] | +21.2 [+10.5, +34.4] -> +20.2 [+9.8, +32.5] | -4.7 [-8.8, -1.1] -> -5.1 [-9.1, -1.0] |
+
+Unchanged in direction: the LP loses about half what the two naive rations lose; greedy loses less at cost but holds more stock
+(the stock differences and the 21-day cells are in compare_2b.json). The served LP's own lost sales rise by PHP 2.9-3.5M; the held-out
+population is also different (94 products, was 91). Which products entered or left it was not listed (settle: diff the two sweeps' bar populations).
+
+### 9.4 Band coverage of the stated forecast range (Figure u; stored rule, share of months with the actual inside)
+
+| Population, window | 50% before -> after | 80% before -> after | 90% before -> after | product-months, products before -> after |
+|---|---|---|---|---|
+| Planned, held out | 56.9 -> 59.2 | 79.7 -> 81.1 | 87.9 -> 88.9 | 580, 109 -> 576, 105 |
+| Planned, 12 months | 53.2 -> 54.3 | 77.6 -> 78.3 | 86.7 -> 86.7 | 1,084, 111 -> 1,090, 106 |
+| Scored, held out | 52.0 -> 52.0 | 76.0 -> 76.2 | 83.0 -> 83.4 | 995, 192 -> 965, 184 |
+| Scored, 12 months | 49.5 -> 49.3 | 74.3 -> 74.8 | 82.5 -> 82.3 | 1,762, 200 -> 1,727, 191 |
+
+The 90% band of the scored products, 12 months: 82.5% [80.8, 84.2] before, 82.3% [80.6, 84.0] after (fig10.out): still below 90.
+
+**A wording to correct in the chapter pack (wrong before the merge too).** local/manuscript_pack_2026-11-29 (D-08) and the old Figure
+v say the significant differences are "all in the losing direction". Greedy rationing's rejected cells (3 before, 4 after) lose LESS at
+cost than the served LP and hold more stock; the bar scores that trade-off as no win, but on the primary measure it is the winning
+direction. Write "71 differ significantly after Holm; none is a win under the bar". How many of the 71 are in the losing direction is
+not computed (settle: tag each rejected row with the sign of its primary difference).
+
+### 9.5 Figure s, intervals (it read the old sweep's intervals in Phase 2a)
+
+| Population | Median MAPE [95%], products, before | After |
 |---|---|---|
-| Holm test over all 127 alternatives (0 pass before) | Chapter 4 prescriptive evaluation; Figure v | pending 2b |
-| Band coverage at 50 / 80 / 90% | Figure u | pending 2b |
-| Bootstrap intervals: plan vs rule stock and lost sales | Figure r | pending 2b |
-| Supply-shortage scenarios | Figure t | pending 2b |
-| Colour figures r, t, u, v (they read the sweep outputs) | reports/figures/colour | pending 2b |
+| All scored | 38.70% [34.03, 41.90], 218 | 37.30% [32.26, 40.37], 206 |
+| Forecastable, hindsight rule | 32.42% [29.53, 36.69], 179 | 32.04% [28.20, 36.94], 176 |
+| Forecastable, decided in advance (E4) | 36.75% [31.74, 40.27], 194 | 34.80% [29.76, 39.05], 187 |
+| Order plan | 27.21% [24.13, 30.65], 100 | 27.43% [24.02, 30.55], 97 |
 
 ## 10. Colour figures regenerated (reports/figures/colour)
 
@@ -529,8 +596,10 @@ Regenerated with `python reports/figures/colour/make_colour_figures.py` on the m
 | fig_q_exposure_concentration | exposure concentration |
 | fig_s_accuracy_by_population | the six metrics by population (docs/EVALUATION_METRICS.json) |
 
-Unchanged images: a, b, f, g, l (their data does not move; their SVGs differed only in the date stamp and were kept as they were). **Pending 2b:** r, t, u, v read the prescriptive sweep's outputs (bootstrap intervals, shortage scenarios, band coverage, Holm), which are re-run on the merged data in Phase 2b; they are unchanged here. The greyscale chapter figures (reports/figures/*.png, `python -m scripts.manuscript_figures`) changed for the same letters except s: c, d, e, h, i, j, k, m, n, o, p, q.
+Unchanged images: a, b, f, g, l (their data does not move; their SVGs differed only in the date stamp and were kept as they were). **Phase 2b (2026-12-03):** r, s, t, u and v redrawn from the merged sweep (`make_colour_figures.py --new-only`, which now reads local/recode_merge_2026-12-02/holm/sweep_m and takes every population count on a chart or caption from the sweep's outputs instead of typing it); values in section 9. Figure v's note now reads "71 differ significantly after Holm; none is a win under the bar" (section 9.4). The greyscale chapter figures (reports/figures/*.png, `python -m scripts.manuscript_figures`) changed for the same letters except s: c, d, e, h, i, j, k, m, n, o, p, q.
 
 ## 11. Count
 
-437 measured figures moved (section 2-6 and the full list in the local evidence); 139 of 265 manuscript statements' computed values moved.
+655 measured figures moved: 437 in Phase 2a (sections 2-6 and the full list in the local evidence) and 218 of the 224 values compared in Phase 2b (section 9: Figure r 22 of 22, Figure t 160 of 160, Figure u 34 of 36, Holm 2 of 6; local/recode_merge_2026-12-02/holm/compare_2b.json; each end of an interval counted). 139 of 265 manuscript statements' computed values moved (2a; the 2b figures are not among the 265 checked statements).
+
+**437 (Phase 2a) against 439 (Phase 1).** The same comparison, with two more entries in Phase 1: `actuals_version.key` and `eval_source.actuals_version.key`. They are fingerprints of the actuals table (a hash and the identifier built from it), so they change whenever any actual changes; they are not figures and Phase 2a's comparison leaves them out. The other 437 are the same set in both.

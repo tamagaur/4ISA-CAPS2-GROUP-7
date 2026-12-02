@@ -1,4 +1,4 @@
-# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-02 (D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
+# STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
@@ -25,6 +25,53 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+MERGED RE-CODES: PHASE 2b, CHECKPOINT 2 (2026-12-03, early morning; committed locally, NOT pushed; no live access by this phase's own
+  steps; live still lp_run 10 and ledger 0082). Evidence (git-ignored): local/recode_merge_2026-12-02/ (holm/, compat/, *_2b.log).
+  HOLM (all 127 alternatives re-scored on the merged inputs, 8 workers, pool 01:43-02:24): 0 pass H1, 0 pass H2, 71 Holm rejections (was
+     70), 0 nominal wins (was 1: 2e (s,S) minimum order, p 0.0048), 9 inert. B = 10,000 for 125, 2,000 for f5 and 15d. Combined peak
+     1,940 MiB sampled (upper bound 1,969) against 41,790 MiB free at start (4.7%; the sample also holds the 3b grid's server and browser).
+     h5_more/run.py wrote into h2_forecast/results.json (its `from run import *` brought h2's MYDIR); fixed locally, h2 re-run, its
+     checksum held after h5. The band family fell back to iv_grpconf again (no method passes the interval bar; it is still TRAIN-narrowest).
+     Figure r, t, u, v values and the old -> new tables: docs/MANUSCRIPT_CHANGES_2026-12-02.md section 9. No conclusion changes direction
+     or loses significance. "All in the losing direction" (the chapter pack D-08, old Figure v) is false, before and after: greedy
+     rationing's rejected cells lose less at cost and hold more stock. The figure now says "none is a win under the bar".
+  COLOUR FIGURES r-v read local/recode_merge_2026-12-02/holm/sweep_m and take every population count from its outputs (108 planned,
+     206 scored); s also took the merged MAPE intervals (it read the old sweep's in 2a).
+  COUNT: 655 measured figures moved (437 in 2a + 218 of 224 compared in 2b). 439 in Phase 1 = the 437 + two actuals fingerprints.
+  DEPLOY-WINDOW COMPATIBILITY. (a) The NEW backend on a database WITHOUT 0083: backend/recode_state.py reads the pairs in force from
+     public.product_recode (none when the table is absent; cached 60 s per database URL); the recode flags, the merged-from link, the SKU
+     list, the class-changes flags and the default backtest label (marts.default_backtest_label) follow it. Before this, 3d882be on a
+     pre-0083 copy showed an empty accuracy card (its default label named a run that does not exist there), hid the 38 old codes and
+     labelled pairs merged that were not. Now it answers as 18e0237 does there (4 null recode_merged fields aside), and as 3d882be on the
+     merged copy; every GET route answers on pre-0083 (test_i). The monthly batch refuses with 409 recode_pairs_not_synced until the
+     database's pairs equal the file's, so no load runs between the deploy and the live merge. tests/backend/test_recode_state.py (11).
+     (b) The NEW frontend on the OLD backend (18e0237) on a pre-0083 copy: control grid 108 PASS, 2 FAIL that are the stage-5 check for
+     "Merged from" (absent by design on the old backend; the page draws the old code in full), 0 console errors, no API status >= 400
+     (local/recode_merge_2026-12-02/compat/grid_b/GRID.md). (c) NOT READABLE FROM THE REPO: frontend/vercel.json has no git settings, so
+     Vercel's default (deploy on every push to a connected branch) applies unless its dashboard says otherwise; the production branch is
+     set there. No render.yaml: Render's auto-deploy switch is dashboard-only. This entry's 2026-11-06 note said a push to
+     thea-dashboardedits triggers a Render deploy (not confirmed).
+  LIVE MERGE SCRIPT: scripts/apply_recode_merge.py --rehearse --backup <live backup> | --check | --target-public (apply_calendar_grain's
+     pattern: the rehearsal restores the backup locally, proves it equals live table by table, runs the chain, writes
+     docs/RECODE_MERGE_REHEARSAL.json; the live run refuses on a dirty tree, a files-hash change, a failed preflight or any public/mart
+     table differing from the rehearsal's start, takes its own backup_everything, runs the chain and compares). Exercised on a local
+     stand-in for live (ssm_live_standin = backups/full_backup_20261130T163346Z): rehearsal 668 s, copy equals stand-in (0 tables), result
+     equals the merged check copy on all 15 measured keys; 13 March forecast rows deleted (64373260, 64895400, 64957373, 64971076,
+     67469129, 67834798, 67834803, 68176942, 68854475, 68854478, 69668147, 69668151, 69731886), 1 added (65494416).
+     tests/test_apply_recode_merge_live.py (5).
+     ROLLBACK (added 2026-12-03): --target-public takes an in-database rollback point after its backup (schema demo_revert_recode_r1,
+     scripts/demo_revert's machinery plus the views/functions 0083 replaces); --rollback --target-public restores it in one transaction.
+     Tested on a throwaway restore (ssm_rb_test): point, chain, rollback -> every table of all four schemas, the definitions and the
+     privileges equal the start, preflight passes again (local/recode_merge_2026-12-02/rollback_test.json, PASS). NOT YET RUN end to end
+     through --check / --target-public / --rollback on the stand-in (needs a clean tree; first step on resume).
+  REHEARSALS (closure files changed), on the merged backup full_backup_20261202T133946Z: month load EVERY STEP EXACT, attestation
+     rewritten (local/recode_merge_2026-12-02/rehearsal_2b.log); over HTTP 11 of 11 steps exact (http_rehearsal_2b.log); 0 connections
+     beyond the machine in either.
+  INCIDENT: during 2b two test files were run without the egress fence (tests/test_marts.py, tests/backend/test_error_decomposition.py);
+     backend/main.py's load_dotenv gave them the live pooler, so they READ live (3 test_marts tests failed on a broken transaction). Their two
+     live tests open SET TRANSACTION READ ONLY (read in the code); the same file's TestClient tests ran the app against that URL too, and
+     what those touch is not established: whether any live row changed is checked in Phase 3b. Every later pytest ran fenced.
+
 MERGED RE-CODES: PHASE 2a (2026-12-02, night; Yuan's option 2; committed locally, NOT pushed; no live access of any kind; live still
   lp_run 10 and ledger 0082). Evidence (git-ignored): local/recode_merge_2026-12-02/ (PHASE2_TIME_PLAN.md, PHASE2A_REPORT.md).
   CHECK COPY: ssm_check is now the MERGED state, restored from local/recode_merge_2026-12-02/backup/full_backup_20261202T133946Z (a backup
@@ -39,7 +86,7 @@ MERGED RE-CODES: PHASE 2a (2026-12-02, night; Yuan's option 2; committed locally
      its frozen per-product rows stay the 2026-10-24 record, hard rule 9), EVALUATION_METRICS, ACCURACY_AS_SERVED, CHAPTER4_CODE_FIGURES
      (chapter_figures now reads the current March plan, not lp_run 10), MANUSCRIPT_HELD_CHECKS (141 held), MANUSCRIPT_TABLE_DATA, FIGURES.md
      and the greyscale and colour figures; manuscript_figures plan tables; rehearse_marts recorded idle stock and stock-limited split.
-     The change list for the chapters: docs/MANUSCRIPT_CHANGES_2026-12-02.md (Holm, band coverage, bootstrap, scenarios: pending 2b).
+     The change list for the chapters: docs/MANUSCRIPT_CHANGES_2026-12-02.md (Holm, band coverage, bootstrap, scenarios: filled in 2b, above).
   LOAD FIX: scripts/demo_session.py's row check counts a merged pair's two codes as one product (a generated or real month file can carry
      an old code's last sales; the merged view adds them into the new code's row), so a load no longer refuses 709 written / 707 shown.
   SKU FORECAST: a link to a merged old code opens its new code, which says "Merged from <old code>" (also when the range has no data).

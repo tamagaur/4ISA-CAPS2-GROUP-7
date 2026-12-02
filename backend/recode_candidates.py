@@ -15,7 +15,9 @@ MERGED (Yuan's decision R1, 2026-12-02): a pair listed in analytics/recode_pairs
 pairs (analytics/recode_pairs.py), reads status "merged" here whatever its stored status says: its old code's history is
 counted under the new code everywhere, and the pages say "merged from <old code>" instead of "possible code change". The 38
 HIGH pairs are merged; the MEDIUM candidates stay "unconfirmed" and flagged. A pair is merged or un-merged only by editing
-that file, never here.
+that file, never here. The routes pass `in_force`, the pairs the DATABASE has applied (backend/recode_state.py), so a pair in the
+file that the database has not merged yet reads as the candidate it still is (2026-12-03); with no `in_force` the file's pairs
+are used.
 """
 from __future__ import annotations
 
@@ -130,33 +132,52 @@ _BY_OLD = {c[0]: c for c in CANDIDATES}
 _BY_NEW = {c[2]: c for c in CANDIDATES}
 
 
-def _status(c: tuple) -> str:
-    """'merged' when the pair is in the merged-pairs file (analytics/recode_pairs.py), else the stored status."""
-    return "merged" if (c[0], c[2]) in set(recode_pairs.code_pairs()) else c[6]
+def _in_force(in_force) -> set[tuple[str, str]]:
+    return set(recode_pairs.code_pairs() if in_force is None else in_force)
 
 
-def _entry(c: tuple) -> dict:
+def _status(c: tuple, in_force=None) -> str:
+    """'merged' when the pair is merged (in_force: the database's pairs, backend/recode_state; default the file's), else the
+    stored status."""
+    return "merged" if (c[0], c[2]) in _in_force(in_force) else c[6]
+
+
+def _entry(c: tuple, in_force=None) -> dict:
     return {"old_code": c[0], "old_name": c[1], "new_code": c[2], "new_name": c[3], "switch_month": c[4],
-            "confidence": c[5].lower(), "status": _status(c)}
+            "confidence": c[5].lower(), "status": _status(c, in_force)}
 
 
-def merged_pair(sku_code: str | None) -> dict | None:
-    """The merged pair `sku_code` is in, either side, with its role ('new' = the code the history is counted under), or None."""
-    for role, lookup in (("new", recode_pairs.merged_from), ("old", recode_pairs.merged_into)):
-        r = lookup(sku_code)
-        if r:
-            return {"old_code": r["old_code"], "old_name": r["old_name"], "new_code": r["new_code"], "new_name": r["new_name"],
-                    "switch_month": r["switch_month"], "status": "merged", "role": role}
+def _details(old_code: str, new_code: str) -> dict:
+    """Names and switch month of a merged pair: the pairs file's row, else the candidate list's, else the codes alone."""
+    r = recode_pairs.merged_into(old_code)
+    if r and r["new_code"] == new_code:
+        return {"old_name": r["old_name"], "new_name": r["new_name"], "switch_month": r["switch_month"]}
+    c = _BY_OLD.get(old_code)
+    if c and c[2] == new_code:
+        return {"old_name": c[1], "new_name": c[3], "switch_month": c[4]}
+    return {"old_name": None, "new_name": None, "switch_month": None}
+
+
+def merged_pair(sku_code: str | None, in_force=None) -> dict | None:
+    """The merged pair `sku_code` is in, either side, with its role ('new' = the code the history is counted under), or None.
+    in_force: the pairs the database has merged (backend/recode_state.code_pairs_in_force); default the file's pairs."""
+    if sku_code is None:
+        return None
+    code = str(sku_code)
+    for old, new in sorted(_in_force(in_force)):
+        if code in (old, new):
+            return {"old_code": old, "new_code": new, **_details(old, new), "status": "merged",
+                    "role": "new" if code == new else "old"}
     return None
 
 
-def as_old_code(sku_code: str | None) -> dict | None:
+def as_old_code(sku_code: str | None, in_force=None) -> dict | None:
     """The UNMERGED candidate pair in which `sku_code` is the code that stopped selling, or None (a merged pair: merged_pair)."""
     c = _BY_OLD.get(str(sku_code)) if sku_code is not None else None
-    return _entry(c) if c and c[6] != "rejected" and _status(c) != "merged" else None
+    return _entry(c, in_force) if c and c[6] != "rejected" and _status(c, in_force) != "merged" else None
 
 
-def as_new_code(sku_code: str | None) -> dict | None:
+def as_new_code(sku_code: str | None, in_force=None) -> dict | None:
     """The UNMERGED candidate pair in which `sku_code` is the code that started selling, or None (a merged pair: merged_pair)."""
     c = _BY_NEW.get(str(sku_code)) if sku_code is not None else None
-    return _entry(c) if c and c[6] != "rejected" and _status(c) != "merged" else None
+    return _entry(c, in_force) if c and c[6] != "rejected" and _status(c, in_force) != "merged" else None
