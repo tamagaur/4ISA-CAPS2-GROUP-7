@@ -33,6 +33,44 @@ TWO PLANS, KEPT APART (decided by Kelvin, 2026-12-03 brief 2; Dated record (2026
   LIVE DEMO PLAN: cycle 2026-04, lp_run 12, 126 rows / 96 ordering / 1,004,464 pieces, on generated March 2026 sales (labelled,
     _src_file qa_synthetic_march; the month load of 2026-12-03). It is what the pages show while March is loaded. It is never quoted as a
     result, never pinned, and a later load or rollback may replace it without a gate: it moves with the demonstration, not with the paper.
+LAST FIXES BEFORE THE DEFENCE (2026-12-03 night, master prompt; Dated record (2026-12-03)). One writer.
+  1 FAILED ROLLBACK CLEARED ON LIVE (the one approved live write). On Render, rollback of 2026-03 failed step 3 "PINNED FIGURES DO NOT
+    REPRODUCE: ... hash differs"; step 1 had already committed (tables back), so the point demo_revert_m202603 stayed. Re-run from a clean
+    worktree at the deployed commit cfb4f92 on Windows: `python -m scripts.demo_session rollback --month 2026-03 --yes --target-public --by yuan`,
+    146 s: 1/4 0 tables put back, 2/4 plan 2026-03 108 / 323,868, later plans 0, 3/4 51 pinned figures reproduce, 4/4 point dropped. Read only
+    afterwards: no demo_revert schema, status loaded [] / plan 108 / 323,868, a March file checks ok (709 products, expected 2026-03). Worktree
+    removed; result copy local/month_rollback_live_2026-12-03_windows.json.
+  DIAGNOSIS (track A): core.autocrlf=true checks the four docs/published_snapshot_2026-10-24/*.csv out with CRLF on Windows; their pins in
+    docs/PUBLISHED_FIGURES_SNAPSHOT_2026-10-24.json were the CRLF bytes; git stores LF, so a Linux checkout (Render) hashed other bytes: all 4
+    differ there. Figures were never different. Fix (8470e09): snapshot_published_figures.sha256 normalises CRLF to LF, write_frozen writes LF,
+    the 4 input pins re-pinned to the git blobs' hashes (no figure pin touched). Proof: Linux container 512 MB / 0.5 CPU (QEMU VM, dsd:py313),
+    LF trees (git -c core.autocrlf=false archive; plain git archive here writes CRLF): cfb4f92 FAIL on all 4 inputs (= Render), 8470e09
+    "OK: 51 figures reproduced from the frozen rows". The full load + rollback was NOT run in the container; the database part of step 3
+    reads the database and passed on Render. Side finding: tests/test_published_snapshot.test_figures_reproduce_from_the_frozen_rows needs a
+    database (accepts exit 0 only).
+  B: a rollback marks its four checks as stages (rollback_restore / _plan_check / _pins_check / _drop_point, ok false on the failing one;
+    backend/batch_timing labels), saved with the run like a load's. The "practice copy said it was JSON" warning came from 204 answers (empty
+    body, JSON content type, the heartbeat): 204/205 and empty bodies are no longer parsed (backend/practice_copy.py).
+  2 QUICK PUSH 5b5ea53 (pushed, kelvin-be fast-forwarded): D-P1 Summary/What to order count = Reorder Act Now (below target + not counted,
+    "87 below target or not counted (9 not in the stock count)" on the live sweep's data); tiles "Not counted, order waiting for a decision"
+    / "Out of stock, not in the plan". D-P2 flags: +4 LOW pairs (SURF FABCON LP/BF, CLOSEUP RED HOT x2), +1 in 8470e09 (KNORR 64320191 ->
+    64971078, the sweep's F1 headline drop), never merged; a unit-size change reads "Replaced by a new size" (recode_candidates.pair_kind,
+    11 pairs). D-P3 no pill on Pieces sold when a side is generated; comparison cards say so under the title. D-P4 "generated". D-P8 "new"
+    under 1,000 pieces or P10,000 earlier. SWEEP P5-P7, M2-M10 mechanical. M1 left: the backend already clips; the browser asking for Dec
+    keeps the API's "not on record yet" note.
+  3C SWEEP on ssm_resume_test (March loaded), 9 ranges x 7 routes + pages, read only (local/sweep_2026-12-03b/): fixed F1 (pair), F2 pareto
+    label ended Dec 2026 (now the last month with sales), F8 year-ago column names the generated month. F5 not a defect (tile 3 = outside
+    the plan). F3, F4, F6 for Audrey (below).
+  DATA-7 for the manuscript (docs/MANUSCRIPT_CHANGES_2026-12-02.md section 12): 5 of 108 not in the stock count, 2 ordering, 11,472 pcs
+    (3.54%), queried on ssm_check.
+  5 Month load RE-REHEARSED (closure changed: snapshot_published_figures.py, demo_session.py): EVERY STEP EXACT, plans unchanged (April
+    126 / 987,558, May 126 / 940,272), local/month_load_rehearsal/20261203T224343; attestation rewritten. Control grid 211 of 211 captured
+    on ssm_fe_items, every API 200, no console error but Del Monte's expected "tabs disabled"; the text scan's hits are the new wording
+    "MASE (error vs a naive forecast)" and the card title "Error by class" (local/grid_final_2026-12-03/).
+    check.sh --full on the LOCAL COPY ssm_check, run from C:\ : 13 of 14, the one failure the pytest totals (+3 tests: collected 3,153 to
+    3,156); re-pinned with chapter_figures --write --junit from the same suite re-run inside the fence (local/check_runs/junit_20261203:
+    3,138 passed, 18 opt-in skips, 0 failed; --verify-junit OK); only the four test-count figures changed, no data figure.
+  4 PENDING: Yuan's re-run of the March load on live; to be read (expect Apr 2026, 126 / 96 / 1,004,464, "Finished") with its stage timings.
 BATCH 2 OF 2026-12-03 (Kelvin's brief: SKU Forecast crash first, then items 0b-7; Dated record (2026-12-03)). Nothing written to live.
   0 SKU FORECAST CRASH "Cannot read properties of null (reading 'toLocaleString')". Cause: backend/practice_copy.PracticeBodyLabel withholds
     entry_test.mase_passed / mase_scored as null (with accuracy_withheld) while live holds generated March sales; SKUForecast.jsx (HEAD lines

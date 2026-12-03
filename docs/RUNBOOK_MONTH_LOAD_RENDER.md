@@ -200,3 +200,11 @@ FastAPI's bare 404 "Not Found". That is what the page showed.
 What the page shows when a request fails (since 2026-11-30, `frontend/src/utils/batchErrors.js`): the server's own sentence; for a bare 404,
 "This server has no monthly processing (it answered "Not Found"): its backend is an older build than this page..."; for a gateway error page with no
 reason (502/503/504), that a started step keeps running and to reload in a minute; for no answer at all, "The server could not be reached...".
+
+## Rollback step 3 on Render (Dated record (2026-12-03))
+
+A rollback on Render (cfb4f92) stopped at step 3, "PINNED FIGURES DO NOT REPRODUCE: ... hash differs": the pinned input hashes were taken on a
+Windows checkout with CRLF line endings, and Render's checkout has LF. The tables were already back (step 1 commits first); only the rollback
+point was left. It was cleared from Windows the same night (4 of 4 steps, plan 108 / 323,868). From 8470e09 the hashes ignore line endings,
+so step 3 passes on Linux too (proven in a 512 MB / 0.5 CPU Linux container), and a rollback's stage table shows which of its four checks
+failed ("Rollback 1/4" to "Rollback 3/4", then "rollback point dropped"). If a rollback ever stops again: do not load; send Kelvin the stage table.
