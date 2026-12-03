@@ -70,7 +70,23 @@ LAST FIXES BEFORE THE DEFENCE (2026-12-03 night, master prompt; Dated record (20
     check.sh --full on the LOCAL COPY ssm_check, run from C:\ : 13 of 14, the one failure the pytest totals (+3 tests: collected 3,153 to
     3,156); re-pinned with chapter_figures --write --junit from the same suite re-run inside the fence (local/check_runs/junit_20261203:
     3,138 passed, 18 opt-in skips, 0 failed; --verify-junit OK); only the four test-count figures changed, no data figure.
-  4 PENDING: Yuan's re-run of the March load on live; to be read (expect Apr 2026, 126 / 96 / 1,004,464, "Finished") with its stage timings.
+  4 LIVE RE-RUN READ (2026-12-04, read only; Dated record (2026-12-04)). batch_run 20261203T164938Z, kind plan, month 2026-03, done,
+    exit 0, 493.0 s (database writes 97.4 s, summary tables 228.9 s, outside a stage 20.1 s), started by Audrey's account. Plan 2026-04:
+    126 rows, 96 ordering, 1,004,464 pieces, lp_run 12, 0 decided; plan 2026-03 unchanged 108 / 323,868 (lp_run 11), its 61 ordering
+    rows now accepted by the load's accept-waiting step (by design, decided_q_i NULL = the recommended quantity; a rollback restores
+    pending). Forecast_Result 2026-04: 176 ok, 2 insufficient_data, 1 dead_sku. Generated month 2026-03; rollback point
+    demo_revert_m202603. mart.refresh_status planning_stale = false (refreshed 16:57 UTC): no fix needed.
+    Stage seconds: checks 8.3, file 2.3, rollback point 37.8, accept orders 35.8, sales rows 1.3, ABC 8.1, forecast 145.7 (XGBoost
+    6.1, writes 12.7, summary tables 70.5), LP 128.1 (safety stock 7.3, solve 0.2, writes 8.5, summary tables 92.5), review flags
+    29.7, summary tables 65.8, review 5.6.
+  F6 (D-P1 wording): one sentence on the Dashboard's What to order card and Reorder's Act now alert (utils/actNowSentence.js):
+    "B below target + C not in the stock count = B+C waiting for a decision, + D outside the plan = total"; live reads 78 + 9 = 87,
+    + 6 = 93 (Kelvin's figures); the local copy ssm_resume_test reads 78 + 10 = 88, + 5 = 93.
+  OTHER MODELS ON LIVE (approved after the re-run): forecast_challenger model_* rows written, nothing else. backtest 2025-03..2026-02
+    5,941 rows, 57.1 s from Windows (reproduces the stored as-served run, gap 0 on 1,990 rows); cycle 2026-04 528 rows, 44.5 s from
+    the Linux VM (xgboost 3.4.1, as Render: Windows refused, max gap 7.28e+03 pieces, because XGBoost draws differ by build; Linux
+    gap 0 on 176 rows). Read afterwards: plans and Forecast_Result unchanged; "62 of 164". RE-RUN AFTER A LOAD: backtest from any
+    machine; the cycle rows on Linux (the VM, or a Render shell) when Render made the forecasts.
 OTHER MODELS SWITCH + FORECAST CARD TESTED MONTHS (2026-12-04, local only; Dated record (2026-12-04)). Nothing written to live yet.
   B "Show the other models" on SKU Forecast's Forecast vs actual card (frontend PagePieces.ForecastVsActualCard, utils/otherModels.js):
     default line "Model used for this product's history length (MA3 / TSB / XGBoost+MA3)"; switched on, the two other models' stored

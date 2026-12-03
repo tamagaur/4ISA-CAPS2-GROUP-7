@@ -62,6 +62,7 @@ import { prefersReducedMotion } from '../theme/motion';
 import './ReorderRecommendations.css';
 import { URGENCY_HOVER, getUrgencyBadge, urgencyWord } from '../utils/urgency';
 import { localeOrDash } from '../utils/formatNumber';
+import { actNowSentence } from '../utils/actNowSentence';
 
 // Helper to format SKU to 5 digits (SKU-#####)
 const formatSKU = (sku) => {
@@ -1497,11 +1498,10 @@ const ReorderRecommendations = () => {
           <AlertTriangle size={18} aria-hidden="true" />
           <span>
             {/* Plain counts (2026-11-28): what each group is, no "needs someone". */}
-            <strong>Act now:</strong> {localeOrDash(actNow.total)} {actNow.total === 1 ? 'product' : 'products'} in the {planLabel}
-            {actNow.orderFirst.length > 0 && <>: <strong>{actNow.orderFirst.length.toLocaleString()} {OUT_OF_STOCK_NOT_COUNTED.toLowerCase()}</strong>, read as 0 on hand</>}
-            {actNow.orderNow.length > 0 && <>{actNow.orderFirst.length > 0 ? ',' : ':'} {actNow.orderNow.length.toLocaleString()} below target stock</>}
-            {(actNow.orderFirst.length > 0 || actNow.orderNow.length > 0) && ', waiting for a decision'}
-            {actNow.checkManually.length > 0 && <>; {actNow.checkManually.length.toLocaleString()} top {actNow.checkManually.length === 1 ? 'seller' : 'sellers'} outside the plan, not in the stock count ({MANUAL_ORDER.toLowerCase()})</>}.
+            {/* F6 (2026-12-04): the same sentence as the Dashboard Summary (utils/actNowSentence.js). */}
+            <strong>Act now:</strong> {actNowSentence({ belowTarget: actNow.orderNow.length, notCounted: actNow.orderFirst.length, outside: actNow.checkManually.length })}
+            {' '}({planLabel}{actNow.orderFirst.length > 0 ? '; not in the stock count is read as 0 on hand' : ''}
+            {actNow.checkManually.length > 0 ? `; outside the plan: ${MANUAL_ORDER.toLowerCase()}` : ''}).
           </span>
         </div>
       )}

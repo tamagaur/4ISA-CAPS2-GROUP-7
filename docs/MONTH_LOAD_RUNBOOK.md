@@ -48,6 +48,9 @@ writes only forecast_challenger rows with challenger model_* (never the plan or 
 reproduce the served forecast.
     python -m scripts.store_other_models --write --target-public              # each model's forecast for the newest month
     python -m scripts.store_other_models backtest --write --target-public     # each model over the 12 tested months
+The newest month's rows must be computed on the platform that made the forecasts: after a load on Render, run the first command on
+Linux (a Render shell, or the local Linux VM), because XGBoost draws differently on Windows and the script then refuses (2026-12-04:
+Windows max gap 7.28e+03 pieces, Linux 0). The backtest rows reproduce the stored backtest run and can run anywhere.
 
 ## What is not proven
 Render and Vercel were not touched and were not run: whether the hosted API has what the child processes need (ABC, the forecast and the LP import the analytics packages) is

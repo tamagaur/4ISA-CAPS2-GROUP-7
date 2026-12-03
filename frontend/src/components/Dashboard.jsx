@@ -21,6 +21,7 @@ import { CHART_COLORS } from '../theme/colors';
 import { ALL_PRINCIPALS, DEFAULT_PRINCIPAL, labelForPrincipal } from '../principals';
 import { DEFAULT_STEP, DashSteps, PrincipalSwitch, showsSummary, stepOf } from './DashboardSteps';
 import { staleCoverageNotice } from '../dataCoverage';
+import { actNowSentence } from '../utils/actNowSentence';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { PLACEHOLDER_START, isPlaceholderPeriod, isPreviewMode } from '../dataMode';
@@ -1682,11 +1683,17 @@ const Dashboard = () => {
   const actNowCount = actNowBlock && actNowBlock.below_target != null && actNowBlock.out_of_stock != null
     ? actNowBlock.below_target + actNowBlock.out_of_stock : actions?.act_now ?? null;
   const notCountedNote = notCountedCount > 0 ? ` (${localeOrDash(notCountedCount)} not in the stock count)` : '';
+  // F6 (2026-12-04): the same sentence as Reorder Recommendations' Act now (utils/actNowSentence.js).
+  const actNowWords = actNowBlock ? actNowSentence({
+    belowTarget: actNowBlock.below_target, notCounted: notCountedCount, outside: actNowBlock.check_manually ?? 0,
+  }) : null;
   const summaryFinding = (() => {
     const parts = [];
-    if (actNowCount != null) {
+    if (actNowWords) {
+      parts.push(`act now: ${actNowWords}`);
+    } else if (actNowCount != null) {
       parts.push(`${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product is' : 'products are'} below target or not counted`
-        + `${notCountedNote} and ${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
+        + ` and ${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
     }
     if (inventoryCover?.weeks != null) {
       parts.push(`stock covers ${inventoryCover.weeks.toFixed(1)} weeks of sales against SSM's ${policyWeeks}-week rule`);
@@ -1710,7 +1717,7 @@ const Dashboard = () => {
   const orderFinding = actions && reorderPreview.total_order_qty != null
     ? `The plan orders ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across `
       + `${localeOrDash(orderingCount)} ${orderingCount === 1 ? 'product' : 'products'}; the `
-      + `${localeOrDash(actNowCount)} below target or not counted${notCountedNote} come first.`
+      + `${localeOrDash(actNowCount)} waiting for a decision (below target or not in the stock count) come first.`
     : null;
   // The one high-priority list (backend/act_now.py, the Reorder page's Act Now
   // card): out of stock, below target, and out of stock outside the plan.
@@ -2181,7 +2188,7 @@ const Dashboard = () => {
             { key: 'decided', label: 'decided', value: decidedCount, tone: 'muted' },
           ]}
           label={`Of the ${localeOrDash(orderingCount)} products to order: ${localeOrDash(actions.act_now)} act now `
-            + `(below target or not counted, awaiting a decision), ${localeOrDash(actions.review_later)} review later `
+            + `(below target + not in the stock count, waiting for a decision), ${localeOrDash(actions.review_later)} review later `
             + `(awaiting a decision), ${localeOrDash(decidedCount)} already decided`}
         />
       ) : null,
@@ -2703,10 +2710,11 @@ const Dashboard = () => {
                             : null,
                         },
                         {
-                          label: 'Below target or not counted',
-                          value: actNowCount != null
+                          // F6 (2026-12-04): the Reorder page's Act now sentence, word for word (utils/actNowSentence.js).
+                          label: actNowWords ? 'Act now' : 'Below target or not counted',
+                          value: actNowWords || (actNowCount != null
                             ? `${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product' : 'products'}${notCountedNote}`
-                            : null,
+                            : null),
                           tone: actNowCount > 0 ? 'danger' : null,
                         },
                         {
