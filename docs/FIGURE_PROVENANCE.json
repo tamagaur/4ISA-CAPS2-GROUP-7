@@ -842,12 +842,6 @@
    "note": "why a floor width exists, sample values"
   },
   {
-   "file": "frontend/src/components/Charts.jsx",
-   "pattern": "CVD ΔE 19\\.9, normal 21\\.5",
-   "kind": "definition",
-   "note": "computed by the palette validator from this file's colours"
-  },
-  {
    "file": "frontend/src/components/ClassProductsModal.jsx",
    "pattern": "\"\\+12\\.4%\" / \"−8\\.0%\"",
    "kind": "example",

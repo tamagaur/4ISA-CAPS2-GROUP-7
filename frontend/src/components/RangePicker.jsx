@@ -42,7 +42,6 @@ const RangePicker = ({ localValue, onLocalChange, onReset, minMonths, realOnly =
   const activeQuick = quick.find((q) => sameRange(q.range, applied)) || null;
   const calendarRanges = quick.filter((q) => q.key.startsWith('y'));
   const rollingRanges = quick.filter((q) => !q.key.startsWith('y'));
-  const defaultCalendarKey = calendarLatest?.year ? `y${calendarLatest.year}` : null;
   const appliedKey = rangeText(applied);
   // "Mar 25 – Feb 26" for a phone-width button.
   const shortText = `${applied.startMonth} ${String(applied.startYear).slice(2)} – ${applied.endMonth} ${String(applied.endYear).slice(2)}`;
@@ -66,7 +65,8 @@ const RangePicker = ({ localValue, onLocalChange, onReset, minMonths, realOnly =
   }, [open]);
   useEffect(() => { setOpen(false); }, [appliedKey]);
 
-  const isDefault = activeQuick?.key === defaultCalendarKey && outlet.compare === COMPARE_MODES.BOTH;
+  // The default is "Last 12 months" since 2026-12-03 (DashboardLayout's DEFAULT_RANGE_KEY); the latest calendar year before.
+  const isDefault = activeQuick?.key === 'last12' && outlet.compare === COMPARE_MODES.BOTH;
   const applyQuick = (q) => (isLocal ? onLocalChange(q.range) : outlet.applyPreset(q.range, q.key));
   const renderQuickRange = (q) => (
     <button
@@ -138,7 +138,7 @@ const RangePicker = ({ localValue, onLocalChange, onReset, minMonths, realOnly =
             <span className="range-panel-default">
               {isLocal
                 ? 'Follows the Dashboard’s range until you pick one here; a pick here changes this page only.'
-                : 'Default: the latest data calendar year (Jan–Dec), compared with the same calendar year before it. Months without records stay missing.'}
+                : 'Default: the last 12 months up to the latest month with data, compared month-over-month and year-over-year: the summary tiles set the last month with sales against the month before and the same month a year earlier; the range is set against the same months a year earlier. Months without records stay missing.'}
             </span>
             {isLocal ? onReset && (
               <button type="button" className="range-reset-btn" onClick={() => { onReset(); setOpen(false); }}>

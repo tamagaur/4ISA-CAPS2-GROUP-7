@@ -86,7 +86,17 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
   const close = () => setFocus(null);
 
   let body;
-  if (loading) body = <p className="dashboard-empty-note">Loading every month on record…</p>;
+  // While loading: the grid's own shape, three years of twelve months (2026-12-03, Kelvin: a skeleton, not a white box).
+  if (loading) {
+    body = (
+      <>
+        <p className="visually-hidden">Loading every month on record…</p>
+        <div className="heat-skeleton" aria-hidden="true">
+          {Array.from({ length: 36 }, (_, k) => <span className="skeleton-line" key={k} />)}
+        </div>
+      </>
+    );
+  }
   else if (failed) body = <p className="dashboard-empty-note">The monthly sales for every year could not be loaded. The rest of the page is unaffected.</p>;
   else if (years.length === 0) body = <p className="dashboard-empty-note">No monthly sales on record for this principal.</p>;
   else {

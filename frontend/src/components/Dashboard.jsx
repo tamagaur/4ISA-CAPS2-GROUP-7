@@ -8,11 +8,12 @@ import {
   ClassChanges, IdleStockCard, ProductListModal, IDLE_COLUMNS, aboveRuleColumns,
 } from './RangeCards';
 import RangePicker from './RangePicker';
-import { formatCompactCount, policyRatio, shareOf, stockChangeTone } from '../utils/kpiMath';
+import { formatCompactCount, policyRatio, shareOf, stockChangeTone, urgencyParts } from '../utils/kpiMath';
 import {
   SalesVsStockWidget,
-  PortfolioForecastWidget, ReorderRecommendationWidget, PolicyComparisonWidget,
+  PortfolioForecastWidget,
 } from './Charts';
+import { PlanOrdersCard, PlanVsRuleCard } from './OrderCards';
 import { formatCompactPesos } from '../utils/formatters';
 import {
   getClassChanges, getDashboardData, getIdleStock, getStockDetail, peekDashboardData,
@@ -25,7 +26,7 @@ import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { PLACEHOLDER_START, isPlaceholderPeriod, isPreviewMode } from '../dataMode';
 import { FIRST_DATA_YEAR } from '../dataCoverage';
-import { COMPARE_MODES, comparisonAvailable, comparisonRange, endAtLatest, periodToParam } from '../periodFilter';
+import { COMPARE_MODES, compareOptionLabel, comparisonAvailable, comparisonRange, endAtLatest, periodToParam } from '../periodFilter';
 import { FOLLOWS_RANGE } from './BasisTag';
 import { useEntranceReplay } from '../theme/useEntranceReplay';
 import { prefersReducedMotion } from '../theme/motion';
@@ -36,8 +37,8 @@ import { formatDate, formatMonth, philippineDay } from '../utils/formatDate';
 import { monthsBetween } from '../utils/timeline';
 import { noSaleNote } from '../utils/aboveRuleNote';
 import { calendarFactorText, calendarSignoffText, calendarYearsText } from '../utils/calendarAdjustment';
-import { LoadingStatus, SkeletonChartCard, SkeletonLine, SkeletonStatCards } from './Skeleton';
-import { ArrowRight, AlertTriangle, CalendarX, Clock, Package, ShieldCheck, ShoppingCart, TrendingUp } from 'lucide-react';
+import { LoadingStatus, SkeletonChart, SkeletonLine, SkeletonStatCards } from './Skeleton';
+import { AlertTriangle, CalendarX, Clock, Package, ShieldCheck, ShoppingCart, TrendingUp } from 'lucide-react';
 import EmptyState from './ui/EmptyState';
 import LoadError, { describeLoadError } from './ui/LoadError';
 import SlowLoadNotice from './ui/SlowLoadNotice';
@@ -46,11 +47,11 @@ import ClassShareCard from './ClassShareCard';
 import { KpiBar, KpiSpark, KpiSplit, KpiTile, changePill } from './KpiTiles';
 import { changeVerdict } from '../utils/changeVerdict';
 import LocationCaveat from './ui/LocationCaveat';
-import { ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ShelfLifeCard, TiedUpCard } from './DashboardPieces';
-import { MiniBars, MiniForecast, MiniOrderList, MiniShareBar, SectionHighlights } from './DashboardHighlights';
+import { ForecastByProductTable, ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ShelfLifeCard, TiedUpCard } from './DashboardPieces';
+import { MiniChanges, MiniForecastList, MiniOrderList, MiniShareBar, MiniStockLine, SectionHighlights } from './DashboardHighlights';
 import { formatCompactQty } from '../utils/formatters';
 import { demandHighlights } from '../utils/forecastHighlights';
-import { ActionCard, NeedsDataCard } from './ui/cardParts';
+import { NeedsDataCard } from './ui/cardParts';
 import { calendarYearView } from './calendarYearView';
 import { LABEL_SALES } from '../utils/threeWeekRule';
 import './Dashboard.css';
@@ -443,59 +444,89 @@ const Slot = ({ kind, question, hint, realOnly = false, basis = null, finding = 
   );
 };
 
-// Same outer structure and card classes as the loaded page below, so every
-// block lands at its final size — nothing jumps when the real data replaces
-// it. Replaces a lone "Loading dashboard data…" line that left the page
-// blank for the whole /dashboard request (measured 5.4–7.1s). Each card sits
-// in a .dash-slot like the real ones (that is where their 360px minimum
-// height comes from) and takes its widget's shape, in page order: sales
-// trend; ABC ring beside the top-seller changes; the forecast on its own
-// (its accuracy card moved to SKU Forecast, 2026-11-06); the order list
-// beside idle stock. Row classes repeat (two dash-row-trend), so keys come
-// from the index, not the class.
-// The loading placeholders follow the page as it opens (2026-11-26): the five
-// Summary tiles and the first step's card, each building in like the real
-// ones (they carry the same classes) while they shimmer.
-const DASHBOARD_SKELETON_ROWS = [
-  ['dash-row-trend', [{ variant: 'line' }]],
-];
+// The FIRST load only (nothing to show yet): the open tab's shape, so the page does not go blank (2026-12-03,
+// Kelvin): the tiles where the tab shows them, the section's question, and a skeleton for every card of the tab:
+// that card's own title, a line for its lede and its chart's silhouette at about its height (Kelvin, same day: "a
+// skeleton for the cards as well so it's not just a white box"). The spinner in each card's centre is the same one
+// the real cards carry while they load (Dashboard.css, "Loading inside each card"), because this sits in a
+// `.dashboard-body is-loading`. Once a response has landed the real cards stay on screen instead (the one-build gate
+// below no longer swaps them for this). Titles and questions are the cards' own fixed words, never data.
+const TAB_SKELETON = {
+  summary: {
+    kind: 'Descriptive',
+    question: <>Does our stock <span className="title-accent">match what we sell</span>?</>,
+    cards: [
+      { title: 'Pieces sold and stock on hand, by month', variant: 'bars', height: 300 },
+      { title: 'How far off is each product?', variant: 'hbars', rows: 5, height: 220 },
+      { title: 'How fast is stock moving?', variant: 'line', height: 180 },
+    ],
+  },
+  sales: {
+    kind: 'Descriptive',
+    question: <>How have sales and stock <span className="title-accent">changed</span>?</>,
+    cards: [
+      { title: 'Sales and inventory value, by month (₱)', variant: 'bars', height: 300 },
+      { title: 'Sales by month and year (₱)', variant: 'list', rows: 3, height: 160 },
+    ],
+  },
+  products: {
+    kind: 'Descriptive',
+    question: <>Which products <span className="title-accent">matter most</span>?</>,
+    pair: true,
+    cards: [
+      { title: 'Share by ABC class', variant: 'hbars', rows: 3, height: 240 },
+      { title: 'Changes in the top sellers', variant: 'list', rows: 3, height: 240 },
+    ],
+  },
+  forecast: {
+    kind: 'Predictive',
+    question: <>How much will <span className="title-accent">sell next month</span>?</>,
+    cards: [{ title: 'Forecast demand', variant: 'line', height: 300 }],
+  },
+};
 
-const DashboardSkeleton = () => (
-  <div className="dashboard-body" aria-hidden="true">
-    <div className="kpi-tiles">
-      <SkeletonStatCards count={5} cardClassName="kpi-tile" />
-    </div>
-    {DASHBOARD_SKELETON_ROWS.map(([rowClass, cards], i) => (
-      <div className={`dash-row ${rowClass}`} key={i}>
-        {cards.map((card, k) => (
-          <div className="dash-slot" key={k}>
-            <span className="dash-kind-row"><SkeletonLine width="5.5rem" height="1.1rem" /></span>
-            <SkeletonChartCard className="chart-widget" {...card} />
+// One card's skeleton: its title (or a title bar), a lede line, and its chart's silhouette; the spinner comes from
+// the CSS. Also stands in for a real card whose own request is still out (the top-seller changes on Top products).
+const LoadingCard = ({ title = null, variant = 'line', height = 300, rows }) => (
+  <div className="chart-widget skeleton-card dash-loading-card" aria-hidden="true">
+    {title ? (
+      <div className="chart-header">
+        <div className="chart-title-area"><h4>{title}</h4></div>
+      </div>
+    ) : <SkeletonLine variant="title" />}
+    <SkeletonLine width="58%" height="0.75rem" />
+    <SkeletonChart variant={variant} height={height} rows={rows} />
+  </div>
+);
+
+const TabSkeleton = ({ tab }) => {
+  const plan = TAB_SKELETON[tab] || null;
+  const cards = plan
+    ? plan.cards.map((card) => <LoadingCard key={card.title} {...card} />)
+    : <LoadingCard />;
+  return (
+    <div className="dash-tab-skeleton" aria-hidden="true">
+      {showsSummary(tab) && (
+        <div className="kpi-tiles">
+          <SkeletonStatCards count={5} cardClassName="kpi-tile" />
+        </div>
+      )}
+      <div className="dash-row dash-row-trend">
+        <div className="dash-slot">
+          <div className="dash-kind-row">
+            {plan ? (
+              <>
+                <span className="dash-kind">{KIND_LABEL[plan.kind]}</span>
+                <h2 className="dash-question">{plan.question}</h2>
+              </>
+            ) : <SkeletonLine width="5.5rem" height="1.1rem" />}
           </div>
-        ))}
-      </div>
-    ))}
-  </div>
-);
-
-// A tab's own placeholder while the requests it shows settle (2026-11-30, the
-// one-build gate in Dashboard below): its tiles where the tab shows them, then
-// a card frame, so the page holds its shape and the cards replace it in one build.
-const TabSkeleton = ({ tab }) => (
-  <div className="dash-tab-skeleton" aria-hidden="true">
-    {showsSummary(tab) && (
-      <div className="kpi-tiles">
-        <SkeletonStatCards count={5} cardClassName="kpi-tile" />
-      </div>
-    )}
-    <div className="dash-row dash-row-trend">
-      <div className="dash-slot">
-        <span className="dash-kind-row"><SkeletonLine width="5.5rem" height="1.1rem" /></span>
-        <SkeletonChartCard className="chart-widget" variant="line" />
+          <div className={plan?.pair ? 'dash-pair' : 'dash-slot-body'}>{cards}</div>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 // The sticky section menu's jump targets, in page order — the page's own
 // story: the headline numbers, what happened, what's next, what to do. Each
@@ -644,8 +675,8 @@ const Dashboard = () => {
   // the Topbar's Refresh.
   const requestKey = `${period ?? ''}|${startPeriod ?? ''}|${principal ?? ''}`;
 
-  // The comparison period (Same months last year / Previous period / none,
-  // chosen beside the date picker) and its own GET /dashboard, so every
+  // The comparison period (Month-over-month and year-over-year / Year-over-year /
+  // Prior period (same duration) / No comparison, chosen beside the date picker) and its own GET /dashboard, so every
   // compared figure is measured exactly like the one beside it. Fetched
   // after the page's own answer lands, so it never slows the first view; a
   // comparison that would start before the data does is not fetched.
@@ -910,11 +941,17 @@ const Dashboard = () => {
     return () => clearTimeout(timer);
   }, [tabWaits, gateKey]);
   const tabReady = Boolean(loaded) && (!tabWaits || gateExpired === gateKey);
-  // Rebuild the cards when the tab's data is complete: keyed on the loaded
-  // response and the tab, and only once the gate opens, so the build plays
-  // with every number in place rather than over a half-filled card. Must sit
-  // above the early returns below: hooks cannot be called conditionally.
-  const enterCycle = useEntranceReplay(tabReady ? gateKey : `waiting|${gateKey}`);
+  // Since 2026-12-03 (Kelvin: "not make the card frame disappear, just add a
+  // loading indicator on the center of the card") the gate no longer swaps
+  // the cards for a placeholder: they stay on screen, and while the gate is
+  // shut (or a new range loads) each carries a spinner at its centre over a
+  // light veil (`is-loading` on .dashboard-body; Dashboard.css). The numbers
+  // fill in under the veil and show together when it lifts. The entrance
+  // build plays when a tab opens, not when its data lands, because replaying
+  // it then would fade every card out and back in. Must sit above the early
+  // returns below: hooks cannot be called conditionally.
+  const cardsLoading = !tabReady || isRefreshing;
+  const enterCycle = useEntranceReplay(tab);
 
   const goTo = (id) => {
     const target = stepOf(id);
@@ -1004,7 +1041,8 @@ const Dashboard = () => {
           {header}
           <LoadingStatus>Loading dashboard data…</LoadingStatus>
           <SlowLoadNotice />
-          <DashboardSkeleton />
+          {/* The open tab's own shape, every card framed and loading (2026-12-03), not one card. */}
+          <div className="dashboard-body is-loading" aria-hidden="true"><TabSkeleton tab={tab} /></div>
         </div>
       </div>
     );
@@ -1198,12 +1236,14 @@ const Dashboard = () => {
     const flag = headStock ? svsFlags[head.period] : null;
     const clean = [...salesVsStock].reverse()
       .find((p) => typeof p.stockOnHand === 'number' && p.stockOnHand > 0 && p.period <= head.period && !svsFlags[p.period]) || null;
+    // Worded as the pieces view's headline (2026-12-03, Kelvin: one short line beside the figure, then one line for the
+    // last unflagged count). Same served months and figures as before.
     const stockText = headStock
-      ? ` · stock value ${formatCompactPesos(headStock.stockOnHand)} at the ${periodLabel(head.period)} count${flag ? ' (count flagged)' : ''}`
-      : ` · no stock count for ${periodLabel(head.period)}`;
-    const cleanText = flag && clean && clean.period !== head.period
-      ? ` · last unflagged count, ${periodLabel(clean.period)}: ${formatCompactPesos(clean.stockOnHand)}` : '';
-    return { num: formatCompactPesos(head.sales), text: `sales in ${periodLabel(head.period)}, the range's last month${stockText}${cleanText}` };
+      ? ` · stock worth ${formatCompactPesos(headStock.stockOnHand)}${flag ? ' · count flagged' : ''}`
+      : ' · no stock count that month';
+    const foot = flag && clean && clean.period !== head.period
+      ? `Last unflagged count, ${periodLabel(clean.period)}: stock worth ${formatCompactPesos(clean.stockOnHand)}.` : null;
+    return { num: formatCompactPesos(head.sales), text: `sold in ${periodLabel(head.period)}${stockText}`, foot };
   })();
   // Every month on record (heatLoaded above), for the heatmap.
   const heatPoints = heatReady && heatLoaded.data
@@ -1312,12 +1352,30 @@ const Dashboard = () => {
     // This month's forecast (forecast_units), the first layer of the need (the order explainer, 2026-11-30).
     forecast: r.forecast_units ?? null,
     notInCount: Boolean(r.stock_not_in_count),
+    // What the supplier allocation left the order short of the need (short_units), and the product's ABC class as the
+    // Reorder page shows it (tier, tier_period, tier_is_current): What to order's Orders card (2026-12-04).
+    short: r.short_units ?? null,
+    tier: r.tier ?? null,
+    tierPeriod: r.tier_period ?? null,
+    tierIsCurrent: r.tier_is_current ?? null,
     // Flagged to check before ordering (review_flag), as the Reorder page
     // flags it (Technical Adviser, 2 Oct 2026: what to order, and what not
     // to order blindly).
     needsReview: r.needs_review === true,
     reviewReasons: r.review_reasons || [],
   }));
+  // The plan's products by status for What to order's rules line (2026-12-04): out of stock (not counted) first and
+  // taken out of Could run out / Running low, so the counts add up to the plan (utils/kpiMath.urgencyParts, the
+  // backend's out_of_stock_by_urgency). Null when the served counts do not add up, so no count is shown.
+  const planParts = urgencyParts({
+    pending: reorderPreview.plan_count,
+    critical: reorderPreview.critical_count,
+    urgent: reorderPreview.urgent_count,
+    noData: reorderPreview.no_data_count,
+    outOfStock: reorderPreview.out_of_stock_count,
+    outOfStockBy: reorderPreview.out_of_stock_by_urgency,
+  });
+  const planStatusCount = (key) => (planParts ? planParts.find((p) => p.key === key)?.value ?? 0 : null);
   // The planned SKUs' share of the latest month's pieces: this card's own
   // last actual against the Summary card's pieces for the same month.
   const latestPortfolioActual = [...portfolioSeries].reverse().find((pt) => pt.actual != null) || null;
@@ -1872,7 +1930,7 @@ const Dashboard = () => {
       );
   // vs a year ago: the shared comparison's count, when it is a year back.
   const yearAgoCell = !versus || versus.shift !== 12
-    ? { reason: 'Choose "Same months last year" to compare' }
+    ? { reason: `Choose "${compareOptionLabel(COMPARE_MODES.YEAR)}" to compare` }
     : stockCompare.pct != null
       ? changeCell(stockCompare.pct, stockCompare.label.replace(/^vs /, ''), stockCompare.now, stockCompare.then)
       : { reason: stockCompare.deltaLine || `Loading ${versus.label}…` };
@@ -1942,12 +2000,13 @@ const Dashboard = () => {
     if (point.change_pct != null) return changePill(`${signedPct(point.change_pct)} vs ${point.label}`, point.change_pct, better);
     return point.reason ? { text: point.reason, tone: 'neutral' } : null;
   };
-  const monthPills = (block) => (block
-    ? [showPrevPill ? monthPill(block.previous, block.better) : null, showYearPill ? monthPill(block.year_ago, block.better) : null].filter(Boolean)
+  // `better` defaults to the served direction; the stock tile passes its own, judged against SSM's rule (stockBetter).
+  const monthPills = (block, better = block?.better) => (block
+    ? [showPrevPill ? monthPill(block.previous, better) : null, showYearPill ? monthPill(block.year_ago, better) : null].filter(Boolean)
     : null);
-  const monthVerdict = (block) => (block?.better
-    ? [showPrevPill ? changeVerdict(block.previous?.change_pct, block.better, block.previous?.label) : null,
-        showYearPill ? changeVerdict(block.year_ago?.change_pct, block.better, block.year_ago?.label) : null]
+  const monthVerdict = (block, better = block?.better) => (block && better
+    ? [showPrevPill ? changeVerdict(block.previous?.change_pct, better, block.previous?.label) : null,
+        showYearPill ? changeVerdict(block.year_ago?.change_pct, better, block.year_ago?.label) : null]
       .filter(Boolean).join(' · ') || null
     : null);
   const salesMonthPesos = kpis.sales_snapshot?.value ?? null;
@@ -1979,6 +2038,12 @@ const Dashboard = () => {
   };
   const ruleNow = stockPcs ? seriesPts.find((p) => p.period === stockPcs.period && p.above_rule != null) || null : null;
   const rulePrev = ruleNow ? seriesPts.find((p) => p.period === monthBefore(ruleNow.period) && p.above_rule != null) || null : null;
+  // The stock pills' direction (2026-12-03, Kelvin: follow the mockup's colours). Judged against SSM's 3-week rule at
+  // the headline count, as the served better_note says, and as adviser A3 puts it (near the line is the goal): the
+  // count above the rule means less stock is better; below it, more is better. Totals, as the tile itself shows. No
+  // rule value for that month (no sales recorded) or stock exactly on it leaves the pills grey.
+  const stockBetter = ruleNow && ruleNow.rule > 0 && ruleNow.stock != null && ruleNow.stock !== ruleNow.rule
+    ? (ruleNow.stock > ruleNow.rule ? 'down' : 'up') : null;
   const stockVerdict = showPrevPill && ruleNow && rulePrev
     ? `${ruleNow.above_rule > rulePrev.above_rule ? 'Further above' : 'Closer to'} SSM's rule than in ${rulePrev.label}: `
       + `+${kTh(ruleNow.above_rule)} above / −${kTh(ruleNow.below_rule)} below, against +${kTh(rulePrev.above_rule)} / −${kTh(rulePrev.below_rule)}`
@@ -2030,15 +2095,20 @@ const Dashboard = () => {
         `Pieces in the ${stockPcs.label} stock count (cases × pack size + loose pieces), every Unilever product in the count.`,
         `SSM's rule here is ${LABEL_SALES}.`,
         'Compared with the count before and the count a year earlier.',
-        stockPcs.better_note || null,
+        stockBetter
+          ? `Colours: the ${stockPcs.label} count is ${stockBetter === 'down' ? 'above' : 'below'} SSM's 3-week rule, so ${stockBetter === 'down' ? 'less' : 'more'} stock is better (green: ${stockBetter === 'down' ? 'down' : 'up'}, yellow: ${stockBetter === 'down' ? 'up' : 'down'}).`
+          : stockPcs.better_note || null,
+        // The flagged-count note (Yuan, 2026-10-04: the count is kept and says so) lives here, on the card it is about,
+        // not as a banner over the page (2026-12-03, Kelvin). Same served words (kpis.soh_count_note).
+        hasStock ? kpis.soh_count_note || null : null,
         ...(Array.isArray(inventoryTooltip) ? inventoryTooltip : [inventoryTooltip]),
       ],
       value: Math.round(stockPcs.pieces).toLocaleString(),
       unit: 'pcs',
       // The mockup's words; "value of inventory, an estimate" is in the tooltip (inventoryTooltip).
       second: hasStock && sohValue.value !== '—' ? `${sohValue.value} at last purchase price` : null,
-      pills: monthPills(stockPcs),
-      verdict: [stockVerdict, flaggedLine].filter(Boolean).join(' · ') || null,
+      pills: monthPills(stockPcs, stockBetter),
+      verdict: [monthVerdict(stockPcs, stockBetter), stockVerdict, flaggedLine].filter(Boolean).join(' · ') || null,
       // A count flagged unusual (backend/data_notes) is the headline when it is the headline month's (D1), with its reason.
       context: [countChip ? countChip.replace(/^Stock counted/, 'counted') : null, 'all counted products',
         stockPcs.unusual ? `count flagged: ${stockPcs.unusual}` : null, stockPcs.partial || null].filter(Boolean).join(' · ') || null,
@@ -2047,7 +2117,8 @@ const Dashboard = () => {
       key: 'inventory',
       label: 'Inventory value',
       Icon: Package,
-      tooltip: [...(Array.isArray(inventoryTooltip) ? inventoryTooltip : [inventoryTooltip]), piecesSummary.stock?.reason || null],
+      tooltip: [hasStock ? kpis.soh_count_note || null : null, ...(Array.isArray(inventoryTooltip) ? inventoryTooltip : [inventoryTooltip]),
+        piecesSummary.stock?.reason || null],
       value: hasStock ? sohValue.value : null,
       visual: <KpiSpark points={sohPoints.map((p) => ({ value: p.value }))} color={CHART_COLORS.stockSeries} />,
       pill: stockChange,
@@ -2071,6 +2142,10 @@ const Dashboard = () => {
       ],
       value: Math.round(planGaps.more_than_needed.pieces).toLocaleString(),
       unit: 'pcs',
+      // The mockup's blue (2026-12-03, Kelvin): stock above need, a fact to watch, not an alarm (red stays for
+      // "Could run out"). Only when the served figure is above zero; the number itself is unchanged.
+      accent: planGaps.more_than_needed.pieces > 0 ? 'above' : null,
+      valueTone: planGaps.more_than_needed.pieces > 0 ? 'above' : null,
       second: `in ${planGaps.more_than_needed.products.toLocaleString()} products${planGaps.more_than_needed.value != null ? ` · ${formatCompactPesos(planGaps.more_than_needed.value)} tied up` : ''}`,
       context: `of ${planGaps.products.toLocaleString()} products in the plan · ${planFixed}${planCount ? ` · ${periodLabel(planCount.period)} count` : ''}`,
       onOpen: () => goTo('dash-stock-need'),
@@ -2172,8 +2247,9 @@ const Dashboard = () => {
             + `(awaiting a decision), ${decidedCount.toLocaleString()} already decided`}
         />
       ) : null,
-      // The mockup's foot: one pill that opens the list, most urgent first (the act-now split is on the Reorder page).
-      pills: toOrderCount != null ? [{ text: 'See each product', tone: 'plan' }] : [],
+      // The foot's link (2026-12-03, Kelvin): "See each product →" opens the Reorder Recommendations page, most urgent
+      // first. A real link, shown only when that page can be opened (permission and a plan), so it never leads nowhere.
+      link: toOrderCount != null && hasPermission(P.LP_VIEW) && !noPlan ? { text: 'See each product', to: '/reorder' } : null,
       context: `${planFixed} · most urgent first`,
       reason: lpHidden ? LP_HIDDEN_NOTE : noPlan ? (categoryOnly ? DEL_MONTE_NO_ORDERS_REASON : noPlanNote) : null,
       to: hasPermission(P.LP_VIEW) && !noPlan ? '/reorder' : null,
@@ -2184,53 +2260,59 @@ const Dashboard = () => {
   // Audrey: Summary should show more than the tiles). One card per section,
   // each with that section's own headline, from the figures the section
   // shows; a card with no figure gives the section's reason instead.
+  // Trimmed 2026-12-03 (Kelvin, "go with your recommendation": the current figures at the lighter look of the earlier
+  // cards): no kind label over each title, a small picture only where it adds something (the class share bar, the
+  // first orders), and no note that repeats the sentence above it. Sales & stock stays in pieces with its
+  // better / worse comparisons (adviser A1, A5); What to order keeps its first products (F1).
+  // Second rows (2026-12-03, Kelvin, "go with your recommendation"): every card is a figure, one line and one row of
+  // detail, so the two cards of a row come out the same height. Sales & stock: its comparisons as labels with their
+  // size (A5, principle 3) and the stock count against SSM's rule (A3); Forecast: its largest products (D1, I1).
   const pctWords = (v) => (v >= 10 ? `${Math.round(v)}%` : `${v.toFixed(1)}%`);
-  const salesShown = salesVsStock.filter((p) => typeof p.sales === 'number' && !p.salesSynthetic);
-  const salesTop = salesShown.length ? salesShown.reduce((m, p) => (p.sales > m.sales ? p : m), salesShown[0]) : null;
   const abcTotalCount = abcMix.reduce((s, m) => s + (m.count || 0), 0);
   const abcA = abcMix.find((m) => m.tier === 'A') || null;
   const changedCount = rangeChanges?.principals
     ? rangeChanges.principals.reduce((s, p) => s + (p.entered || []).length + (p.left || []).length, 0) : null;
   const nextForecast = forecastNote ? null : demandHighlights(portfolioSeries).next;
+  // The Forecast section's own by-product rows (largest first, served sorted), its first three.
+  const forecastTop = nextForecast && portfolioForecast.by_product?.available ? (portfolioForecast.by_product.rows || []).slice(0, 3) : [];
   const orderTotal = !lpHidden && !noPlan && reorderPreview.total_order_qty != null && orderingCount != null
     ? reorderPreview.total_order_qty : null;
   const highlightItems = [
     {
       key: 'sales',
-      eyebrow: KIND_LABEL.Descriptive,
       section: 'Sales & stock',
       // Pieces first, compared like for like (2026-11-30, adviser A1/A5): the latest month's pieces sold against the
       // month before and the same month a year earlier, each saying better or worse. The first-month-against-last-month
       // stock change it carried before is gone (the comparison the adviser called misleading). Pesos only where pieces
       // are not served (Del Monte, All principals), as the range's sales with no such comparison.
       num: soldPcs ? `${Math.round(soldPcs.pieces).toLocaleString()} pcs` : (salesNow != null ? formatCompactPesos(salesNow) : null),
-      text: soldPcs ? (
+      text: soldPcs ? <>sold in <strong>{soldPcs.label}</strong></> : 'sales in the range',
+      // The comparisons as labels with their size, then the headline month's stock count against SSM's rule: the
+      // same served figures as the Pieces sold and Stock tiles (stock and rule as the Stock vs rule card reads them).
+      visual: soldPcs ? (
         <>
-          sold in <strong>{soldPcs.label}</strong>
-          {[changeVerdict(soldPcs.previous?.change_pct, 'up', soldPcs.previous?.label),
-            changeVerdict(soldPcs.year_ago?.change_pct, 'up', soldPcs.year_ago?.label)]
-            .filter(Boolean).map((v) => ` · ${v.charAt(0).toLowerCase()}${v.slice(1)}`).join('')}
+          <MiniChanges
+            items={[
+              { key: 'previous', change: soldPcs.previous?.change_pct, against: soldPcs.previous?.label, better: 'up' },
+              { key: 'year', change: soldPcs.year_ago?.change_pct, against: soldPcs.year_ago?.label, better: 'up' },
+            ]}
+          />
+          {stockPcs && (
+            <MiniStockLine
+              label={stockPcs.label}
+              stock={stockPcs.pieces}
+              rule={ruleNow?.rule ?? null}
+              weeks={data.pieces_series?.policy_weeks ?? null}
+              flagged={!!stockPcs.unusual}
+            />
+          )}
         </>
-      ) : 'sales in the range',
-      visual: soldPcs && (data.pieces_series?.points || []).filter((p) => p.sold != null).length >= 2 ? (
-        <MiniBars
-          values={data.pieces_series.points.map((p) => ({ key: p.period, value: p.sold }))}
-          strong={soldPcs.period}
-          label={`Pieces sold each month of the range; ${soldPcs.label} in the darker bar`}
-        />
-      ) : !soldPcs && salesShown.length >= 2 ? (
-        <MiniBars
-          values={salesVsStock.map((p) => ({ key: p.period, value: typeof p.sales === 'number' && !p.salesSynthetic ? p.sales : null }))}
-          strong={salesTop?.period}
-          label={`Sales each month of the range; the highest, ${periodLabel(salesTop?.period)}, in the darker bar`}
-        />
       ) : null,
       reason: kpis.sales_blocked_reason || 'No sales figure for this range.',
       onOpen: () => goTo('dash-sales'),
     },
     {
       key: 'products',
-      eyebrow: KIND_LABEL.Descriptive,
       section: 'Top products',
       num: abcA && abcTotalCount > 0 && abcA.sharePct != null ? pctWords(((abcA.count || 0) / abcTotalCount) * 100) : null,
       // Pesos and pieces together (2026-11-30, adviser C1: Class A's share differs by quantity).
@@ -2250,35 +2332,32 @@ const Dashboard = () => {
     },
     {
       key: 'forecast',
-      eyebrow: KIND_LABEL.Predictive,
       section: 'Forecast',
       num: nextForecast ? `${formatCompactQty(nextForecast.value, 2)} pcs` : null,
       text: nextForecast ? (
         <>
-          {/* "Pieces of what?" (adviser, 0:50:18): the total names what it sums. */}
-          {portfolioForecast.gated_sku_count > 0 ? `the sum of ${portfolioForecast.gated_sku_count.toLocaleString()} products' forecasts for ` : 'forecast for '}
+          {/* "Pieces of what?" (adviser, 0:50:18): the total names what it sums; the list under it names the largest. */}
+          {portfolioForecast.gated_sku_count > 0 ? `forecast across ${portfolioForecast.gated_sku_count.toLocaleString()} products for ` : 'forecast for '}
           <strong>{formatMonth(nextForecast.period)}</strong>
           {nextForecast.low != null && nextForecast.high != null
-            ? ` · likely ${formatCompactQty(nextForecast.low, 2)} – ${formatCompactQty(nextForecast.high, 2)}` : ''}
+            ? ` (likely ${formatCompactQty(nextForecast.low, 2)} – ${formatCompactQty(nextForecast.high, 2)})` : ''}
+          {forecastTop.length > 0 ? ', largest first' : ''}
         </>
       ) : null,
-      visual: <MiniForecast series={portfolioSeries} label="Actual pieces each month, then the next month's forecast" />,
-      note: nextForecast && portfolioForecast.gated_sku_count > 0
-        ? `The ${portfolioForecast.gated_sku_count.toLocaleString()} top sellers whose forecasts passed the accuracy check` : null,
+      visual: <MiniForecastList rows={forecastTop} />,
       reason: categoryOnly ? CATEGORY_ONLY_EMPTY : forecastNote || portfolioForecast.scope_label || 'No forecast for this range.',
       onOpen: () => goTo('dash-forecast'),
     },
     {
       key: 'order',
-      eyebrow: KIND_LABEL.Prescriptive,
       section: 'What to order',
       num: orderTotal != null ? `${Math.round(orderTotal).toLocaleString()} pcs` : null,
+      // "most urgent first" names the order of the list under it: the suggested orders card's own order (Critical,
+      // then Urgent, then share of revenue × pieces short).
       text: orderTotal != null
-        ? `to order across ${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}`
+        ? `to order across ${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}${reorderRows.length > 0 ? ', most urgent first' : ''}`
         : null,
       visual: <MiniOrderList rows={reorderRows.slice(0, 3)} />,
-      // The suggested orders card's own order (Critical, then Urgent, then share of revenue × pieces short).
-      note: reorderRows.length > 0 ? `The first ${Math.min(3, reorderRows.length)} in the plan's list, most urgent first` : null,
       reason: lpHidden ? LP_HIDDEN_NOTE : categoryOnly ? DEL_MONTE_NO_ORDERS_REASON : noPlanNote,
       onOpen: () => goTo('dash-order'),
     },
@@ -2311,8 +2390,8 @@ const Dashboard = () => {
         )}
 
         <div
-          className={`dashboard-body${isRefreshing ? ' is-refreshing' : ''}`}
-          aria-busy={isRefreshing || !tabReady}
+          className={`dashboard-body${isRefreshing ? ' is-refreshing' : ''}${cardsLoading ? ' is-loading' : ''}`}
+          aria-busy={cardsLoading}
           data-enter-cycle={enterCycle}
           role="region"
           id="dash-tabpanel"
@@ -2389,15 +2468,9 @@ const Dashboard = () => {
               right now": money in, money parked, service risk, and work
               waiting. */}
           <div className="dash-top">
-          {/* A count the team judged unusual is kept and says so, once, as the
-              API words it (kpis.soh_count_note, Yuan 2026-10-04): the stock
-              value, the cover and the plan all read it. */}
-          {hasStock && kpis.soh_count_note && (
-            <p className="dash-gap-note" role="note">
-              <AlertTriangle size={14} aria-hidden="true" />
-              <span>{kpis.soh_count_note}</span>
-            </p>
-          )}
+          {/* A count the team judged unusual is kept and says so (kpis.soh_count_note, Yuan 2026-10-04). Since
+              2026-12-03 (Kelvin: no warning strips over the page) the note is on the Stock on hand card's "i", in the
+              API's own words, instead of a banner here. */}
           {/* One principal has category-level sales only, so these cards are
               empty on purpose and are never filled. One note says why; each
               card's own reason is behind its "?". With synthetic data on, the
@@ -2423,9 +2496,8 @@ const Dashboard = () => {
           </div>
           {/* Lead with reorder actions and the stock risks behind them, then
               show the allocation basis and inventory context. */}
-          {/* One build per tab (tabReady above): the tab's cards render once every request it shows has
-              settled, so they enter together; until then the tab's own skeleton holds their place. */}
-          {tabReady ? (
+          {/* The tab's cards stay on screen while its requests settle (cardsLoading above): each shows a
+              spinner at its centre until then (2026-12-03), instead of being swapped for a placeholder. */}
           <>
           {/* The Summary tiles on Summary and the descriptive sections only
               (Sales & stock, Top products); Forecast and What to order open on
@@ -2447,7 +2519,7 @@ const Dashboard = () => {
             <div className="kpi-tiles dash-section-anchor" id="dash-summary">
               {/* As the mockup draws them (2026-11-30): label, value, its second line, the comparisons, no icon chip and
                   no inline chart; the trends are on the tabs' own charts. */}
-              {tiles.map(({ key, Icon: _icon, iconTone: _tone, visual: _visual, ...tile }) => <KpiTile key={key} {...tile} />)}
+              {tiles.map(({ key, Icon: _icon, iconTone: _tone, visual: _visual, ...tile }) => <KpiTile key={key} compact {...tile} />)}
             </div>
           )}
           {showsSummary(tab) && soldPcs && (
@@ -2468,9 +2540,14 @@ const Dashboard = () => {
                 }}
               >
                 <LocationCaveat text={data.location_caveat} className="dash-section-caveat" />
-                <PiecesStockCard series={data.pieces_series} caveat={data.location_caveat} pesosView={salesVsStockChart} />
-                {data.plan_gaps?.available && <HowFarOffCard gaps={data.plan_gaps} policyWeeks={policyWeeks ?? 3} caveat={data.location_caveat} countLabel={planCountLabel} />}
-                <HowFastCard series={data.pieces_series} caveat={data.location_caveat} />
+                <PiecesStockCard series={data.pieces_series} caveat={data.location_caveat} pesosView={salesVsStockChart} latestPeriod={principalLatest ? periodToParam(principalLatest.month, principalLatest.year) : null} />
+                {data.plan_gaps?.available && (
+                  <HowFarOffCard gaps={data.plan_gaps} policyWeeks={policyWeeks ?? 3} caveat={data.location_caveat} countLabel={planCountLabel}
+                    planLabel={lpCycleLabel}
+                    countOn={planCount ? (planCount.counted_on ? dayLabel(planCount.counted_on) : periodLabel(planCount.period)) : null}
+                    countFlag={planCount?.flag || null} />
+                )}
+                <HowFastCard series={data.pieces_series} caveat={data.location_caveat} earlier={prior?.data?.pieces_series?.points || []} />
                 {/* The mockup's "In pesos · What is that stock worth?" (2026-11-30): the money above the plan's need beside
                     the stock with no sale, side by side, one height. */}
                 {(data.plan_gaps?.available || data.idle_stock) && (
@@ -2480,7 +2557,11 @@ const Dashboard = () => {
                       <h3>What is that stock <span className="title-accent">worth</span>?</h3>
                     </div>
                     <div className="dash-pair-equal">
-                      {data.plan_gaps?.available && <TiedUpCard gaps={data.plan_gaps} countLabel={planCountLabel} />}
+                      {data.plan_gaps?.available && (
+                        <TiedUpCard gaps={data.plan_gaps} countLabel={planCountLabel} planLabel={lpCycleLabel}
+                          countOn={planCount ? (planCount.counted_on ? dayLabel(planCount.counted_on) : periodLabel(planCount.period)) : null}
+                          countFlag={planCount?.flag || null} />
+                      )}
                       {/* #idle-stock: the Reorder page's link lands here (DashboardSteps maps it to Summary). */}
                       {data.idle_stock && (
                         <div className="dash-pair-item" id="idle-stock">
@@ -2502,16 +2583,17 @@ const Dashboard = () => {
             </div>
           )}
           {/* Summary: under the tiles, one highlight per section, each
-              opening its section (2026-11-28). */}
+              opening its section (2026-11-28). Named "Each section at a glance" (2026-12-03, Kelvin), the Summary tab's
+              own words for it (DashboardSteps): "Where do things stand?" here beside the page heading's "Where things
+              stand" read as one thing in two places. Kept last: it ends the adviser's narrative on What to order. */}
           {tab === 'summary' && (
             <div className="dash-row dash-row-trend dash-section-anchor" id="dash-glance">
+              {/* The line under the question is on the page, not behind an "i" (2026-12-03, Kelvin, the earlier cards'
+                  look): it is what says the cards open their sections. */}
               <Slot
                 kind="Summary"
-                question={<>Where do things <span className="title-accent">stand</span>?</>}
-                hint={{
-                  name: 'the summary',
-                  more: 'Each card is one section’s headline, from the same figures that section shows. Click a card to open its section.',
-                }}
+                question={<>Each section <span className="title-accent">at a glance</span></>}
+                finding="Each card is one section’s headline, from the figures that section shows. Click a card to open it."
               >
                 <SectionHighlights items={highlightItems} />
               </Slot>
@@ -2537,7 +2619,9 @@ const Dashboard = () => {
                   across the row, then every month on record, then the
                   calendar-year card with its allocation levels beside the
                   yearly bars those levels draw on. */}
-              {salesVsStockChart}
+              {/* With the Summary card's View by (2026-12-03, Kelvin): opens on pesos, this tab's own chart; Quantity shows
+                  the pieces chart. Same served figures as both views on Summary. */}
+              <PiecesStockCard series={data.pieces_series} caveat={data.location_caveat} pesosView={salesVsStockChart} latestPeriod={principalLatest ? periodToParam(principalLatest.month, principalLatest.year) : null} initialView="pesos" />
               {/* It follows the principal, not the date range. */}
               <div className="dash-heat-row">
                 <SalesHeatmap points={heatPoints} loading={!heatReady} failed={Boolean(heatReady && heatLoaded.failed)} />
@@ -2562,7 +2646,7 @@ const Dashboard = () => {
               hint={{ name: 'the top products', more: [STORY.abc.more, rangeChanges ? STORY.changes.more : null].filter(Boolean).join(' ') }}
               basis={{ detail: [BASIS.abc.detail, rangeChanges ? BASIS.classChanges.detail : null].filter(Boolean).join(' ') }}
             >
-              <div className={`dash-pair${rangeChanges ? '' : ' is-single'}`}>
+              <div className={`dash-pair${rangeChanges || changesPending ? '' : ' is-single'}`}>
               {/* The mockup's class-share bars (2026-11-25 redesign) in place
                   of the ring: the same abc_mix, the same class filter. */}
               <ClassShareCard
@@ -2582,7 +2666,9 @@ const Dashboard = () => {
                 filterTier={rangeChanges ? activeAbcFilter : null}
                 onFilterTier={rangeChanges ? (tier) => setAbcFilter({ key: requestKey, tier }) : null}
               />
-              {rangeChanges && (
+              {/* While its request is out the card keeps its place as a skeleton (2026-12-03), so the pair does
+                  not open single and then split when the changes land. */}
+              {rangeChanges ? (
                 <ClassChanges
                   changes={rangeChanges}
                   onOpen={openForecast}
@@ -2590,6 +2676,8 @@ const Dashboard = () => {
                   classFilter={activeAbcFilter}
                   onClearClassFilter={() => setAbcFilter({ key: requestKey, tier: null })}
                 />
+              ) : changesPending && (
+                <LoadingCard title="Changes in the top sellers" variant="list" rows={3} height={240} />
               )}
               </div>
             </Slot>
@@ -2630,6 +2718,9 @@ const Dashboard = () => {
                 calendar={forecastBeyondRange ? null : calendarAdj}
                 // The plan's entry test as served, for the evidence boxes (2026-11-25).
                 entryTest={pagePrincipal !== 'delmonte' ? data.forecast_accuracy?.entry_test ?? null : null}
+                // The header's "By product" table and the Test error box (2026-12-03, Kelvin, from the mockup; D1/I1, E3).
+                byProductTable={portfolioForecast.by_product?.available ? <ForecastByProductTable byProduct={portfolioForecast.by_product} /> : null}
+                comparison={portfolioForecast.model_comparison}
                 // Del Monte has no product forecasts to check, so no link.
                 footer={hasPermission(P.FORECAST_VIEW) && pagePrincipal !== 'delmonte' ? (
                   <Link
@@ -2644,11 +2735,13 @@ const Dashboard = () => {
                   </Link>
                 ) : null}
               />
-              {/* The card opened up (2026-11-30, adviser D1/D2/I1): what moves the forecast, and each product's forecast. */}
+              {/* The card opened up (2026-11-30, adviser D1/D2/I1): what moves the forecast and the models. Each product's
+                  forecast opens from the card's header since 2026-12-03. */}
               <ForecastDetails
                 byProduct={portfolioForecast.by_product}
                 movement={portfolioForecast.movement}
-                period={portfolioForecast.calendar_adjustment?.forecast_period ? periodLabel(portfolioForecast.calendar_adjustment.forecast_period) : null}
+                forecastPeriod={portfolioForecast.calendar_adjustment?.forecast_period || nextForecast?.period || null}
+                comparison={portfolioForecast.model_comparison}
               />
               {demoForecasts.length > 0 && <DemoForecastList forecasts={demoForecasts} canOpenForecast={hasPermission(P.FORECAST_VIEW)} />}
             </Slot>
@@ -2657,12 +2750,10 @@ const Dashboard = () => {
           )}
 
           {tab === 'order' && !lpHidden && (
-          // Steps 6 and 7, what to do: this cycle's order, and the money in
-          // stock that has stopped selling (Sir Catubag, 2 Oct: what to order,
-          // then what it costs or saves). The mockup's order (2026-11-27): one
-          // question; the plan's action, then the 3-week rule beside the stock
-          // with no sale, then the suggested orders. Without the plan's
-          // permission only the stock with no sale shows, under its own question.
+          // Steps 6 and 7, what to do: this cycle's order (Sir Catubag, 2 Oct:
+          // what to order, then what it costs or saves). The mockup's order
+          // (2026-12-04): one question; the orders product by product, then the
+          // plan against SSM's 3-week rule by class, then how the order is built.
             <div className="dash-row dash-row-trend dash-row-natural dash-section-anchor" id="dash-order">
                 <Slot
                   kind={lpHidden ? 'Descriptive' : 'Prescriptive'}
@@ -2673,44 +2764,29 @@ const Dashboard = () => {
                   realOnly={!lpHidden && preview && realOnly.has('reorder_preview')}
                   basis={lpHidden ? BASIS.idle : { detail: [BASIS.plan?.detail, data.idle_stock ? BASIS.idle?.detail : null].filter(Boolean).join(' ') }}
                 >
-                  {/* The plan's one action, numbered (2026-11-25 redesign): the
-                      same served figures as orderFinding and the summary cards. */}
-                  {!lpHidden && actions && reorderPreview.total_order_qty != null && reorderRows.length > 0 && (
-                    <ActionCard
-                      number={1}
-                      eyebrow="Order"
-                      title={`Order ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across ${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}`}
-                      cells={[
-                        { label: 'Plan', value: planLabel },
-                        {
-                          label: 'First in the list',
-                          value: reorderRows[0].product
-                            ? `${reorderRows[0].product} · ${reorderRows[0].notInCount ? 'not in the stock count' : reorderRows[0].stock != null ? `${Math.round(reorderRows[0].stock).toLocaleString()} on hand` : 'stock unknown'}`
-                            : null,
-                        },
-                        {
-                          label: 'Below target stock',
-                          value: actNowCount != null
-                            ? `${actNowCount.toLocaleString()} ${actNowCount === 1 ? 'product' : 'products'}`
-                              + (reorderPreview.critical_count != null && reorderPreview.critical_count <= actNowCount
-                                ? ` (${reorderPreview.critical_count} below safety stock + ${actNowCount - reorderPreview.critical_count} below target)` : '')
-                            : null,
-                          tone: actNowCount > 0 ? 'danger' : null,
-                        },
-                        {
-                          // The same products as the Summary tile "Could run out" (D3): the plan's own count, every tab.
-                          label: 'Could run out (below safety stock)',
-                          value: planGaps?.available
-                            ? `${planGaps.could_run_out.products.toLocaleString()} of ${planGaps.products.toLocaleString()} plan products · ${planFixed}` : null,
-                          tone: planGaps?.could_run_out?.products > 0 ? 'danger' : null,
-                        },
-                      ]}
-                      action={hasPermission(P.LP_VIEW) ? (
-                        <Link to="/reorder" className="band-link">Review in Reorder <ArrowRight size={12} aria-hidden="true" /></Link>
-                      ) : null}
+                  {/* The orders, product by product, first (2026-12-04, the redesign mockup; adviser F1: per product,
+                      the total last; H2: the rule behind each status on the card). It replaces the action card, whose
+                      total led the tab, and its counts now sit beside each status's rule. */}
+                  {!lpHidden && (
+                    <PlanOrdersCard
+                      rows={reorderRows.slice(0, 8)}
+                      totalOrderQty={reorderPreview.total_order_qty ?? null}
+                      orderCount={orderingCount ?? null}
+                      planCount={reorderPreview.plan_count ?? null}
+                      criticalCount={planStatusCount('critical')}
+                      urgentCount={planStatusCount('urgent')}
+                      outOfStockCount={planStatusCount('outofstock')}
+                      emptyReason={categoryOnly ? CATEGORY_ONLY_EMPTY : pagePrincipal === 'delmonte' ? DEL_MONTE_NO_ORDERS_REASON : noPlan ? noPlanNote : undefined}
+                      weights={reorderPreview.lp_weights}
+                      cycleLabel={lpCycleLabel}
+                      runLabel={planRun ? `run ${planRun}` : null}
+                      calendarNote={planCalendarNote}
+                      calendarSummary={planCalendarSummary}
+                      inputsArePlaceholders={Boolean(data.policy_comparison?.inputs_are_placeholders)}
+                      canReview={hasPermission(P.LP_VIEW)}
                     />
                   )}
-                  {/* The plan against SSM's 3-week rule (the stock with no sale moved to Sales & stock, 2026-11-30). */}
+                  {/* The plan against SSM's 3-week rule, by class (the stock with no sale moved to Sales & stock, 2026-11-30). */}
                   {(policyPlaceholder || (SHOW_POLICY_CARD && !lpHidden)) && (
                     <div className="dash-pair is-single">
                       {/* While the policy card stays off (SHOW_POLICY_CARD, above), its
@@ -2726,25 +2802,8 @@ const Dashboard = () => {
                       )}
                       {/* The policy question this project exists to answer, once its
                           comparison is corrected (SHOW_POLICY_CARD). */}
-                      {SHOW_POLICY_CARD && !lpHidden && <PolicyComparisonWidget comparison={data.policy_comparison} />}
+                      {SHOW_POLICY_CARD && !lpHidden && <PlanVsRuleCard comparison={data.policy_comparison} canReview={hasPermission(P.LP_VIEW)} />}
                     </div>
-                  )}
-                  {!lpHidden && (
-                  <ReorderRecommendationWidget
-                    // The eight most urgent (2026-11-30, adviser F1: product by product, the total last); the
-                    // Reorder page has every row ("Review in Reorder").
-                    rows={reorderRows.slice(0, 8)}
-                    totalOrderQty={reorderPreview.total_order_qty ?? null}
-                    orderCount={orderingCount ?? null}
-                    // One prop (a second emptyReason below used to override this one).
-                    emptyReason={categoryOnly ? CATEGORY_ONLY_EMPTY : pagePrincipal === 'delmonte' ? DEL_MONTE_NO_ORDERS_REASON : noPlan ? noPlanNote : undefined}
-                    weights={reorderPreview.lp_weights}
-                    cycleLabel={lpCycleLabel}
-                    runLabel={planRun ? `run ${planRun}` : null}
-                    calendarNote={planCalendarNote}
-                    calendarSummary={planCalendarSummary}
-                    inputsArePlaceholders={Boolean(data.policy_comparison?.inputs_are_placeholders)}
-                  />
                   )}
                   {/* The plan's inputs in plain words (adviser 0:03:41: "what are the input variables?"). */}
                   {!lpHidden && !noPlan && <OrderPlanExplainer rows={reorderRows.slice(0, 8)} policyWeeks={policyWeeks ?? 3} />}
@@ -2755,7 +2814,6 @@ const Dashboard = () => {
             </div>
           )}
           </>
-          ) : <TabSkeleton tab={tab} />}
 
         </div>
       </div>

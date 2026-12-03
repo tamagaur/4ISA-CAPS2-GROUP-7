@@ -21,6 +21,8 @@ import { ChartTable, ChartViewToggle } from './ChartTable';
 import { GRID_PROPS } from './ChartZoom';
 import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
+import { changeCause, excludedAhead, moveTag, pesoPrice, pickLead } from '../utils/changeHeadline';
+import { changeTone } from '../utils/changeVerdict';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
 import { FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
@@ -934,7 +936,9 @@ export const OVER_RUN_COLUMNS = [
 // range against the same months a year before, ranked on one revenue rule.
 // How many each side names before "See all" opens the rest, in place.
 const LIST_PREVIEW = 5;
-const COMPACT_BARS = 8;
+// The Dashboard's Changes card: 6 rows before "See all" (2026-12-03, Kelvin: 8 rows made it much taller than the class
+// shares beside it, leaving that card half empty).
+const COMPACT_BARS = 6;
 
 // One product's class in the comparison period and now, from the payload's
 // own compare_class / class (null = not ranked in that range; the item's
@@ -1035,7 +1039,7 @@ const noDataSide = (item) => [item.pieces_note, item.compare_pieces_note].some((
 const NO_DATA_NOTES = new Set(['not_collected', 'category_absent']);
 const hasNoDataSide = (item) => NO_DATA_NOTES.has(item.class_note) || NO_DATA_NOTES.has(item.compare_class_note) || noDataSide(item);
 
-const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
+const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this period', compareLabel = 'a year earlier' }) => {
   const byPieces = view === VIEW_BY.PIECES;
   const format = byPieces ? signedPiecesPcs : signedPesos;
   // The mockup's columns (2026-11-30): Pieces · Pesos · Price/pc on the row's own line, the measure the bars
@@ -1053,58 +1057,101 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
       // Price/pc only where both sides have a price; otherwise "n/a" (a side with no sale, or returns at or above sales).
       { text: item.change_price_pct == null && item.change_price_reason ? 'n/a' : signedPctText(item.change_price_pct) },
     ] : null,
-    // A possible code change (backend/recode_candidates, Yuan's D5) is flagged, not read as a real entry or exit. A MERGED
-    // pair (Yuan's R1) is a real entry or exit: its old code's history is counted under the new code, said on the second line.
-    tag: item.recode_candidate && !item.recode_candidate.merged ? 'Possible code change' : side === 'entered' ? 'Joined' : 'Left',
+    side,
+    // A possible code change (backend/recode_candidates, Yuan's D5; the pairs are listed in docs/RECODE_CANDIDATES.md)
+    // is flagged, not read as a real entry or exit. A MERGED pair (Yuan's R1) is a real entry or exit: its old code's
+    // history is counted under the new code, said on the second line. Otherwise the tag names the other class or that
+    // nothing sold (utils/changeHeadline.moveTag; the mockup's class letter, and "Left" no longer bare).
+    tag: item.recode_candidate && !item.recode_candidate.merged ? 'Possible code change' : moveTag(item, side),
     recode: item.recode_candidate && !item.recode_candidate.merged ? item.recode_candidate : null,
-    detail: item.recode_candidate?.merged ? `Merged from ${item.recode_candidate.old_code}` : undefined,
-    priceNa: item.change_price_pct == null && item.change_price_reason ? item.change_price_reason : null,
+    excluded: Boolean(item.recode_candidate && !item.recode_candidate.merged),
+    // Name first, SKU code under it (Sir Catubag, 2 Oct 2026: "product name first, code underneath — everywhere").
+    detail: [item.sku_id, item.recode_candidate?.merged ? `merged from ${item.recode_candidate.old_code}` : null]
+      .filter(Boolean).join(' · ') || undefined,
+    // The served item, for the headline's figures (both periods' pieces and pesos, the price per piece in each).
+    raw: item,
     noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
   });
   const items = [...entered.map(row('entered')), ...left.map(row('left'))];
   const valued = items.filter((it) => typeof it.value === 'number');
-  // Possible code changes stay in the list, flagged, but never lead the headline (D5): until Yuan confirms a pair,
-  // an old code's "drop" may be the same product sold under its new code.
-  const leadPool = valued.filter((it) => !it.recode);
-  const leftOut = valued.length - leadPool.length;
-  const recodeCount = items.filter((it) => it.recode).length;
-  const priceNaCount = items.filter((it) => it.priceNa).length;
   // The headline follows the sort switch (2026-11-25, Audrey: it showed the
   // biggest drop whatever was picked, so every switch read negative).
   const [sort, setSort] = useState('size');
+  // The bars animate after a sort only (2026-12-03, Kelvin: no animation on the Pesos / Quantity switch). Switching
+  // View by turns it off until the next sort, so the rows are redrawn at their new lengths at once.
+  const [sorted, setSorted] = useState(false);
+  const [seenView, setSeenView] = useState(view);
+  if (seenView !== view) {
+    setSeenView(view);
+    setSorted(false);
+  }
   if (items.length === 0) return <p className="pending-change-empty">None joined or left.</p>;
-  const drop = leadPool.reduce((m, it) => (it.value < (m?.value ?? 0) ? it : m), null);
-  const rise = leadPool.reduce((m, it) => (it.value > (m?.value ?? 0) ? it : m), null);
-  const biggest = leadPool.reduce((m, it) => (Math.abs(it.value) > Math.abs(m?.value ?? 0) ? it : m), null);
-  const lead = { size: biggest, up: rise, down: drop }[sort];
+  // The headline is the list's first row in the order picked (2026-12-03, Kelvin), so it is always a row on screen.
+  // A possible code change never leads it (D5): until Yuan confirms a pair, an old code's "drop" may be the same
+  // product sold under its new code. Those it skips are counted, so the reader knows why the lead is not row one.
+  const lead = pickLead(items, sort);
+  const ahead = excludedAhead(items, lead, sort);
   const leadWords = {
     size: lead && lead.value < 0 ? 'the biggest change, a drop' : 'the biggest change, a rise',
     up: 'the biggest rise',
     down: 'the biggest drop',
   }[sort];
+  // Good or bad (adviser 2026-11-29: "is it good or bad?"): more sold is better, in pieces or pesos (utils/changeVerdict).
+  const tone = lead ? changeTone(lead.value, 'up') : null;
+  const toneText = tone === 'better' || tone === 'worse' ? `, ${tone}` : '';
+  const aheadText = ahead > 0
+    ? ` · ${ahead === 1 ? 'the row above it is a possible code change' : `the ${ahead} rows above it are possible code changes`}`
+    : '';
+  // Pieces and pesos together, in figures, never a percent (adviser 2026-11-29: B2 "peso and quantity should always
+  // come together", A1 quantity first, A5 a percent can mislead: +3,474% was 606 pieces growing to 21,659). The
+  // measure View by names leads, with both periods' figures; the other measure follows; then whether the change came
+  // from the number of pieces or from the price (B1), from the price per piece in each period (utils/changeHeadline).
+  const r = lead?.raw;
+  const sides = !r ? null : byPieces
+    ? (isMissing(r.compare_pieces) || isMissing(r.pieces) ? null
+      : `${Math.round(r.compare_pieces).toLocaleString()} → ${Math.round(r.pieces).toLocaleString()} pcs`)
+    : (isMissing(r.compare_revenue) || isMissing(r.revenue) ? null
+      : `${formatCompactPesos(r.compare_revenue)} → ${formatCompactPesos(r.revenue)}`);
+  const other = !r ? null : byPieces
+    ? (isMissing(r.change_pesos) ? null : `pesos ${signedPesos(r.change_pesos)}`)
+    : (isMissing(r.change_pieces) ? null : `pieces ${signedPiecesPcs(r.change_pieces)}`);
+  const cause = withPieces ? changeCause(r) : null;
+  const driverText = { quantity: 'quantity moved more than price', price: 'price moved more than quantity', both: 'quantity and price moved as much' };
+  const causeText = !cause ? null : {
+    price: () => `price per piece ${pesoPrice(cause.before)} → ${pesoPrice(cause.now)} (${signedPctText(cause.pct)}), so ${driverText[cause.driver]}`,
+    no_sale_now: () => `no sale in ${label}, so all of the change is quantity`,
+    no_sale_before: () => `no sale in ${compareLabel}, so all of the change is quantity`,
+    returns: () => 'no price per piece: returns met or exceeded sales in one of the periods',
+  }[cause.kind]();
+  const tail = [other, causeText].filter(Boolean).map((t) => ` · ${t}`).join('');
   return (
     <>
       {lead ? (
         <CardLede num={format(lead.value)}>
-          <strong>{lead.name}</strong>, {leadWords} ({lead.tag === 'Joined' ? 'joined' : 'left'} the top sellers)
-          {leftOut > 0 ? ` · ${leftOut} possible code ${leftOut === 1 ? 'change' : 'changes'} left out of this headline` : ''}
+          <strong>{lead.name}</strong> ({sides ? `${sides}${toneText}` : `${lead.side === 'entered' ? 'joined' : 'left'} the top sellers${toneText}`}), {leadWords}
+          {tail}{aheadText}
         </CardLede>
       ) : valued.length > 0 && (
         <CardLede num="—">
-          {sort === 'up' ? 'None of these products sold more than a year earlier.' : 'None of these products sold less than a year earlier.'}
+          {valued.every((it) => it.excluded)
+            ? 'Every change here is a possible code change, so none leads this headline.'
+            : sort === 'up' ? 'None of these products sold more than a year earlier.' : 'None of these products sold less than a year earlier.'}
         </CardLede>
       )}
       <DivergingBars
         items={items}
         format={format}
         sort={sort}
-        onSortChange={setSort}
+        onSortChange={(next) => { setSort(next); setSorted(true); }}
+        // Bars grow out from 0 after a sort (2026-12-03, Kelvin), as on How far off; not on the Pesos / Quantity switch
+        // nor on first load (same night, Kelvin: "so it does not animate").
+        animate={sorted}
         preview={COMPACT_BARS}
         columns={withPieces ? ['Pieces', 'Pesos', 'Price/pc'] : null}
         columnsLead={withPieces ? 'Product' : null}
-        upLabel={byPieces ? 'Sold more pieces than a year earlier' : 'Sold more than a year earlier'}
-        downLabel={byPieces ? 'Sold fewer pieces' : 'Sold less'}
+        upLabel={byPieces ? 'Sold more pieces than a year earlier' : 'Sold more in pesos than a year earlier'}
+        downLabel={byPieces ? 'Sold fewer pieces' : 'Sold less in pesos'}
         ariaLabel={`Changes in ${byPieces ? 'pieces sold' : 'revenue'} of the products that joined or left the top sellers`}
       />
       {valued.length < items.length && (
@@ -1114,15 +1161,9 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
             ? ': "no data" where the sales of a period were not collected (never counted as 0).' : '.'}
         </p>
       )}
-      {recodeCount > 0 && (
-        <p className="range-note">
-          {recodeCount.toLocaleString()} marked &quot;Possible code change&quot;: the product stopped selling while a near-identical code
-          started around the same month (or the reverse). Unconfirmed until Yuan reviews the pair (docs/RECODE_CANDIDATES.md).
-        </p>
-      )}
-      {withPieces && priceNaCount > 0 && (
-        <p className="range-note">Price/pc n/a: a side with no sale, or with returns at or above sales, has no meaningful price per piece.</p>
-      )}
+      {/* The "Possible code change" and "Price/pc n/a" notes moved to the card's "How this is measured" (2026-12-03,
+          Kelvin: the card stood far taller than the class shares beside it; Audrey 2026-11-25: no long text below the
+          graphs). Each flagged row still carries its tag. */}
     </>
   );
 };
@@ -1212,6 +1253,12 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
       {changes.principals.map((p) => {
         const noun = p.grain === 'sku' ? 'products' : 'categories';
         const one = p.grain === 'sku' ? 'product' : 'category';
+        // The Dashboard's rows under the class filter, and how many of them are possible code changes (said in
+        // "How this is measured"; each such row is tagged).
+        const shownEntered = (p.entered || []).filter(inClassFilter(classFilter, 'entered'));
+        const shownLeft = (p.left || []).filter(inClassFilter(classFilter, 'left'));
+        const recodeShown = [...shownEntered, ...shownLeft]
+          .filter((i) => i.recode_candidate && !i.recode_candidate.merged).length;
         // A side where nothing at all was collected (Del Monte, Mar 2024 -
         // Feb 2025). The backend marks every compared category's revenue on
         // that side `not_collected` (backend/marts._unranked_side, only when
@@ -1264,10 +1311,12 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                   <>
                     {!p.pieces_basis && <p className="range-note">{names[p.principal] || p.principal} is shown in pesos only: its sales come without pieces.</p>}
                     <ChangeBars
-                      entered={(p.entered || []).filter(inClassFilter(classFilter, 'entered'))}
-                      left={(p.left || []).filter(inClassFilter(classFilter, 'left'))}
+                      entered={shownEntered}
+                      left={shownLeft}
                       onOpen={openRow}
                       view={p.pieces_basis ? shownView : VIEW_BY.PESOS}
+                      label={changes.label}
+                      compareLabel={changes.compare_label}
                     />
                   </>
                 ) : (
@@ -1279,9 +1328,22 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                 {compact ? (
                   <HowMeasured>
                     <p>{p.revenue_rule}</p>
-                    <p>Each bar is a product&apos;s change between {changes.compare_label} and {changes.label}: in pesos at {p.pesos_basis}, or in pieces when View by is Quantity. Joined: entered the top sellers; Left: dropped out of them.</p>
+                    <p>Each bar is a {one}&apos;s change between {changes.compare_label} and {changes.label}: in pesos at {p.pesos_basis}, or in pieces when View by is Quantity. Joined from Class B: in Class B a year earlier, in the top sellers (Class A) now; Left for Class C: the other way. &quot;No sale&quot;: it sold nothing in that period.</p>
                     {p.pieces_basis && (
                       <p>Pieces: {p.pieces_basis}. Price per piece = pesos ÷ pieces for each period; its change is the newer price against the earlier one. A product with no pieces on a side has no price there, never one worked out from 0.</p>
+                    )}
+                    {p.pieces_basis && (
+                      <p>The headline is the list&apos;s first row in the order picked, skipping a possible code change: its change in the measure View by shows, with both periods&apos; figures, then its change in the other measure. Then whether the change came more from the number of pieces sold or from the price: the price per piece in each period, and which of the two moved more, each compared as the ratio of now to a year earlier. A product with no sale in one period has no price there, so all of its change is in the number of pieces. More sold is better.</p>
+                    )}
+                    {p.pieces_basis && (
+                      <p>Price/pc n/a: a side with no sale, or with returns at or above sales, has no meaningful price per piece.</p>
+                    )}
+                    {recodeShown > 0 && (
+                      <p>
+                        {recodeShown.toLocaleString()} marked &quot;Possible code change&quot;: the product stopped selling while a
+                        near-identical code started around the same month (or the reverse). Not yet confirmed as the same product, so
+                        it never leads the headline.
+                      </p>
                     )}
                   </HowMeasured>
                 ) : <p className="range-source">{p.revenue_rule}</p>}

@@ -277,12 +277,70 @@
 .diverging-cell.is-on.is-up { color: #1E3A8A; }
 .diverging-cell.is-on.is-down { color: #B45309; }
 .diverging-detail { display: block; flex-basis: 100%; font-size: 11.5px; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The mockup's rows (2026-12-03, How far off; DivergingBars `stacked`): the ABC class as a badge before the name, the
+   row's figures on a second line under it, the value alone on the right. */
+.diverging-rows.is-stacked { gap: 10px; }
+/* The name column reaches 420px (2026-12-03): fewer long product names wrap, so rows stay two lines high. */
+.diverging-rows.is-stacked .diverging-row { grid-template-columns: minmax(150px, 420px) minmax(0, 1fr) 96px; column-gap: 16px; }
+.diverging-rows.is-stacked .diverging-name { align-items: flex-start; gap: 8px; flex-wrap: nowrap; }
+.diverging-lead {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: #F1F5F9;
+  color: #475569;
+}
+.diverging-lead:empty { background: transparent; }
+/* ABC class colours (2026-12-03): the app's plum ramp (theme/colors.js abcA / abcB / abcC), as filled badges so that
+   the light C stays readable (WCAG contrast computed 2026-12-03: A 9.3, B 4.7, C 6.3 to 1; a plain light-plum C letter
+   on white would be 1.9). */
+.diverging-lead.is-abc-a { background: #76295E; color: #FFFFFF; }
+.diverging-lead.is-abc-b { background: #A9579A; color: #FFFFFF; }
+.diverging-lead.is-abc-c { background: #D7AFCC; color: #5A1F47; }
+.diverging-name-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.diverging-rows.is-stacked .diverging-name-body > span:first-child,
+.diverging-rows.is-stacked .diverging-name-body > .diverging-open {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F172A;
+}
+.diverging-rows.is-stacked .diverging-detail { white-space: normal; font-size: 12.5px; }
+.diverging-rows.is-stacked .diverging-value { font-size: 16px; font-weight: 800; }
+/* A warning inside the second line (adviser F6, 2026-11-09: every not-in-count marker red). */
+.diverging-detail-alert { color: #B91C1C; font-weight: 600; }
+/* The unit and scale under the bars (2026-12-03, adviser principle 1: every chart states its unit). */
+.diverging-axis { margin-top: 2px; }
+.diverging-axis-label { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
+.diverging-scale { position: relative; height: 16px; }
+.diverging-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  color: #8792A2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.diverging-tick.is-start { transform: none; }
+.diverging-tick.is-end { transform: translateX(-100%); }
 .diverging-bar.is-up { background: #3B5BA9; }
 /* Stock status colours (2026-11-30, the mockup's How far off): blue more than needed, grey below the need but above
-   target, amber running low, red could run out. Lightness differs too, so they read apart without hue alone. */
+   target, amber below the required on hand, red could run out. The amber moved yellower on 2026-12-03 (was #D4A23A,
+   read too close to the red): dataviz validate_palette, blue / amber / red, lightness band passes, worst pair
+   amber-red ΔE 25.7 normal vision and 21.1 deuteranopia (were 23.0 / 17.6). The amber is under 3:1 on white, so
+   every bar keeps its value beside it. */
 .diverging-bar.is-over, .diverging-sw.is-over { background: #3B5BA9; }
 .diverging-bar.is-covered, .diverging-sw.is-covered { background: #94A3B8; }
-.diverging-bar.is-low, .diverging-sw.is-low { background: #D4A23A; }
+.diverging-bar.is-low, .diverging-sw.is-low { background: #E3AA2C; }
 .diverging-bar.is-out, .diverging-sw.is-out { background: #C84040; }
 .diverging-bar.is-down { background: #E8710A; }
 .diverging-value {
@@ -294,6 +352,13 @@
 }
 .diverging-value.is-up { color: #1E3A8A; }
 .diverging-value.is-down { color: #B45309; }
+/* A value in its bar's status colour (2026-12-03, How far off): the same colour means the same thing. The amber value
+   is a dark gold since 2026-12-03 (was #B45309, ΔE 9.1 from the red, below the validator's floor of 15): #6B4E00
+   against #B91C1C is ΔE 17.1 normal vision, 7.74:1 and 6.47:1 on white. No dark amber stays apart from red for
+   protanopia (ΔE 3.0), so for colour-blind readers the bar beside each value carries the status. */
+.diverging-value.is-over { color: #1E4E8C; }
+.diverging-value.is-low { color: #6B4E00; }
+.diverging-value.is-out { color: #B91C1C; }
 .diverging-foot {
   display: flex;
   flex-wrap: wrap;
@@ -320,12 +385,12 @@
 
 @media (max-width: 560px) {
   .diverging-row { grid-template-columns: minmax(0, 1fr) 76px; }
-  .diverging-track { grid-column: 1 / -1; order: 3; }
+  .diverging-rows.is-stacked .diverging-row { grid-template-columns: minmax(0, 1fr) 76px; }
+  .diverging-track, .diverging-scale { grid-column: 1 / -1; order: 3; }
 }
 
 /* Seasonality heatmap (SalesHeatmap.jsx) */
 .dash-heat-row { margin-top: var(--card-gap); }
-.reorder-mini-bar-none { color: #94A3B8; }
 .heat-wrap { overflow-x: auto; overflow-y: hidden; padding: 4px; margin: -4px; }
 .heat-grid {
   min-width: 620px;
@@ -427,23 +492,6 @@
 .heat-scale { display: inline-flex; align-items: center; gap: 8px; }
 .heat-scale-bar { width: 120px; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #E3F4F6, #0B5F6A); }
 
-/* Suggested orders: stock bar per row and row tints (Charts.jsx) */
-.reorder-mini-table tr.is-critical { background: #FEF6F5; }
-.reorder-mini-table tr.is-urgent { background: #FFFBF3; }
-.reorder-mini-bar {
-  position: relative;
-  display: block;
-  width: 120px;
-  height: 12px;
-  background: #EEF1F5;
-  border-radius: 4px;
-}
-.reorder-mini-bar-stock { position: absolute; left: 0; top: 0; bottom: 0; background: #334155; border-radius: 4px 0 0 4px; }
-.reorder-mini-bar-order { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #A5B4FC 0 4px, #C7D2FE 4px 8px); }
-.reorder-mini-bar-ss { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #D92D20; }
-.reorder-mini-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #475569; margin-top: 8px; }
-.reorder-mini-legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-
 /* Idle stock ranked bars (RangeCards.jsx) */
 .idle-bars { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .idle-bar-row { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 74px; gap: 10px; align-items: center; }
@@ -461,7 +509,7 @@
   gap: var(--card-gap);
 }
 .kpi-tile {
-  background: #fff;
+  background: var(--card-surface, #fff);
   border: 1px solid #E7EBF0;
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
@@ -472,9 +520,21 @@
   min-width: 0;
   min-height: 160px;
   box-sizing: border-box;
+  /* Floating, not flat (2026-12-03, Kelvin): the tile rises a little and its
+     shadow deepens on hover. No motion under reduce-motion. */
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+@media (hover: hover) {
+  .kpi-tile:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kpi-tile { transition: none; }
+  .kpi-tile:hover { transform: none; }
 }
 .kpi-tile.is-danger { border-color: #F5C2C0; }
 .kpi-tile.is-watch { border-color: #F2D49B; }
+/* The mockup's blue for stock held above need (2026-12-03, Kelvin): to watch, not an alarm. */
+.kpi-tile.is-above { border-color: #BFD3EA; }
 .kpi-tile-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .kpi-tile-label {
   margin: 0;
@@ -527,6 +587,7 @@
 }
 .kpi-tile-value.is-danger { color: #B42318; }
 .kpi-tile-value.is-watch { color: #8A5300; }
+.kpi-tile-value.is-above { color: #1E4E8C; }
 .kpi-tile-unit { font-size: 15px; font-weight: 600; color: #64748B; }
 .kpi-tile-visual { min-height: 26px; display: flex; align-items: center; }
 .kpi-tile-foot {
@@ -566,6 +627,31 @@
 .kpi-tile-pill { max-width: 100%; white-space: normal; }
 .kpi-tile-badge { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; background: #E6F4EC; color: #1F7A4A; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
 .kpi-tile-second { display: block; flex-basis: 100%; font-size: 13px; color: #475569; margin-top: 2px; line-height: 1.4; }
+/* The Dashboard's trimmed tiles (compact, 2026-12-03, Kelvin: "a bit bigger for readability"): with the long lines gone,
+   the line under the value and the pills read larger and darker. Other pages' tiles are unchanged. */
+.kpi-tile.is-compact .kpi-tile-second { font-size: 15px; font-weight: 600; color: #334155; }
+.kpi-tile.is-compact .kpi-tile-pill { font-size: 13px; padding: 3px 10px; }
+/* Side by side when the card is wide enough, stacked when it is not (2026-12-03, Kelvin): a wide card no longer leaves its
+   right half empty, and a narrow one still never squeezes a pill. Order unchanged: the month before, then a year ago. */
+.kpi-tile.is-compact .kpi-tile-pills { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* A tile's routed link (2026-12-03, Kelvin): dark, underlined, with an arrow, so it reads as "this goes somewhere". */
+.kpi-tile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1E293B;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.kpi-tile-link:hover { color: #0F172A; }
+.kpi-tile-link svg { flex: none; transition: transform 0.15s ease; }
+.kpi-tile-link:hover svg { transform: translateX(3px); }
+.kpi-tile-link:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 3px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .kpi-tile-link svg { transition: none; } }
 
 /* A card header with its controls (2026-11-30, adviser B2): the title on the
    left, the View by drop-down pinned to the right edge even when it wraps. */
@@ -945,3 +1031,25 @@
    against the button, so on a scrolling page it never escapes to the body and
    lengthens the document (it added a blank screen under SKU Forecast). */
 .dash-info-btn { position: relative; }
+
+/* Opt-in animation (2026-12-03, asked by Kelvin; How far off, Changes, Category Trends): when a sort or the caller's
+   view toggle changes, the rows are drawn afresh and each bar grows out from 0, one row after another (at most 10
+   steps of 20ms), and its figure fades in. "See all" keeps the rows on screen and slides their bars to the new
+   scale. Short on purpose, so nothing waits on it; off for anyone who asks the system for less motion. */
+@keyframes diverging-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes diverging-fade { from { opacity: 0; } to { opacity: 1; } }
+.diverging-rows.is-animated .diverging-bar {
+  transform-origin: left center;
+  animation: diverging-grow 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--diverging-i, 0) * 20ms);
+  transition: left 0.35s ease, width 0.35s ease;
+}
+.diverging-rows.is-animated .diverging-bar.is-from-zero-right { transform-origin: right center; }
+.diverging-rows.is-animated .diverging-value {
+  animation: diverging-fade 0.3s ease both;
+  animation-delay: calc(var(--diverging-i, 0) * 20ms + 0.1s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .diverging-rows.is-animated .diverging-bar,
+  .diverging-rows.is-animated .diverging-value { animation: none; transition: none; }
+}

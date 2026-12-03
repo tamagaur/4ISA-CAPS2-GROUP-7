@@ -412,7 +412,7 @@ from analytics.params import POLICY_COVER_WEEKS as POLICY_WEEKS
 # AVG_WEEKS_PER_MONTH stays importable from here for older tests; the rule itself is backend/three_week_rule.
 from analytics.params import WEEKS_PER_MONTH as AVG_WEEKS_PER_MONTH  # noqa: F401
 from backend.chart_insights import kpi_trend, portfolio_forecast_insight, sales_vs_stock_insight
-from backend import dashboard_pieces, forecast_breakdown, three_week_rule
+from backend import dashboard_pieces, forecast_breakdown, model_comparison, plan_vs_rule, three_week_rule
 from backend.data_notes import COVER_CAVEATS, flagged_count_note, partial_stock_counts, unusual_stock_snapshots
 from backend.periods import PERIOD_PATTERN
 from backend.deps import TokenPayload, get_db
@@ -1285,19 +1285,30 @@ def _reorder_preview_query(scope: str, mode: str, lp_cycle, stock_period, abc_pe
     }
 
 
-def _policy_rows_query(scope: str, mode: str, lp_cycle) -> tuple[str, dict]:
+def _policy_rows_query(scope: str, mode: str, lp_cycle, abc_periods: dict[str, str] | None = None) -> tuple[str, dict]:
+    # `tier` (2026-12-04, What to order's plan vs rule by class, backend/plan_vs_rule.py): each product's class in the
+    # cycle month's ABC run, the exact period as every cohort reads it (recommendations.py's `abc` join, not the
+    # display-only carried-forward tier). A LEFT JOIN on one row per product: the rows and their sums are unchanged.
+    # sku_id and product_name (same day, plan_vs_rule.by_rule): the product lists of the two sides of the rule.
     lp_src, lp_params = lp_source(mode)
     fc_src, fc_params = forecast_source(mode)
     return f"""
-            SELECT lr.planning_cycle_date, lr.ss_i, lr.rop_i, fr.forecast_value
+            SELECT lr.planning_cycle_date, lr.ss_i, lr.rop_i, fr.forecast_value, abc.tier,
+                   pd.sku_code AS sku_id, pd.product_name
             FROM {lp_src} lr
             JOIN Product_Dimension pd ON pd.product_key = lr.product_key
             JOIN {fc_src} fr
               ON fr.product_key = lr.product_key AND fr.forecast_date = lr.planning_cycle_date
+            LEFT JOIN (
+                SELECT DISTINCT ON (product_key) product_key, tier
+                FROM abc_classification
+                WHERE {abc_method_sql()} AND {abc_period_pred()}
+                ORDER BY product_key, classification_period DESC
+            ) abc ON abc.product_key = lr.product_key
             WHERE {PLAN_STATUS_SQL}
               {_lp_cycle_filter(lp_cycle)}
               {_principal_filter(scope)}
-        """, {"current_cycle": lp_cycle, **lp_params, **fc_params}
+        """, {"current_cycle": lp_cycle, **lp_params, **fc_params, **abc_period_params(abc_periods or {})}
 
 
 def _range_periods(db: Session, period: str | None, start_period: str | None, scope: str) -> list[str]:
@@ -1350,7 +1361,7 @@ def _prefetch(db: Session, scope: str, mode: str, period: str | None, start_peri
         _pending_keys_query(mode, lp_cycle),
         _reorder_preview_query(scope, mode, lp_cycle, rp_stock_period, _cycle_abc_periods(db, scope, lp_cycle),
                                _recommendation_present(db)),
-        _policy_rows_query(scope, mode, lp_cycle),
+        _policy_rows_query(scope, mode, lp_cycle, _cycle_abc_periods(db, scope, lp_cycle)),
     ]
     wave2 += [marts.pareto_query(range_start, range_end, who, mode)
               for who in ("unilever", "delmonte") if scope in ("all", who)]
@@ -2371,6 +2382,10 @@ def get_dashboard(
         # The card opened up (2026-11-30, adviser D1/D2/I1; backend/forecast_breakdown.py, stored values only):
         # each product's forecast and model, and the steps from the latest month's sales to the forecast.
         "by_product": forecast_breakdown.by_product(db, mode, gated_rows),
+        # Adviser E3 (2026-12-03): the model used against the 3-month average, per route; the pinned table of
+        # docs/ACCURACY_AS_SERVED.md with its date (backend/model_comparison.py), not recomputed, not range-bound.
+        "model_comparison": (model_comparison.per_route() if scope in ("all", "unilever") else model_comparison.unavailable(
+            "No product-level forecasts exist for Del Monte: its sales data is category grain, so there are no models to compare.")),
         # The steps always start from the latest month with sales (never the range's last month): the month the
         # forecast follows (Yuan, 2026-12-02; it read "Dec 2023's sales -> Mar 2026's forecast" on a 2023 range).
         "movement": forecast_breakdown.movement(gated_rows, (
@@ -2488,7 +2503,8 @@ def get_dashboard(
     # lr.planning_cycle_date); products missing the forecast drop out of
     # both sums. Both sides are in the demand series' unit — see the
     # docstring section above for why this stays in units, not pesos.
-    policy_rows = batch.rows(db, *_policy_rows_query(scope, mode, lp_cycle))
+    policy_abc_periods = _cycle_abc_periods(db, scope, lp_cycle)
+    policy_rows = batch.rows(db, *_policy_rows_query(scope, mode, lp_cycle, policy_abc_periods))
     policy_rows = [
         r for r in policy_rows
         if r["forecast_value"] is not None and r["ss_i"] is not None and r["rop_i"] is not None
@@ -2526,6 +2542,14 @@ def get_dashboard(
                 if float(r["rop_i"]) > three_week_rule.rule_from_forecast(float(r["forecast_value"]))
             ),
             "rule_weeks": POLICY_WEEKS,
+            # The same rows by ABC class (2026-12-04, backend/plan_vs_rule.py), adding up to the totals above, and the
+            # run each principal's class comes from (a class always names its period).
+            "by_class": plan_vs_rule.by_class(policy_rows),
+            # The same rows split by the rule itself (target above 3 weeks or not), each side with its products and
+            # its safety stock's share of its target (plan_vs_rule.by_rule): the plan is Class A only, so by_class
+            # alone is one bar.
+            "by_rule": plan_vs_rule.by_rule(policy_rows),
+            "class_periods": {k: v for k, v in policy_abc_periods.items() if v},
             "rule_definition": three_week_rule.DEFINITIONS["forecast"],
             # The window the safety stock covers, from the same placeholder
             # dict the run takes its defaults from (lp_model_info).
@@ -2545,6 +2569,9 @@ def get_dashboard(
             "lp_target_weeks": None,
             "skus_above_rule": None,
             "rule_weeks": POLICY_WEEKS,
+            "by_class": [],
+            "by_rule": [],
+            "class_periods": {k: v for k, v in policy_abc_periods.items() if v},
             "window_business_days": PLACEHOLDERS["review_days"] + PLACEHOLDERS["lead_days"],
             "inputs_are_placeholders": True,
             "blocked_reason": (

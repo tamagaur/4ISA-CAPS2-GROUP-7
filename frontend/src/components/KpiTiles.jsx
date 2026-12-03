@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import InfoTip from './InfoTip';
 import { prefersReducedMotion } from '../theme/motion';
 import './ui/cardParts.css';
@@ -65,13 +66,20 @@ const useCountUp = (text) => {
 // second: the line under the value (pesos under pieces, adviser A1).
 // verdict: one short sentence saying which way is better ("Down on Jan 2026 (worse)").
 // onOpen / to: the value opens its list (button) or its page (Link).
+// link: { text, to } — a routed text link in the foot ("See each product →"), shown only when the caller passes a
+//   route the user may open, so it never leads nowhere.
+// compact: the Dashboard's trimmed face (2026-12-03, Kelvin: "remove the long texts" on the Dashboard's KPI cards):
+//   the value, its one line (second), the pills and the link only; context and verdict move onto the label's "i",
+//   so nothing is lost. Off by default: every other page keeps its context and verdict on the face (Reorder's
+//   verdict is its status rule, adviser H2).
 export const KpiTile = ({
   label, tooltip = null, Icon = null, iconTone = null, value, unit = null, valueTone = null,
   visual = null, pill = null, pills = null, second = null, verdict = null, context = null, reason = null,
-  onOpen = null, to = null, accent = null,
+  onOpen = null, to = null, accent = null, link = null, compact = false,
 }) => {
   const shownPills = (pills || (pill ? [pill] : [])).filter((p) => p?.text);
-  const lines = (Array.isArray(tooltip) ? tooltip : [tooltip]).filter(Boolean);
+  const tipExtra = compact ? [context, verdict].filter(Boolean) : [];
+  const lines = [...(Array.isArray(tooltip) ? tooltip : [tooltip]).filter(Boolean), ...tipExtra];
   // The label's last word and the "i" never part across a line break.
   const words = String(label).split(' ');
   const lastWord = words.pop();
@@ -97,7 +105,7 @@ export const KpiTile = ({
     </>
   );
   return (
-    <section className={`kpi-tile${accent ? ` is-${accent}` : ''}`} aria-label={label}>
+    <section className={`kpi-tile${accent ? ` is-${accent}` : ''}${compact ? ' is-compact' : ''}`} aria-label={label}>
       <header className="kpi-tile-head">
         <h3 className="kpi-tile-label">
           {lines.length > 0 ? (
@@ -135,9 +143,15 @@ export const KpiTile = ({
             {shownPills.map((p) => <span key={p.text} className={`kpi-tile-pill is-${p.tone || 'neutral'}`}>{p.text}</span>)}
           </span>
         )}
-        {hasValue ? context && <span className="kpi-tile-context">{context}</span>
+        {hasValue && link?.to && link?.text && (
+          <Link to={link.to} className="kpi-tile-link">
+            {link.text}
+            <ArrowRight size={14} strokeWidth={2.4} aria-hidden="true" />
+          </Link>
+        )}
+        {hasValue ? !compact && context && <span className="kpi-tile-context">{context}</span>
           : <span className="kpi-tile-context">{reason || 'No figure for this range.'}</span>}
-        {hasValue && verdict && <span className="kpi-tile-verdict">{verdict}</span>}
+        {hasValue && !compact && verdict && <span className="kpi-tile-verdict">{verdict}</span>}
       </div>
     </section>
   );

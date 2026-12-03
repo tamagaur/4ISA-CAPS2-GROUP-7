@@ -1,0 +1,35 @@
+/* "In pesos · What is that stock worth?" (2026-12-03, Kelvin): Money tied up above the plan's need and Stock with no
+   sale, one layout for both (DashboardPieces.jsx TiedUpCard, IdleStockTable). */
+
+/* The headline's figure on its own line and its sentence under it, as the mockup draws them. */
+.pieces-card.is-worth .card-lede { flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* Side by side the row makes both cards one height: the method line, See all and How this is measured sit at the
+   bottom of each, so the two cards end on one line. */
+.pieces-card.is-worth > .pieces-foot.is-method { margin-top: auto; }
+
+/* Each row reads across as a band, on a laptop or a wide monitor: a line under every row, the cells of a row one
+   height with the figures centred on it, and no gap between columns, so the line runs unbroken. */
+.pieces-table.is-worth { column-gap: 0; row-gap: 0; align-items: stretch; }
+.pieces-table.is-worth > span:not(.pieces-th) { padding: 6px 0; border-bottom: 1px solid #EEF2F6; }
+.pieces-table.is-worth > span:nth-last-child(-n + 3) { border-bottom: 0; }
+.pieces-table.is-worth > .pieces-th.is-num,
+.pieces-table.is-worth > .is-num:not(.pieces-th) { padding-left: 20px; }
+.pieces-table.is-worth > .is-num:not(.pieces-th) { display: flex; align-items: center; justify-content: flex-end; }
+.pieces-table.is-worth > .pieces-table-name { justify-content: center; gap: 2px; padding-right: 12px; }
+.pieces-table.is-worth .pieces-table-name > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Side by side only when each card gets at least 760px; below that the two stack, both at full width. Measured
+   2026-12-03 in headless Chrome with this CSS and the longest product names on screen that day: at 700-740px a card
+   cut off 4 to 9 of its 12 product names, from 760px none. The shared .dash-pair-equal rule (Dashboard.css) puts
+   them side by side from 320px each. */
+.dash-pair-equal:has(.pieces-card.is-worth) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 760px), 1fr));
+}
+
+/* "Pieces sold and stock on hand" (2026-12-03, Kelvin: "the card to stay on the page and just make the content
+   refresh"): its Pieces and Pesos views are two cards, and every card fades in when it appears (.chart-widget,
+   Charts.css), so a View by switch made the card vanish and come back. After the first switch the card coming in
+   carries is-view-switched and skips that fade; its chart still draws in. The first load still fades
+   (DashboardPieces.jsx PiecesStockCard). Two classes, so it outranks every .chart-widget entrance rule. */
+.chart-widget.is-view-switched { animation: none; }

@@ -1,6 +1,28 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+MARCH ROLLED BACK ON LIVE (reported by Kelvin 2026-12-03 late evening: "the march is removed now in the rollback"; run by
+  Kelvin, not by a Claude session). Read-only after it, the same evening: 0 qa_synthetic_march rows in unilever_sku_demand_fact,
+  sales_fact and inventory_fact; real sales in mart.sales_mart end 2026-02; `demo_session status`: newest cycle 2026-03, plan
+  108 / 323,868 (the April lp_run 12 plan is gone), window not in force, expected month 2026-03. `scripts/check.sh --fast --live`:
+  invariants 41 passed (plan agreement included), pinned figures PASS, six metrics PASS, Chapter 4 PASS; RED only on figure
+  provenance's pre-existing scripts/make_demo_sales_file.py:37. LEFT BEHIND: the rollback point schema demo_revert_m202603 still
+  exists with `_session.state = 'loaded'` (loaded_at 2026-12-03 12:09:36 UTC by Audrey's account). A finished rollback drops it
+  (scripts/demo_session.py rollback_month, last step), so that step did not happen or did not commit: UNRESOLVED (settle: the
+  rollback's own output, step 4/4). While it stands, check_file refuses a March file ("2026-03 is already loaded. Roll it back
+  first", scripts/demo_session.py:148-149) and it holds about 106 MB. Not dropped here (a write on live: Kelvin's decision). The
+  2026-03 stock count (781 products, 1,685,621 pcs in mart.inventory_mart_real) SURVIVED the rollback, so it did not come with
+  the generated load.
+  The record of the load, kept: found 2026-12-03 evening by Kelvin's session, read-only. Audrey's account loaded `sales_2026-03.csv` through the deployed Data Management panel
+  (batch_run 20261203T105152Z, 18:51-19:01 Manila): 709 labelled rows (qa_synthetic_march), waiting orders accepted, ABC, forecast and
+  an April plan written (lp_run 12, cycle 2026-04-01, 126 rows / 1,004,464 pieces; March's lp_run 11 still 108 / 323,868). The run
+  ended exit 1, state `failed`: all three summary-table refreshes `stopped` at about 120 s each. Rollback point demo_revert_m202603
+  exists (baseline 108 / 323,868). This is why every page shows the generated-sales banner. Kelvin asked for it removed:
+  backup taken first, read-only, PASS (backups/full_backup_20261203T111116Z, includes demo_revert_m202603); the rollback itself
+  (`python -m scripts.demo_session rollback --month 2026-03 --by Kelvin --yes --target-public`, attestation test passes) was NOT run
+  by the session (blocked by its permission check); Kelvin ran it later that evening (above).
+  Live's statement_timeout is 2 min (read 2026-12-03); the rollback lifts it per transaction, the Render summary refresh does not.
+
 plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   (THE MERGED PLAN, on the check copy ssm_check since 2026-12-02 Phase 2a (restored from local/recode_merge_2026-12-02/backup/
    full_backup_20261202T133946Z: live's backup full_backup_20261130T163346Z + migration 0083 + the 38 merged re-codes, built by
@@ -158,6 +180,290 @@ MERGED RE-CODES R1, PARTIAL COUNTS R2, CATEGORY NAME R3: PHASE 1 (2026-12-02, ev
      616 figures and 0 of 265 checks differ from BEFORE. Not run in Phase 1: band coverage, scenarios, bootstrap, the full Holm.
   KNOWN RED UNTIL PHASE 2: check.sh against ssm_check (the unmerged copy: no merged runs, no 0083), tests/test_marts recorded idle stock
      (108 -> 106 products) and stock-limited split, tests/test_published_snapshot, tests/test_demo_rehearsal (load closure edited).
+
+HOW FAR OFF + MODEL COMPARISON (2026-12-03 evening, Kelvin; frontend plus one backend field, not committed; no database read or
+  write; plan not read). Each choice settled by Sir Catubag's comments (consultation 2026-11-29; 9 Nov F6). HOW FAR OFF
+  (DashboardPieces.jsx HowFarOffCard): "Show: Biggest gap first / Most above / Most short" (DivergingBars gains optional sorts /
+  sortLabel; the Changes card and Category Trends keep Rises / Drops), "Pieces against the plan's need / SSM's N-week rule" under the
+  bars with both ends and 0 (axisLabel; principle 1), "not in the count · read as 0" in red on the row from the served in_count (F6),
+  the gap figure in its bar's colour, the three lines over the bars folded into one ("<plan month> plan · fixed, does not follow the
+  range · on the <day> count"; month from lp.cycle_date, no longer typed; principle 2), headline "N of M products" (principle 3);
+  product set and count moved into How this is measured. Logic, wording, bar colours and the full list unchanged. LAYOUT, same
+  evening (Kelvin: "go ahead with the mockup layout"; "the abc classification before the product name, color coded"): the three
+  columns are gone; DivergingBars `stacked` draws the mockup's rows: the ABC class as a filled badge before the name in the app's
+  plum ramp (theme/colors.js abcA/abcB/abcC; badges because a plain light-plum C letter is 1.9:1 on white), "on hand N · required
+  N" (rule view: "rule N") under the name with the red "· not in the count · read as 0", the gap alone on the right in its bar's
+  colour. One word per baseline: axis "Pieces against required on hand (forecast + target)" / "...SSM's 3-week rule (3 weeks of
+  forecast demand)"; rule legend "More / Less than SSM's rule asks" (the headline's words). Kept "Below the required on hand", not
+  the mockup's "Running low (below target)": Running low means below TARGET stock on the Reference Guide and Reorder (H2). Checks
+  after it: oxlint exit 0, npm test 345/345, build ok, figure provenance unchanged. SPACE (same evening, Kelvin's screenshots on
+  the March plan, 108 products: "the graphs look too short"): a centred 0 left half the track empty, as pieces above the line far
+  exceed pieces short; now zeroAt="data" (0 where the rows put it, one scale for both sides and all three sorts, the Category Trends
+  setting), an end label within 8% of 0 is left off, the name column reaches 420px, and the count's flag follows " · " instead of
+  nested brackets. oxlint exit 0, npm test 345/345, build ok. Then ("so much white space", "Most short" squeezed into 12% of the
+  track by the +207k scale): DivergingBars scaleTo="shown" on this card only: the bars scale to the rows on screen, 0 at the edge
+  when all shown rows are on one side, each view's scale labelled; a product's bar can differ in length between sorts. oxlint exit
+  0, build ok, npm test 342/345 (the 3 intermittent ForecastErrorSummaryCard tests; 345/345 the run before). Still typed "Mar
+  2026 plan": ShelfLifeCard (TiedUpCard now reads lpCycleLabel, see WHAT IS THAT STOCK WORTH below). MODEL COMPARISON, adviser E3 (decided by Kelvin 2026-12-03: the live per-route table on the
+  Dashboard Forecast tab; the 1 Sep bake-off stays in Chapter 4, figure g): new backend/model_comparison.py serves the pinned "Per
+  route" table of docs/ACCURACY_AS_SERVED.md and its whole-window medians with the date and sales month the document names, never
+  recomputed (model_params lacks the sums a pooled WAPE needs and any MA3 MASE); GET /dashboard portfolio_forecast.model_comparison (no
+  new route; Del Monte: a reason); DashboardPieces ModelComparison under ModelMix. NB snapshot_published_figures --verify pins that
+  section's TEXT only; it does not recompute it from live. Checks, once: oxlint exit 0 (97 warnings, none in changed lines); npm test
+  342/345 (the 3 ForecastErrorSummaryCard environment failures); build ok; tests/backend test_model_comparison (new, 4) +
+  test_dashboard + test_dashboard_pieces + tests/test_demo_rehearsal 156 passed, 1 failed (Audrey's rounding test, before); no
+  month-load closure file changed; figure_provenance red only on scripts/make_demo_sales_file.py:37 (before). check.sh --fast NOT
+  RUN: no check copy, and the only backup on disk (full_backup_20261203T111116Z) holds live's loaded March, so the plan check would
+  fail on the April plan whatever changed; rerun after the rollback and a fresh backup. BROWSER: How far off seen in Kelvin's
+  screenshot (live data, the April plan of the loaded March), every change in place; the model comparison NOT seen. The local
+  check was blocked: `scripts.local_pg restore backups/full_backup_20261203T111116Z` FAILS on public.month_upload.content (bytea
+  written into the backup as Python b'...' text; that table's first rows came with the 3 Dec upload). Not investigated: it means
+  that backup, the fallback for the pending March rollback, does not restore with the local tool as it stands.
+  SHADES + ANIMATION (later the same evening, Kelvin: "orange and red … hard to determine"; "add an animation … when switching
+  between the toggles"): the amber gap figure #B45309 -> #6B4E00 (ΔE from the red 9.1 -> 17.1, normal vision; dataviz
+  validate_palette) and the amber bar #D4A23A -> #E3AA2C (amber-red 23.0 -> 25.7 normal, 17.6 -> 21.1 deuteranopia; in band).
+  No dark text amber stays apart from red for protanopia (ΔE 3.0): the bar beside each figure carries the status there.
+  DivergingBars `animate` / `animateKey` (opt-in): bars grow from 0 on each sort and on the card's own toggle (How far off:
+  plan / rule; Changes: pieces / pesos; Category Trends: sort only, added on Kelvin's go-ahead the same night), "See all"
+  slides them to the new scale, off under prefers-reduced-motion. How far off keeps 0 where the data puts it (Kelvin, after
+  the centred option was weighed: centring halves every bar and empties one side in Most above / Most short).
+  oxlint exit 0, frontend tests 357/357, build OK; not seen in a browser.
+
+WHAT IS THAT STOCK WORTH (2026-12-03 night, Kelvin: mockup vs system, "apply all of them"; frontend plus one backend field, not
+  committed; no database read or write; plan not read). Money tied up and Stock with no sale read one way (adviser G1, B2,
+  principles 2-3; 2 Oct): headline pesos + pieces + products + period (Stock with no sale's pieces summed from its served list,
+  only when the list is complete); one line under it (TiedUpCard: lpCycleLabel plan, "need = forecast + target", the plan count's
+  day and "(flagged)"; idle: "N of M never sold in the sales on record", the count's day); one shared table (WorthTable): SKU code
+  under the name, idle rows add "never sold" / "last sold <month>"; one method line; method, the A3 "is it bad?" and the count's
+  full flag under How this is measured; "See all N products" on both. Backend: plan_gaps.tied_up.items (every valued product,
+  most value first; test_dashboard_pieces + 1). CSS StockWorthCards.css: stack below 760px a card (headless Chrome: 4-9 of 12
+  names cut at 700-740px, none from 760px). Checks once: test_dashboard_pieces 14 passed; oxlint DashboardPieces 0, no warning on
+  the Dashboard.jsx lines changed; build ok; figure_provenance red only on scripts/make_demo_sales_file.py:37 (before);
+  headless Chrome on a fixture: tables and folds level side by side, 44-row list opens. Not seen on live data.
+  SUMMARY'S LAST SECTION RENAMED (same night, Kelvin): "Where do things stand?" -> "Each section at a glance" (Dashboard.jsx
+  #dash-glance; the Summary tab's own hint words), so it no longer repeats the page heading's "Where things stand"; kept last
+  (adviser's narrative ends on What to order). The MOCKUP DASHBOARD-V2 canvas still says the old words. oxlint no warning on
+  the lines changed, build ok.
+  CHANGES CARD ANIMATION (same night, Kelvin: "so it does not animate" on Pesos / Quantity): RangeCards ChangeBars passes
+  DivergingBars `animate` only after a sort click (state `sorted`, reset when View by changes); no animateKey. How far off
+  and Category Trends unchanged. Headless Chrome: no is-animated class on load or after either View by switch, present
+  after "Rises first". oxlint 12 (the committed 12), build ok.
+  PIECES/PESOS SWITCH KEEPS THE CARD (same night, Kelvin: "the card to stay on the page and just make the content
+  refresh"): the card that vanished was Pieces sold and stock on hand (Summary; Sales & stock tab), whose Pesos view is
+  another card (SalesVsStockWidget), so each switch replayed the chart-card-enter fade. DashboardPieces PiecesStockCard
+  sets `is-view-switched` on whichever card comes in after the first switch (Charts.jsx SalesVsStockWidget takes
+  `className`); StockWorthCards.css `.chart-widget.is-view-switched { animation: none; }`. Headless Chrome: first load
+  chart-card-enter, then none at opacity 1 on pesos, pieces, pesos. The Changes card never remounted (measured).
+  WHAT TO ORDER, MOCKUP APPLIED (2026-12-04, Kelvin: "apply all of them and do what is best"; each choice from the 29 Nov
+  comments): new OrderCards.jsx/.css replace the tab's action card, PolicyComparisonWidget and ReorderRecommendationWidget
+  (both still exported from Charts.jsx, now unused; Charts.jsx exports LP_PRIORITY_ROWS / LP_WEIGHTS_SOURCE_NOTE).
+  Orders card first (F1): rules with plan counts above the rows (H2); columns Product, Class (served tier, grey when
+  carried, period named), On hand ("not counted", never 0), Safety stock, Need (forecast + rop_i, as plan_gaps), Order
+  (red "N short" from short_units), Status in labels.js words (utils/planVsRule.js); red "Out of stock (not counted)" chip
+  on the name; Check first kept; total last. Plan vs rule card: sign from target_vs_rule_pct, "of what" (products, plan
+  month), a verdict sentence (A3), bars by class from NEW policy_comparison.by_class + class_periods (backend/
+  plan_vs_rule.py; _policy_rows_query LEFT JOINs the cycle month's exact ABC run, sums unchanged). dashboard.py is outside
+  the month-load closure (105 files, recommendations.py and three_week_rule.py inside, untouched). Checks once: pytest
+  plan_vs_rule + test_dashboard + test_recommendation_decisions 181 passed, 1 failed (pre-existing, below); node tests
+  82/82; oxlint no new warning; build ok; headless screenshot on fixture rows; figure_provenance red only on
+  scripts/make_demo_sales_file.py:37 (pre-existing). Side finding: test_abc_class_shares_and_revenue_come_from_the_products_own_revenue
+  fails on round(10.005, 2) = 10.0 at dashboard.py revenue_share_pct (lines unchanged in this tree).
+  WHAT TO ORDER, SECOND PASS (same day, Kelvin: "make it say out of stock and delete the old widgets"): a product missing
+  from the count reads "Out of stock (not counted)" in Status, red, whatever its urgency (adviser 2026-11-17; labels.js
+  OUT_OF_STOCK_NOT_COUNTED, 9 Nov); its rule leads the rules line, and the counts there are kpiMath.urgencyParts's
+  (out of stock taken out of Could run out / Running low, so they add up to the plan). Deleted from Charts.jsx:
+  ReorderRecommendationWidget, PolicyComparisonWidget, StockBar, URGENCY_CLASS and 8 imports they alone used;
+  LP_PRIORITY_ROWS / LP_WEIGHTS_SOURCE_NOTE moved to utils/lpPriorities.js (a component file exporting constants broke
+  fast refresh). CSS used by no component removed (each class searched in every .jsx/.js first): reorder-mini-* (but
+  -review/-review-tip, still used), policy-bar/headline/part/assumption/stat-*, urgency-badge-mini, urgency-critical/
+  urgent/planned, reorder-priorit*, reorder-plan-status; Charts.css 3562 -> 2878 lines, Dashboard.css -14,
+  cardParts.css -18, deletions only. Tests moved with the code: reorderView.test.js reads OrderCards.jsx for the label
+  (was Charts.jsx); the new bars carry chartAnim() (motion.test.js). Checks once: npm test 373/373, oxlint no new
+  warning, build ok, headless screenshot on fixture rows.
+  PLAN VS RULE BY CLASS ON LIVE (2026-12-04, read-only transaction, the new _policy_rows_query + plan_vs_rule.by_class):
+  cycle 2026-03, class run 2026-02: all 108 plan products are Class A (targets 885,786 vs rule 792,629, -11.8%, 59
+  above 3 weeks), so by_class is one group; B and C have no plan target. The page Kelvin saw read Render (frontend/.env
+  VITE_API_URL), which has no by_class yet, hence "All plan products". The query also ran on ssm_local (0 rows: its
+  March rows fail the plan filter; not pursued).
+  PLAN VS RULE, TWO SIDES (2026-12-04, Kelvin: "build option 2 with both"; not committed, not deployed; database read only):
+  policy_comparison.by_rule (backend/plan_vs_rule.by_rule; _policy_rows_query now also selects pd.sku_code AS sku_id,
+  pd.product_name) splits the same rows by the headline's own test, target above 3 weeks of the product's forecast or
+  not, each side with its products (furthest from the rule first) and safety stock's share of its target. The card
+  (OrderCards.PlanVsRuleCard) draws the two sides, a "See the N products" list per side (ProductListModal; a code opens
+  /reorder only with lp.view), a verdict that names the swing only when the above side's share is the larger, and a
+  line saying the plan covers Class A only. Live, read-only transaction, cycle 2026-03, class run 2026-02: above 59
+  products, targets 599,670 vs rule 481,950 (-24.4%), safety stock 57.1% of target; at or below 49, 286,116 vs 310,679
+  (+7.9%), 42.1%; sides add to 885,786. Plan untouched (108 rows read). Render shows it only after a push and redeploy.
+
+COMPARE OPTIONS RENAMED (2026-12-03; Kelvin's screenshot; frontend wording only, not committed; no database read or write; plan not
+  read). periodFilter.COMPARE_OPTIONS now reads Month-over-month and year-over-year / Year-over-year / Prior period (same duration) /
+  No comparison; the values links carry (?compare=both|year|previous|none) and what each compares are unchanged (periodFilter.test.js
+  pins both). Follow-on text: the Dashboard year-ago cell names the option by value, the range panel footer, the context strip
+  ("compared year-over-year"), three DashboardLayout comments. Left alone: Charts.jsx (uncommitted edits by another writer that day)
+  still says "Compared with previous period" and keeps its own whole-range comparison, so under Prior period on a range past the
+  latest sales the chart and the sales total compare different months (open, see the session report).
+
+MOCKUP DASHBOARD-V2 (2026-12-03, Kelvin; canvas artifact only, sample figures; no repo code, database or plan touched). The board's
+  chips are now real tabs grouped as DashboardSteps.jsx:13-17: Summary = tiles, pieces chart (full 12-month moving rule line, adviser
+  A2a), How far off, How fast (12-month weeks of cover + turnover + days to sell out, A2b/A6/A7), Money tied up + Stock with no sale,
+  Could the extra stock spoil?, Where do things stand?; Sales & stock = sales vs stock value (pesos, A4) + a drawn heatmap. Tiles are
+  on Summary only (the app also repeats them on Sales & stock and Top products: "Tab repetition", DASHBOARD_FIXES_2026-12-02.md).
+  The running-graph idea (2 of 12 months) was dropped from the board for A2a; real Charts.jsx edits of that idea were reverted
+  (build ok, not committed). Later that day: the pieces card's text cut to one short line beside the headline percentage, the
+  three "close / above / below the line" boxes removed, "aim: stock near this line" kept in the rule's legend entry (A3).
+DASHBOARD KPI TILES, part 1 (2026-12-03, Kelvin; frontend only, not committed; values still from GET /dashboard). KpiTile gains
+  `compact` (Dashboard only): the face keeps value, second line, pills and a link; context and verdict move to the label's "i".
+  Other pages keep context and verdict on the face (the earlier same-day trim had moved Reorder's verdict, its H2 status rule,
+  into the tooltip; restored). To order's "See each product" is now a real link to /reorder with an arrow (LP view + a plan
+  only), no longer an unclickable pill. Pill colours: green/amber = direction only (changeVerdict.changeTone, no dead band),
+  red = could run out > 0 / not in count > 0. Part 1b, same day ("follow the mockup's colours, bigger text"): stock pills now
+  take a direction from the served pieces_series rule at the headline count (above SSM's 3-week rule: down is better; below:
+  up; no rule or exactly on it: grey), as the served better_note says; backend still serves better: None. More than needed is
+  blue (border #BFD3EA, value #1E4E8C) when its served pieces > 0. Compact tiles: second line 15px/600, pills 13px, the pills
+  side by side and wrapping to stacked on a narrow card (other pages keep them stacked). The flagged-count banner
+  (kpis.soh_count_note, Yuan 2026-10-04) moved from a strip over the page to the stock card's "i", same served words. Part 2,
+  same day: "Pieces sold and stock on hand, by month" (DashboardPieces.jsx) follows the mockup: one short line beside the figure
+  ("more stock than SSM's N-week rule needs (month)", "count flagged" when D1 applies), the last-unflagged-month line kept but
+  short (D1), the three read-the-line boxes removed (their words now under "How this is measured"), A3 in the rule's legend entry
+  ("aim: stock near this line"), the products line moved into "How this is measured". Section location note unchanged (backend).
+  Every Dashboard card's sentence beside its figure (card-lede-text) is now 16px/500, darker; other pages unchanged. The pieces
+  chart keeps its bars (sold, a year earlier: left out when the range has none) and lines (stock, the rule) on Category Trends'
+  axes: "Pieces" and "Month" axis titles, month over year ticks, round pieces steps (a same-day line-only version was undone).
+  Dashboard spacing tightened (Dashboard.css): headings about 16px over their cards, notes close under them; sections keep 28px.
+  Sales & stock's Sales vs Inventory Value chart (Charts.jsx): one shared ₱ axis as before (a same-day two-lane, two-scale
+  version was undone: the marks no longer matched one Y axis); the inventory lines now carry a white outline where they
+  cross the bars ("both" view only). Line markers on both charts: the selected / stock line a white dot on every month, the
+  comparison / rule line a solid dot on every month; the legend keys draw the same markers. The Pesos view of that card (the
+  Sales vs Inventory Value chart) now wears the pieces view's style: "View by" in its own header (no bar above the card), title
+  "Sales and inventory value, by month (₱)" (the price bases stay in the note under the headline and "How this is measured"),
+  month-over-year ticks and a "Month" axis title (the year band under the axis is gone), 22px bars with 4px corners, the same
+  grid line, a 300px plot (was stretched over a 560px body, Dashboard only), headline "₱X sold in <month> · stock worth ₱Y"
+  (D1 unchanged, same served figures), the VAT / partial-count note under the legend. Same day (Kelvin: "go ahead"): the Pesos
+  view's "Weeks of cover" button is off the switch (Charts.jsx metricViews; its code kept, as the Sales/Inventory/Purchases/
+  Returns views' already was), so the Pesos view is sales value and stock value only. Why: adviser 2026-11-29 A2/A4/A7 (one
+  unit per chart; weeks only as a separate turnover story with its formula = "How fast is stock moving?", pieces), and in
+  pesos it divided stock at last purchase price by sales at selling price, a pesos headline sat over a weeks axis, and a
+  partial-count month was not marked. Del Monte and All principals now show no weeks of cover on the Dashboard (no pieces
+  for Del Monte, so no "How fast" card); "How this is measured" says so. Checks that evening (frontend only, no database):
+  `npm test` 343 of 343 pass, build passes, figure_provenance RED on its one known line (scripts/make_demo_sales_file.py:37)
+  after two bare "29 Nov" comment dates in Kelvin's ClassShareCard.jsx / RangeCards.jsx were written 2026-11-29. Kelvin chose
+  (same evening) to present the pieces chart over the last 12 months (option C, over a calendar year that fills in): the range
+  picker's existing "Last 12 months" quick filter, address ?range=last12. Later that evening Kelvin made it the DEFAULT
+  range: DashboardLayout.jsx DEFAULT_RANGE_KEY = 'last12' (the calendar-year anchor kept as CALENDAR_YEAR_KEY for
+  ?range=calendarYear links), following the page principal's latest month; "Back to default", "Go to the latest data" and
+  the synthetic-off fallback use it; the range picker's default text and its "Back to default" check follow. Every page on
+  the shared range opens on it. The Sales & stock tab's chart now sits in the same PiecesStockCard as Summary's, opening
+  on pesos (initialView), so it has the View by too (it never had one; its header held only the Weeks of cover switch).
+  Loading (Kelvin: "within the card, so the page does not go blank", then "not make the card frame disappear, just add
+  a loading indicator on the center of the card"): the real cards and tiles now STAY on screen while a tab's requests
+  settle (the one-build gate, up to 2.5 s) and while a new range loads; each carries a light veil with a spinner at its
+  centre (Dashboard.jsx cardsLoading -> `is-loading` on .dashboard-body; Dashboard.css "Loading inside each card":
+  ::after on .chart-widget/.kpi-tile, fades in after 120 ms, z-index 3 under the sticky toolbar, a still ring under
+  reduced motion; the page-wide 0.75 dim is dropped while it shows). The gate no longer swaps the cards for a
+  placeholder, and the entrance build replays on a tab change only (useEntranceReplay(tab); replaying on data would
+  fade every card out and in). Only the FIRST load, with nothing to show, keeps TabSkeleton: a skeleton per card with
+  its own title, a lede line and its chart's silhouette (TAB_SKELETON: Summary 3, Sales & stock 2, Top products 2 side
+  by side, Forecast 1) and the same centred spinner (22 px, 16 px on tiles, on a white disc; no veil over a skeleton).
+  Kelvin, same evening ("a skeleton for the cards as well so it's not just a white box"): "Changes in the top sellers"
+  keeps its place as a skeleton while its request is out (the pair no longer opens single, then splits), and the
+  heatmap shows a 3 x 12 grid skeleton instead of "Loading every month on record…" (SalesHeatmap.jsx; the text stays for
+  screen readers). Then option B (Kelvin, same evening, "for
+  now, check the results"; no card-only Months toggle): the pieces chart shades months after the principal's latest month
+  with data (the layout's coverage, the month the Pesos view uses) "NOT YET LOADED · SALES ARE LOADED MONTHLY", draws only
+  the year-earlier bar there (no sold, stock or rule), leaves the above/below strip blank for them (was "n/s") and adds a
+  "Not yet loaded" legend key. The Pesos view's same shade now reads "NOT YET LOADED" (was "NOT YET HAPPENED", untrue for
+  months already past). Kelvin's screenshot (same evening, live data through the local frontend) shows the served coverage
+  counts the generated March as the latest month: "Last 12 months" = Apr 2025 – Mar 2026 and the pieces headline reads
+  "+44% ... (Mar 2026)", i.e. it rests on the generated March (only the page banner says so). Cleared by the rollback
+  Kelvin ran later that evening (top of this file): real sales end 2026-02 again, so "Last 12 months" is Mar 2025 – Feb 2026.
+  Live also holds a Unilever stock count for 2026-03 in mart.inventory_mart_real (781 products, 1,685,621 pcs; read-only
+  query 2026-12-03), and every month 2025-01..2026-03 has one; it was still there after the rollback, so it did not come
+  with the generated load. It is why "How fast is stock moving?" ran its axis to Mar with no point there (HowFastCard drew
+  through the last month with stock OR sales; it now stops at the last month with a value).
+  HOW FAST IS STOCK MOVING? rebuilt the same evening (Kelvin: "go with your recommendation, build all the rows AND with
+  the suggestions and comments of sir catubag"; the 13-row system-vs-mockup comparison of that evening): the mockup's
+  layout, the system's served figures. One-line lede (figure, month, rule, turnover); a verdict that says good or bad
+  (A3: "Above the rule by N weeks" = money tied up unless bought ahead on purpose, "Below" = may run out, "On the
+  rule"), said conditionally when the headline count is flagged, the flag behind a "Count flagged" chip (InfoTip); the
+  month before and the same month a year earlier, each "better: closer to the rule" or "worse: further from the rule"
+  (A5; the year-earlier month read from the "Compare with" request's own pieces_series, prop `earlier`; without it
+  the row says where to find it); "Last unflagged month" when the headline is flagged. Chart: plain line (shading
+  removed: speed, not amount), axis named with its window and stopped at the last month with a value, two-line month
+  ticks, a marker on every month whose SHAPE says the reading (triangle up above, ring on, triangle down below; grey
+  when flagged), legend naming only the readings drawn plus "aim: stock near this line", the rule label on the side
+  away from the last marker. Turnover box titled "Turnover · days to sell out", times and days on two lines (A6).
+  Every status reads the value as shown to one decimal (frontend/src/utils/coverVerdict.js), so a month shown 3.0 is
+  "on" a 3-week rule (the old red ring tested the unrounded 2.9x: Jan 2026). How measured now states the netting (whole
+  principal's totals; the per-product cards do not net). Tests: utils/coverVerdict.test.js (5) and
+  components/HowFastCard.test.js (7, an SSR render on fixture figures); frontend 357/357, build ok, lint clean. Kelvin's
+  screenshot later that evening (2025 range, live) shows it served, with his session's labelled bands for the two sides
+  of the rule in place of the per-month triangles. Then two columns (Kelvin: "hiwalay mo na yung view nung graph (left)
+  tapos yung weeks of cover and turnover sakop niya na yung space sa right"): figure, verdict, comparisons, chart and
+  legend on the left (.fast-main); the two formula boxes fill the right top to bottom, sharing its height
+  (.fast-formulas); they drop under the graph when the card is narrower than both minimums (520 px + 300 px).
+  PIECES HEADLINE IN PIECES (same evening, Kelvin: "the toggle is by quantity why is it in percentage"): the "Pieces sold
+  and stock on hand" lede led with a percentage, (stock − rule) ÷ rule, under a View by set to Quantity. It now leads
+  with the gap in pieces, then the two pieces it is the difference of, then the percentage: "+N pcs more stock than SSM's
+  3-week rule needs (month): X on hand against Y · +Z%" (adviser A1 and principle 3); the last-unflagged-month line the
+  same way. Same served stock and rule; the gap is the netted total (stock − rule), the strip under the chart stays
+  product by product.
+  EACH SECTION AT A GLANCE trimmed (same evening, Kelvin: "go with your recommendation", after comparing an earlier
+  version's screenshot with the current cards): the current figures kept (Sales & stock in pieces with better / worse
+  against the month before and a year earlier, adviser A1/A5; What to order with its first three products, F1; the
+  earlier version's Sales & stock card set ₱ sales at selling price beside ₱ stock at purchase price) at the earlier
+  look: no kind label over each card's title, the Sales & stock bars and the Forecast mini line removed, the Forecast
+  note (it repeated "N products") removed, What to order's note folded into its sentence ("…, most urgent first"); the
+  class share bar, the joined/left note and the order list stay. The line "Each card is one section's headline, from the
+  figures that section shows. Click a card to open it." is on the page under the question (was behind the "i").
+  MiniBars / MiniForecast stay exported from DashboardHighlights.jsx, unused.
+  SECOND ROWS (same evening, Kelvin: "go with your recommendation"; the trim left Sales & stock and Forecast with a
+  blank band, stretched to the height of the card beside them): every card is now a figure, one line and one row of
+  detail. Sales & stock: its two comparisons as labels with their size, arrow and better / worse (A5, principle 3;
+  a change that cannot be judged is left out), then "STOCK N pcs in the <month> count · ±N pcs more / less than SSM's
+  3-week rule needs" (A3; the Stock tile's count and the Stock vs rule card's rule, the same marts.stock_pieces_at
+  figure; no rule that month = the count alone). Forecast: "forecast across N products for <month> (likely low –
+  high), largest first" and the first three rows of portfolio_forecast.by_product in pieces (D1, I1). New parts
+  MiniChanges / MiniStockLine / MiniForecastList; tests frontend/src/components/DashboardHighlights.test.js (5).
+  FORECAST CARD vs MOCKUP (2026-12-03, compared for Kelvin, nothing built yet): forecast vs actual over the tested months and a
+  forecast-minus-actual strip need a backend field, asked of Yuan: the stored past forecasts summed over the card's own products
+  (status ok, MASE < 1, Mar 2026), month by month. forecast_accuracy.by_month covers every product scored that month, a
+  different set. Read-only on live 2026-12-03, default backtest run 26: 86-107 of the 108 card products scored per month
+  Mar 2025-Feb 2026, their actual 92.5%-99.9% of the card's line (2026-12-03). DECIDED (Yuan, 2026-12-03): option A only
+  (run 26 as it is, coverage labelled); Yuan's own session builds the backend field AND the chart in that night's final push,
+  with a "Show the other models" switch on SKU Forecast: NOT built here; check both on the live site once up and send design
+  changes. Pushing to Main-Front-&-Back or kelvin-be is closed until Yuan says it is open (Yuan, 2026-12-03).
+  MERGE PROCEDURE (Yuan, 2026-12-03, answering Kelvin's overlap note): Yuan's "tested" is its own key in portfolio_forecast,
+  the chart stays in the chart body, header / evidence boxes / props untouched but one new prop; Yuan's session lists every
+  file it changed in the five overlapping files. When Yuan says pushing is open: pull Main-Front-&-Back, merge Kelvin's work on
+  top, run check.sh --fast from PowerShell on C:, check the Forecast tab, push to Kelvin's own branch, tell Yuan; Yuan merges
+  into Main-Front-&-Back after a check (model_comparison needs a Render deploy). Yuan's rule for model_comparison: read-only
+  from stored data, no new model runs, cannot change the plan or any paper number. Checked 2026-12-03: backend/model_comparison.py
+  only reads docs/ACCURACY_AS_SERVED.md (no database query, no write, no model run); a missing or changed file answers
+  unavailable with the reason. Team branches at 5f42b39 (read with git ls-remote 2026-12-03), 11 commits past f2b6fed;
+  14 files changed on both sides.
+  FORECAST CARD, BUILT LOCALLY (2026-12-03, Kelvin: "go with your recommendation", items 1, 2, 5, 6; uncommitted on
+  kelvin/dashboard-tabs, and the same component Yuan's chart changes, so expect to merge by hand): title "Forecast for <Month
+  YYYY>, in pieces" with the "N products · <plan>" chip (A4, D1; "pieces" at the far right and "SKUs" gone; the headline no
+  longer repeats the month); a "By product" button in the header opening the per-product table under the headline
+  (ForecastByProductTable; the button under the details is gone; D1, I1); "What moves <Month>'s forecast" named by month, the
+  models' level with its change from the latest month's sales, and a line splitting the change into level / calendar / rules
+  (D2; forecast_breakdown.movement adds up); a Test error box "Missed X% of pieces sold · 3-month average alone Y% · N
+  products" from model_comparison.all, the median MASE moved into Passed the check, the comparison block's opening sentence
+  removed (E3). Tests frontend/src/components/ForecastDetails.test.js (5).
+  MARKERS REPLACED (2026-12-03 night, Kelvin, from another session: "replace the triangles with the labelled bands"): the
+  triangles read as "went up / down", while above the rule is the side A3 calls not optimized. Now two shaded bands,
+  labelled on the chart and in the legend, both always: "More than SSM's rule asks: money tied up" (rule to axis top) and
+  "Less than SSM's rule asks: could run out" (0 to the rule), the words of How far off; the line's dots as on Category
+  Trends (sayingDots: last month, a month standing alone, grey on a flagged count); the axis top worked out once
+  (axisTop) for the axis and the upper band. HowFastCard.test.js's legend test rewritten to the bands. Checks once:
+  HowFastCard.test.js 7/7, oxlint 0, build ok; headless Chrome on a fixture: both bands and the line drawn. NB the
+  frontend SSR tests fail with a null useContext when node is started from a lowercase "c:\" path (two Reacts:
+  C:\ vs c:\); from "C:\" they pass.
+  The pieces tooltip is now 320px wide with one figure per row ("Above the rule, product by product" and "Below the rule,
+  product by product" on two rows) and the weeks-of-cover, flagged-count and partial-count sentences wrapping underneath
+  (it had stretched to the flagged-count text and pulled "above · below" apart). NOT
+  followed: the mockup's "+N vs Jan" pill on More than needed (no previous-plan figure is served; needs a backend figure and a
+  definition, since the plan is fixed for one month).
 
 D6-D8, DATA MANAGEMENT TIMER, RE-CODE IMPACT (2026-12-02, afternoon; Kelvin's run-through; starting commit 86ac3e1; no live write, no
   Render/Vercel/Supabase change; plan 115 / 330,212 unchanged on the local copy ssm_check). Record for Audrey: docs/DASHBOARD_FIXES_2026-12-02.md
@@ -715,7 +1021,7 @@ THEA-DASHBOARDEDITS (2026-11-29, Audrey's frontend branch; 39ca13e pushed to tam
   no closure file changed; frontend 303/303, build ok, oxlint 0 errors. Plan unchanged (order total read 330,212 pieces through the new code).
   MOTION PASS (same branch, 2026-11-30): each Dashboard tab renders once every request it shows has settled (Dashboard.jsx
   tabReady: versus, chartPart, class-changes, heat; 2.5 s cap, then the late card fills in as before), with a TabSkeleton until then, and
-  the entrance replay keys on the tab's data; KPI tiles now enter like the cards (staggered, then the highlights, then the tab's cards);
+  the entrance replay keys on the tab's data (both superseded 2026-12-03: the cards stay, each with a centred spinner, and the replay keys on the tab); KPI tiles now enter like the cards (staggered, then the highlights, then the tab's cards);
   CHART_ANIM_DELAY / --chart-draw-delay 150 -> 280 ms so lines draw once the card has mostly risen. Every line is the monotone curve: six
   type="linear" overrides removed (Charts.jsx, SKUForecast.jsx) and the hand-drawn SVG lines (tile sparklines, highlight trend, ABC
   concentration curve) use utils/smoothPath (d3 curveMonotoneX, Recharts' own); sparklines and the highlight trend draw in (chart-draw-line).

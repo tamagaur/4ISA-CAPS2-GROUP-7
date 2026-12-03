@@ -287,7 +287,9 @@ def plan_gaps(items: list, policy_weeks: float | None = None, weeks_per_month: f
         },
         "product_set": (f"The {len(rows):,} products in the current plan, on the plan's own stock count"
                         f"{f' ({count_label})' if count_label else ''}; a product missing from the count reads 0."),
-        "tied_up": {"total": value_total, "top": priced[:5],
+        # `items`: every valued product above its need, most value first, for the card's "See all" list (2026-12-03,
+        # Kelvin; adviser F1 "break it down per product"); `top` stays the first five, for old callers.
+        "tied_up": {"total": value_total, "top": priced[:5], "items": priced,
                     "others": {"products": max(0, len(priced) - 5),
                                "pieces": round(sum(r["pieces_above"] for r in priced[5:]), 2),
                                "value": round(sum(r["value"] for r in priced[5:]), 2)},

@@ -33,17 +33,22 @@ export const ROLES = [
 
 export const roleLabel = (role) => ROLES.find((r) => r.value === role)?.label || role;
 
-// Each page and the permission that opens it, in sidebar order. The sidebar,
-// the route guards and "the first page you can open" all read this, so a page
-// can't be hidden in one place and still reachable in another.
+// Each page and the permission that opens it. The sidebar's order and grouping
+// live in navigation.js (navSections); this list maps each path to the
+// permission that opens it and is KEPT IN THE SAME ORDER as the sidebar so that
+// "the first page you can open" (App.jsx HomeRoute, NoAccess) lands on the same
+// page the sidebar shows first. The route guards and navigation.js resolve a
+// page's permission through permissionForPath(), which reads this by path, so a
+// page can't be hidden in one place and still reachable in another. (Order
+// aligned to navSections 2026-12-03; keep the two in sync.)
 export const PAGES = [
   { path: '/', label: 'Dashboard', permission: P.DASHBOARD_VIEW },
-  { path: '/data-dictionary', label: 'Reference Guide', permission: P.DASHBOARD_VIEW },
-  { path: '/forecast', label: 'SKU Forecast', permission: P.FORECAST_VIEW },
   { path: '/category-trends', label: 'Category Trends', permission: P.CATEGORY_TRENDS_VIEW },
-  { path: '/sku-management', label: 'SKU Management', permission: P.SKU_VIEW },
+  { path: '/forecast', label: 'SKU Forecast', permission: P.FORECAST_VIEW },
   { path: '/abc', label: 'ABC Classification', permission: P.ABC_VIEW },
   { path: '/reorder', label: 'Reorder Recs', permission: P.LP_VIEW },
+  { path: '/sku-management', label: 'SKU Management', permission: P.SKU_VIEW },
+  { path: '/data-dictionary', label: 'Reference Guide', permission: P.DASHBOARD_VIEW },
   { path: '/audit-log', label: 'Audit Log', permission: P.AUDIT_LOG_VIEW },
   { path: '/upload', label: 'Data Management', permission: P.UPLOAD_RUN },
   { path: '/users', label: 'User Management', permission: P.USERS_MANAGE },

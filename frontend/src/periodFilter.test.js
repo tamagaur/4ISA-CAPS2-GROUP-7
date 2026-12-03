@@ -5,7 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as coverageModule from './dataCoverage.js';
 import { latestFor, staleCoverageNotice } from './dataCoverage.js';
-import { calendarYearRange, comparisonRange, endAtLatest, lastNRange, quickRanges } from './periodFilter.js';
+import {
+  COMPARE_MODES, COMPARE_OPTIONS, calendarYearRange, compareOptionLabel, comparisonRange, endAtLatest, lastNRange, quickRanges,
+} from './periodFilter.js';
 
 const coverage = {
   first_data_period: '2023-01',
@@ -90,4 +92,23 @@ test('a range past the latest month ends there before it is compared', () => {
   assert.deepEqual(endAtLatest(calendarYearRange(2025), latest), calendarYearRange(2025));
   assert.deepEqual(endAtLatest(calendarYearRange(2027), latest), calendarYearRange(2027));
   assert.equal(endAtLatest(year2026, null), year2026);
+});
+
+// The Compare options' wording (2026-12-03, Kelvin's screenshot): renamed only. The values links carry
+// (?compare=both|year|previous|none) and what each one compares are unchanged.
+test('the Compare options read as the screenshot, in its order, on the old values', () => {
+  assert.deepEqual(COMPARE_OPTIONS.map((o) => [o.value, o.label]), [
+    ['both', 'Month-over-month and year-over-year'],
+    ['year', 'Year-over-year'],
+    ['previous', 'Prior period (same duration)'],
+    ['none', 'No comparison'],
+  ]);
+  assert.equal(compareOptionLabel(COMPARE_MODES.YEAR), 'Year-over-year');
+  assert.equal(compareOptionLabel('nonsense'), '');
+  // unchanged comparisons: both and year a year back, previous the range's own length back
+  const range = { startMonth: 'Jan', startYear: '2025', endMonth: 'Jun', endYear: '2025' };
+  assert.equal(comparisonRange(range, COMPARE_MODES.BOTH).label, 'Jan 2024 – Jun 2024');
+  assert.equal(comparisonRange(range, COMPARE_MODES.YEAR).label, 'Jan 2024 – Jun 2024');
+  assert.equal(comparisonRange(range, COMPARE_MODES.PREVIOUS).label, 'Jul 2024 – Dec 2024');
+  assert.equal(comparisonRange(range, COMPARE_MODES.NONE), null);
 });

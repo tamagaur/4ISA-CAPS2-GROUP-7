@@ -637,7 +637,6 @@
 
 /* The space the footer keeps from the content above it, now that its own
    top margin is "auto" (whatever height is left over, possibly none). */
-.dash-action-card .reorder-mini-list,
 .dash-action-card .idle-rank-list {
   margin-bottom: 12px;
 }
@@ -952,18 +951,6 @@
     padding-right: 16px;
   }
 
-  /* Suggested orders: "356,287" ran out of its box with three boxes in a
-     row. Critical and urgent side by side, pieces to order across. */
-  .dashboard .reorder-mini-summary {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .dashboard .reorder-mini-chip:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-
   /* Stock with no sale: the two figures stay side by side (stacked, the
      second kept the divider meant to sit between them). */
   .dashboard .range-stat-row {
@@ -1029,8 +1016,7 @@
 
   .dashboard .range-card-action,
   .dashboard .abc-tier-card-link,
-  .dashboard .hero-link,
-  .dashboard .reorder-mini-view-all {
+  .dashboard .hero-link {
     min-height: 36px;
     display: inline-flex;
     align-items: center;
@@ -1629,6 +1615,8 @@
   -webkit-text-fill-color: currentColor;
 }
 .dashboard .dashboard-body .card-lede-num { font-size: 30px; }
+/* The sentence beside a card's figure, larger and darker for readability (2026-12-03, Kelvin); Dashboard only. */
+.dashboard .dashboard-body .card-lede-text { font-size: 16px; font-weight: 500; color: #334155; }
 
 /* The summary tiles: the mockup's grid (200px columns, 14px apart) and card. */
 .dashboard .kpi-tiles {
@@ -1644,6 +1632,8 @@
 .dashboard .kpi-tiles .kpi-tile:hover { border-color: #C7D2FE; }
 .dashboard .kpi-tiles .kpi-tile.is-danger,
 .dashboard .kpi-tiles .kpi-tile.is-danger:hover { border-color: #F5C2C0; }
+.dashboard .kpi-tiles .kpi-tile.is-above,
+.dashboard .kpi-tiles .kpi-tile.is-above:hover { border-color: #BFD3EA; }
 .dashboard .kpi-tiles .kpi-tile-label { font-size: 11px; }
 .kpi-tile-label-end { white-space: nowrap; }
 .dashboard .kpi-tiles .kpi-tile-unit { font-size: 16px; }
@@ -1716,8 +1706,9 @@
 .dashboard .chart-widget-svs .svs-legend .legend-item { font-size: 12.5px; color: #475569; }
 .dashboard .chart-widget-svs .svs-legend .svs-swatch { width: 12px; height: 12px; border-radius: 3px; }
 
-/* The forecast card's header row: the title and its grey SKU tag at the left,
-   the unit ("pieces") at the far right, as in the mockup. */
+/* The forecast card's header row: the title (with its month and unit) and its
+   grey product tag at the left, the "By product" button at the far right, as
+   in the mockup (2026-12-03; the unit moved into the title). */
 .pf-head-row {
   display: flex;
   flex-wrap: wrap;
@@ -1734,7 +1725,10 @@
 }
 .dashboard .pf-card .chart-title-area { flex: 1 1 auto; min-width: 0; }
 .pf-head-row h4 { flex: 0 1 auto; }
-.pf-unit { margin-left: auto; padding-top: 3px; font-size: 12px; color: #64748B; }
+.pf-by-product { margin-left: auto; }
+/* The per-product table it opens, between the headline and the chart. */
+.dashboard .pf-card .pf-by-product-table { margin: 2px 0 16px; padding: 4px 0 12px; border-bottom: 1px solid #E7EBF0; }
+.dashboard .pf-card .pf-by-product-table .pieces-table.is-forecast { margin-top: 0; }
 
 /* The notes strip above the tiles takes no room when it has nothing to say
    (it left an empty 28px gap under the controls). */
@@ -1792,12 +1786,72 @@
 .dashboard .kpi-tiles .kpi-tile:nth-child(n + 5) { animation-delay: 160ms; }
 /* A tab with tiles: its first card starts as the last tile does. */
 .dashboard-body .kpi-tiles ~ .dash-row-trend .dash-slot:nth-child(1) { --enter-delay: 160ms; }
-/* The placeholder never animates: it is replaced, not built. */
+/* The first-load placeholder never animates: it is replaced, not built. */
 .dash-tab-skeleton .kpi-tile,
 .dash-tab-skeleton .chart-widget,
 .dash-tab-skeleton .dash-kind-row { animation: none; }
+/* A card's skeleton (2026-12-03): its real title, a lede line, then its chart's silhouette. */
+.dash-loading-card { display: flex; flex-direction: column; gap: 10px; }
+.dash-loading-card .chart-header { margin-bottom: 0; }
+.dash-loading-card .skeleton-line-title { margin-bottom: 0; }
+.dash-loading-card .skeleton-chart { margin-top: 6px; }
+/* The heatmap's grid while it loads (SalesHeatmap.jsx): three years of twelve months. */
+.heat-skeleton { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+.heat-skeleton .skeleton-line { height: 26px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .dashboard .kpi-tiles .kpi-tile { animation: none; }
+}
+
+/* ── Loading inside each card (2026-12-03, Kelvin: "not make the card frame
+   disappear, just add a loading indicator on the center of the card") ────
+   While a tab's requests settle or a new range loads (Dashboard.jsx
+   cardsLoading -> `is-loading`), every card and tile stays where it is under
+   a light veil with a spinner at its centre. The veil fades in after 120 ms,
+   so a quick answer never flashes it, and fades out when the data is in.
+   z-index 3 keeps it under the sticky toolbar (5). The page-wide 0.75 dim of
+   .is-refreshing is dropped here: the veil already says "not current yet",
+   and pointer-events stay off either way. */
+.dashboard .dashboard-body .chart-widget,
+.dashboard .dashboard-body .kpi-tile { position: relative; }
+.dashboard .dashboard-body .chart-widget::after,
+.dashboard .dashboard-body .kpi-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  background-color: rgba(255, 255, 255, 0.66);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 22px 22px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out;
+}
+.dashboard .dashboard-body.is-loading .chart-widget::after,
+.dashboard .dashboard-body.is-loading .kpi-tile::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='white'/%3E%3Ccircle cx='20' cy='20' r='16' fill='none' stroke='%23E2E8F0' stroke-width='4'/%3E%3Cpath d='M20 4a16 16 0 0 1 16 16' fill='none' stroke='%23C74E3D' stroke-width='4' stroke-linecap='round'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 20 20' to='360 20 20' dur='0.9s' repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E");
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 180ms ease-out 120ms;
+}
+.dashboard .dashboard-body.is-loading .kpi-tile::after { background-size: 16px 16px; }
+/* A skeleton (first load, or a card whose own request is out) needs no veil: the
+   shapes already say "loading", so only the spinner sits over them, on a white disc. */
+.dashboard .dashboard-body .skeleton-card::after { background-color: transparent; }
+/* A card inside a card carries no second spinner. */
+.dashboard .dashboard-body .chart-widget .chart-widget::after,
+.dashboard .dashboard-body .chart-widget .kpi-tile::after { content: none; }
+.dashboard .dashboard-body.is-loading.is-refreshing { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  /* The same ring, standing still. */
+  .dashboard .dashboard-body.is-loading .chart-widget::after,
+  .dashboard .dashboard-body.is-loading .kpi-tile::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='white'/%3E%3Ccircle cx='20' cy='20' r='16' fill='none' stroke='%23E2E8F0' stroke-width='4'/%3E%3Cpath d='M20 4a16 16 0 0 1 16 16' fill='none' stroke='%23C74E3D' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+    transition: none;
+  }
+  .dashboard .dashboard-body .chart-widget::after,
+  .dashboard .dashboard-body .kpi-tile::after { transition: none; }
 }
 
 /* ── The Dashboard's cards in pieces (2026-11-30, DashboardPieces.jsx; the revised mockup) ── */
@@ -1805,12 +1859,6 @@
 .pieces-tag { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #F1F5F9; color: #334155; margin-left: 6px; vertical-align: middle; }
 .card-lede-plain { margin: 0; font-size: 14px; color: #475569; line-height: 1.5; }
 .card-lede-plain strong { color: #0F172A; }
-.pieces-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
-.pieces-read > div { border: 1px solid; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: #475569; }
-.pieces-read b { font-size: 13px; }
-.pieces-read .is-goal { border-color: #C7E6D3; background: #F3FAF6; } .pieces-read .is-goal b { color: #1F7A4A; }
-.pieces-read .is-above { border-color: #BFD3EA; background: #F4F8FD; } .pieces-read .is-above b { color: #1E4E8C; }
-.pieces-read .is-below { border-color: #F5C2C0; background: #FEF6F5; } .pieces-read .is-below b { color: #B42318; }
 .pieces-axis { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
 .pieces-chart { width: 100%; }
 .pieces-strip { border: 1px solid #E7EBF0; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -1819,9 +1867,14 @@
 .pieces-strip-note { font-size: 12px; color: #475569; }
 .pieces-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: #475569; }
 .pieces-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.pieces-legend .pieces-line-key { display: inline-block; margin-right: 6px; vertical-align: -1px; overflow: visible; }
 .pieces-legend i.is-dash { height: 2px; background: repeating-linear-gradient(90deg, #0F172A 0 5px, transparent 5px 9px); vertical-align: 3px; }
 .pieces-tip { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 10px 30px rgba(15,23,42,.14); padding: 10px 12px; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; min-width: 230px; }
 .pieces-tip span { display: flex; justify-content: space-between; gap: 12px; color: #475569; }
+/* A fixed width, so a long sentence wraps instead of stretching the box and pulling each row's label and figure apart. */
+.pieces-tip { width: 320px; max-width: calc(100vw - 32px); box-sizing: border-box; }
+.pieces-tip-note { margin: 4px 0 0; padding-top: 4px; border-top: 1px solid #EEF1F5; font-size: 12px; line-height: 1.45; color: #475569; white-space: normal; }
+.pieces-tip-note + .pieces-tip-note { border-top: 0; padding-top: 0; }
 .pieces-tip-warn { color: #8A5300 !important; }
 .pieces-pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .pieces-pill { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border: 1px solid #D5DCE6; background: #fff; color: #334155; border-radius: 999px; padding: 0 13px; min-height: 32px; cursor: pointer; align-self: flex-start; }
@@ -1844,12 +1897,33 @@
 .pieces-table-total { font-weight: 700; border-top: 1px solid #E2E8F0; padding-top: 6px; }
 .pieces-forecast-details { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .pieces-steps { border: 1px solid #E7EBF0; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-.pieces-view-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+/* The models' level's change from the latest month's sales, and the line that says what drives the forecast (D2). */
+.pieces-step-change { color: #64748B; font-weight: 500; }
+.pieces-steps-why { margin-top: 2px; font-size: 12.5px; color: #475569; }
 .dash-pair-equal { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: stretch; }
 .dash-pair-equal > * { min-width: 0; }
 
 /* The Summary heading over the tiles (2026-11-30, the mockup's "Where things stand"). */
 .dash-summary-head { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 12px; }
+/* Tighter headings (2026-12-03, Kelvin: "the titles and the cards are too far"). The page body spaces every block
+   28px apart (.dashboard-content's gap); a heading's own margin came on top of that. Now: a heading sits about 16px over
+   its cards, the "Pieces = ..." note right under the tiles, and a section's location note close under its question.
+   Sections keep the full gap between them. (The Pesos view's "View by" moved into its card's header, below.) */
+.dashboard .dash-summary-head { margin-bottom: -12px; }
+.dashboard .dash-tiles-foot { margin: -18px 0 0; }
+.dashboard .dash-slot .dash-kind-row { margin-bottom: 12px; }
+.dashboard .dash-slot-body > .dash-section-caveat { margin: -6px 0 -8px; }
+/* The Pesos view of "Pieces sold and stock on hand" (Charts.jsx SalesVsStockWidget) in the pieces view's style
+   (2026-12-03, Kelvin: "the same style ... so they are consistent"): the pieces card's 12px rhythm, its plain title (no
+   rule before it), a 300px plot instead of one stretched over a 560px body, and its "View by" in the header. */
+.dashboard .chart-widget.chart-widget-svs { gap: 12px; }
+.dashboard .chart-widget.chart-widget-svs > .chart-header { margin-bottom: 12px; }
+.dashboard .chart-widget-svs .svs-head-text { padding-left: 0; border-left: 0; }
+.dashboard .chart-widget.chart-widget-svs .yoy-body { height: auto; }
+.dashboard .chart-widget-svs .svs-plot-frame { flex: none; }
+.dashboard .chart-widget-svs .yoy-body .chart-container-yoy.svs-plot { flex: none; height: 300px; min-height: 0; }
+.dashboard .chart-widget-svs .chart-header-controls { margin-left: auto; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dashboard .dash-subhead { margin: 8px 0 -8px; }
 .dash-summary-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748B; }
 .dash-summary-head h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: #0F172A; }
 /* The tiles as the mockup draws them: the foot sits at the bottom, so tiles of one row line up. */
@@ -1864,6 +1938,33 @@
 .pieces-table-name > i.is-top { background: #3B5BA9; }
 .pieces-table-name > i.is-rest { background: #93A6D6; }
 .pieces-axis-x { display: block; text-align: center; margin-top: 2px; }
+
+/* How fast is stock moving? (2026-12-03, Kelvin; adviser A3 and A5): the verdict under the figure, said good or bad
+   with an icon and words as well as colour, then the month before and the same month a year earlier. */
+.fast-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13.5px; line-height: 1.5; color: #334155; }
+.fast-status { display: inline-flex; align-items: center; gap: 5px; flex: none; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 700; }
+.fast-verdict.is-above .fast-status { background: #EAF0F9; color: #1E4E8C; }
+.fast-verdict.is-below .fast-status { background: #FDECEA; color: #B42318; }
+.fast-verdict.is-on .fast-status { background: #E3F4F6; color: #0B5F6A; }
+.fast-verdict-text { flex: 1 1 280px; min-width: 0; }
+.fast-flag-btn { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+.fast-flag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 700; color: #8A5300; background: #FFF4E0; box-shadow: inset 0 0 0 1px #F3D9A4; }
+.fast-flag-btn:focus-visible .fast-flag { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.fast-compare { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 20px; font-size: 13.5px; color: #334155; }
+.fast-compare li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fast-compare-name { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
+.fast-compare-missing { color: #64748B; }
+.fast-change { font-weight: 600; }
+/* Two columns (2026-12-03, Kelvin): the reading and its graph on the left; the weeks-of-cover and turnover boxes fill
+   the right from top to bottom, sharing its height. Narrower than the two minimums, the boxes drop under the graph. */
+.fast-layout { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px 24px; }
+.fast-main { flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.fast-chart { min-width: 0; }
+.fast-formulas { flex: 2 1 300px; }
+.fast-formulas > div { flex: 1 1 auto; justify-content: center; }
+.fast-formulas > .pieces-formula-note { flex: none; }
+.fast-change.is-closer { color: #15803D; }
+.fast-change.is-further { color: #B42318; }
 
 /* Readability pass on the Summary's tables and formula boxes (2026-11-30): bold column names, larger figures. */
 .pieces-th { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0F172A; padding-bottom: 6px; border-bottom: 1px solid #E2E8F0; }

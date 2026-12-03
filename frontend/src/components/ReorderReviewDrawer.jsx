@@ -16,7 +16,7 @@
 // unexplained jargon).
 //
 // Colour matches the Dashboard's own cost/service level/storage priority bars
-// (LP_PRIORITY_ROWS in Charts.jsx) one-for-one via CHART_COLORS.lpWeight — ONE
+// (LP_PRIORITY_ROWS in utils/lpPriorities.js) one-for-one via CHART_COLORS.lpWeight — ONE
 // model-output indigo for all three: they are co-equal weights of a single
 // solver objective, not three categories, and the row labels carry identity.
 import React from 'react';
