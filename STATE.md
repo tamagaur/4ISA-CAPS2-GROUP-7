@@ -90,6 +90,9 @@ OTHER MODELS SWITCH + FORECAST CARD TESTED MONTHS (2026-12-04, local only; Dated
     Chart in the widget's chart body (ForecastTestedChart.jsx). On ssm_resume_test: 11 months, 89 to 112 of 126 products a month.
   C screens (local/screens_2026-12-03/): turnover card shows its formula (yes); no one-line problem statement at the Summary top (a
     question headline and a two-line lede on the 3-week rule).
+  CHECKS: check.sh --full on the LOCAL COPY ssm_check, 13 of 14; the one failure, the frontend motion test (the new chart's series lacked
+    the shared motion), fixed in d2f4f9c and all 351 frontend tests then passed. Pytest totals re-pinned 3,156 to 3,164 collected
+    (3,146 passed, 18 opt-in skips, 0 failed); only the four test-count figures changed. Commits c9e2260, be927ad, d2f4f9c NOT pushed.
 BATCH 2 OF 2026-12-03 (Kelvin's brief: SKU Forecast crash first, then items 0b-7; Dated record (2026-12-03)). Nothing written to live.
   0 SKU FORECAST CRASH "Cannot read properties of null (reading 'toLocaleString')". Cause: backend/practice_copy.PracticeBodyLabel withholds
     entry_test.mase_passed / mase_scored as null (with accuracy_withheld) while live holds generated March sales; SKUForecast.jsx (HEAD lines
