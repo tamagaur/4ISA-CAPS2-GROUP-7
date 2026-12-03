@@ -1393,6 +1393,7 @@
 
 /* The tooltip: a white card, the month as its heading, one row per series
    with its value right-aligned. */
+.forecast-page .pp-card .forecast-tooltip,
 .forecast-chart-card .forecast-tooltip {
   min-width: 200px;
   max-width: 280px;
@@ -1402,6 +1403,7 @@
   box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
 }
 
+.forecast-page .pp-card .tooltip-label,
 .forecast-chart-card .tooltip-label {
   margin: 0 0 8px;
   font-size: 0.86rem;
@@ -1409,17 +1411,20 @@
   color: var(--color-text);
 }
 
+.forecast-page .pp-card .tooltip-label-tag,
 .forecast-chart-card .tooltip-label-tag {
   font-weight: 600;
   color: var(--color-text-muted);
 }
 
+.forecast-page .pp-card .tooltip-gap,
 .forecast-chart-card .tooltip-gap {
   font-size: 0.78rem;
   line-height: 1.4;
   color: var(--color-text-muted);
 }
 
+.forecast-page .pp-card .tooltip-stock,
 .forecast-chart-card .tooltip-stock {
   color: var(--color-warning-text, #92400E);
 }
@@ -2262,6 +2267,7 @@
 .forecast-page .forecast-legend .legend-swatch { width: 24px; height: 12px; }
 
 /* The tooltip as the mockup's: a white card with a soft shadow. */
+.forecast-page .pp-card .forecast-tooltip,
 .forecast-page .forecast-chart-card .forecast-tooltip {
   border: 1px solid #E2E8F0;
   border-radius: 12px;

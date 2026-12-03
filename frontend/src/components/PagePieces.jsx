@@ -8,7 +8,7 @@
 // target stock) follows the mockup's default, decided by Kelvin on 2026-11-30 pending Audrey (STATE.md).
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, CartesianGrid, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { COULD_RUN_OUT, RUNNING_LOW, STOCK_STATUS_LABEL } from '../labels';
 import { MORE_THAN_NEEDED, STOCK_RULE } from '../utils/statusRules';
@@ -16,10 +16,11 @@ import { getSKUs } from '../api/sku';
 import { CardLede, HowMeasured } from './ui/cardParts';
 import LocationCaveat from './ui/LocationCaveat';
 import { MODEL_TONE, MonthsTrack } from './ui/ModelTrack';
-import { COMPARISON_LINE, FORECAST_LINE, SOLID_LINE, lineDots, lineHoverDot } from './ui/lineDesign';
 import { GRID_PROPS } from './ChartZoom';
 import { chartAnim } from '../theme/motion';
-import { OTHER_MODELS_DEFAULT_LABEL, lineNote, otherModelLines, scoreText } from '../utils/otherModels';
+import { SHORT_NAMES, comparable, lineNote, mapeText, pct1, scoreText } from '../utils/otherModels';
+import { evenTicks, tickText } from '../utils/evenTicks';
+import ForecastTooltipBox from './ForecastTooltipBox';
 import './ui/viz.css';
 import './PagePieces.css';
 
@@ -27,15 +28,9 @@ const pcs = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthOf = (period) => (period ? `${MONTHS[Number(period.slice(5, 7)) - 1]} ${period.slice(0, 4)}` : '');
 const shortMonthOf = (period) => (period ? `${MONTHS[Number(period.slice(5, 7)) - 1]} ’${period.slice(2, 4)}` : '');
-const pct1 = (v) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
-const prevPeriod = (period) => {
-  const [y, m] = period.split('-').map(Number);
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
-};
 const AXIS_TICK = { fontSize: 11.5, fill: '#8792A2' };
 const SOLD = '#18A6B5';
 const FORECAST = '#5B5FEF';
-const NAIVE = '#94A3B8';
 const ABOVE = '#E8A33D';   // forecast above sales: stock left over
 const BELOW = '#C84040';   // forecast below sales: could run short
 
@@ -215,6 +210,8 @@ export const useLocationCaveat = (principal) => {
 // ── SKU Forecast: how this product's forecast was made (adviser T111/T138) ──────────────────────────────────────
 const METHOD_LABEL = { ma3: '3-month average', tsb: 'TSB', xgb_ma3_avg: 'XGBoost + 3-month average' };
 const TREATMENT_LABEL = { fading: 'Fading rule applied', succession: 'Succession rule applied' };
+const TSB_WORDS = 'Teunter-Syntetos-Babai (TSB), for products that sell irregularly';
+const TREATMENT_HINT = 'Fading = sales dying away; succession = replaced by a new product code.';
 
 // params: the stored row's model_params; forecast: its forecast_value; period: its month ('YYYY-MM').
 export const ProductForecastRecipe = ({ params, forecast, period, id }) => {
@@ -228,7 +225,9 @@ export const ProductForecastRecipe = ({ params, forecast, period, id }) => {
     params.method === 'tsb' && parts.tsb != null ? { label: 'TSB', value: parts.tsb } : null,
     (averaged || params.method === 'ma3') && ma3 != null ? { label: '3-month average', value: ma3 } : null,
   ].filter(Boolean);
-  const model = METHOD_LABEL[params.method] || params.method;
+  // TSB is written out once on the card (2026-12-04): beside the product's model when it is TSB, else in the explanation.
+  const isTsb = params.method === 'tsb';
+  const model = isTsb ? TSB_WORDS : METHOD_LABEL[params.method] || params.method;
   const treatment = params.treatment ? TREATMENT_LABEL[params.treatment] || params.treatment : null;
   return (
     <section className="ui-card pp-card" id={id} aria-label="How this product's forecast was made">
@@ -252,10 +251,12 @@ export const ProductForecastRecipe = ({ params, forecast, period, id }) => {
           <><span className="pieces-step-arrow" aria-hidden="true">→</span><span className="pieces-step">Averaged <b>{pcs(params.value_before_calendar)}</b></span></>
         )}
         {params.calendar_factor != null && (
-          <><span className="pieces-step-arrow" aria-hidden="true">→</span><span className="pieces-step">{monthOf(period).slice(0, 3)} adjustment <b>× {Number(params.calendar_factor).toFixed(2)}</b></span></>
+          <><span className="pieces-step-arrow" aria-hidden="true">→</span><span className="pieces-step">{monthOf(period).slice(0, 3)} adjustment <b>× {Number(params.calendar_factor).toFixed(3)}</b></span></>
         )}
         <span className="pieces-step-arrow" aria-hidden="true">→</span>
-        <span className={`pieces-step${treatment ? ' is-flag' : ' is-muted'}`}>{treatment || 'Fading or succession rule not applied'}</span>
+        <span className={`pieces-step has-hint${treatment ? ' is-flag' : ' is-muted'}`} title={TREATMENT_HINT} tabIndex={0}>
+          {treatment || 'Fading or succession rule not applied'}
+        </span>
         <span className="pieces-step-arrow" aria-hidden="true">→</span>
         <span className="pieces-step is-strong">Forecast <b>{pcs(forecast)} pcs</b></span>
       </div>
@@ -268,7 +269,7 @@ export const ProductForecastRecipe = ({ params, forecast, period, id }) => {
       <HowMeasured>
         <p>
           The model depends only on how many months of sales the product has when the forecast is made: 3 to 11, the
-          3-month average; 12 to 23, TSB (a method for products that do not sell every month); 24 or more, the average of the machine-learning model (XGBoost) and the 3-month average. If the chosen model
+          3-month average; 12 to 23, {isTsb ? 'TSB' : TSB_WORDS}; 24 or more, the average of the machine-learning model (XGBoost) and the 3-month average. If the chosen model
           gives no number, one above the product&apos;s highest month on record, or one below zero, the 3-month average is
           used instead. The calendar adjustment is the product&apos;s own for that month. The fading and succession rules
           are team rules for a product whose sales are fading or moving to another code.
@@ -279,90 +280,62 @@ export const ProductForecastRecipe = ({ params, forecast, period, id }) => {
 };
 
 // ── SKU Forecast: forecast against what sold in the tested months (adviser T115) ────────────────────────────────
-// rows: this product's GET /dashboard/accuracy rows (month, forecast_pieces, actual_pieces, forecast_source), oldest
-// first; actuals: GET /forecast's actual points ({ period, quantity }), for the month before each one.
-// otherModels: GET /forecast's other_models block (backend/other_models.py, stored by scripts/store_other_models.py): each
-// model's own stored one-step forecast over the same tested months, with its WAPE and MASE. Shown only on the switch.
-const OTHER_MODEL_TONE = { ma3: '#2E9E5B', tsb: '#B45309', xgb_ma3_avg: '#DB2777' };
-export const ForecastVsActualCard = ({ rows = [], actuals = [], id, otherModels = null }) => {
-  const [showNaive, setShowNaive] = useState(false);
-  const [showOthers, setShowOthers] = useState(false);
-  const others = useMemo(() => otherModelLines(otherModels), [otherModels]);
-  const data = useMemo(() => {
-    const sold = new Map((actuals || []).map((p) => [p.period, p.quantity]));
-    rows.forEach((r) => sold.set(r.month, r.actual_pieces));
-    return rows.map((r) => {
-      const before = sold.get(prevPeriod(r.month));
-      return {
-        month: r.month, label: shortMonthOf(r.month),
-        actual: r.actual_pieces, forecast: r.forecast_pieces, miss: r.forecast_pieces - r.actual_pieces,
-        naive: before == null ? null : before,
-        ...Object.fromEntries(others.map((l) => [`m_${l.model}`, (l.points || []).find((p) => p.month === r.month)?.value ?? null])),
-      };
-    });
-  }, [rows, actuals, others]);
+// Under the past-sales chart (2026-12-04), which draws the two lines: this card keeps the error figure, "repeat last
+// month" and the miss month by month. rows: this product's GET /dashboard/accuracy rows (month, forecast_pieces,
+// actual_pieces, forecast_source), oldest first. otherModels: GET /forecast's other_models block (backend/other_models.py),
+// whose `served` and `naive` scores are the headline's, over the same months.
+const ABOVE_WORDS = 'Forecast above sales';
+const BELOW_WORDS = 'Forecast below sales';
+const MissTooltip = ({ active, payload }) => {
+  const d = active ? payload?.[0]?.payload : null;
+  if (!d) return null;
+  return (
+    <ForecastTooltipBox
+      title={monthOf(d.month)}
+      rows={[
+        { name: 'Actual', value: `${pcs(d.actual)} pcs`, color: SOLD },
+        { name: 'Forecast served', value: `${pcs(d.forecast)} pcs`, color: FORECAST },
+        { name: d.miss > 0 ? ABOVE_WORDS : BELOW_WORDS, value: `${d.miss > 0 ? '+' : ''}${pcs(d.miss)} pcs`, color: d.miss > 0 ? ABOVE : BELOW },
+      ]}
+    />
+  );
+};
+
+export const ForecastVsActualCard = ({ rows = [], id, otherModels = null }) => {
+  const data = useMemo(() => rows.map((r) => ({
+    month: r.month, label: shortMonthOf(r.month),
+    actual: r.actual_pieces, forecast: r.forecast_pieces, miss: r.forecast_pieces - r.actual_pieces,
+  })), [rows]);
   if (data.length === 0) return null;
-  // WAPE as the error card pools it (backend/marts.py POOLED_WAPE_RULE): a month with net returns counts as 0 sold.
-  const wapeOf = (list, key) => {
-    const soldSum = list.reduce((t, d) => t + Math.max(d.actual, 0), 0);
-    return soldSum > 0 ? list.reduce((t, d) => t + Math.abs(d[key] - Math.max(d.actual, 0)), 0) / soldSum : null;
-  };
-  const wape = wapeOf(data, 'forecast');
-  const withNaive = data.filter((d) => d.naive != null);
-  const naiveWape = withNaive.length ? wapeOf(withNaive, 'naive') : null;
-  const sameMonths = withNaive.length === data.length;
+  const served = otherModels?.served ?? null;
+  const naive = otherModels?.naive ?? null;
   const above = data.filter((d) => d.miss > 0).length;
+  const ticks = evenTicks(data.map((d) => d.miss));
   const source = rows[0]?.forecast_source === 'backtest_recreated' ? 'forecasts as made at the time, rebuilt by backtest' : 'the stored forecast runs';
   const range = `${monthOf(data[0].month)} – ${monthOf(data[data.length - 1].month)}`;
+  const naiveShort = naive && served && naive.months_scored !== served.months_scored
+    ? ` (over the ${naive.months_scored} months with a month before)` : '';
   return (
     <section className="ui-card pp-card" id={id} aria-label="Forecast vs actual, the tested months">
       <div className="pp-card-head">
         <h3 className="ui-card-title">Forecast vs actual, the {data.length} tested months</h3>
-        <label className="pp-toggle">
-          <input type="checkbox" checked={showNaive} onChange={(e) => setShowNaive(e.target.checked)} />
-          Show &ldquo;repeat last month&rdquo;
-        </label>
-        {otherModels && (
-          <label className="pp-toggle">
-            <input type="checkbox" checked={showOthers} onChange={(e) => setShowOthers(e.target.checked)} />
-            Show the other models
-          </label>
-        )}
       </div>
-      {otherModels?.overall_line && <p className="range-note pp-other-models-overall">{otherModels.overall_line}</p>}
-      {otherModels?.overall_note && <p className="range-note pp-other-models-overall">{otherModels.overall_note}</p>}
-      {wape != null && (
-        <CardLede num={pct1(wape)}>
-          test error (WAPE) · forecast above sales in <strong>{above} of {data.length}</strong> months
-          {naiveWape != null && (
-            <> · repeating last month would have missed by <strong>{pct1(naiveWape)}</strong>{sameMonths ? '' : ` (over the ${withNaive.length} months with a month before)`}</>
-          )}
+      {served && (
+        <CardLede num={served.mape != null ? pct1(served.mape) : '-'}>
+          average error of the forecast served ({mapeText(served) === 'MAPE withheld' ? 'MAPE withheld' : 'MAPE'}
+          {served.mase != null ? `, MASE ${served.mase.toFixed(2)}` : ''}) · forecast above sales in <strong>{above} of {data.length}</strong> months
+          {naive?.mape != null && <> · repeating last month would have missed by <strong>{pct1(naive.mape)}</strong>{naiveShort}</>}
         </CardLede>
       )}
-      <span className="pieces-axis">Pieces sold</span>
-      <ResponsiveContainer width="100%" height={210}>
+      {served?.mape_reason && <p className="pp-note is-flag">{served.mape_reason}</p>}
+      <span className="pieces-axis">Forecast minus actual, pieces</span>
+      <ResponsiveContainer width="100%" height={170}>
         <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid {...GRID_PROPS} />
-          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: '#E2E8F0' }} tick={AXIS_TICK} />
-          <YAxis tickFormatter={(v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : v)} tickLine={false} axisLine={false} width={44} tick={AXIS_TICK} />
-          <Tooltip formatter={(v, name) => [`${pcs(v)} pcs`, name]} />
-          <Line {...SOLID_LINE} dataKey="actual" name="Actual sales" stroke={SOLD} dot={lineDots(SOLD)} activeDot={lineHoverDot} {...chartAnim(0)} />
-          <Line {...FORECAST_LINE} dataKey="forecast" name={otherModels ? OTHER_MODELS_DEFAULT_LABEL : 'Forecast, made before each month'} stroke={FORECAST} dot={false} activeDot={lineHoverDot} {...chartAnim(1)} />
-          {showOthers && others.map((l, i) => (
-            <Line key={l.model} {...COMPARISON_LINE} dataKey={`m_${l.model}`} name={l.label} stroke={OTHER_MODEL_TONE[l.model]} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2 + i)} />
-          ))}
-          {showNaive && (
-            <Line {...COMPARISON_LINE} dataKey="naive" name="Repeat last month" stroke={NAIVE} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2)} />
-          )}
-        </ComposedChart>
-      </ResponsiveContainer>
-      <span className="pieces-axis">Forecast minus actual, pieces</span>
-      <ResponsiveContainer width="100%" height={110}>
-        <ComposedChart data={data} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
-          <CartesianGrid {...GRID_PROPS} />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={false} height={4} />
-          <YAxis tickFormatter={(v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : v)} tickLine={false} axisLine={false} width={44} tick={AXIS_TICK} />
-          <Tooltip formatter={(v) => [`${v > 0 ? '+' : ''}${pcs(v)} pcs`, v > 0 ? 'Forecast above sales' : 'Forecast below sales']} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={AXIS_TICK} />
+          <YAxis ticks={ticks} domain={[ticks[0], ticks[ticks.length - 1]]} interval={0} tickFormatter={tickText}
+            tickLine={false} axisLine={false} width={44} tick={AXIS_TICK} />
+          <Tooltip content={<MissTooltip />} allowEscapeViewBox={{ x: false, y: true }} wrapperStyle={{ zIndex: 20 }} />
           <ReferenceLine y={0} stroke="#94A3B8" />
           <Bar dataKey="miss" radius={[3, 3, 3, 3]} maxBarSize={26} {...chartAnim(1)}>
             {data.map((d) => <Cell key={d.month} fill={d.miss > 0 ? ABOVE : BELOW} />)}
@@ -370,50 +343,59 @@ export const ForecastVsActualCard = ({ rows = [], actuals = [], id, otherModels 
         </ComposedChart>
       </ResponsiveContainer>
       <div className="viz-legend">
-        <span><i style={{ background: SOLD }} />Actual sales</span>
-        <span><i style={{ background: FORECAST }} />{otherModels ? OTHER_MODELS_DEFAULT_LABEL : 'Forecast, made before each month'}
-          {showOthers && otherModels?.served ? ` (${scoreText(otherModels.served, otherModels.mase_scale)})` : ''}</span>
-        {showNaive && <span><i style={{ background: NAIVE }} />Repeat last month</span>}
-        {showOthers && others.map((l) => (
-          <span key={l.model}><i style={{ background: OTHER_MODEL_TONE[l.model] }} />{l.label} ({scoreText(l, otherModels.mase_scale)})</span>
-        ))}
-        <span><i style={{ background: ABOVE }} />Forecast above sales</span>
-        <span><i style={{ background: BELOW }} />Forecast below sales</span>
+        <span><i style={{ background: ABOVE }} />{ABOVE_WORDS}</span>
+        <span><i style={{ background: BELOW }} />{BELOW_WORDS}</span>
       </div>
-      {showOthers && <OtherModelsNotes block={otherModels} />}
+      {otherModels?.overall_line && <p className="range-note pp-other-models-overall">{otherModels.overall_line}</p>}
+      {otherModels?.overall_note && <p className="range-note pp-other-models-overall">{otherModels.overall_note}</p>}
       <HowMeasured>
         <p>
           {range}, {source}. Each month&apos;s forecast was made using only the months before it, so these months were
-          never seen by the model. Miss: forecast minus actual, in pieces. WAPE: the sum of the misses, ignoring
-          direction, divided by the pieces sold (a month with net returns counts as 0 sold). Repeat last month: last
-          month&apos;s sales used as the forecast, the simple guess the test error is compared with.
+          never seen by the model. Miss: forecast minus actual, in pieces. MAPE: each month&apos;s miss, ignoring direction,
+          as a share of that month&apos;s sales, averaged (a month with net returns counts as 0 sold). Repeat last month: last
+          month&apos;s sales used as the forecast, the simple guess the error is compared with.
         </p>
+        {served?.wape != null && (
+          <p>
+            WAPE over the same months: the forecast served {pct1(served.wape)}
+            {naive?.wape != null ? `, repeat last month ${pct1(naive.wape)}` : ''}. Both are kept because MAPE counts every month
+            the same but cannot be taken for a month that sold nothing, while WAPE weighs each month by its pieces and still can.
+          </p>
+        )}
       </HowMeasured>
     </section>
   );
 };
 
-// Under the chart when the switch is on: every model's scores and why a line is short or missing. Never a silently missing line.
-const OtherModelsNotes = ({ block }) => {
+// Under the past-sales chart when its switch is on: every model's scores and why a line is short or missing. Never a
+// silently missing line.
+export const OtherModelsNotes = ({ block }) => {
   if (!block) return null;
   if (!block.available) return <p className="range-note">{block.reason}</p>;
+  const reason = block.served?.mape_reason;
   return (
     <div className="pp-other-models">
       <p className="range-note">
         This product: {block.sales_months != null ? `${block.sales_months} months of sales` : 'months of sales not recorded'}
-        {block.band_text ? ` (the band of ${block.band_text})` : ''}, so the model chosen by history length is {block.chosen_label || '—'}
+        {block.band_text ? ` (the band of ${block.band_text})` : ''}, so the model chosen by history length is {SHORT_NAMES[block.chosen_model] || '-'}
         {block.fallback ? '; this month the 3-month average was served instead, as a fallback' : ''}.
         {block.tested_note ? ` ${block.tested_note}` : ''}
       </p>
       <ul className="pp-other-models-list">
         {(block.lines || []).map((l) => (
           <li key={l.model}>
-            <strong>{l.label}</strong>{l.chosen_by_history ? ' (chosen by history length)' : ''}: {scoreText(l, block.mase_scale)}
-            {l.months_scored != null ? `, ${l.months_scored} months scored` : ''}
-            {lineNote(l) ? ` — ${lineNote(l)}` : ''}
+            <strong>{SHORT_NAMES[l.model] || l.label}</strong>{l.chosen_by_history ? ' (chosen by history length)' : ''}:{' '}
+            {l.eligible === false ? l.not_eligible_text : (
+              <>
+                {scoreText(l, block.mase_scale)}
+                {l.months_scored != null ? `, ${l.months_scored} months scored` : ''}
+                {lineNote(l) ? ` — ${lineNote(l)}` : ''}
+              </>
+            )}
           </li>
         ))}
       </ul>
+      {reason && <p className="range-note">{reason}</p>}
       {block.note && <p className="range-note">{block.note}</p>}
       <p className="range-note">{block.basis}</p>
     </div>
@@ -421,32 +403,27 @@ const OtherModelsNotes = ({ block }) => {
 };
 
 // ── SKU Forecast: the model used against the 3-month average, on this product (adviser T113-T116) ─────────────
-// The run's own stored scores (model_params.holdout_metrics_served: wape and ma3_wape): the same tested months and the
-// same test, each month forecast from the months before it (scripts/run_baseline_forecast.py, rolling one month
-// ahead). holdout_metrics_all_methods is not set beside them: it scores a single forecast made at the split, a
-// different test, so its figures would not compare.
-export const ModelCompareCard = ({ params, period, id }) => {
-  const served = params?.holdout_metrics_served;
-  if (!served || served.wape == null || served.ma3_wape == null) return null;
-  const usedLabel = METHOD_LABEL[params.method] || params.method;
-  const isMa3 = params.method === 'ma3';
-  const bars = isMa3
-    ? [{ key: 'ma3', label: '3-month average (used)', value: served.wape, tone: MODEL_TONE['3-month average'], used: true }]
-    : [
-        { key: 'served', label: `${usedLabel} (used)`, value: served.wape, tone: MODEL_TONE[usedLabel] || FORECAST, used: true },
-        { key: 'ma3', label: '3-month average', value: served.ma3_wape, tone: '#9ADBE2' },
-      ];
+// The same tested months as the rest of the page (2026-12-04: one test window): GET /forecast's other_models, the forecast
+// served and the 3-month average's own line, both MAPE.
+export const ModelCompareCard = ({ otherModels, params, period, id }) => {
+  if (!comparable(otherModels)) return null;
+  const served = otherModels.served;
+  const average = otherModels.lines.find((l) => l.model === 'ma3');
+  const usedLabel = METHOD_LABEL[params?.method] || params?.method || 'forecast served';
+  const isMa3 = params?.method === 'ma3';
+  const bars = [
+    { key: 'served', label: 'Forecast served', value: served.mape, tone: MODEL_TONE[usedLabel] || FORECAST, used: true },
+    ...(isMa3 ? [] : [{ key: 'ma3', label: '3-month average', value: average.mape, tone: '#9ADBE2' }]),
+  ];
   const max = Math.max(...bars.map((b) => b.value), 0.01);
-  const months = served.months ?? null;
   return (
     <section className="ui-card pp-card" id={id} aria-label="How the model compares on this product">
       <h3 className="ui-card-title">How the model compares on this product</h3>
-      <CardLede num={pct1(served.wape)}>
-        test error (WAPE) of the {isMa3 ? '3-month average, the model it uses,' : <strong>{usedLabel}</strong>} in
-        {months != null ? ` its ${months}` : ' its'} tested months
-        {!isMa3 && <> · the 3-month average alone: <strong>{pct1(served.ma3_wape)}</strong></>}
+      <CardLede num={pct1(served.mape)}>
+        average error (MAPE) of the forecast served in the {served.months_scored} tested months
+        {!isMa3 && <> · the 3-month average alone: <strong>{pct1(average.mape)}</strong></>}
       </CardLede>
-      <span className="pieces-axis">Test error (WAPE) · lower is better</span>
+      <span className="pieces-axis">Average error (MAPE) · lower is better</span>
       <div className="pp-compare" role="list">
         {bars.map((b) => (
           <div key={b.key} className={`pp-compare-row${b.used ? ' is-used' : ''}`} role="listitem">
@@ -465,10 +442,9 @@ export const ModelCompareCard = ({ params, period, id }) => {
       </p>
       <HowMeasured>
         <p>
-          The run that made the {period ? monthOf(period) : 'latest'} forecast held back the last fifth of this
-          product&apos;s months and forecast each of them from the months before it, with the model used and with the
-          3-month average. WAPE: the sum of the misses, ignoring direction, divided by the pieces sold in those months.
-          Both figures are stored with the forecast; nothing here is recomputed.
+          Each tested month was forecast from the months before it{period ? `, as for the ${monthOf(period)} forecast` : ''}.
+          Forecast served: what the system served in those months. MAPE: each month&apos;s miss as a share of that
+          month&apos;s sales, averaged. Both figures come with the product&apos;s forecast; nothing here is recomputed.
         </p>
       </HowMeasured>
     </section>

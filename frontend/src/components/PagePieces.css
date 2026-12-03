@@ -119,3 +119,6 @@
 .forecast-jump-link:hover { background: #E2E5FF; }
 .forecast-jump-link:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
 .forecast-story > .pp-card { scroll-margin-top: 16px; }
+
+/* A step with a hover explanation (fading, succession). */
+.pieces-step.has-hint { cursor: help; text-decoration: underline dotted #94A3B8; text-underline-offset: 3px; }

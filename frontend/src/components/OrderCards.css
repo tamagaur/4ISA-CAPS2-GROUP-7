@@ -28,6 +28,7 @@
 /* The rules, before the rows (H2). */
 .order-rules { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 12px; font-size: 12px; color: #475467; }
 .order-rule { display: inline-flex; align-items: center; gap: 6px; }
+.order-act-now { margin: 4px 0 8px; font-size: 13px; color: #1D2939; }
 
 .order-status { display: inline-block; font-size: 12px; font-weight: 600; color: #475467; white-space: nowrap; }
 .order-status.is-danger { color: #B42318; }

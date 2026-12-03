@@ -20,5 +20,9 @@ export function changeVerdict(change, better, against) {
   const tone = changeTone(change, better);
   if (!tone || !against) return null;
   if (tone === 'same') return `Same as ${against}`;
-  return `${change > 0 ? 'Up' : 'Down'} on ${against} (${tone})`;
+  const direction = change > 0 ? 'Up' : 'Down';
+  // A comparison month that already carries a note in brackets keeps one pair: the tone goes before it (2026-12-04,
+  // "Down on Jan (...) (better)" read as a double bracket).
+  const noted = /^(.*?) (\(.*\))$/.exec(against);
+  return noted ? `${direction} on ${noted[1]}, ${tone} ${noted[2]}` : `${direction} on ${against} (${tone})`;
 }

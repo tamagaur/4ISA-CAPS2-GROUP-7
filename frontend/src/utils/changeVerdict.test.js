@@ -22,3 +22,8 @@ test('the verdict names what it compares with', () => {
   assert.equal(changeVerdict(4.4, 'up', 'Feb 2025'), 'Up on Feb 2025 (better)');
   assert.equal(changeVerdict(0, 'up', 'Feb 2025'), 'Same as Feb 2025');
 });
+
+test('a comparison month that carries a note keeps one pair of brackets', () => {
+  assert.equal(changeVerdict(-2.9, 'down', 'Jan 2026 (Feb 2026 count flagged, skipped)'),
+    'Down on Jan 2026, better (Feb 2026 count flagged, skipped)');
+});

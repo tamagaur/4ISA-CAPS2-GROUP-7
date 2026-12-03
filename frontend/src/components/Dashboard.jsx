@@ -2811,6 +2811,7 @@ const Dashboard = () => {
                       calendarSummary={planCalendarSummary}
                       inputsArePlaceholders={Boolean(data.policy_comparison?.inputs_are_placeholders)}
                       canReview={hasPermission(P.LP_VIEW)}
+                      actNowText={actNowWords}
                     />
                   )}
                   {/* The plan against SSM's 3-week rule, by class (the stock with no sale moved to Sales & stock, 2026-11-30). */}

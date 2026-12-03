@@ -131,6 +131,29 @@ LAST FIXES BEFORE THE DEFENCE (2026-12-03 night, master prompt; Dated record (20
       108 rows; lp_run 10's rows are not on live, so whether they were in its 115 is unresolved (settle: the 2026-12-02 backup).
     Pytest totals re-pinned (+6 tests): 3,181 collected, 3,163 passed, 18 opt-in skips, 0 failed (local/check_runs/junit_20261204, inside
       the fence; --verify-junit OK); clean clone 3,175 / 3,154. Only the four test-count figures changed. 395 frontend tests pass; build clean.
+  ONE FORECAST CHART, ONE TEST WINDOW, MAPE (2026-12-04, Kelvin's implement brief; Dated record (2026-12-04)). Live read only; no model, forecast,
+    plan or pin moved; nothing in the month-load closure.
+    SKU Forecast: the main card draws past, tested (Mar 2025 - Feb 2026: actual + "Forecast served", on the switch MA3 / TSB / XGBoost+MA3)
+      and next. A model too short for the product reads "not eligible: needs N months". Tiles Tested on / Accuracy / Typical miss read the
+      same months (backend/other_models.py; forecast_challenger served values equal the default accuracy run on all 1,990 product-months,
+      read on live). The tested-months card lost its line chart and sits under the main card (miss bars, even ticks). One tooltip
+      (ForecastTooltipBox). The model-compare card reads the same months. The forecast run's own check months are no longer named; its
+      MASE stays the order plan's entry test and is said in the Accuracy tile when stored.
+      The chart now opens a year before the tested months when the picked range would cut them (the header's default range did), and says
+      so under the chart; a range ending before the tested months is as picked. Screens (local/screens_2026-12-04/) were taken on
+      ssm_screens, a restore of backups/full_backup_20261203T191826Z (April 126 / 96 / 1,004,464, as live).
+      FOUND: scripts/local_pg.restore cannot reload public.month_upload (bytes column), so a backup taken after a month load does not
+      restore as it is (`check_copy make` from such a backup would fail); the screens restore left that table empty. Not fixed.
+    Pytest totals re-pinned (+4 tests): 3,185 collected, 3,167 passed, 18 opt-in skips, 0 failed (local/check_runs/junit_20261204b, inside the
+      fence; --verify-junit OK); clean clone 3,179 / 3,158. Only the four test-count figures changed. 398 frontend tests pass; build clean.
+    Measure: MAPE per line with MASE; undefined when a tested month sold nothing. Head to head on MAPE, live: lower error than MA3 in 85 of
+      129 products, TSB 66 of 123, XGBoost+MA3 15 of 40; 146 compared, 18 left out (a tested month sold nothing), of 176 forecast products.
+      On WAPE (before): 91/138, 65/137, 22/53. SKU 68764000: served MAPE 19.1%, MASE 0.56, WAPE 17.7%; repeat last month MAPE 32.9%.
+    Summary: PlanOrdersCard carries Reorder's Act now sentence (actNowSentence); the stock verdict has one pair of brackets. Recipe card:
+      factor to 3 decimals, TSB written out once, hover on fading / succession.
+    Lint: the 3 named findings in SKUForecast.jsx are fixed. CORRECTION: the "3 errors" reported earlier were the last 3 lines of the output;
+      SKUForecast.jsx had 14 findings and 11 unused-variable ones remain (not touched). check.sh runs `oxlint --quiet` with
+      frontend/.oxlintrc.json, where these rules are warnings, and --quiet hides warnings.
 OTHER MODELS SWITCH + FORECAST CARD TESTED MONTHS (2026-12-04, local only; Dated record (2026-12-04)). Nothing written to live yet.
   B "Show the other models" on SKU Forecast's Forecast vs actual card (frontend PagePieces.ForecastVsActualCard, utils/otherModels.js):
     default line "Model used for this product's history length (MA3 / TSB / XGBoost+MA3)"; switched on, the two other models' stored

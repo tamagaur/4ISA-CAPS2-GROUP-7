@@ -64,6 +64,8 @@ export const PlanOrdersCard = ({
   rows = [], totalOrderQty = null, orderCount = null, planCount = null, criticalCount = null, urgentCount = null,
   outOfStockCount = null, cycleLabel = null, runLabel = null, weights = null, calendarNote = null, calendarSummary = null,
   inputsArePlaceholders = false, emptyReason = null, canReview = true,
+  // The Reorder page's Act now sentence, from the served groups (utils/actNowSentence.js), so the two pages say one thing.
+  actNowText = null,
 }) => {
   const navigate = useNavigate();
   const has = rows.length > 0;
@@ -112,6 +114,7 @@ export const PlanOrdersCard = ({
         <p className="dashboard-empty-note">{emptyReason || 'No orders in this plan.'}</p>
       ) : (
         <>
+          {actNowText && <p className="order-act-now"><strong>Act now:</strong> {actNowText}</p>}
           {/* The rule behind each status, before the rows (H2), with how many of the plan's products it holds. */}
           <p className="order-rules">
             {(outOfStockCount > 0 || (outOfStockCount == null && rows.some((r) => r.notInCount))) && (

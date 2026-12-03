@@ -37,7 +37,9 @@ import { getForecastAccuracy, getDashboardData } from '../api/dashboard';
 import { getRecommendations } from '../api/recommendations';
 import { getSKUs } from '../api/sku';
 import { useBrandLookup } from '../utils/useBrandLookup';
-import { ForecastVsActualCard, ModelCompareCard, ProductForecastRecipe } from './PagePieces';
+import { ForecastVsActualCard, ModelCompareCard, OtherModelsNotes, ProductForecastRecipe } from './PagePieces';
+import ForecastTooltipBox from './ForecastTooltipBox';
+import { SHORT_NAMES, comparable, ineligibleLines, mapeText, otherModelLines, pct1, pointsByMonth, scoreText } from '../utils/otherModels';
 import { describeServedModel, describeFallbackReason } from '../utils/forecastModel';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
@@ -298,6 +300,34 @@ const formatAxisQty = (value) => {
   return `${Math.round(value)}`;
 };
 
+// The other models' lines when the switch is on (the tested months).
+const OTHER_MODEL_TONE = { ma3: '#2E9E5B', tsb: '#B45309', xgb_ma3_avg: '#DB2777' };
+const OTHER_MODEL_KEYS = ['ma3', 'tsb', 'xgb_ma3_avg'];
+
+// Typical miss and direction over a set of accuracy rows (GET /dashboard/accuracy, level=product): the average size of
+// the miss per month in pieces and (when every month has a price) pesos, and its direction by the sign of the net miss,
+// the backend's own rule (backend/marts.py accuracy_summary).
+const missSummary = (rows, basis) => {
+  const sum = (key) => rows.reduce((total, r) => total + (r[key] ?? 0), 0);
+  const net = sum('miss_pieces');
+  const forecastTotal = sum('forecast_pieces');
+  return {
+    pieces_per_month: sum('abs_miss_pieces') / rows.length,
+    // Only when every month has both figures: a missing one is never read as 0.
+    share_of_forecast: rows.every((r) => r.forecast_pieces != null && r.abs_miss_pieces != null) && forecastTotal > 0
+      ? sum('abs_miss_pieces') / forecastTotal : null,
+    pesos_per_month: rows.every((r) => r.abs_miss_pesos != null) ? sum('abs_miss_pesos') / rows.length : null,
+    pesos_basis: basis,
+    direction: net > 0 ? 'surplus' : net < 0 ? 'shortage' : 'mixed',
+    over_months: rows.filter((r) => r.direction === 'over').length,
+    under_months: rows.filter((r) => r.direction === 'under').length,
+    months_scored: rows.length,
+    window_start: rows[0].month,
+    window_end: rows[rows.length - 1].month,
+    source: rows[0].forecast_source === 'backtest_recreated' ? 'forecasts as made at the time (backtest)' : 'stored forecast runs',
+  };
+};
+
 const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = null }) => {
   if (active && payload && payload.length) {
     // Each line is drawn twice — the Line, plus the Area shading under it —
@@ -307,7 +337,7 @@ const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = 
     const series = payload.filter(p => p.type !== 'none' && p.value != null);
     const hasActual = series.some(p => p.dataKey === 'actual');
     // This month's own figures first, last year after them.
-    const ORDER = { actual: 0, forecast: 1, lastYear: 3 };
+    const ORDER = { actual: 0, served: 1, forecast: 2, m_ma3: 3, m_tsb: 4, m_xgb_ma3_avg: 5, lastYear: 9 };
     const displayPayload = (hasActual
       ? series.filter(p => p.dataKey !== 'forecast')
       : series)
@@ -324,37 +354,30 @@ const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = 
     const range = forecastMonth && Array.isArray(point.ci) && point.ci[0] !== point.ci[1] ? point.ci : null;
 
     return (
-      <div className="forecast-tooltip">
-        <p className="tooltip-label">
-          {formatPeriod(label)}
-          {forecastMonth && <span className="tooltip-label-tag"> (Forecast)</span>}
-        </p>
-        {point?.reason && (
-          <p className="tooltip-item tooltip-gap">{gapLabel(point.reason)}</p>
+      <ForecastTooltipBox
+        title={formatPeriod(label)}
+        tag={forecastMonth ? 'Forecast' : null}
+        before={(
+          <>
+            {point?.reason && (
+              <p className="tooltip-item tooltip-gap">{gapLabel(point.reason)}</p>
+            )}
+            {point?.stockLimited && (
+              <p className="tooltip-item tooltip-gap tooltip-stock">{recodeText ? `${recodeText}.` : `Possibly stock-limited: ${STOCK_LIMITED_TEXT}.`}</p>
+            )}
+          </>
         )}
-        {point?.stockLimited && (
-          <p className="tooltip-item tooltip-gap tooltip-stock">{recodeText ? `${recodeText}.` : `Possibly stock-limited: ${STOCK_LIMITED_TEXT}.`}</p>
+        rows={displayPayload.map((entry) => ({ name: entry.name, value: `${qty(entry.value)} pcs`, color: entry.color }))}
+        extra={range && (
+          <div className="tooltip-row">
+            <dt>
+              <span className="tooltip-dot tooltip-dot-band" style={{ borderColor: SKU_FORECAST }} />
+              Likely range
+            </dt>
+            <dd>{qty(range[0])} – {qty(range[1])} pcs</dd>
+          </div>
         )}
-        <dl className="tooltip-rows">
-          {displayPayload.map((entry, index) => (
-            <div key={index} className="tooltip-row">
-              <dt>
-                <span className="tooltip-dot" style={{ backgroundColor: entry.color }} />
-                {entry.name}
-              </dt>
-              <dd>{qty(entry.value)} pcs</dd>
-            </div>
-          ))}
-          {range && (
-            <div className="tooltip-row">
-              <dt>
-                <span className="tooltip-dot tooltip-dot-band" style={{ borderColor: SKU_FORECAST }} />
-                Likely range
-              </dt>
-              <dd>{qty(range[0])} – {qty(range[1])} pcs</dd>
-            </div>
-          )}
-        </dl>
+      >
         {/* The band in plain words (Technical Adviser, 2 Oct 2026: "what is
             the range around the forecast?"). The level is GET /forecast's
             own interval.level_pct, so "9 in 10" is that figure. It is what
@@ -368,7 +391,7 @@ const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = 
             {' '}The keep-at-least level (safety stock) is the buffer for months near the top of it.
           </p>
         )}
-      </div>
+      </ForecastTooltipBox>
     );
   }
   return null;
@@ -587,7 +610,7 @@ const SKUForecast = () => {
         })
         .catch(() => {});
     }
-  }, [sourceSKUs]);
+  }, [sourceSKUs, principal]);
 
   // Pinned SKUs. localStorage, NOT sessionStorage or the module-scoped
   // selection above: a pin is an explicit "keep this at the top for me"
@@ -758,54 +781,27 @@ const SKUForecast = () => {
   // product filter, so the range's rows are fetched once per principal and
   // range (cached) and filtered here.
   const accuracyKey = `${principal ?? ''}|${rangeStartPeriod ?? ''}|${rangeEndPeriod ?? ''}`;
-  const [accuracy, setAccuracy] = useState({ key: null, rows: [], basis: null });
+  const [accuracy, setAccuracy] = useState({ key: null, rows: [] });
   const accuracyLoadedKey = accuracy.key;
   useEffect(() => {
     if (!canSeeAccuracy || !selectedSKU || principal === 'delmonte' || accuracyLoadedKey === accuracyKey) return undefined;
     let cancelled = false;
     getForecastAccuracy({ level: 'product', period: rangeEndPeriod, startPeriod: rangeStartPeriod, principal })
       .then((res) => {
-        if (!cancelled) setAccuracy({ key: accuracyKey, rows: res.rows || [], basis: res.pesos_basis || null, withheld: res.accuracy_withheld ? res.blocked_reason : null });
+        if (!cancelled) setAccuracy({ key: accuracyKey, rows: res.rows || [] });
       })
       // The cards are extra to the page: on a failure they are left out.
-      .catch(() => { if (!cancelled) setAccuracy({ key: accuracyKey, rows: [], basis: null }); });
+      .catch(() => { if (!cancelled) setAccuracy({ key: accuracyKey, rows: [] }); });
     return () => { cancelled = true; };
   }, [canSeeAccuracy, selectedSKU, principal, accuracyKey, accuracyLoadedKey, rangeStartPeriod, rangeEndPeriod]);
 
-  // This product's miss, summed from its rows: the average size of the miss
-  // per month in pieces and (when every month has a price) pesos, and its
-  // direction by the sign of the net miss — the backend's own rule
-  // (backend/marts.py accuracy_summary) — with the months that ran each way.
+  // The months of the chosen range where stock may have run out (the same rows; migration 0043's rule). The typical
+  // miss reads the tested months instead (testedAccuracy below), so one test window is named on the page.
   const productAccuracy = useMemo(() => {
-    // Never beside a synthetic forecast: these rows score the pipeline's real
-    // forecasts, and the demonstration has no accuracy of its own (rule 2).
+    // Never beside a synthetic forecast: these rows score the pipeline's real forecasts (rule 2).
     if (isDemonstration || !canSeeAccuracy || !selectedSKU || accuracy.key !== accuracyKey) return null;
-    const rows = accuracy.rows
-      .filter((r) => String(r.sku_code) === String(selectedSKU.code))
-      .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
-    if (!rows.length) return { checked: false, withheld: accuracy.withheld || null };
-    const sum = (key) => rows.reduce((total, r) => total + (r[key] ?? 0), 0);
-    const net = sum('miss_pieces');
-    const forecastTotal = sum('forecast_pieces');
-    return {
-      checked: true,
-      error: {
-        pieces_per_month: sum('abs_miss_pieces') / rows.length,
-        // Only when every month has both figures: a missing one is never read as 0.
-        share_of_forecast: rows.every((r) => r.forecast_pieces != null && r.abs_miss_pieces != null) && forecastTotal > 0
-          ? sum('abs_miss_pieces') / forecastTotal : null,
-        pesos_per_month: rows.every((r) => r.abs_miss_pesos != null) ? sum('abs_miss_pesos') / rows.length : null,
-        pesos_basis: accuracy.basis,
-        direction: net > 0 ? 'surplus' : net < 0 ? 'shortage' : 'mixed',
-        over_months: rows.filter((r) => r.direction === 'over').length,
-        under_months: rows.filter((r) => r.direction === 'under').length,
-        months_scored: rows.length,
-        window_start: rows[0].month,
-        window_end: rows[rows.length - 1].month,
-        source: rows[0].forecast_source === 'backtest_recreated' ? 'forecasts as made at the time (backtest)' : 'stored forecast runs',
-      },
-      stockLimited: rows.filter((r) => r.possibly_stock_limited).map((r) => r.month),
-    };
+    const rows = accuracy.rows.filter((r) => String(r.sku_code) === String(selectedSKU.code));
+    return { stockLimited: rows.filter((r) => r.possibly_stock_limited).map((r) => r.month) };
   }, [isDemonstration, canSeeAccuracy, selectedSKU, accuracy, accuracyKey]);
 
   // The forecast-vs-actual card's own rows (2026-11-30, Forecast-v2: "the 12 tested months, Mar 2025 – Feb 2026"):
@@ -832,7 +828,9 @@ const SKUForecast = () => {
     if (!canSeeAccuracy || !vsActualEnd || principal === 'delmonte' || vsActualLoadedKey === vsActualKey) return undefined;
     let cancelled = false;
     getForecastAccuracy({ level: 'product', period: vsActualEnd, startPeriod: vsActualStart, principal })
-      .then((res) => { if (!cancelled) setVsActual({ key: vsActualKey, rows: res.accuracy_withheld ? [] : res.rows || [] }); })
+      .then((res) => {
+        if (!cancelled) setVsActual({ key: vsActualKey, rows: res.accuracy_withheld ? [] : res.rows || [], basis: res.pesos_basis || null, withheld: res.accuracy_withheld ? res.blocked_reason : null });
+      })
       .catch(() => { if (!cancelled) setVsActual({ key: vsActualKey, rows: [] }); });
     return () => { cancelled = true; };
   }, [canSeeAccuracy, vsActualEnd, vsActualStart, principal, vsActualKey, vsActualLoadedKey]);
@@ -842,6 +840,11 @@ const SKUForecast = () => {
       .filter((r) => String(r.sku_code) === String(selectedSKU.code) && r.forecast_pieces != null && r.actual_pieces != null)
       .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
   }, [isDemonstration, canSeeAccuracy, selectedSKU, vsActual, vsActualKey]);
+  const testedAccuracy = useMemo(() => {
+    if (isDemonstration || !canSeeAccuracy || !selectedSKU || vsActual.key !== vsActualKey) return null;
+    if (!productAccuracyRows.length) return { checked: false, withheld: vsActual.withheld || null };
+    return { checked: true, error: missSummary(productAccuracyRows, vsActual.basis) };
+  }, [isDemonstration, canSeeAccuracy, selectedSKU, vsActual, vsActualKey, productAccuracyRows]);
 
   // The current order plan (GET /recommendations, its latest cycle): the
   // "What to order" section and, with nothing selected, the table of planned
@@ -879,12 +882,8 @@ const SKUForecast = () => {
     return () => { cancelled = true; };
   }, [principal]);
 
-  // The latest forecast run's check against a "same as last month" guess
-  // (GET /dashboard's forecast block: evaluated, unreliable and total counts),
-  // for the line on why Class A products are missing from the plan.
-  // Also the calendar factor inside the forecast (portfolio_forecast.calendar_adjustment), for the
+  // From GET /dashboard: the calendar factor inside the forecast (portfolio_forecast.calendar_adjustment), for the
   // accuracy card's "adviser sign-off pending" note, as the Dashboard passed it.
-  const [reliability, setReliability] = useState(null);
   const [calendarAdjustment, setCalendarAdjustment] = useState(null);
   // The portfolio forecast's months (2026-11-29): the forecast tile's likely
   // range is its next month's served confidence_lower / confidence_upper, the
@@ -896,13 +895,11 @@ const SKUForecast = () => {
     getDashboardData({ principal })
       .then((res) => {
         if (cancelled) return;
-        setReliability(res?.forecast || null);
         setCalendarAdjustment(res?.portfolio_forecast?.calendar_adjustment || null);
         setPortfolioSeries(res?.portfolio_forecast?.series || null);
       })
       .catch(() => {
         if (cancelled) return;
-        setReliability(null);
         setCalendarAdjustment(null);
         setPortfolioSeries(null);
       });
@@ -1011,31 +1008,6 @@ const SKUForecast = () => {
     setSelectedSKU(target);
     rememberedSKUCode = target.code;
   }, [isDelMonte, planLoaded, selectedSKU, sourceSKUs, planRows, principal]);
-
-  // How many Class A products the plan leaves out, and why: the run's own
-  // counts (failed the check; no tested forecast), the rest being products
-  // the plan's input checks set aside (scripts/run_lp.py gate_out).
-  const notInPlanLine = useMemo(() => {
-    if (!planLoaded || plan.failed || !plan.cycle) return null;
-    const classA = sourceSKUs.filter((x) => x.cat === 'A');
-    const missing = classA.filter((x) => !planBySku.has(String(x.code))).length;
-    if (!classA.length || missing === 0) return null;
-    const head = `${localeOrDash(missing)} of ${classA.length.toLocaleString()} top sellers aren't in the plan`;
-    const failed = reliability?.unreliable_count;
-    const unscored = reliability?.total_count != null && reliability?.evaluated_count != null
-      ? reliability.total_count - reliability.evaluated_count : null;
-    const other = failed != null && unscored != null ? missing - failed - unscored : null;
-    if (other == null || other < 0) {
-      return `${head}: the plan takes only products whose forecast is reliable enough to use for ordering.`;
-    }
-    const parts = [
-      `${localeOrDash(failed)} whose forecast isn't reliable enough yet`,
-      unscored > 0 ? `${localeOrDash(unscored)} with no checked forecast yet (too few months of sales, or no recent sales)` : null,
-      other > 0 ? `${localeOrDash(other)} set aside by the plan's own checks` : null,
-    ].filter(Boolean);
-    const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-    return `${head}: ${list}.`;
-  }, [planLoaded, plan.failed, plan.cycle, sourceSKUs, planBySku, reliability]);
 
   useEffect(() => {
     if (!selectedSKU) {
@@ -1215,9 +1187,6 @@ const SKUForecast = () => {
   };
 
   const storedForecast = latestForecastRow(forecastResult);
-  // The order plan's candidate test (scripts/run_lp.py: Class A and MASE <
-  // MASE_GATE, 1.0), as the link below has used it.
-  const inOrderPlan = selectedSKU?.cat === 'A' && storedForecast?.mase != null && storedForecast.mase < 1;
   // The band's level, from GET /forecast's interval (backend/routers/
   // forecast.py, pinned to the runner's CONFIDENCE_Z): forecast +/- 1.645 x
   // the served model's holdout RMSE, a ~90% range. It was labelled a bare
@@ -1292,17 +1261,12 @@ const SKUForecast = () => {
   //   MA3 months  — the series' last 3 months (router.ma3_value)
   const holdoutSplitMonths = storedParams.holdout_months ?? holdoutMonths;
   const holdoutStart = skuCoverage && holdoutSplitMonths ? periodMinusMonths(skuCoverage.end, holdoutSplitMonths) : null;
-  const holdoutWindow = holdoutStart ? `${formatPeriod(holdoutStart)} – ${formatPeriod(skuCoverage.end)}` : null;
-  // The tested months sold nothing under this code (every month <= 0 pcs, or
+  // The forecast run's own check months (the order plan's MASE) sold nothing under this code (every month <= 0 pcs, or
   // no sales row, which is a zero for Unilever): a forecast of nothing then
   // scores almost perfectly, so the check says little about normal demand
   // (2026-11-29: a code whose sales had moved to a new code showed MASE 0.00).
   const holdoutSoldNothing = holdoutStart != null && !(forecastResult?.actuals || [])
     .some((a) => a.period >= holdoutStart && a.period <= skuCoverage.end && a.quantity > 0);
-  // Tested months whose sales are generated (backend/practice_copy.py labels each such month generated_sales_month while the database holds
-  // them, 2026-12-03): the served model was checked on them, so they stay in the count, and the strip names them.
-  const holdoutGenerated = holdoutStart != null ? (forecastResult?.actuals || [])
-    .filter((a) => a.generated_sales_month && a.period >= holdoutStart && a.period <= skuCoverage.end).map((a) => a.period) : [];
   const ma3Window = skuCoverage
     ? `${formatPeriod(periodMinusMonths(skuCoverage.end, MA_WINDOW))} – ${formatPeriod(skuCoverage.end)}`
     : null;
@@ -1366,10 +1330,18 @@ const SKUForecast = () => {
     if (!forecastResult) return [];
     const stockLimitedSet = new Set(stockLimitedKey ? stockLimitedKey.split(',') : []);
 
+    // The chart always shows past, tested and next (2026-12-04): a range that
+    // would cut the tested months, or leave no past before them, opens a year
+    // before them instead. A range ending before the tested months is as picked.
+    const window = forecastResult.demonstration || !forecastResult.other_models?.served ? null : forecastResult.other_models.window;
+    const pastStart = window ? periodMinusMonths(window[0], 13) : null;
+    const chartStart = pastStart && rangeStartPeriod && rangeStartPeriod > pastStart && (!rangeEndPeriod || rangeEndPeriod >= window[1])
+      ? pastStart : rangeStartPeriod;
+
     // Sort actuals to ensure they are chronologically ordered, trimmed to
     // this page's own local range (never selected yet -> full history).
     const sortedActuals = [...(forecastResult.actuals || [])]
-      .filter((a) => (!rangeStartPeriod || a.period >= rangeStartPeriod) && (!rangeEndPeriod || a.period <= rangeEndPeriod))
+      .filter((a) => (!chartStart || a.period >= chartStart) && (!rangeEndPeriod || a.period <= rangeEndPeriod))
       .sort((a, b) => a.period.localeCompare(b.period));
 
     // Same month last year (Technical Adviser, 2 Oct 2026: "2025 vs 2024,
@@ -1381,6 +1353,15 @@ const SKUForecast = () => {
     const allActuals = forecastResult.actuals || [];
     const qtyAll = new Map(allActuals.map((a) => [a.period, a.quantity]));
     const collected = new Set(forecastResult.collectedPeriods || allActuals.map((a) => a.period));
+    // The tested months' lines (GET /forecast other_models, stored values): what was served, and each model's own.
+    const other = forecastResult.demonstration ? null : forecastResult.other_models;
+    const servedBy = pointsByMonth(other?.served);
+    const modelBy = Object.fromEntries((other?.lines || []).map((l) => [l.model, pointsByMonth(l)]));
+    const testedOf = (period) => ({
+      served: servedBy.get(period) ?? null,
+      ...Object.fromEntries(OTHER_MODEL_KEYS.map((m) => [`m_${m}`, modelBy[m]?.get(period) ?? null])),
+    });
+
     // A blank capture (a row whose quantity was never recorded) stays empty, never 0.
     const lastYearOf = (period) => sameMonthLastYear(period, qtyAll, collected);
 
@@ -1394,6 +1375,7 @@ const SKUForecast = () => {
         if (actualIndex < sortedActuals.length && sortedActuals[actualIndex].period === currentPeriod) {
           actualPoints.push({
             label: currentPeriod,
+            ...testedOf(currentPeriod),
             actual: sortedActuals[actualIndex].quantity,
             lastYear: lastYearOf(currentPeriod),
             // Why this month is 0 or empty (backend/series_gaps.py), for the tooltip.
@@ -1404,6 +1386,7 @@ const SKUForecast = () => {
         } else {
           actualPoints.push({
             label: currentPeriod,
+            ...testedOf(currentPeriod),
             actual: 0,
             lastYear: lastYearOf(currentPeriod),
             stockLimited: stockLimitedSet.has(currentPeriod),
@@ -1511,14 +1494,20 @@ const SKUForecast = () => {
   }, [lastPlottedActualPeriod]);
 
   // Past / Tested / Next behind the chart (CHART_ZONE_STYLE, the mockup's
-  // three spans). Tested is this product's own holdout months: the last
-  // holdout_months of its series, which ends at its last actual month (the
-  // evidence strip's "Tested on"); a sample-data forecast has none. Next runs
-  // from the last actual month to the forecast, where the "Forecast begins"
-  // rule was. Each span is cut to the months in view; on this axis a span of
-  // one month has no width, so it is left out.
-  const testedStart = skuCoverage && holdoutSplitMonths ? periodMinusMonths(skuCoverage.end, holdoutSplitMonths) : null;
-  const testedEnd = skuCoverage && holdoutSplitMonths ? skuCoverage.end : null;
+  // three spans). Tested is the page's one test window (2026-12-04): the
+  // backtest months GET /forecast's other_models holds, the same months as the
+  // card under the chart; a sample-data forecast has none. Next runs from the
+  // last actual month to the forecast, where the "Forecast begins" rule was.
+  // Each span is cut to the months in view; on this axis a span of one month
+  // has no width, so it is left out.
+  const otherBlock = isDemonstration ? null : forecastResult?.other_models ?? null;
+  const testedServed = otherBlock?.served ?? null;
+  const testedStart = testedServed ? otherBlock.window?.[0] ?? null : null;
+  const testedEnd = testedServed ? otherBlock.window?.[1] ?? null : null;
+  const testedWindow = testedStart ? `${formatPeriod(testedStart)} – ${formatPeriod(testedEnd)}` : null;
+  const testedSoldNothing = Boolean(otherBlock?.actuals?.length) && otherBlock.actuals.every((a) => !(a.value > 0));
+  const [showOthers, setShowOthers] = useState(false);
+  const drawnModels = showOthers ? otherModelLines(otherBlock) : [];
   const isDemoParams = Boolean(storedParams.demonstration);
   // The three Forecast-v2 cards (how it was made, forecast vs actual, the model against the 3-month average) show for a
   // product with a stored forecast, never beside a sample one; their jump links show with them.
@@ -1593,13 +1582,13 @@ const SKUForecast = () => {
   // The usual miss is the real forecasts' record: not said beside the sample
   // forecast, which is never checked (rule 2). Shown in "Show details" only,
   // beside the MASE (2026-10-24): no percentage on the page face.
-  const missShare = productAccuracy?.checked && !storedParams.demonstration
-    ? productAccuracy.error?.share_of_forecast ?? null : null;
+  const missShare = testedAccuracy?.checked && !storedParams.demonstration
+    ? testedAccuracy.error?.share_of_forecast ?? null : null;
   // The months scored for the usual miss, for its line in "Show details".
-  const missWindow = productAccuracy?.error?.window_start && productAccuracy.error.window_end
-    ? (productAccuracy.error.window_start === productAccuracy.error.window_end
-      ? formatPeriod(productAccuracy.error.window_start)
-      : `${formatPeriod(productAccuracy.error.window_start)} – ${formatPeriod(productAccuracy.error.window_end)}`)
+  const missWindow = testedAccuracy?.error?.window_start && testedAccuracy.error.window_end
+    ? (testedAccuracy.error.window_start === testedAccuracy.error.window_end
+      ? formatPeriod(testedAccuracy.error.window_start)
+      : `${formatPeriod(testedAccuracy.error.window_start)} – ${formatPeriod(testedAccuracy.error.window_end)}`)
     : null;
 
 
@@ -1937,7 +1926,8 @@ const SKUForecast = () => {
                         triggerClassName="dash-info-btn"
                       >
                         This product&apos;s sales by month, in pieces, and its forecast for the month after with the most
-                        likely range. Tested marks the months its model was checked on, each forecast made without seeing it.
+                        likely range. Tested marks the months checked: each shows the forecast served then, made without seeing
+                        that month.
                       </InfoTip>
                     </h3>
                   </div>
@@ -1946,6 +1936,12 @@ const SKUForecast = () => {
                       <button type="button" className="forecast-plan-link forecast-pill-link" onClick={() => navigate(`/reorder?sku=${encodeURIComponent(selectedSKU.code)}`)}>
                         What to order <ArrowRight size={13} aria-hidden="true" />
                       </button>
+                    )}
+                    {otherBlock?.available && (
+                      <label className="pp-toggle">
+                        <input type="checkbox" checked={showOthers} onChange={(e) => setShowOthers(e.target.checked)} />
+                        Show the other models
+                      </label>
                     )}
                     <ChartViewToggle view={chartView} onChange={setChartView} label="Forecast: chart or table" />
                   </div>
@@ -2006,11 +2002,13 @@ const SKUForecast = () => {
                 {showStory && (
                   <nav className="forecast-jump" aria-label="More on this product">
                     <span className="forecast-jump-label">More on this product</span>
-                    <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-made')}>How it was made ↓</button>
                     {productAccuracyRows.length > 0 && (
                       <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-vs-actual')}>Forecast vs actual ↓</button>
                     )}
-                    <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-models')}>How the model compares ↓</button>
+                    <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-made')}>How it was made ↓</button>
+                    {comparable(otherBlock) && (
+                      <button type="button" className="forecast-jump-link" onClick={() => jumpTo('fc-models')}>How the model compares ↓</button>
+                    )}
                   </nav>
                 )}
                 {chartView === 'table' ? (
@@ -2024,6 +2022,8 @@ const SKUForecast = () => {
                           align: 'left',
                         },
                         { key: 'actualV', label: 'Actual (pcs)', format: fmtPcs },
+                        ...(testedServed ? [{ key: 'servedV', label: 'Forecast served (pcs)', format: fmtPcs }] : []),
+                        ...drawnModels.map((l) => ({ key: `m_${l.model}`, label: `${SHORT_NAMES[l.model]} (pcs)`, format: fmtPcs })),
                         { key: 'forecastV', label: `${forecastName} (pcs)`, format: fmtPcs },
                         { key: 'lastYearV', label: 'Same month last year (pcs)', format: fmtPcs },
                         { key: 'ciLow', label: 'Most likely, low (pcs)', format: fmtPcs },
@@ -2032,6 +2032,8 @@ const SKUForecast = () => {
                       rows={chartData.map((pt) => ({
                         period: pt.label,
                         actualV: pt.actual ?? null,
+                        servedV: pt.served ?? null,
+                        ...Object.fromEntries(drawnModels.map((l) => [`m_${l.model}`, pt[`m_${l.model}`] ?? null])),
                         lastYearV: pt.lastYear ?? null,
                         // The bridge point borrows the last actual purely so
                         // the lines join — the table stays honest and shows
@@ -2136,7 +2138,9 @@ const SKUForecast = () => {
                             domain={[0, 'auto']}
                             allowDataOverflow
                           />
-                          <Tooltip content={<CustomTooltip bandLevel={bandLevel} recodeText={recodeStopText} />} cursor={{ stroke: '#CBD2DC', strokeDasharray: '3 3' }} />
+                          <Tooltip content={<CustomTooltip bandLevel={bandLevel} recodeText={recodeStopText} />} cursor={{ stroke: '#CBD2DC', strokeDasharray: '3 3' }}
+                            // Kept inside the chart sideways; free to run below it, so it is never cut off.
+                            allowEscapeViewBox={{ x: false, y: true }} wrapperStyle={{ zIndex: 20 }} />
                           {/* The next month's most likely range: a pale bar through
                               its dot, as on the Dashboard's forecast (it was a cone
                               from the last actual month). The axis stretches to hold it. */}
@@ -2173,10 +2177,38 @@ const SKUForecast = () => {
                             fill={`url(#${shadeId})`}
                             dot={actualDot}
                             activeDot={lineHoverDot}
-                            name="Actual sales"
+                            name="Actual"
                             {...zoom.zoomAnim(1)}
                             connectNulls
                           />
+                          {/* The tested months: on the switch each model's own forecast, and on top what was served then. */}
+                          {drawnModels.map((l) => (
+                            <Line
+                              key={l.model}
+                              {...COMPARISON_LINE}
+                              type={LINE_TYPE}
+                              dataKey={`m_${l.model}`}
+                              stroke={OTHER_MODEL_TONE[l.model]}
+                              dot={false}
+                              activeDot={lineHoverDot}
+                              name={SHORT_NAMES[l.model]}
+                              {...zoom.zoomAnim(2)}
+                              connectNulls={false}
+                            />
+                          ))}
+                          {testedServed && (
+                            <Line
+                              {...FORECAST_LINE}
+                              type={LINE_TYPE}
+                              dataKey="served"
+                              stroke={forecastColor}
+                              dot={false}
+                              activeDot={lineHoverDot}
+                              name="Forecast served"
+                              {...zoom.zoomAnim(2)}
+                              connectNulls={false}
+                            />
+                          )}
                           <Line
                             {...FORECAST_LINE}
                             type={LINE_TYPE}
@@ -2201,9 +2233,30 @@ const SKUForecast = () => {
                           <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
                             <line x1="1" y1="6" x2="27" y2="6" stroke={SKU_ACTUAL} strokeWidth={SOLID_LINE.strokeWidth} strokeLinecap="round" />
                           </svg>
-                          <span className="legend-label">Actual sales</span>
+                          <span className="legend-label">Actual</span>
                         </div>
                       )}
+                      {testedServed && (
+                        <div className="legend-item">
+                          <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                            <line x1="1" y1="6" x2="27" y2="6" stroke={forecastColor} strokeWidth={FORECAST_LINE.strokeWidth} strokeLinecap="round" strokeDasharray={FORECAST_DASH} />
+                          </svg>
+                          <span className="legend-label">{otherBlock.served_label}: {scoreText(testedServed, otherBlock.mase_scale)}</span>
+                        </div>
+                      )}
+                      {drawnModels.map((l) => (
+                        <div className="legend-item" key={l.model}>
+                          <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                            <line x1="1" y1="6" x2="27" y2="6" stroke={OTHER_MODEL_TONE[l.model]} strokeWidth={COMPARISON_LINE.strokeWidth} strokeLinecap="round" strokeDasharray={COMPARISON_LINE.strokeDasharray} />
+                          </svg>
+                          <span className="legend-label">{SHORT_NAMES[l.model]}: {scoreText(l, otherBlock.mase_scale)}</span>
+                        </div>
+                      ))}
+                      {showOthers && ineligibleLines(otherBlock).map((l) => (
+                        <div className="legend-item" key={l.model}>
+                          <span className="legend-label">{SHORT_NAMES[l.model]}: {l.not_eligible_text}</span>
+                        </div>
+                      ))}
                       {chartData.some((pt) => pt.forecast != null) && (
                         <div className="legend-item">
                           <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
@@ -2248,6 +2301,13 @@ const SKUForecast = () => {
                     {/* What the chart's zero and empty months mean, in the
                         backend's words: only the reasons still on the chart. */}
                     <GapNote note={forecastResult?.gap_note} codes={drawnReasons} />
+                    {chartData[0] && rangeStartPeriod && chartData[0].label < rangeStartPeriod && (
+                      <p className="range-note">
+                        The chart opens at {formatPeriod(chartData[0].label)}, before the range picked above, so that past,
+                        tested and next are all on it.
+                      </p>
+                    )}
+                    {showOthers && <OtherModelsNotes block={otherBlock} />}
                   </>
                 )}
                 {/* The notes on this forecast (from the "Next month forecast"
@@ -2289,9 +2349,9 @@ const SKUForecast = () => {
                       {calendarPending ? `, ${calendarPendingText}` : ''}. The figure before it is in &ldquo;Show details&rdquo;.
                     </p>
                   )}
-                  {servedModel?.kind === 'forecast' && derivedForecast && productAccuracy && !productAccuracy.checked && !storedParams.demonstration && (
+                  {servedModel?.kind === 'forecast' && derivedForecast && !testedServed && testedAccuracy && !testedAccuracy.checked && !storedParams.demonstration && (
                     <p className="forecast-headline-sub">
-                      {productAccuracy.withheld || 'Our forecasts for this product haven’t been checked against past sales in this date range yet.'}
+                      {testedAccuracy.withheld || 'Our forecasts for this product haven’t been checked against past sales yet.'}
                     </p>
                   )}
                   {derivedForecast?.source === 'stored' && derivedForecast.confidenceLower == null && storedForecast?.accuracy_withheld && (
@@ -2366,53 +2426,58 @@ const SKUForecast = () => {
                     </div>
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Tested on</span>
-                      <span className="forecast-evidence-value">{holdoutSplitMonths ? `${holdoutSplitMonths} unseen months` : '—'}</span>
-                      {holdoutWindow && (
-                        <span className="forecast-evidence-sub">
-                          {holdoutWindow}{holdoutSoldNothing ? ' · no sales in those months' : ''}
-                          {holdoutGenerated.length > 0 && ` · ${holdoutGenerated.map(formatPeriod).join(', ')} ${holdoutGenerated.length === 1 ? 'is' : 'are'} generated sales`}
-                        </span>
-                      )}
+                      <span className="forecast-evidence-value">{testedServed ? `${otherBlock.tested_months} unseen months` : '—'}</span>
+                      <span className="forecast-evidence-sub">
+                        {testedServed
+                          ? `${testedWindow}${testedSoldNothing ? ' · no sales in those months' : ''}${otherBlock.tested_note ? ` · ${otherBlock.tested_note}` : ''}`
+                          : 'not forecast in the tested months'}
+                      </span>
                     </div>
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Accuracy</span>
-                      <span className="forecast-evidence-value">{maseText ? `MASE (error vs a naive forecast) ${maseText}` : 'Not checked'}</span>
-                      {/* MASE in its own terms: the test error against the usual
-                          month-to-month change before the test months (it was
-                          "better than repeating last month", which MASE does not
-                          measure; 2026-11-29). */}
-                      {storedForecast?.mase != null && (holdoutSoldNothing ? (
+                      <span className="forecast-evidence-value">{testedServed ? scoreText(testedServed, otherBlock.mase_scale) : 'Not checked'}</span>
+                      {testedServed?.mape_reason && <span className="forecast-evidence-sub">{testedServed.mape_reason}</span>}
+                      {testedServed && (testedSoldNothing ? (
                         <span className="forecast-evidence-sub">the tested months had no sales, so this says little about normal demand</span>
                       ) : (
-                        <span className={`forecast-evidence-sub ${storedForecast.mase < 1 ? 'is-good' : 'is-bad'}`}>
-                          {storedForecast.mase < 1
-                            ? 'test error below the usual month-to-month change'
-                            : 'test error not below the usual month-to-month change: not in the plan'}
-                        </span>
+                        <span className="forecast-evidence-sub">of the forecast served; MASE below 1 = misses smaller than the usual month-to-month change</span>
                       ))}
+                      {/* The plan's entry test is the forecast run's own MASE; said when the run stored one. */}
+                      {storedForecast?.mase != null && (
+                        <span className={`forecast-evidence-sub ${storedForecast.mase < 1 ? 'is-good' : 'is-bad'}`}>
+                          Order plan&apos;s entry test, the run&apos;s own check: MASE {maseText}, {storedForecast.mase < 1 ? 'passes' : 'does not pass: not in the plan'}
+                        </span>
+                      )}
                     </div>
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Typical miss</span>
                       <span className="forecast-evidence-value">
-                        {productAccuracy?.checked ? `±${formatApprox(productAccuracy.error.pieces_per_month)} pcs a month` : '—'}
+                        {testedAccuracy?.checked ? `±${formatApprox(testedAccuracy.error.pieces_per_month)} pcs a month` : '—'}
                       </span>
-                      {productAccuracy?.checked && (
+                      {testedAccuracy?.checked && (
                         <span className="forecast-evidence-sub">
-                          above sales in {productAccuracy.error.over_months} of {productAccuracy.error.months_scored} months
-                          {' '}({productAccuracy.error.window_start === productAccuracy.error.window_end
-                            ? formatPeriod(productAccuracy.error.window_start)
-                            : `${formatPeriod(productAccuracy.error.window_start)} – ${formatPeriod(productAccuracy.error.window_end)}`}, {productAccuracy.error.source})
+                          above sales in {testedAccuracy.error.over_months} of the {testedAccuracy.error.months_scored} tested months
                         </span>
+                      )}
+                      {testedAccuracy && !testedAccuracy.checked && testedAccuracy.withheld && (
+                        <span className="forecast-evidence-sub">{testedAccuracy.withheld}</span>
                       )}
                     </div>
                   </div>
                   <HowMeasured>
-                    <p>The model was fitted on the earlier months only, then asked to forecast each tested month without seeing it. MASE divides its average miss by the average month-to-month change in this product&apos;s sales before the tested months: below 1 means the misses were smaller than that usual change, and only then does the plan order it.</p>
                     <p>
-                      Tested on and Typical miss count different months. Tested on is the served model&apos;s own check: the last months of this
-                      product&apos;s sales when the forecast was made. Typical miss scores the forecasts as they were made each month, over the months
-                      of the range chosen above that have both a forecast and a sale figure; a month whose forecast error is withheld is not among them.
+                      Each tested month was forecast from the months before it only, so it was never seen. MAPE: each month&apos;s
+                      miss, ignoring direction, as a share of that month&apos;s sales, averaged. MASE: the average miss over the
+                      average month-to-month change in this product&apos;s sales before the tested months. Typical miss: the average
+                      miss in pieces over the same months. The order plan&apos;s entry test is MASE, below 1.
                     </p>
+                    {testedServed?.wape != null && (
+                      <p>
+                        WAPE over the tested months, for the forecast served: {pct1(testedServed.wape)}. Both are kept because MAPE
+                        counts every month the same but cannot be taken for a month that sold nothing ({mapeText(testedServed)} here),
+                        while WAPE weighs each month by its pieces and still can.
+                      </p>
+                    )}
                     {bandLevel != null && (
                       <p>
                         The most likely range is meant to cover about {Math.round(bandLevel / 10)} in 10 months, a design target rather than
@@ -2588,16 +2653,16 @@ const SKUForecast = () => {
                 3-month average on it. Stored figures only; never beside a sample forecast. */}
             {showStory && (
               <div className="forecast-story">
+                {productAccuracyRows.length > 0 && (
+                  <ForecastVsActualCard id="fc-vs-actual" rows={productAccuracyRows} otherModels={otherBlock} />
+                )}
                 <ProductForecastRecipe
                   id="fc-made"
                   params={storedForecast.model_params}
                   forecast={storedForecast.forecast_value}
                   period={storedForecastPeriod}
                 />
-                {productAccuracyRows.length > 0 && (
-                  <ForecastVsActualCard id="fc-vs-actual" rows={productAccuracyRows} actuals={forecastResult?.actuals} otherModels={forecastResult?.other_models} />
-                )}
-                <ModelCompareCard id="fc-models" params={storedForecast.model_params} period={storedForecastPeriod} />
+                <ModelCompareCard id="fc-models" otherModels={otherBlock} params={storedForecast.model_params} period={storedForecastPeriod} />
               </div>
             )}
 
@@ -2832,7 +2897,7 @@ const SKUForecast = () => {
                             <dt>
                               Reliability
                               <InfoTip label="About reliability">
-                                MASE compares this model&apos;s test errors with the average month-to-month change in this product&apos;s sales before the test months.
+                                MASE compares this model&apos;s errors in the forecast run&apos;s own check with the average month-to-month change in this product&apos;s sales before them.
                                 Below 1 means the model does better than that; 1 or more means it doesn&apos;t.
                                 {/* Three decimals near 1, where two would round
                                     0.996 up to "1.00" beside the verdict in plain
@@ -2850,7 +2915,7 @@ const SKUForecast = () => {
                                 ? 'Test error below the average month-to-month change in sales before the test months'
                                 : 'Test error not below the average month-to-month change in sales before the test months'}:
                               {' '}MASE {maseText} (below 1 means the test error is below that change)
-                              {holdoutWindow ? `, tested on ${holdoutWindow}` : ''}
+                              {', in the forecast run’s own check, which the order plan reads'}
                               {holdoutSoldNothing ? '. Those months had no sales under this code, so a forecast of nothing scores almost perfectly: the check says little about normal demand' : ''}
                               {calendarAdjusted ? '. Worked out on the adjusted forecast; there is no separate check without the adjustment.' : ''}
                             </dd>
@@ -2904,16 +2969,15 @@ const SKUForecast = () => {
                     </div>
                   )}
 
-                  {productAccuracy?.checked && (
+                  {testedAccuracy?.checked && (
                     <div className="forecast-details-section">
-                      <ForecastErrorCard error={productAccuracy.error} detailed showShare={false} />
+                      <ForecastErrorCard error={testedAccuracy.error} detailed showShare={false} />
                       {SHOW_ACCURACY_PCT && <AccuracyLevels accuracy={forecastResult?.accuracy} />}
                     </div>
                   )}
-                  {productAccuracy && !productAccuracy.checked && (
+                  {testedAccuracy && !testedAccuracy.checked && (
                     <p className="forecast-accuracy-none">
-                      {productAccuracy.withheld || <>Not checked against sales in {formatPeriod(rangeStartPeriod)} – {formatPeriod(rangeEndPeriod)}:
-                      no forecast for this product was scored in those months.</>}
+                      {testedAccuracy.withheld || 'Not checked against sales: no forecast for this product was scored in the tested months.'}
                     </p>
                   )}
                   <div className="forecast-details-section">

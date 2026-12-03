@@ -31,7 +31,7 @@ const PAGE_RULES = {
   },
   '/forecast': {
     follows: true,
-    text: 'The chart follows the date range unless you set its own range on the page; “Back to the Dashboard’s range” goes back to this one.',
+    text: 'The chart follows the date range unless you set its own range on the page, and always keeps the tested months and a year before them; “Back to the Dashboard’s range” goes back to this one.',
   },
   '/category-trends': {
     follows: 'partly',
