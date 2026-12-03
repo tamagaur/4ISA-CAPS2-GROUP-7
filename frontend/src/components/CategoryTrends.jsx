@@ -31,7 +31,7 @@ import { formatCompactPesos } from '../utils/formatters';
 import { CHART_COLORS } from '../theme/colors';
 import { chartAnim, prefersReducedMotion } from '../theme/motion';
 import { GRID_PROPS, pointLabels } from './ChartZoom';
-import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, lineDots, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { COMPARISON_LINE, FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, lineDots, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import { ChartViewToggle } from './ChartTable';
 import { isPlaceholderPeriod } from '../dataMode';
 import { placeholderSpan, renderPlaceholderBand } from '../utils/placeholderBand';
@@ -223,8 +223,8 @@ const TrendPopup = ({ category, method }) => {
         aria-label={`Monthly revenue, ${formatMonth(history[0].period)} to ${formatMonth(history[history.length - 1].period)}`}>
         <defs><LineShade id={shadeId} color={POP_REVENUE} /></defs>
         {/* layout: outside a chart, the curve has no chart to ask which way the months run. */}
-        <Curve type="monotone" layout="horizontal" points={line} baseLine={POP_PAD.top + ih} stroke="none" fill={`url(#${shadeId})`} />
-        <Curve type="monotone" layout="horizontal" points={line} fill="none" stroke={POP_REVENUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <Curve type={LINE_TYPE} layout="horizontal" points={line} baseLine={POP_PAD.top + ih} stroke="none" fill={`url(#${shadeId})`} />
+        <Curve type={LINE_TYPE} layout="horizontal" points={line} fill="none" stroke={POP_REVENUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         {trend && <polyline points={trend} fill="none" stroke="#FFFFFF" strokeOpacity="0.9" strokeWidth="1.4" strokeDasharray="4 3" />}
         <circle cx={x(hi)} cy={y(history[hi].revenue)} r="2.5" fill={POP_REVENUE} />
         <text x={x(hi)} y={y(history[hi].revenue) - 4} textAnchor={anchor(hi)} className="ct-trend-pop-mark">
@@ -469,8 +469,8 @@ const CHART_ZONE_STYLE = {
 // colors of the graphs as seen on the manuscript", Downloads\Ch4.pdf's Incident
 // Trend, so it reads apart from the Dashboard's teal and violet): revenue in
 // its indigo over a lavender shade, the projected trend and its likely range in
-// its rose, the fitted trend line a neutral slate. Curves are smoothed
-// (monotone: no overshoot past a month's value, so no dip below ₱0).
+// its rose, the fitted trend line a neutral slate. Lines are straight from
+// month to month (ui/lineDesign LINE_TYPE), so none dips below ₱0 between months.
 const CT_REVENUE = '#4F46A5';
 const CT_TREND = '#475569';
 const CT_PROJECTION = '#C0396B';
@@ -656,10 +656,10 @@ const CategoryChart = ({ category, method, placeholder = null, view: viewProp = 
                 </>
               )}
               {/* Smoothed from month to month (CT_REVENUE above). */}
-              <Area {...SHADE_ONLY} type="monotone" dataKey="actual" fill={`url(#${shadeId})`} connectNulls={false} {...chartAnim(0)} />
-              <Line {...SOLID_LINE} type="monotone" dataKey="actual" name="Revenue" stroke={CT_REVENUE} dot={lineDots(CT_REVENUE, { everyPoint: skipsMonths })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(0)} />
-              <Line {...COMPARISON_LINE} type="monotone" dataKey="fitted" name="Trend line" stroke={CT_TREND} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(1)} />
-              <Line {...FORECAST_LINE} type="monotone" strokeDasharray="6 5" dataKey="projection" name="Projected trend" stroke={CT_PROJECTION} dot={lineDots(CT_PROJECTION)} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2)} label={projectionLabels} />
+              <Area {...SHADE_ONLY} type={LINE_TYPE} dataKey="actual" fill={`url(#${shadeId})`} connectNulls={false} {...chartAnim(0)} />
+              <Line {...SOLID_LINE} type={LINE_TYPE} dataKey="actual" name="Revenue" stroke={CT_REVENUE} dot={lineDots(CT_REVENUE, { everyPoint: skipsMonths })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(0)} />
+              <Line {...COMPARISON_LINE} type={LINE_TYPE} dataKey="fitted" name="Trend line" stroke={CT_TREND} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(1)} />
+              <Line {...FORECAST_LINE} type={LINE_TYPE} strokeDasharray="6 5" dataKey="projection" name="Projected trend" stroke={CT_PROJECTION} dot={lineDots(CT_PROJECTION)} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2)} label={projectionLabels} />
             </ComposedChart>
           </ResponsiveContainer>
           {/* Under the plot, as in the mockup: each line with its months. */}

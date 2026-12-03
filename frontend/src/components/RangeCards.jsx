@@ -23,7 +23,7 @@ import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
-import { FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import { getForecastAccuracy } from '../api/dashboard';
 import { CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarSignoffText } from '../utils/calendarAdjustment';
 import { CHART_COLORS, COLORS } from '../theme/colors';
@@ -816,11 +816,11 @@ export const ForecastErrorSummaryCard = ({
                       draws an Area under every Line (its layer order). Neither
                       adds to the hover (tooltipType none): the note does. */}
                   <Area
-                    type="monotone" dataKey="tooHigh" name="Forecast too high" fill={FC_TOO_HIGH} fillOpacity={0.16}
+                    type={LINE_TYPE} dataKey="tooHigh" name="Forecast too high" fill={FC_TOO_HIGH} fillOpacity={0.16}
                     stroke="none" dot={false} activeDot={false} {...chartAnim(0)} tooltipType="none" legendType="none"
                   />
                   <Area
-                    type="monotone" dataKey="tooLow" name="Forecast too low" fill={FC_TOO_LOW} fillOpacity={0.18}
+                    type={LINE_TYPE} dataKey="tooLow" name="Forecast too low" fill={FC_TOO_LOW} fillOpacity={0.18}
                     stroke="none" dot={false} activeDot={false} {...chartAnim(0)} tooltipType="none" legendType="none"
                   />
                   <Line

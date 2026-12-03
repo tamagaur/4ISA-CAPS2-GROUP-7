@@ -23,7 +23,7 @@ import {
 } from 'recharts';
 import { CHART_COLORS } from '../theme/colors';
 import { useChartZoom, seriesDot, pointLabels, GRID_PROPS, EDGE_LABEL_MARGIN } from './ChartZoom';
-import { COMPARISON_LINE, FORECAST_LINE, LineShade, SOLID_LINE, ZONE_Z_INDEX, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { COMPARISON_LINE, FORECAST_LINE, LINE_TYPE, LineShade, SOLID_LINE, ZONE_Z_INDEX, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import RangePicker from './RangePicker';
 import { ChartTable, ChartViewToggle } from './ChartTable';
 import { useEntranceReplay } from '../theme/useEntranceReplay';
@@ -2136,7 +2136,7 @@ const SKUForecast = () => {
                           {/* Last year: thinner, dotted, a paler teal (the mockup's). */}
                           <Line
                             {...COMPARISON_LINE}
-                            type="monotone"
+                            type={LINE_TYPE}
                             dataKey="lastYear"
                             stroke={SKU_LAST_YEAR}
                             strokeDasharray={LAST_YEAR_DASH}
@@ -2150,7 +2150,7 @@ const SKUForecast = () => {
                               may have run out, and the latest month). */}
                           <Area
                             {...SOLID_LINE}
-                            type="monotone"
+                            type={LINE_TYPE}
                             dataKey="actual"
                             stroke={SKU_ACTUAL}
                             fill={`url(#${shadeId})`}
@@ -2162,7 +2162,7 @@ const SKUForecast = () => {
                           />
                           <Line
                             {...FORECAST_LINE}
-                            type="monotone"
+                            type={LINE_TYPE}
                             dataKey="forecast"
                             stroke={forecastColor}
                             strokeDasharray={isDemoForecast ? '2 5' : FORECAST_DASH}

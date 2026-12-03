@@ -2736,6 +2736,7 @@ const Dashboard = () => {
                     rows={reorderRows.slice(0, 8)}
                     totalOrderQty={reorderPreview.total_order_qty ?? null}
                     orderCount={orderingCount ?? null}
+                    byUrgency={reorderPreview.order_by_urgency ?? null}
                     // One prop (a second emptyReason below used to override this one).
                     emptyReason={categoryOnly ? CATEGORY_ONLY_EMPTY : pagePrincipal === 'delmonte' ? DEL_MONTE_NO_ORDERS_REASON : noPlan ? noPlanNote : undefined}
                     weights={reorderPreview.lp_weights}

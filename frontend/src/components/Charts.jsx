@@ -36,7 +36,7 @@ import { reviewReasonsSentence } from '../utils/reviewReasons';
 import MonthTick, { monthName } from './MonthTick';
 import { Callout, CalloutLine, Callouts } from './ui/ChartParts';
 import { CardLede, HowMeasured } from './ui/cardParts';
-import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { COMPARISON_LINE, FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import {
   CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarFactorText, calendarSignoffText, calendarYearsText,
 } from '../utils/calendarAdjustment';
@@ -145,8 +145,8 @@ export const CoverTrendWidget = ({ coverSeries = [], policyTarget = 3 }) => {
                   label={{ value: 'Weeks of stock', angle: -90, position: 'insideLeft', fontSize: 11, fill: CHART_COLORS.axisLabel }}
                 />
                 <Tooltip content={<CoverTooltip policyTarget={policyTarget} />} />
-                <Area type="monotone" dataKey="base" stackId="cover" stroke="none" fill="transparent" {...chartAnim()} />
-                <Area type="monotone" dataKey="excess" stackId="cover" fill={CHART_COLORS.stockSeries} fillOpacity={0.18} stroke="none" {...chartAnim()} />
+                <Area type={LINE_TYPE} dataKey="base" stackId="cover" stroke="none" fill="transparent" {...chartAnim()} />
+                <Area type={LINE_TYPE} dataKey="excess" stackId="cover" fill={CHART_COLORS.stockSeries} fillOpacity={0.18} stroke="none" {...chartAnim()} />
                 <ReferenceLine
                   y={policyTarget}
                   stroke={STATUS_TIERS.loss}
@@ -412,8 +412,8 @@ const WEEKS_LABEL = 'Weeks of stock';
 //   shade of the metric's own colour, and in a bar pair the earlier month is on
 //   the left. Two periods are never added together.
 //     Both           one combo chart: monthly sales as bar pairs, stock value as
-//                    a solid line and the comparison as a dashed one (monotone,
-//                    so a curve never overshoots a month's figure), on one ₱ axis
+//                    a solid line and the comparison as a dashed one (straight from
+//                    month to month), on one ₱ axis
 //                    from ₱0;
 //     Sales          the bar pairs alone;
 //     Inventory,
@@ -1180,7 +1180,7 @@ export const SalesVsStockWidget = ({
     <Line
       key={key}
       {...(estimate || compared ? COMPARISON_LINE : SOLID_LINE)}
-      type="monotone"
+      type={LINE_TYPE}
       dataKey={estimate ? `${key}Line` : key}
       name={key}
       stroke={color}
@@ -1444,23 +1444,64 @@ export const SalesVsStockWidget = ({
                       across, a month is read down from its label. */}
                   <CartesianGrid {...GRID_PROPS} stroke="#EEF1F5" />
                   {/* The months after the latest sales (2026-11-30): shaded and named, never drawn as zero. Last year's
-                      bars still stand in them, from SSM's real 2025 sales. */}
+                      bars still stand in them, from SSM's real 2025 sales. A month after the latest sales that HAS a real
+                      stock count (Mar 2026: the count is real, its sales are not loaded yet; 2026-12-03) is not part of
+                      that zone: only its missing sales are shaded, as a column where its sales bar would stand, from the
+                      floor to just under the count, so the count itself sits outside any shading. */}
                   {latestPeriod && (() => {
                     const ahead = visibleRows.filter((r) => r.period > latestPeriod);
-                    return ahead.length > 0 ? (
-                      <ReferenceArea
-                        x1={ahead[0].period}
-                        x2={ahead[ahead.length - 1].period}
-                        fill="#F1F5F9"
-                        fillOpacity={0.9}
-                        stroke="none"
-                        zIndex={ZONE_Z_INDEX}
-                        label={{
-                          value: ahead.length > 2 ? 'NOT YET HAPPENED · SALES ARE LOADED MONTHLY' : 'NOT YET',
-                          position: 'insideTop', offset: 8, fontSize: 10.5, fontWeight: 700, fill: '#64748B',
-                        }}
-                      />
-                    ) : null;
+                    const counted = drawsStock && salesBars ? ahead.filter((r) => r.stock != null) : [];
+                    const zone = ahead.filter((r) => !counted.includes(r));
+                    return (
+                      <>
+                        {counted.map((r) => (
+                          <ReferenceArea
+                            key={`no-sales-${r.period}`}
+                            x1={r.period}
+                            x2={r.period}
+                            y1={0}
+                            y2={r.stock}
+                            ifOverflow="hidden"
+                            stroke="none"
+                            zIndex={ZONE_Z_INDEX}
+                            shape={({ x, y, width, height }) => {
+                              const gap = 10;   // clear of the count's dot (r 4, ring 2)
+                              const h = Math.max(0, height - gap);
+                              return (
+                                <g>
+                                  <rect x={x + 2} y={y + gap} width={Math.max(0, width - 4)} height={h} fill="#F1F5F9" fillOpacity={0.9} rx={3} />
+                                  {h > 84 && (() => {
+                                    // In this year's bar slot: the right of the pair when last year's bar stands beside it.
+                                    const tx = comparedVisible ? x + width * 0.74 : x + width / 2;
+                                    const ty = y + gap + h / 2;
+                                    return (
+                                      <text x={tx} y={ty} transform={`rotate(-90 ${tx} ${ty})`} textAnchor="middle" dominantBaseline="central"
+                                        fontSize={9.5} fontWeight={700} letterSpacing={0.4} fill="#64748B">
+                                        NO SALES YET
+                                      </text>
+                                    );
+                                  })()}
+                                </g>
+                              );
+                            }}
+                          />
+                        ))}
+                        {zone.length > 0 && (
+                          <ReferenceArea
+                            x1={zone[0].period}
+                            x2={zone[zone.length - 1].period}
+                            fill="#F1F5F9"
+                            fillOpacity={0.9}
+                            stroke="none"
+                            zIndex={ZONE_Z_INDEX}
+                            label={{
+                              value: zone.length > 2 ? 'NOT YET HAPPENED · SALES ARE LOADED MONTHLY' : 'NOT YET',
+                              position: 'insideTop', offset: 8, fontSize: 10.5, fontWeight: 700, fill: '#64748B',
+                            }}
+                          />
+                        )}
+                      </>
+                    );
                   })()}
                   {/* scale="band": a view with no bars would otherwise run its months from
                       edge to edge, out of line with the panel and the highlight. */}
@@ -3089,7 +3130,7 @@ export const PortfolioForecastWidget = ({
                         beneath. The hovered month gets a dot. */}
                     <Area
                       {...SOLID_LINE}
-                      type="monotone"
+                      type={LINE_TYPE}
                       dataKey="actual"
                       name="Actual demand"
                       stroke={PF_ACTUAL}
@@ -3101,7 +3142,7 @@ export const PortfolioForecastWidget = ({
                     />
                     <Line
                       {...FORECAST_LINE}
-                      type="monotone"
+                      type={LINE_TYPE}
                       dataKey="forecast"
                       name="Forecast"
                       stroke={PF_FORECAST}
@@ -3291,6 +3332,9 @@ const LP_WEIGHTS_SOURCE_NOTE = 'a team setting; source not yet confirmed';
 // One row's stock, its suggested order stacked on it, and the safety stock
 // tick, on that row's own scale (2026-11-25 redesign). Null figures draw
 // nothing: a bar is never built on a guessed stock or safety stock.
+// The Suggested orders card's breakdown rows (reorder_preview.order_by_urgency), in labels.js's urgency words.
+const URGENCY_PART_LABEL = { critical: 'Critical', urgent: 'Urgent', planned: 'Planned (stock at or above target)', no_data: 'No stock data' };
+
 const StockBar = ({ stock, order, safetyStock }) => {
   if (stock == null || safetyStock == null) return <span className="reorder-mini-bar-none">—</span>;
   const ord = Math.max(0, Number(order) || 0);
@@ -3333,6 +3377,9 @@ export const ReorderRecommendationWidget = ({
   // The plan's total order in pieces and how many products order (GET /dashboard reorder_preview), for the footer.
   totalOrderQty = null,
   orderCount = null,
+  // The whole plan's order split by urgency (GET /dashboard reorder_preview.order_by_urgency, 2026-12-03):
+  // [{urgency: 'critical'|'urgent'|'other', products, ordering, pieces}], the parts adding up to totalOrderQty.
+  byUrgency = null,
 }) => {
   const hasData = rows.length > 0;
   const navigate = useNavigate();
@@ -3516,6 +3563,16 @@ export const ReorderRecommendationWidget = ({
                   served, beside how many rows are shown. */}
               {totalOrderQty != null && orderCount != null && (
                 <tfoot role="rowgroup">
+                  {/* The plan's order by urgency, over every product (not only the rows above), then the total. */}
+                  {Array.isArray(byUrgency) && byUrgency.filter((p) => p.products > 0).map((p, i) => (
+                    <tr role="row" key={p.urgency} className={`reorder-mini-part${i === 0 ? ' is-first' : ''}`}>
+                      <td role="cell" colSpan={5}>
+                        <strong>{URGENCY_PART_LABEL[p.urgency] || p.urgency}</strong>
+                        {`: ${p.ordering.toLocaleString()} ordering, of ${p.products.toLocaleString()} in the plan`}
+                      </td>
+                      <td role="cell" className="reorder-mini-qty">{formatUnits(p.pieces)}</td>
+                    </tr>
+                  ))}
                   <tr role="row" className="reorder-mini-total">
                     <td role="cell" colSpan={5}>
                       Total, all {orderCount.toLocaleString()} products ({sortedRows.length.toLocaleString()} most urgent shown)

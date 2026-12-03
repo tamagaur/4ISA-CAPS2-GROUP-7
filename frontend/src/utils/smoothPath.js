@@ -50,6 +50,13 @@ export function smoothPath(points) {
   return d;
 }
 
+// Straight segments through the same points (2026-12-03, Kelvin's brief: straight lines, as the charts now are,
+// ui/lineDesign LINE_TYPE). The tiles' sparklines, the highlight trend and the ABC concentration curve use this.
+export function straightPath(points) {
+  const pts = (points || []).filter((p) => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
+  return pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${fmt(x)},${fmt(y)}`).join('');
+}
+
 // "x1,y1 x2,y2 ..." (an SVG polyline's points) as [[x, y], ...].
 export const parsePoints = (text) => String(text || '')
   .trim()

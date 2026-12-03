@@ -2,7 +2,7 @@ import React, { useId, useState } from 'react';
 import { ArrowLeftRight, BarChart3, Box, ChartColumnIncreasing, Crown } from 'lucide-react';
 import { CardLede, HowMeasured } from './ui/cardParts';
 import { CardTitle } from './AbcCards';
-import { parsePoints, smoothPath } from '../utils/smoothPath';
+import { parsePoints, straightPath } from '../utils/smoothPath';
 
 // "How concentrated are sales?" (2026-11-28, Audrey: add the mockup's curve beside the stock check). The products
 // ranked in this run, best seller first, against their running share of sales: the same served running shares as the
@@ -60,7 +60,7 @@ const AbcConcentrationCard = ({
   }
   const x = (count) => (count / n) * 100;
   const line = ['0,100', ...ranked.map((r, i) => `${x(i + 1).toFixed(2)},${(100 - Math.min(100, r.cumulativePct)).toFixed(2)}`)].join(' ');
-  const curve = smoothPath(parsePoints(line));
+  const curve = straightPath(parsePoints(line));
   const nA = ranked.filter((r) => r.cat === 'A').length;
   const nB = ranked.filter((r) => r.cat === 'B').length;
   // Class A's own point: its share of the products and of the sales, the served class summary (the tiles' figures).
@@ -150,7 +150,7 @@ const AbcConcentrationCard = ({
             </defs>
             <path d={`${curve} L100,100 L0,100 Z`} fill={`url(#${gradId})`} />
             <line x1="0" y1="100" x2="100" y2="0" className="abc-conc-equal" vectorEffect="non-scaling-stroke" />
-            {/* Smooth like every chart line (utils/smoothPath, 2026-11-30). */}
+            {/* Straight like every chart line (utils/smoothPath straightPath, 2026-12-03). */}
             <path d={curve} fill="none" className="abc-conc-line" vectorEffect="non-scaling-stroke" />
             {ay != null && (
               <>

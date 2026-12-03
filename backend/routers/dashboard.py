@@ -438,7 +438,7 @@ from backend.routers.recommendations import _to_item as _to_recommendation_item
 from backend.routers.recommendations import whole_units
 from backend.routers.recommendations import not_planned as _recommendation_not_planned
 from backend.act_now import act_now_groups, act_now_sort_key
-from backend.stock_status import CRITICAL, NO_DATA, URGENCY_RANK, URGENT
+from backend.stock_status import CRITICAL, NO_DATA, PLANNED, URGENCY_RANK, URGENT
 from backend.stock_units import STOCK_COUNTS_SQL, opening_period, stock_counts
 from backend.response_cache import cached
 from backend import demo_data
@@ -2464,6 +2464,23 @@ def get_dashboard(
         # different quantity counts that quantity (plan_q_i, 2026-10-24); every other row counts q_i. pending_* is the second,
         # separately named number: what is still awaiting a decision.
         "total_order_qty": sum(whole_units(it.plan_q_i) for it in rp_items) if rp_items else 0,
+        # The order split by urgency (2026-12-03, the What to order tab's breakdown): over the whole PLAN, at the same
+        # quantity as total_order_qty, so the parts add up to it: Critical, Urgent, Planned (stock at or above the
+        # target), No data (stock unknown), in backend/stock_status.py's terms.
+        "order_by_urgency": [
+            {
+                "urgency": label,
+                "products": len(part),
+                "ordering": sum(1 for it in part if whole_units(it.plan_q_i) > 0),
+                "pieces": sum(whole_units(it.plan_q_i) for it in part),
+            }
+            for label, part in (
+                ("critical", [it for it in rp_items if it.urgency == CRITICAL]),
+                ("urgent", [it for it in rp_items if it.urgency == URGENT]),
+                ("planned", [it for it in rp_items if it.urgency == PLANNED]),
+                ("no_data", [it for it in rp_items if it.urgency not in (CRITICAL, URGENT, PLANNED)]),
+            )
+        ],
         "plan_count": len(rp_items),
         "pending_count": len(rp_open),
         "pending_order_qty": sum(whole_units(it.q_i) for it in rp_open),

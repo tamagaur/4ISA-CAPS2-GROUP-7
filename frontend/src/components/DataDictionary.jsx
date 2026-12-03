@@ -27,6 +27,7 @@ import ReferencePicture from './ReferenceVisuals';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { OUT_OF_STOCK_NOT_COUNTED, NOT_CONFIRMED, TO_BE_CONFIRMED } from '../labels';
+import { shortParagraphs } from '../utils/shortParagraphs';
 import './DataDictionary.css';
 
 // The order weights entry, filled from the stored plan's lp_model.weights (analytics/params.LP_WEIGHTS, written into
@@ -495,7 +496,9 @@ function WordDetail({ word, query, techHit, where, canOpen, prev, next, onPick }
       )}
       <details className="dict-tech" key={techHit ? 'hit' : 'closed'} open={techHit || undefined}>
         <summary>Technical details</summary>
-        <p><Highlight text={entry.technical} query={query} /></p>
+        {shortParagraphs(entry.technical).map((part, i) => (
+          <p key={i}><Highlight text={part} query={query} /></p>
+        ))}
       </details>
       <nav className="dict-word-nav" aria-label="The words before and after">
         {prev ? (

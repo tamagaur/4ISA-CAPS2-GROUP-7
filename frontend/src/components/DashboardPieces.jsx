@@ -134,7 +134,7 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null }) => 
         <div className="is-above"><b>Above the line: money tied up</b><span>Not optimised, unless there is a reason: stocking up before December, or products that keep.</span></div>
         <div className="is-below"><b>Below the line: could run out</b><span>Less than {series.policy_weeks} weeks of sales on hand before the next delivery.</span></div>
       </div>
-      <span className="pieces-axis">Pieces, thousands</span>
+      <span className="pieces-axis">Pieces</span>{/* the ticks carry the "k" (thousands): said once, 2026-12-03 */}
       <div className="pieces-chart">
         <ResponsiveContainer width="100%" height={280}>
           <ComposedChart data={points} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
@@ -362,7 +362,7 @@ export const TiedUpCard = ({ gaps, countLabel = null }) => {
         value of inventory in the {pcs(gaps.more_than_needed.pieces)} pcs held above the required on hand (forecast + target)
       </CardLede>
       <p className="pieces-foot">Products: the {gaps.more_than_needed.products} of the {gaps.products} plan products holding more than required. Mar 2026 plan · fixed.</p>
-      <div className="pieces-table">
+      <div className="pieces-table is-wrap">
         <span className="pieces-th">Product</span><span className="pieces-th is-num">Pieces above</span><span className="pieces-th is-num">Value of inventory</span>
         {rows.map((r) => (
           <React.Fragment key={r.key}>
@@ -404,12 +404,12 @@ export const IdleStockTable = ({ idle, onOpenList = null, scope = null, blockedN
   return (
     <Card title={title}>
       <CardLede num={formatCompactPesos(idle.pesos)}>
-        value of inventory in <strong>{total.toLocaleString()} products</strong> that sold nothing
+        inventory value, last purchase price, in <strong>{total.toLocaleString()} products</strong> that sold nothing
         {idle.window_start && idle.window_end ? ` in ${shortRange(idle.window_start, idle.window_end)}` : ''}
       </CardLede>
       {scope && <p className="pieces-foot">{scope}</p>}
       {idle.unusual && <p className="pieces-foot">The count this list reads is flagged: {idle.unusual}</p>}
-      <div className="pieces-table">
+      <div className="pieces-table is-wrap">
         <span className="pieces-th">Product</span><span className="pieces-th is-num">Pieces on hand</span><span className="pieces-th is-num">Value of inventory</span>
         {rows.map((r) => (
           <React.Fragment key={r.key}>

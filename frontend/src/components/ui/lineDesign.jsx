@@ -3,8 +3,9 @@
 // card. A change to how lines look is made here, once. No CSS is imported, so
 // the KPI cards' sparkline can use this without pulling in the chart styles.
 //
-//   Measured figures  a solid 3px line, smooth (monotone: through every
-//                     month's value, never past it), with the shade beneath.
+//   Measured figures  a solid 3px line, straight from month to month (linear,
+//                     2026-12-03, Kelvin's brief; smooth monotone from 2026-11-30
+//                     until then: one switch, LINE_TYPE below), with the shade beneath.
 //   Forecast          dashed, 2.5px.
 //   Comparison        dashed, 2px (the same months earlier, a trend line).
 //   Shade             the line's own colour, from LINE_SHADE_FROM at the top
@@ -33,7 +34,8 @@ export const ZONE_Z_INDEX = DefaultZIndexes.area - 1;
 export const LINE_SHADE_FROM = 0.26;
 export const LINE_SHADE_TO = 0.02;
 
-const LINE_BASE = { type: 'monotone', strokeLinecap: 'round', strokeLinejoin: 'round' };
+export const LINE_TYPE = 'linear';
+const LINE_BASE = { type: LINE_TYPE, strokeLinecap: 'round', strokeLinejoin: 'round' };
 export const SOLID_LINE = { ...LINE_BASE, strokeWidth: 3 };
 export const FORECAST_LINE = { ...LINE_BASE, strokeWidth: 2.5, strokeDasharray: '5 3' };
 export const COMPARISON_LINE = { ...LINE_BASE, strokeWidth: 2, strokeDasharray: '5 4' };
@@ -44,7 +46,7 @@ export const COMPARISON_LINE = { ...LINE_BASE, strokeWidth: 2, strokeDasharray: 
 // No dot, no hover entry: the Line beside it has both. It moves as its line
 // does: spread chartAnim(i) (theme/motion.js) with the line's own index.
 export const SHADE_ONLY = {
-  type: 'monotone',
+  type: LINE_TYPE,
   stroke: 'none',
   dot: false,
   activeDot: false,
