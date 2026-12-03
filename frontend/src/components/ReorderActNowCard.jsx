@@ -19,13 +19,13 @@ const ReorderActNowCard = ({
   groups, planLabel, countHeader, noStockFigureCount = 0, onFilterTable, onOpenNotPlanned,
 }) => {
   const { orderFirst, orderNow, checkManually, confirm, total } = groups;
-  // Tiles 1 and 3 say "Out of stock" without "(not counted)": each hint says why
-  // (the table, the drawer and the Reference Guide keep the longer label).
+  // Tiles 1 and 3 carry distinct labels (D-P1, Yuan 2026-12-03): tile 1 is in the plan and not in the
+  // stock count, tile 3 is out of stock and outside the plan.
   const tiles = [
     {
       key: 'orderFirst',
       tone: 'is-first',
-      label: 'Out of stock',
+      label: 'Not counted, order waiting for a decision',
       n: orderFirst.length,
       chip: 'Order ready · do first',
       hint: 'Not in the stock count, so treated as 0.',
@@ -45,7 +45,7 @@ const ReorderActNowCard = ({
     {
       key: 'checkManually',
       tone: 'is-manual',
-      label: 'Out of stock',
+      label: 'Out of stock, not in the plan',
       n: checkManually.length,
       chip: MANUAL_ORDER,
       hint: checkManuallyNote(checkManually),

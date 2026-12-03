@@ -1042,7 +1042,7 @@ const Dashboard = () => {
   const portfolioRealOnly = preview && realOnly.has('portfolio_forecast');
   const placeholderNote = (period) => (
     isPlaceholderPeriod(period, placeholder)
-      ? `${periodLabel(period)} is a sample-data month — these classes come from sample data, not SSM's sales.`
+      ? `${periodLabel(period)} is a generated month — these classes come from generated sales, not SSM's.`
       : null
   );
 
@@ -1570,15 +1570,15 @@ const Dashboard = () => {
   const syntheticInRange = rangeSales.synthetic_months || [];
   const monthsText = (list) => list.map(periodLabel).join(', ');
   const rangeSyntheticMark = syntheticInRange.length > 0
-    ? `Includes ${syntheticInRange.length} sample-data month${syntheticInRange.length === 1 ? '' : 's'}`
+    ? `Includes ${syntheticInRange.length} generated month${syntheticInRange.length === 1 ? '' : 's'}`
     : null;
   const allocSyntheticMark = selectedYearView?.syntheticMonths.length > 0
-    ? `Calendar year ${selectedYearView.year} sales include sample-data months: ${monthsText(selectedYearView.syntheticMonths)}`
+    ? `Calendar year ${selectedYearView.year} sales include generated months: ${monthsText(selectedYearView.syntheticMonths)}`
     : null;
   // The chart's sentence quotes two months; say so when either is synthetic.
   const insightSynthetic = syntheticInRange.filter((m) => (data.sales_vs_stock_insight?.text || '').includes(periodLabel(m)));
   const chartSyntheticNote = insightSynthetic.length > 0
-    ? `${monthsText(insightSynthetic)} ${insightSynthetic.length === 1 ? 'is a sample-data month' : 'are sample-data months'}, `
+    ? `${monthsText(insightSynthetic)} ${insightSynthetic.length === 1 ? 'is a generated month' : 'are generated months'}, `
       + 'not SSM\u2019s own figures.'
     : null;
   const annualCard = {
@@ -1675,12 +1675,18 @@ const Dashboard = () => {
   // One finding per section (F9, 2026-11-09): what the served figures show, then what that means, in words a
   // non-analyst can retell. Built only from values this page already shows; a part with no figure is left out,
   // and no part is a new calculation. Top products and the idle-stock card already lead with their own finding.
-  const actNowCount = actions?.act_now ?? null;
+  // D-P1 (Yuan, 2026-12-03): one count with one name on every page, the Reorder page's Act Now breakdown:
+  // below target + not in the stock count (both in the plan, awaiting a decision). Top sellers outside the plan are not in it.
+  const actNowBlock = lpHidden || noPlan ? null : reorderPreview.act_now || null;
+  const notCountedCount = actNowBlock?.out_of_stock ?? null;
+  const actNowCount = actNowBlock && actNowBlock.below_target != null && actNowBlock.out_of_stock != null
+    ? actNowBlock.below_target + actNowBlock.out_of_stock : actions?.act_now ?? null;
+  const notCountedNote = notCountedCount > 0 ? ` (${localeOrDash(notCountedCount)} not in the stock count)` : '';
   const summaryFinding = (() => {
     const parts = [];
     if (actNowCount != null) {
-      parts.push(`${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product is' : 'products are'} below target stock and `
-        + `${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
+      parts.push(`${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product is' : 'products are'} below target or not counted`
+        + `${notCountedNote} and ${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
     }
     if (inventoryCover?.weeks != null) {
       parts.push(`stock covers ${inventoryCover.weeks.toFixed(1)} weeks of sales against SSM's ${policyWeeks}-week rule`);
@@ -1697,14 +1703,14 @@ const Dashboard = () => {
   const salesFinding = selectedYearView?.sales != null && selectedYearView.months > 0 && yoy?.pct != null
     ? `Sales ${selectedYearView.months < 12 ? 'so far ' : ''}in ${selectedYearView.year} are ${formatCompactPesos(selectedYearView.sales)}, `
       + `${yoy.pct >= 0 ? 'up' : 'down'} ${Math.abs(yoy.pct).toFixed(1)}% on ${yoy.label}`
-      + `${selectedYearView.syntheticMonths.length ? ' (counting sample-data months)' : ''}. `
+      + `${selectedYearView.syntheticMonths.length ? ' (counting generated months)' : ''}. `
       + 'The charts below show which years and months moved it, and how stock followed.'
     : null;
   const orderingCount = actions ? reorderPreview.plan_count - actions.no_order : null;
   const orderFinding = actions && reorderPreview.total_order_qty != null
     ? `The plan orders ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across `
       + `${localeOrDash(orderingCount)} ${orderingCount === 1 ? 'product' : 'products'}; the `
-      + `${localeOrDash(actNowCount)} below target stock come first.`
+      + `${localeOrDash(actNowCount)} below target or not counted${notCountedNote} come first.`
     : null;
   // The one high-priority list (backend/act_now.py, the Reorder page's Act Now
   // card): out of stock, below target, and out of stock outside the plan.
@@ -1718,7 +1724,7 @@ const Dashboard = () => {
           + `(${(reorderPreview.pending_order_qty ?? 0).toLocaleString()} pieces). ` : '')
       + 'Undecided rows from earlier plans are not counted.',
     // The tile's own parts (2026-11-28: the old card's labels were described here).
-    'Act now: below target stock and waiting for a decision. Review later: waiting for a decision, not below target. '
+    'Act now: below target or not in the stock count, and waiting for a decision. Review later: waiting for a decision, not below target. '
       + 'Decided: accepted or dismissed. '
       + `Stock is the count that opens the plan${openingCount ? ` (${openingCount})` : ''}; a SKU missing from that `
       + 'count is read as 0 on hand.',
@@ -1765,7 +1771,7 @@ const Dashboard = () => {
       // With synthetic data on, Del Monte's charts fill those months from the
       // demonstration, so the list gives way to what is real and what is not.
       + (preview && data.demonstration?.demonstration
-        ? `Totals and comparisons count those months only; the charts draw the other ${gapMonths.length} as sample data.`
+        ? `Totals and comparisons count those months only; the charts draw the other ${gapMonths.length} as generated.`
         : `No sales on record in ${gapMonths.map(periodLabel).join(', ')}: totals and comparisons cover the other months only.`)
     : null;
   // Months whose sales are generated or filled, not SSM's files (counted
@@ -1773,8 +1779,8 @@ const Dashboard = () => {
   // total on the page passes as SSM's own figure.
   const syntheticMonths = salesTotal?.synthetic_months || [];
   const syntheticNote = syntheticMonths.length > 0
-    ? `${syntheticMonths.length} of the ${salesTotal.months_with_data} months of sales in this range are sample data `
-      + `(generated to complete the months, not from SSM's files): ${syntheticMonths.map(periodLabel).join(', ')}. `
+    ? `${syntheticMonths.length} of the ${salesTotal.months_with_data} months of sales in this range ${syntheticMonths.length === 1 ? 'is' : 'are'} generated `
+      + `(SSM has not sent ${syntheticMonths.length === 1 ? 'that month' : 'those months'}): ${syntheticMonths.map(periodLabel).join(', ')}. `
       + 'Sales totals and comparisons on this page include them.'
     : null;
   const idle = data.idle_stock || {};
@@ -1938,17 +1944,23 @@ const Dashboard = () => {
   const stockPcs = piecesSummary.stock?.available ? piecesSummary.stock : null;
   const showPrevPill = compare === COMPARE_MODES.PREVIOUS || compare === COMPARE_MODES.BOTH;
   const showYearPill = compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH;
-  const monthPill = (point, better) => {
-    if (!point) return null;
+  // D-P3 (Yuan, 2026-12-03): no change pill when either side is a generated month (practice_copy.generated_months:
+  // sales SSM has not sent). The card's range note says the month is generated.
+  const generatedMonths = new Set(data.practice_copy?.generated_months || []);
+  // Sales only: a stock count taken in a generated month is still a real count.
+  const generatedSide = (block, point) => Boolean(block) && block === soldPcs
+    && (Boolean(block.generated_sales_month) || generatedMonths.has(block.period) || generatedMonths.has(point?.period));
+  const monthPill = (point, better, block) => {
+    if (!point || generatedSide(block, point)) return null;
     if (point.change_pct != null) return changePill(`${signedPct(point.change_pct)} vs ${point.label}`, point.change_pct, better);
     return point.reason ? { text: point.reason, tone: 'neutral' } : null;
   };
   const monthPills = (block) => (block
-    ? [showPrevPill ? monthPill(block.previous, block.better) : null, showYearPill ? monthPill(block.year_ago, block.better) : null].filter(Boolean)
+    ? [showPrevPill ? monthPill(block.previous, block.better, block) : null, showYearPill ? monthPill(block.year_ago, block.better, block) : null].filter(Boolean)
     : null);
   const monthVerdict = (block) => (block?.better
-    ? [showPrevPill ? changeVerdict(block.previous?.change_pct, block.better, block.previous?.label) : null,
-        showYearPill ? changeVerdict(block.year_ago?.change_pct, block.better, block.year_ago?.label) : null]
+    ? [showPrevPill && !generatedSide(block, block.previous) ? changeVerdict(block.previous?.change_pct, block.better, block.previous?.label) : null,
+        showYearPill && !generatedSide(block, block.year_ago) ? changeVerdict(block.year_ago?.change_pct, block.better, block.year_ago?.label) : null]
       .filter(Boolean).join(' · ') || null
     : null);
   const salesMonthPesos = kpis.sales_snapshot?.value ?? null;
@@ -2169,7 +2181,7 @@ const Dashboard = () => {
             { key: 'decided', label: 'decided', value: decidedCount, tone: 'muted' },
           ]}
           label={`Of the ${localeOrDash(orderingCount)} products to order: ${localeOrDash(actions.act_now)} act now `
-            + `(below target stock, awaiting a decision), ${localeOrDash(actions.review_later)} review later `
+            + `(below target or not counted, awaiting a decision), ${localeOrDash(actions.review_later)} review later `
             + `(awaiting a decision), ${localeOrDash(decidedCount)} already decided`}
         />
       ) : null,
@@ -2208,8 +2220,8 @@ const Dashboard = () => {
       text: soldPcs ? (
         <>
           sold in <strong>{soldPcs.label}</strong>
-          {[changeVerdict(soldPcs.previous?.change_pct, 'up', soldPcs.previous?.label),
-            changeVerdict(soldPcs.year_ago?.change_pct, 'up', soldPcs.year_ago?.label)]
+          {[generatedSide(soldPcs, soldPcs.previous) ? null : changeVerdict(soldPcs.previous?.change_pct, 'up', soldPcs.previous?.label),
+            generatedSide(soldPcs, soldPcs.year_ago) ? null : changeVerdict(soldPcs.year_ago?.change_pct, 'up', soldPcs.year_ago?.label)]
             .filter(Boolean).map((v) => ` · ${v.charAt(0).toLowerCase()}${v.slice(1)}`).join('')}
         </>
       ) : 'sales in the range',
@@ -2573,7 +2585,7 @@ const Dashboard = () => {
                 revenueLabel={data.abc_revenue?.label || null}
                 coverage={abcCoverage}
                 syntheticNote={rangeSyntheticMark
-                  ? `The revenue ranked here includes ${syntheticInRange.length} sample-data month${syntheticInRange.length === 1 ? '' : 's'}: ${monthsText(syntheticInRange)}.`
+                  ? `The revenue ranked here includes ${syntheticInRange.length} generated month${syntheticInRange.length === 1 ? '' : 's'}: ${monthsText(syntheticInRange)}.`
                   : placeholderNote(data.abc_revenue?.period)}
                 planningNote={data.abc_basis?.differs_from_planning_basis && pagePrincipal !== 'delmonte'
                   ? 'Ranks sales over the range on screen only. The ABC page, the SKU list and the order plan use each principal’s own monthly run '
@@ -2690,11 +2702,9 @@ const Dashboard = () => {
                             : null,
                         },
                         {
-                          label: 'Below target stock',
+                          label: 'Below target or not counted',
                           value: actNowCount != null
-                            ? `${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product' : 'products'}`
-                              + (reorderPreview.critical_count != null && reorderPreview.critical_count <= actNowCount
-                                ? ` (${reorderPreview.critical_count} below safety stock + ${actNowCount - reorderPreview.critical_count} below target)` : '')
+                            ? `${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product' : 'products'}${notCountedNote}`
                             : null,
                           tone: actNowCount > 0 ? 'danger' : null,
                         },

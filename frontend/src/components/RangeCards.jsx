@@ -645,7 +645,7 @@ export const ForecastErrorSummaryCard = ({
         <p className="fc-plan-line" title={planned.label}>
           Products in the order plan{windowText && <>, {windowText}</>}: MAPE, {formatCount(planned.products)} of
           the {formatCount(planned.plan_products)} products in the {formatMonth(String(planned.planning_cycle_date).slice(0, 7))} order plan
-          {planned.lp_run_key != null && <> (LP run {planned.lp_run_key})</>} with no near-zero month (typical product):{' '}
+          {' '}with no near-zero month (typical product):{' '}
           <strong>{onePct(planned.value)}</strong>
           {mape && <>, against {onePct(mape.value)} for all {formatCount(mape.products)} above</>}.
           {otherPlanned > 0 && plannedApart.length > 0 && (
@@ -1056,7 +1056,10 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
     ] : null,
     // A possible code change (backend/recode_candidates, Yuan's D5) is flagged, not read as a real entry or exit. A MERGED
     // pair (Yuan's R1) is a real entry or exit: its old code's history is counted under the new code, said on the second line.
-    tag: item.recode_candidate && !item.recode_candidate.merged ? 'Possible code change' : side === 'entered' ? 'Joined' : 'Left',
+    // D-P2 (Yuan, 2026-12-03): a pair whose unit size changed reads "Replaced by a new size"; flagged, never merged.
+    tag: item.recode_candidate && !item.recode_candidate.merged
+      ? (item.recode_candidate.kind === 'new_size' ? 'Replaced by a new size' : 'Possible code change')
+      : side === 'entered' ? 'Joined' : 'Left',
     recode: item.recode_candidate && !item.recode_candidate.merged ? item.recode_candidate : null,
     detail: item.recode_candidate?.merged ? `Merged from ${item.recode_candidate.old_code}`
       : item.recode_candidate?.merged_from ? `Merged from ${item.recode_candidate.merged_from}` : undefined,
@@ -1118,8 +1121,8 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
       )}
       {recodeCount > 0 && (
         <p className="range-note">
-          {localeOrDash(recodeCount)} marked &quot;Possible code change&quot;: the product stopped selling while a near-identical code
-          started around the same month (or the reverse). Unconfirmed until SSM confirms the pair (docs/RECODE_CANDIDATES.md).
+          {localeOrDash(recodeCount)} marked &quot;Possible code change&quot; or &quot;Replaced by a new size&quot;: the product stopped selling while a near-identical code
+          started around the same month (or the reverse), or a pack size was replaced by a new size. Unconfirmed until SSM confirms the pair.
         </p>
       )}
       {withPieces && priceNaCount > 0 && (
@@ -1168,6 +1171,19 @@ const changeTotals = (p) => (
 const inClassFilter = (classFilter, side) => (item) => !classFilter || classFilter === 'A'
   || (side === 'entered' ? item.compare_class === classFilter : item.class === classFilter);
 
+// D-P3 (Yuan, 2026-12-03): a comparison whose range or comparison range includes a generated month says so under the
+// title (practice_copy.generated_months, sales SSM has not sent).
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthText = (ym) => `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+export const generatedMonthsNote = (resp) => {
+  const gen = resp?.practice_copy?.generated_months || [];
+  const within = (m, a, b) => a && b && m >= a && m <= b;
+  const hit = gen.filter((m) => within(m, resp.start_period, resp.end_period) || within(m, resp.compare_start_period, resp.compare_end_period));
+  if (hit.length === 0) return '';
+  return ` ${hit.map(monthText).join(', ')} ${hit.length === 1 ? 'is a generated month' : 'are generated months'} (SSM has not sent `
+    + `${hit.length === 1 ? 'it' : 'them'}), so this comparison rests on generated sales.`;
+};
+
 export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact = false, classFilter = null, onClearClassFilter = null }) => {
   // The Dashboard's View by drop-down (2026-11-30, adviser B2), quantity first. Pieces exist only where the
   // backend served them (Unilever, dashboard_range._with_pieces); anywhere else the card stays in pesos and says so.
@@ -1187,7 +1203,8 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
       // at the last month with sales, so the label is the months actually compared.
       // D6 (Yuan, 2026-12-02): at most 12 months a year apart; a longer range compares its last 12 months.
       lead={(compact ? `Same months a year earlier, compares up to 12 months${changes.capped_to_12_months ? ' (the last 12 months of the range)' : ''}: ${changes.label} vs ${changes.compare_label}` : `${changes.label}, compared with ${changes.compare_label} (compares up to 12 months${changes.capped_to_12_months ? ': the last 12 months of the range' : ''}). Each list starts with the biggest change in revenue.`)
-        + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')}
+        + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')
+        + generatedMonthsNote(changes)}
       leadVisible
       controls={compact ? (
         <ViewBySelect value={shownView} onChange={setView} piecesUnavailable={!piecesServed} />

@@ -98,9 +98,12 @@ const SEASONALITY_TOOLTIP =
   + 'month and the same month a year before (lag-12 autocorrelation), from the first sale; it counts '
   + 'as a yearly pattern above the 95% bound 1.96/√months, and needs 24 months.';
 
+// Two decimals, or a dash for a figure the answer left out.
+const fixed2 = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(2));
+
 // The STL figures, each with its scale, for the "?" only.
 const stlStrength = (stl) => (stl.available
-  ? `seasonal strength ${stl.seasonal_strength.toFixed(2)} and trend strength ${stl.trend_strength.toFixed(2)}, each on a scale of 0 to 1 (STL decomposition)`
+  ? `seasonal strength ${fixed2(stl.seasonal_strength)} and trend strength ${fixed2(stl.trend_strength)}, each on a scale of 0 to 1 (seasonal breakdown, STL)`
   : null);
 
 // The tile's one line, in plain words: the peak and trough months for a
@@ -133,7 +136,7 @@ const yearlyDescription = (stl) => {
     : 'it does not';
   const measured = yp.acf_lag12 == null
     ? 'sales never varied, so there is nothing to correlate'
-    : `correlation with a year earlier ${yp.acf_lag12.toFixed(2)}, against a bound of ${yp.acf_bound.toFixed(2)}`;
+    : `correlation with a year earlier ${fixed2(yp.acf_lag12)}, against a bound of ${fixed2(yp.acf_bound)}`;
   const strength = stlStrength(stl);
   return `${verdict} (${measured})${strength ? `; ${strength}` : ''}`;
 };

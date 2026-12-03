@@ -110,7 +110,7 @@ const RuleCells = ({ cells }) => (
         {c.more && (
           <span className="status-rule-more">
             Above this month&apos;s demand + target stock: <b>{MORE_THAN_NEEDED}</b>{' '}
-            <span className="status-proposed" title="The team's proposed label, pending Audrey">Proposed</span>, money tied up.
+            <span className="status-proposed" title="The team's proposed label, not yet confirmed">Proposed</span>, money tied up.
           </span>
         )}
       </div>
@@ -267,7 +267,7 @@ export const ProductForecastRecipe = ({ params, forecast, period, id }) => {
       <HowMeasured>
         <p>
           The model depends only on how many months of sales the product has when the forecast is made: 3 to 11, the
-          3-month average; 12 to 23, TSB; 24 or more, the average of XGBoost and the 3-month average. If the chosen model
+          3-month average; 12 to 23, TSB (a method for products that do not sell every month); 24 or more, the average of the machine-learning model (XGBoost) and the 3-month average. If the chosen model
           gives no number, one above the product&apos;s highest month on record, or one below zero, the 3-month average is
           used instead. The calendar adjustment is the product&apos;s own for that month. The fading and succession rules
           are team rules for a product whose sales are fading or moving to another code.

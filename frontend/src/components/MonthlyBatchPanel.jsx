@@ -350,7 +350,7 @@ const JobOutput = ({ job }) => {
 const ClosedBanner = ({ month, nextMonth, nextPlan, closedAt }) => (
   <div className="mb-result is-closed" role="status">
     <h5><Lock size={16} aria-hidden="true" /> {month} is closed</h5>
-    <p>Its accepted orders are settled against the stock count and its plan is marked closed. Nothing was deleted, and it can be reopened from the command line.</p>
+    <p>Its accepted orders are settled against the stock count and its plan is marked closed. Nothing was deleted, and an administrator can reopen it.</p>
     <dl className="mb-result-facts">
       {closedAt && <div><dt>Closed</dt><dd>{closedAt}</dd></div>}
       <div><dt>Next month</dt><dd>{nextMonth}</dd></div>

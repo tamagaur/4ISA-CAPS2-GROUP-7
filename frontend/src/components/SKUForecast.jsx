@@ -93,8 +93,8 @@ const GENERATED_REASONS = new Set([
 
 // Which model a product's sales months pick (analytics/forecasting/router.py
 // LIVE_MODEL over length_v2's 3 / 12 / 24 thresholds).
-const modelRule = (months) => (months >= 24 ? '24 or more → XGBoost + MA3 average'
-  : months >= 12 ? '12–23 → TSB' : '3–11 → 3-month average');
+const modelRule = (months) => (months >= 24 ? '24 or more → the machine-learning model (XGBoost) and the 3-month average (MA3), averaged'
+  : months >= 12 ? '12–23 → TSB (for products that do not sell every month)' : '3–11 → 3-month average');
 
 const fmtPcs = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
 const fmtWeeks = (w) => (w == null || !Number.isFinite(w) ? '—' : `${w < 10 ? w.toFixed(1) : Math.round(w)} weeks`);
@@ -1631,7 +1631,7 @@ const SKUForecast = () => {
     const months = params.observed_months_used ?? params.months_with_sales;
     const needed = params.min_months_threshold ?? MIN_SALES_MONTHS;
     const basis = months != null ? `${months} month${months === 1 ? '' : 's'} of sales` : 'its sales so far';
-    const value = Math.round(storedForecast?.forecast_value ?? 0).toLocaleString();
+    const value = fmtPcs(storedForecast?.forecast_value);
     return `Average of ${basis}: ${value} pcs a month. A forecast needs at least ${needed} months of sales.`;
   };
 
@@ -1755,14 +1755,14 @@ const SKUForecast = () => {
                 pill={months.length ? { text: `above sales in ${above} of ${months.length} months`, tone: above > months.length / 2 ? 'down' : 'neutral' } : null}
                 context={overviewData?.label ? `all products added up, in pesos · ${overviewData.label}` : 'all products added up, in pesos'}
                 reason={overviewError || overviewData?.blocked_reason || (canSeeAccuracy ? 'Loading…' : 'Needs the forecast accuracy permission')}
-                tooltip="The forecasts' total miss as a share of total sales, every product added up first (the company total), in pesos, over the months shown. It is not the product-level WAPE reported as forecast accuracy, which scores each product's own miss. A forecast estimates demand; it is not a sales target."
+                tooltip="The forecasts' total miss as a share of total sales, every product added up first (the company total), in pesos, over the months shown. It is not the product-level WAPE (weighted average percentage error) reported as forecast accuracy, which scores each product's own miss. A forecast estimates demand; it is not a sales target."
               />
               <KpiTile
                 label="Passed the check"
                 Icon={CheckCircle2}
                 iconTone="good"
                 value={entry ? localeOrDash(entry.mase_passed) : null}
-                unit={entry ? `of ${localeOrDash(entry.mase_scored)}` : null}
+                unit={entry ? `of ${localeOrDash(entry.mase_scored)} products` : null}
                 visual={entry ? (
                   <KpiBar
                     value={entry.mase_passed}
@@ -1771,7 +1771,7 @@ const SKUForecast = () => {
                     label={`${localeOrDash(entry.mase_passed)} of ${localeOrDash(entry.mase_scored)} forecasts passed`}
                   />
                 ) : null}
-                context={entry ? `MASE below ${entry.mase_gate} · the rest are not in the plan` : null}
+                context={entry ? `MASE (error vs a naive forecast) below ${entry.mase_gate} · the rest are not in the plan` : null}
                 reason={overviewError || entryWithheld || (canSeeAccuracy ? (overviewData ? 'The forecasts’ test scores are not available.' : 'Loading…') : 'Needs the forecast accuracy permission')}
                 tooltip={entry ? [
                   `Products whose forecast error in testing was below the average month-to-month change in their sales before the test months (MASE below ${entry.mase_gate}), of the ${localeOrDash(entry.mase_scored)} with a test score, on the ${formatPeriod(entry.forecast_date)} forecast.`,
@@ -2369,7 +2369,7 @@ const SKUForecast = () => {
                     </div>
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Accuracy</span>
-                      <span className="forecast-evidence-value">{maseText ? `MASE ${maseText}` : 'Not checked'}</span>
+                      <span className="forecast-evidence-value">{maseText ? `MASE (error vs a naive forecast) ${maseText}` : 'Not checked'}</span>
                       {/* MASE in its own terms: the test error against the usual
                           month-to-month change before the test months (it was
                           "better than repeating last month", which MASE does not
@@ -2665,7 +2665,7 @@ const SKUForecast = () => {
                                 replaces the plan's own figure, as on Reorder and the
                                 Dashboard; the sum above is the plan's. */}
                             {planItem.plan_q_i != null && planItem.plan_q_i !== planItem.q_i
-                              && ` A planner accepted ${Math.round(planItem.plan_q_i).toLocaleString()} pcs instead of the plan's ${Math.round(planItem.q_i).toLocaleString()} pcs.`}
+                              && ` A planner accepted ${Math.round(planItem.plan_q_i).toLocaleString()} pcs instead of the plan's ${fmtPcs(planItem.q_i)} pcs.`}
                           </InfoTip>
                         </dt>
                         <dd><strong><ExactValue value={planItem.plan_q_i ?? planItem.q_i} /> pcs</strong></dd>
@@ -2794,7 +2794,7 @@ const SKUForecast = () => {
                               {treatment.name === 'fading'
                                 ? `capped at ${fmtPcs(adjustedValue)} pcs, the average of the last 3 months (never below 0): those months sold far below the product's 12-month average.`
                                 : `set to ${fmtPcs(adjustedValue)} pcs, last month's sales: a new code of the same product (same brand, category and content per piece, or the same name family) started selling in the 3 months before.`}
-                              {' '}A team rule (analytics/forecasting/treatments.py), backtested before it was switched on.
+                              {' '}A team rule, backtested before it was switched on.
                             </dd>
                           </div>
                         )}
@@ -2891,7 +2891,7 @@ const SKUForecast = () => {
                       {storedParams.backup_fired === true && (
                         <span className="forecast-fallback-chip">
                           <AlertTriangle size={13} aria-hidden="true" />
-                          Served MA3 as a fallback — {describeFallbackReason(storedParams.backup_reason)}
+                          Served the 3-month average (MA3) as a fallback — {describeFallbackReason(storedParams.backup_reason)}
                         </span>
                       )}
                     </div>
@@ -3041,7 +3041,7 @@ const SKUForecast = () => {
                     <button type="button" className="forecast-plan-link forecast-pill-link" onClick={() => openMissList('category')}>Misses by category <ArrowRight size={13} aria-hidden="true" /></button>
                   </div>
                   <HowMeasured>
-                    <p>Each bar is the month&apos;s forecast minus its actual sales, as a share of those sales, in pesos ({overviewData.company_total?.value != null ? `company-wide WAPE ${(overviewData.company_total.value * 100).toFixed(1)}%` : 'company-wide'}). A forecast above sales means stock was planned that did not sell.</p>
+                    <p>Each bar is the month&apos;s forecast minus its actual sales, as a share of those sales, in pesos ({overviewData.company_total?.value != null ? `company-wide WAPE (weighted average percentage error) ${(overviewData.company_total.value * 100).toFixed(1)}%` : 'company-wide'}). A forecast above sales means stock was planned that did not sell.</p>
                   </HowMeasured>
                 </div>
               );

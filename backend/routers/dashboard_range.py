@@ -203,16 +203,19 @@ def _recode_flag(sku_code: str | None, in_force=None) -> dict | None:
     if later:
         # The new code of a merged pair that may itself have been re-coded since (top-seller review, 2026-12-03: VITAKERATIN 288X24ML
         # -> 288X22ML): the unconfirmed later change is what explains the row, so it is flagged; the merge is kept in merged_from.
-        return {**later, "role": "old", "text": f"possible code change to {later['new_code']}", "merged_from": merged["old_code"]}
+        return {**later, "role": "old", "text": (f"replaced by a new size, {later['new_code']}" if later["kind"] == "new_size"
+                                                 else f"possible code change to {later['new_code']}"), "merged_from": merged["old_code"]}
     if merged:
         text = (f"merged from {merged['old_code']}" if merged["role"] == "new" else f"merged into {merged['new_code']}")
         return {**merged, "merged": True, "text": text}
     old = recode_candidates.as_old_code(sku_code, in_force)
     if old:
-        return {**old, "role": "old", "text": f"possible code change to {old['new_code']}"}
+        return {**old, "role": "old", "text": (f"replaced by a new size, {old['new_code']}" if old["kind"] == "new_size"
+                                               else f"possible code change to {old['new_code']}")}
     new = recode_candidates.as_new_code(sku_code, in_force)
     if new:
-        return {**new, "role": "new", "text": f"possible code change from {new['old_code']}"}
+        return {**new, "role": "new", "text": (f"a new size of {new['old_code']}" if new["kind"] == "new_size"
+                                               else f"possible code change from {new['old_code']}")}
     return None
 
 

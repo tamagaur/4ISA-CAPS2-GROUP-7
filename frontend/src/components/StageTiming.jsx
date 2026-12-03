@@ -42,7 +42,7 @@ const StageTiming = ({ timing, title, runs = [], typical = null }) => {
               </tfoot>
             </table>
           </div>
-          <p className="mb-small">{usual ? `Usually: the median of the ${usual.runs} completed ${usual.runs === 1 ? 'load' : 'loads'} recorded on this deployment; a resume of a stopped load is not counted. ` : ''}Indented rows happen inside the step above them. XGBoost is the time spent inside its training and prediction, which are spread through the forecast.</p>
+          <p className="mb-small">{usual ? `Usually: the median of the ${usual.runs} completed ${usual.runs === 1 ? 'load' : 'loads'} recorded on this server; a resume of a stopped load is not counted. ` : ''}Indented rows happen inside the step above them. XGBoost is the time spent inside its training and prediction, which are spread through the forecast.</p>
         </>
       )}
       {table.length > 0 && (

@@ -46,8 +46,8 @@ export const PendingDecisionsDialog = ({ month, nextMonth, decisions, canReview,
   >
     <p>There are still reorder recommendations awaiting a decision. Please review and resolve them before running the next month&apos;s data.</p>
     <dl className="mb-dialog-facts">
-      <Fact term="Awaiting a decision">{localeOrDash(decisions.unresolved, '—', 'en-US')}</Fact>
-      <Fact term="Staff requests awaiting an admin">{localeOrDash(decisions.staff_requests, '—', 'en-US')}</Fact>
+      <Fact term="Awaiting a decision">{localeOrDash(decisions.unresolved, '—', 'en-US')}{decisions.unresolved != null ? ` ${decisions.unresolved === 1 ? 'recommendation' : 'recommendations'}` : ''}</Fact>
+      <Fact term="Staff requests awaiting an admin">{localeOrDash(decisions.staff_requests, '—', 'en-US')}{decisions.staff_requests != null ? ` ${decisions.staff_requests === 1 ? 'request' : 'requests'}` : ''}</Fact>
       <Fact term="Processing month">{month}</Fact>
     </dl>
     <p className="mb-small">

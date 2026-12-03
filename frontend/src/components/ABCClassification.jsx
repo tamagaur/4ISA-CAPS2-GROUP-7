@@ -32,7 +32,7 @@ import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod } from './TierBasisLabel';
 import {
-  CANT_CHECK_YET, NOT_CHECKED, OUT_OF_STOCK, RELIABILITY_SHORT, SAMPLE_DATA, STOCK_STATUS_LABEL, TO_BE_CONFIRMED,
+  CANT_CHECK_YET, NOT_CHECKED, OUT_OF_STOCK, RELIABILITY_SHORT, STOCK_STATUS_LABEL, TO_BE_CONFIRMED,
   abcMonthViewLabel, tierLabel,
 } from '../labels';
 import { revenueShareBasis } from '../utils/reorderView';
@@ -46,7 +46,10 @@ import { localeOrDash } from '../utils/formatNumber';
 // same numbers the run applied. The legend used to hard-code "3pp" while
 // the stored flags used 2pp; stating the backend's own value can't drift.
 // Fractions (0-1) from the backend, as a percent: "80%", "18.6%".
-const asPct = (fraction, digits = 1) => `${Number((fraction * 100).toFixed(digits))}%`;
+// A missing or non-numeric fraction shows a dash, never "0%" or "NaN%".
+const asPct = (fraction, digits = 1) => (
+  fraction == null || !Number.isFinite(Number(fraction)) ? '—' : `${Number((Number(fraction) * 100).toFixed(digits))}%`
+);
 // "A makes up the first 80% of revenue, B the next 15%, C the last 5%."
 const tierRuleText = (rules) =>
   `Class A makes up the first ${asPct(rules.tier_a_cutoff, 0)} of sales, `
@@ -138,7 +141,7 @@ const NO_TARGET_TEXT = {
 const noTargetDetail = (code, reason) => {
   if (code === 'accuracy') {
     const m = /MASE ([\d.]+)/.exec(reason || '');
-    if (m) return `MASE ${m[1]} (needs below 1)`;
+    if (m) return `MASE ${m[1]} (error vs a naive forecast; needs below 1)`;
   }
   return reason || null;
 };
@@ -868,7 +871,7 @@ const ABCClassification = () => {
   const catTitle = (item) => {
     if (!item.catPeriod) return `Class ${item.cat}`;
     const when = isPlaceholderPeriod(item.catPeriod, placeholder)
-      ? `${formatMonth(item.catPeriod)} (${SAMPLE_DATA})`
+      ? `${formatMonth(item.catPeriod)} (generated)`
       : formatMonth(item.catPeriod);
     if (item.isCurrent) return `Class ${item.cat} — current ranking (${rankedWhenOf(item, when)})`;
     // Per row, so a Del Monte row keeps its reason in the All view too.
@@ -906,7 +909,7 @@ const ABCClassification = () => {
   // while refetching removed the control the user had just changed. Same
   // fix as Dashboard.jsx's `header`.
   const periodPlaceholderNote = isPlaceholderPeriod(classificationPeriod, placeholder)
-    ? ` — a sample-data month: these classes come from ${SAMPLE_DATA}, not SSM's sales`
+    ? ` — a generated month: these classes come from generated sales, not SSM's files`
     : '';
   // How to read the table's faded rows and its boundary flag, now one item
   // of "About these numbers". The flag is the backend's boundary margin
@@ -1648,7 +1651,7 @@ const ABCClassification = () => {
                       {/* Sample-data marking on the face, not only in the
                           cell's hover (2026-11-09): same test as catTitle. */}
                       {isPlaceholderPeriod(item.catPeriod, placeholder) && (
-                        <span className="abc-cat-sample">{SAMPLE_DATA}</span>
+                        <span className="abc-cat-sample">generated</span>
                       )}
                     </td>
                     {(() => {
@@ -1674,7 +1677,7 @@ const ABCClassification = () => {
                       ? <td className="table-center">{item.cumulativePct.toFixed(1)}%</td>
                       : <td className="table-center cell-empty" title="Not part of this ranking's total">—</td>}
                     <td>
-                      <span className={getStatusClass(item.status)} title={`stock_status: ${item.status}`}>
+                      <span className={getStatusClass(item.status)} title={`Stock status: ${statusLabel(item.status, lpHidden)}`}>
                         <span className={`abc-status-dot is-${STATUS_TONE[item.status] || 'neutral'}`} aria-hidden="true" />
                         {statusLabel(item.status, lpHidden)}
                       </span>

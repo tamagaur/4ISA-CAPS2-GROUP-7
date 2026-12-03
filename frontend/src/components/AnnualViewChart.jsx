@@ -140,9 +140,9 @@ const fadeId = (role) => `annual-view-fade-${role}`;
 // "All 12 months are synthetic" / "3 of 12 months are synthetic".
 const syntheticText = (row) => {
   if (row.synthetic === row.months) {
-    return row.months === 1 ? 'Its one month on record is sample data' : `All ${row.months} months are sample data`;
+    return row.months === 1 ? 'Its one month on record is generated' : `All ${row.months} months are generated`;
   }
-  return `${row.synthetic} of ${row.months} months ${row.synthetic === 1 ? 'is' : 'are'} sample data`;
+  return `${row.synthetic} of ${row.months} months ${row.synthetic === 1 ? 'is' : 'are'} generated`;
 };
 
 // The hover, in the dashboard's shared boxes (ui/ChartParts): one box in
@@ -176,7 +176,7 @@ const AnnualTooltip = ({ active, payload, band }) => {
         {row.yoy != null && (
           <CalloutLine>
             <strong>{row.yoy >= 0 ? '+' : '−'}{Math.abs(row.yoy).toFixed(1)}%</strong> on {row.yoyAgainst}
-            {row.yoySample ? ' (includes sample data)' : ''}
+            {row.yoySample ? ' (includes generated months)' : ''}
           </CalloutLine>
         )}
         {row.toGo != null && band && (
@@ -207,7 +207,7 @@ const YoyPill = ({ yoy, sample = false }) => {
   // About 6.3px a character at 11px bold, plus the arrow and padding.
   const width = Math.round(label.length * 6.3 + 22);
   return (
-    <g aria-label={`${label} on the year before${sample ? ', includes sample data' : ''}`}>
+    <g aria-label={`${label} on the year before${sample ? ', includes generated months' : ''}`}>
       <rect x={-width / 2} y={15} width={width} height={16} rx={8} fill={s.fill} />
       {/* y on the text, only relative nudges on the spans: a dy on the first
           span replaces the text's own dy, and an absolute y on a span starts a
@@ -217,7 +217,7 @@ const YoyPill = ({ yoy, sample = false }) => {
         <tspan dx={3} dy={1}>{label}</tspan>
       </text>
       {sample && (
-        <text y={43} textAnchor="middle" fill={SAMPLE_INK} fontSize={9.5} fontWeight={600}>sample data</text>
+        <text y={43} textAnchor="middle" fill={SAMPLE_INK} fontSize={9.5} fontWeight={600}>generated</text>
       )}
     </g>
   );
@@ -257,7 +257,7 @@ const BarValue = ({ x, y, width, value, index, rows }) => {
       <text {...text} fontSize={11} className="annual-view-value">{formatCompactPesos(value)}</text>
       <text {...text} fontSize={11} className="annual-view-value-short" aria-hidden="true">{short}</text>
       {sample && (
-        <text {...text} y={y - 19} fontSize={9.5} fill={SAMPLE_INK}>sample data</text>
+        <text {...text} y={y - 19} fontSize={9.5} fill={SAMPLE_INK}>generated</text>
       )}
     </g>
   );
@@ -433,12 +433,12 @@ const AnnualViewChart = ({ annual, allocation, note, selectedPct = null }) => {
               <span><i className="annual-view-legend-togo" />To go to the {band.linePct}% allocation</span>
             )}
             {synthetic.length > 0 && (
-              <span><i className="annual-view-legend-hatch" />Includes sample-data months</span>
+              <span><i className="annual-view-legend-hatch" />Includes generated months</span>
             )}
           </div>
           {synthetic.length > 0 && (
             <p className="annual-view-synthetic">
-              Sample-data months, not SSM&apos;s own figures:{' '}
+              Generated months, not SSM&apos;s own figures:{' '}
               {synthetic.map((r) => `${r.key} ${r.synthetic} of ${r.months}`).join(' · ')}
             </p>
           )}

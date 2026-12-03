@@ -554,7 +554,7 @@ export const ForecastInputs = () => (
       <li><b>The time of year:</b> the calendar month, then a calendar factor from how that month sold in earlier years.</li>
       <li><b>Team rules:</b> a product fading out or replaced by a new code is adjusted (fading and succession).</li>
     </ol>
-    <span className="pieces-foot">The model is picked by months of sales (3–11: 3-month average · 12–23: TSB · 24+: XGBoost and the 3-month average, averaged). Only products whose test error beat a naive guess (MASE under 1) go into the plan.</span>
+    <span className="pieces-foot">The model is picked by months of sales (3–11: 3-month average · 12–23: TSB, for products that do not sell every month · 24+: the machine-learning model (XGBoost) and the 3-month average, averaged). Only products whose test error beat a naive guess (MASE under 1) go into the plan.</span>
   </div>
 );
 

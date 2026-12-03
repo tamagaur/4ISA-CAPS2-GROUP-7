@@ -38,7 +38,7 @@ export function fileCheckText(check) {
 // What the storage line says: the database keeps files until they are replaced or removed; the server's disk loses them on a restart.
 export function storageNote(monthFiles) {
   if (!monthFiles || monthFiles.durable !== false) return null;
-  return 'Uploaded files are kept on this server only until it restarts or is redeployed (migration 0082 is not applied yet). Upload and run on the same day.';
+  return 'Uploaded files are kept on this server only until it restarts or is redeployed (the server cannot store uploads yet). Upload and run on the same day.';
 }
 
 // The stage table's rows for display, with the totals that follow them.

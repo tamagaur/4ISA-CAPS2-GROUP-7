@@ -325,7 +325,7 @@ const weekTicks = (values, policy) => {
   const hi = Math.ceil(top / step) * step;
   return Array.from({ length: hi / step + 1 }, (_, i) => i * step);
 };
-const fmtWeeksValue = (v) => `${Number(v).toFixed(1)} wks`;
+const fmtWeeksValue = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v).toFixed(1)} wks`);
 // The figures a point can carry onto the chart.
 const PLOTTED_FIELDS = [
   'sales', 'stockOnHand', 'received', 'receivedEstimated', 'salesEstimated', 'stockEstimated', 'returns', 'returnsEstimated',
@@ -2561,9 +2561,9 @@ export const CategoryStockBarWidget = ({
               cycle, grouped by each SKU's tier in the latest ABC run. */}
           {hasPending && (
             <p className="chart-placeholder-note tier-stock-pending-note">
-              Pending reorder recommendations in the {cycleLabel ? `${cycleLabel} plan` : 'LP\'s current plan'}, in SKUs:{' '}
+              Pending reorder recommendations in the {cycleLabel ? `${cycleLabel} plan` : 'current order plan'}, in SKUs:{' '}
               {data.map((row) => `${row.tier} ${(row.pendingReorderCount || 0).toLocaleString()}`).join(' · ')}.
-              {' '}The LP plans Class A
+              {' '}The order plan (linear programme) plans Class A
               {/* Only true while an older run's rows linger in the cycle —
                   the 2026-09-30 run retired them, leaving B and C at 0. */}
               {data.some((row) => row.tier !== 'A' && (row.pendingReorderCount || 0) > 0)
@@ -2965,7 +2965,7 @@ export const PortfolioForecastWidget = ({
                 {`Demand summed across ${localeOrDash(gatedSkuCount)} of the ${localeOrDash(tierACount)} ${tierAUnits}: `
                   + 'those whose forecasts had a test error below the average month-to-month change in their sales before the test months (MASE below 1), the same check the reorder plan uses, '
                   + 'a check the team adopted, not confirmed by SSM or the adviser. '
-                  + `The other ${(tierACount - gatedSkuCount).toLocaleString()} are left out rather than summed on forecasts that failed `
+                  + `The other ${localeOrDash(tierACount != null && gatedSkuCount != null ? tierACount - gatedSkuCount : null)} are left out rather than summed on forecasts that failed `
                   + 'the check, and the plan gives them no order recommendation: their forecast did not pass, or the product '
                   + 'has too little history or no recent sales.'}
                 {piecesShare && (
@@ -3204,7 +3204,7 @@ export const PortfolioForecastWidget = ({
             <span className="pf-evidence-label">How a model is picked</span>
             <span className="pf-evidence-value">By months of sales</span>
             <span className="pf-evidence-sub">
-              3–11 months: 3-month average · 12–23: TSB · 24 or more: XGBoost and the 3-month average, averaged.
+              3–11 months: 3-month average · 12–23: TSB (for products that do not sell every month) · 24 or more: the machine-learning model (XGBoost) and the 3-month average, averaged.
               Fewer than 3: a provisional average.
             </span>
           </div>
@@ -3218,7 +3218,7 @@ export const PortfolioForecastWidget = ({
           {entryTest.median_mase != null && (
             <div className="pf-evidence-box">
               <span className="pf-evidence-label">Accuracy</span>
-              <span className="pf-evidence-value">Median MASE {Number(entryTest.median_mase).toFixed(2)}</span>
+              <span className="pf-evidence-value">Median MASE (error vs a naive forecast) {Number(entryTest.median_mase).toFixed(2)}</span>
               <span className="pf-evidence-sub">under 1: the test error is smaller than the product&apos;s usual month-to-month change</span>
             </div>
           )}
@@ -3314,7 +3314,7 @@ const LP_PRIORITY_ROWS = [
   {
     key: 'storage',
     label: 'Storage',
-    blurb: 'Meant to cut SKUs that are costly to store first. It has no effect today: every SKU has the same placeholder storage cost per piece until SSM gives real per-SKU costs, so it can’t tell one SKU from another.',
+    blurb: 'Meant to cut SKUs that are costly to store first. It has no effect today: every SKU has the same assumed storage cost per piece until SSM gives real per-SKU costs, so it can’t tell one SKU from another.',
   },
 ];
 
@@ -3440,7 +3440,7 @@ export const ReorderRecommendationWidget = ({
                 meeting note records it.
               </span>
               {inputsArePlaceholders && (
-                <span className="chart-tip-line">Cost and capacity figures are placeholders until SSM confirms them.</span>
+                <span className="chart-tip-line">Cost and capacity figures are assumptions the team set, not confirmed by SSM.</span>
               )}
               {calendarNote && <span className="chart-tip-line">{calendarNote}</span>}
             </InfoTip>
@@ -3606,7 +3606,7 @@ export const ReorderRecommendationWidget = ({
               time). SSM&apos;s 3-week rule is a separate check on the whole plan&apos;s stock, valued at cost, not each
               product&apos;s target. The priorities only decide who comes up short when the supplier allocation can&apos;t
               cover every order.
-              {inputsArePlaceholders ? ' Cost and capacity figures are placeholders until SSM confirms them.' : ''}
+              {inputsArePlaceholders ? ' Cost and capacity figures are assumptions the team set, not confirmed by SSM.' : ''}
             </p>
             {(cycleLabel || runLabel) && (
               <p>Quantities in pieces from the {cycleLabel ? `${cycleLabel} plan` : 'current plan'}{runLabel ? `, ${runLabel}` : ''}{countLabel ? `; stock ${countLabel}` : ''}.</p>
@@ -3678,11 +3678,11 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
         color: '#A5A7F6',
       },
     ]
-    : [{ key: 'target', label: 'LP target stock', value: c.lp_target_stock_units, color: SEMANTIC.recommendation }];
+    : [{ key: 'target', label: 'Order plan target stock', value: c.lp_target_stock_units, color: SEMANTIC.recommendation }];
   const rows = [
     { key: 'rule', label: `SSM's rule (${LABEL_FORECAST})`, value: ruleUnits, color: SEMANTIC.noData,
       parts: [{ key: 'rule', label: `SSM's rule (${LABEL_FORECAST})`, value: ruleUnits, color: SEMANTIC.noData }] },
-    { key: 'target', label: 'LP target stock', value: c.lp_target_stock_units, color: SEMANTIC.recommendation, parts: lpParts },
+    { key: 'target', label: 'Order plan target stock', value: c.lp_target_stock_units, color: SEMANTIC.recommendation, parts: lpParts },
   ].filter((r) => r.value != null);
   const pieces = (v) => `${Math.round(v).toLocaleString()} pieces`;
 
@@ -3690,7 +3690,7 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
     <div className={`chart-widget${hasData ? '' : ' chart-widget-empty'}`}>
       <div className="chart-header">
         <div className="chart-title-area">
-          <h4>Stock target: LP vs SSM&apos;s 3-week policy</h4>
+          <h4>Stock target: order plan vs SSM&apos;s 3-week policy</h4>
           <p>
             How much stock each policy would hold across the latest planning cycle, in pieces.
             SSM&apos;s rule here is {LABEL_FORECAST} for each SKU (3 × the month&apos;s forecast ÷ 4.348214 weeks); the LP sets a
@@ -3710,7 +3710,7 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
             <p className="policy-headline">
               <span className="policy-headline-number">{Math.abs(c.target_vs_rule_pct).toFixed(1)}%</span>
               <span className="policy-headline-text">
-                {c.target_vs_rule_pct >= 0 ? 'less' : 'more'} stock under the LP&apos;s per-SKU targets than
+                {c.target_vs_rule_pct >= 0 ? 'less' : 'more'} stock under the order plan&apos;s per-SKU targets than
                 SSM&apos;s {ruleWeeks}-week policy
                 {c.lp_target_weeks != null ? ` — ${Number(c.lp_target_weeks).toFixed(2)} weeks of sales against ${ruleWeeks}` : ''},
                 across {c.sku_count} SKUs
@@ -3772,7 +3772,7 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
           )}
           <p className="dashboard-chart-footnote">
             {c.sku_count} SKUs in the {formatMonth(c.cycle_date)} cycle with a forecast for that month, all in
-            pieces — the unit the LP solves in — so the policies compare without a peso conversion.
+            pieces — the unit the order plan (linear programme) solves in — so the policies compare without a peso conversion.
           </p>
           {/* The headline moves most with the safety stock's window and the
               placeholders behind it (analytics/optimization/lp_inputs.py),
@@ -3781,7 +3781,7 @@ export const PolicyComparisonWidget = ({ comparison, emptyReason }) => {
             <strong>Assumption:</strong> the safety stock covers
             {c.window_business_days != null ? ` ${Number(c.window_business_days).toFixed(0)} business days` : ' the review period plus lead time'}{' '}
             (SSM’s stated practice of weekly orders, delivered 2–3 days later, an assumption the system neither implements nor verifies), assuming demand is independent from one day to the
-            next.{c.inputs_are_placeholders ? ' These are placeholder inputs until SSM confirms them, and the headline is sensitive to them.' : ''}
+            next.{c.inputs_are_placeholders ? ' These inputs are assumptions the team set, not confirmed by SSM, and the headline is sensitive to them.' : ''}
           </p>
         </div>
       )}

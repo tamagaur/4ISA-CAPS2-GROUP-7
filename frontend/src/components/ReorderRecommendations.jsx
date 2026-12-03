@@ -1531,7 +1531,7 @@ const ReorderRecommendations = () => {
           onOpen={() => filterFromActNow('review_later')}
         />
         <KpiTile
-          label="Not in the stock count"
+          label="Not counted, order waiting for a decision"
           Icon={AlertTriangle}
           iconTone="danger"
           accent={actNow.orderFirst.length > 0 ? 'danger' : null}
@@ -2319,12 +2319,12 @@ const ReorderRecommendations = () => {
                 Each one is logged individually.
               </p>
               <dl className="reorder-bulk-facts">
-                <div><dt>Recommendations</dt><dd>{localeOrDash(bulkFigures.count)}</dd></div>
+                <div><dt>Recommendations</dt><dd>{localeOrDash(bulkFigures.count)}{bulkFigures.count != null ? ` ${bulkFigures.count === 1 ? 'product' : 'products'}` : ''}</dd></div>
                 <div><dt>Total for the month</dt><dd>{localeOrDash(bulkFigures.totalPieces)} pieces</dd></div>
                 <div><dt>Planning cycle</dt><dd>{formatMonth(pendingBulk.rows[0]?.planningCycleDate ?? selectedCycle)}</dd></div>
                 <div><dt>Principal</dt><dd>{bulkPrincipals}</dd></div>
-                <div><dt>Critical</dt><dd>{localeOrDash(bulkFigures.critical)}</dd></div>
-                <div><dt>{OUT_OF_STOCK_NOT_COUNTED}</dt><dd>{localeOrDash(bulkFigures.notInCount)}</dd></div>
+                <div><dt>Critical</dt><dd>{localeOrDash(bulkFigures.critical)}{bulkFigures.critical != null ? ` ${bulkFigures.critical === 1 ? 'product' : 'products'}` : ''}</dd></div>
+                <div><dt>{OUT_OF_STOCK_NOT_COUNTED}</dt><dd>{localeOrDash(bulkFigures.notInCount)}{bulkFigures.notInCount != null ? ` ${bulkFigures.notInCount === 1 ? 'product' : 'products'}` : ''}</dd></div>
               </dl>
               {bulkFigures.notInCount > 0 && (
                 <p className="reorder-bulk-warning">

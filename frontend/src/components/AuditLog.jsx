@@ -340,6 +340,7 @@ const AuditLog = () => {
             Icon={ClipboardCheck}
             iconTone="plan"
             value={tileValue(decisions)}
+            unit="entries"
             context="reorders accepted, dismissed or changed"
             reason={tileReason}
             tooltip="Entries for decisions on the Reorder page in the period: an order accepted, dismissed or reversed, or a change to its quantity."

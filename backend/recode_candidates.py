@@ -21,6 +21,8 @@ are used.
 """
 from __future__ import annotations
 
+import re
+
 from analytics import recode_pairs
 
 # (old_code, old_name, new_code, new_name, switch_month, confidence, status)
@@ -151,7 +153,29 @@ CANDIDATES: tuple[tuple[str, str, str, str, str, str, str], ...] = (
     ('64387300', 'BREEZE PWD ROSE GOLD 24X(6+1)X(64G+64G)', '65086431', 'BREEZE PWD ROSEGOLD ATL 24(6+1)(64G+64G)', '2026-01', 'LOW', 'unconfirmed'),
     ('64971078', 'KNORR SIN ORIG+SINORIG 48(6+1)X11G', '65247615', 'KNORR SIN ORIG+SINORIG 48(6+1)X11G', '2026-02', 'LOW', 'unconfirmed'),
     ('69617844', 'KNORR SINIGANG ORIG+KOPIKOTP 24(6+1)X22G', '65459780', 'KNORR SINIGANG ORIG+KOPIKOTP 24(6+1)22G', '2026-02', 'LOW', 'unconfirmed'),
+    # UI SWEEP P2 (2026-12-03, Yuan's D-P2: flag, never merge): pairs still read as a drop plus a rise on "Changes in the top
+    # sellers" (cal. 2026). Switch month = the new code's first month with a sale (local copy ssm_check, the demand view, read
+    # 2026-12-03: old 64820649 2024-11..2025-07, new 65071340 2025-09..; 64820651 ..2025-08, 65071335 2025-08..; 64395913
+    # ..2025-08, 64953874 2025-08..; 64395926 ..2025-10, 64953872 2025-10..). The CLOSEUP pairs are promo packs.
+    ('64820649', 'SURF FABCON LP 60(25ML 6PHP30)', '65071340', 'SURF FABCON LP STR 60(5+1)25ML', '2025-09', 'LOW', 'unconfirmed'),
+    ('64820651', 'SURF FABCON BF 60(28ML 6PHP30)', '65071335', 'SURF FABCON BF STR 60(5+1)28ML', '2025-08', 'LOW', 'unconfirmed'),
+    ('64395913', 'CLOSE UP RED HOT BYC PRM DUA2 48X2X120G', '64953874', 'CLOSEUP RED HOT PROMO HL 48X2X120G', '2025-08', 'LOW', 'unconfirmed'),
+    ('64395926', 'CLOSE UP RED HOT PRMO DUA2 36X2X175G', '64953872', 'CLOSEUP RED HOT PROMO HL 36X2X173G', '2025-10', 'LOW', 'unconfirmed'),
 )
+
+# D-P2 (Yuan, 2026-12-03): a pair whose unit size changed (CREAM SILK 15ML -> 14ML, VITAKERATIN 24ML -> 22ML) is shown as
+# "Replaced by a new size", not "Possible code change". Read from the names: the unit sizes (a number before ML, G, L or KG)
+# differ. The case count (288X, 48X2X) is not a unit size.
+_SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*(KG|ML|G|L)(?![A-Z])")
+
+
+def unit_sizes(name: str) -> list[tuple[str, str]]:
+    return sorted(_SIZE.findall(name.upper()))
+
+
+def pair_kind(old_name: str, new_name: str) -> str:
+    """'new_size' when the unit sizes in the two names differ, else 'code_change'."""
+    return "new_size" if unit_sizes(old_name) != unit_sizes(new_name) else "code_change"
 
 _BY_OLD = {c[0]: c for c in CANDIDATES}
 _BY_NEW = {c[2]: c for c in CANDIDATES}
@@ -169,7 +193,7 @@ def _status(c: tuple, in_force=None) -> str:
 
 def _entry(c: tuple, in_force=None) -> dict:
     return {"old_code": c[0], "old_name": c[1], "new_code": c[2], "new_name": c[3], "switch_month": c[4],
-            "confidence": c[5].lower(), "status": _status(c, in_force)}
+            "confidence": c[5].lower(), "status": _status(c, in_force), "kind": pair_kind(c[1], c[3])}
 
 
 def _details(old_code: str, new_code: str) -> dict:
