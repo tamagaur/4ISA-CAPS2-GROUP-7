@@ -90,6 +90,29 @@ def test_a_failed_run_with_the_plan_written_can_finish():
     assert _build(_status(checks={"abc_run": True, "lp_next": True}), job=job)["can_run"] is True
 
 
+def test_a_stopped_run_with_its_file_still_uploaded_can_finish():
+    """Job 20261203T105152Z (live, 2026-12-03): the plan was written, the marts were not, and the uploaded file made the status report
+    already_ran; that check came before the resume and refused it."""
+    job = {"status": "failed", "kind": "plan", "month": "2026-03"}
+    status = _status(checks={"abc_run": True, "forecast_next": True, "lp_next": True}, preflight=[{"code": "already_ran", "message": "x"}])
+    checklist = _build(status, files=FILES, job=job)
+    assert _by_id(checklist, "not_already_run")["status"] == "passed" and "dashboard tables" in _by_id(checklist, "not_already_run")["message"]
+
+
+def test_a_live_load_left_unfinished_can_finish_after_a_restart():
+    """A server restart forgets the job; the month's rollback point (state taken or failed) still says the load did not finish."""
+    status = _status(checks={"abc_run": True, "forecast_next": True, "lp_next": True}, preflight=[{"code": "already_ran", "message": "x"}],
+                     unfinished_load=True)
+    assert _by_id(_build(status, files=FILES), "not_already_run")["status"] == "passed"
+    status["unfinished_load"] = False
+    assert _by_id(_build(status, files=FILES), "not_already_run")["status"] == "failed"
+
+
+def test_a_finished_month_with_its_file_still_uploaded_fails_the_already_run_check():
+    status = _status(checks={"abc_run": True, "forecast_next": True, "lp_next": True}, preflight=[{"code": "already_ran", "message": "x"}])
+    assert _by_id(_build(status, files=FILES), "not_already_run")["status"] == "failed"
+
+
 def test_another_job_running_blocks():
     checklist = _build(job={"status": "running", "kind": "plan"})
     assert _by_id(checklist, "no_other_job")["status"] == "failed" and checklist["can_run"] is False and checklist["status"] == "running"

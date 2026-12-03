@@ -27,6 +27,31 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   branch to write Chapter 4 from; Render and Vercel deploy "Main-Front-&-Back" since the rename of 2026-12-03 (kelvin-be kept
   identical to it): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+LIVE MARCH LOAD STOPPED AT THE DASHBOARD TABLES; RESUME AND REFRESH FIX (2026-12-03 night, Kelvin's brief). Live job 20261203T105152Z
+  (started 10:51 UTC by Audrey's account, exit 1 at 11:01, 581 s): sales written (709 rows), ABC, forecast and the 2026-04 plan written
+  (lp_run 12: 126 rows / 96 ordering / 1,004,464 pieces = the Linux rehearsal), then all three summary refreshes (the forecast step's, run_lp's,
+  run_month's) cancelled by statement_timeout. Read on live (read only): statement_timeout 2min from Supabase's
+  /etc/postgresql-custom/platform-defaults.conf (pg_settings source "configuration file"; no role or database override for postgres); our code set
+  no 2 min limit. Marts stale since 08:01 UTC (refresh_status.stale true, planning_mart newest cycle 2026-03); the forecast step's history capture
+  was rolled back with its refresh (mart.forecast_run newest 28); checkpoint demo_revert_m202603 state 'failed'.
+  Why the page could not resume: backend/batch_checklist.build_checks tested "already_ran" (the uploaded file + ABC done) and "plan exists" BEFORE
+  can_resume, and can_resume read only the job in this process (a Render restart forgets it). Fix: can_resume first; on live it also reads the
+  month's rollback point (state taken/failed, backend/routers/monthly_batch.unfinished_load), which survives a restart. scripts/demo_session.py load
+  already resumed (keeps the rows, skips done steps); unchanged.
+  Refresh fix (analytics/marts.py): every refresh transaction sets SET LOCAL statement_timeout = '15min' (REFRESH_STATEMENT_TIMEOUT; nothing global);
+  refresh_marts / refresh_marts_engine / the manual refresh commit after each step (refresh_marts_conn: forecast capture when asked, mart.refresh(),
+  planning mart, error decomposition); run_month asks for the capture (idempotent). Batching inside a table was asked for tables over ~30 s locally:
+  none is. Measured on the restored live copy ssm_resume_test, database statement_timeout 2min (local/resume_test_2026-12-03/measure_steps.json):
+  mart.refresh() (5 tables) 13.8-17.4 s, backend peak working set ~255 MB (includes up to 128 MB shared buffers), 146-198 MB temp; planning 2.4-2.5 s,
+  ~80 MB; decomposition 1.1-1.2 s, 92-112 MB; capture 0.01 s. Splitting mart.refresh() itself needs a migration (not done).
+  Local resume test (local/resume_test_2026-12-03/, restore of full_backup_20261203T102636Z = live at 10:26 UTC, statement_timeout 2min): March loaded
+  through the routes with EXCLUSIVE held on mart.sales_mart and the three refreshes cancelled -> failed, exit 1, Order plan done, Dashboard tables
+  stopped; API restarted; checklist "Monthly run not already completed" PASSED, can_run true; Run again -> abc/forecast/lp skipped, 709 rows kept,
+  forecast captured, marts refreshed, exit 0 in 32.5 s; plan 2026-04 126 / 97 / 987,558 (Windows reference). planning_stale stays true after
+  any month load (review flags are not recomputed for the new forecast month; also on the HTTP rehearsal copy, old code): side finding, not fixed.
+  Tests: targeted 217 passed; check.sh --fast GREEN on ssm_check. Month load re-rehearsed (analytics/marts.py and scripts/run_month.py are in the
+  gate's closure): 11 of 11 EXACT on full_backup_20261202T133946Z, 2026-12-03 11:47 UTC, plans as before (987,558 / 940,272); attestation rewritten.
+
 DASHBOARD ITEMS AND LINUX REHEARSAL (2026-12-03 evening, Kelvin's run-through brief; local only until pushed). 17057de: lines
   straight (lineDesign.LINE_TYPE 'linear', reverses the smooth lines of e1319f9, 2026-11-30); the counted March stock drawn outside
   the not-yet shading; pieces axis says "Pieces" once; product names wrap at 1366 (Money tied up, Stock with no sale); the ₱1.4M card

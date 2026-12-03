@@ -121,7 +121,7 @@ class _Cursor:
 def test_every_full_refresh_also_refreshes_the_decomposition_after_the_planning_mart():
     cur = _Cursor()
     assert amarts.refresh_marts_cursor(cur, "load") == {"sales_mart": 1, "planning_mart": 3, "error_decomposition": 7}
-    refreshes = [c for c in cur.calls if "to_regprocedure" not in c and "SAVEPOINT" not in c]
+    refreshes = [c for c in cur.calls if "to_regprocedure" not in c and "SAVEPOINT" not in c and "SET LOCAL" not in c]
     assert "mart.refresh(" in refreshes[0] and "refresh_planning(" in refreshes[1] and "refresh_error_decomposition(" in refreshes[2]
     assert "error_decomposition" in amarts.MART_TABLES and "error_decomposition_row" in amarts.MART_TABLES
 

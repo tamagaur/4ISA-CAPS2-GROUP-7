@@ -105,7 +105,7 @@ class _NoQueries:
 def test_every_full_refresh_also_refreshes_the_planning_mart():
     cur = _Cursor()
     assert marts.refresh_marts_cursor(cur, "run_lp") == {"sales_mart": 1, "planning_mart": 3}
-    refreshes = [c for c in cur.calls if "to_regprocedure" not in c]
+    refreshes = [c for c in cur.calls if "to_regprocedure" not in c and "SET LOCAL" not in c]
     assert "mart.refresh(" in refreshes[0] and "mart.refresh_planning(" in refreshes[1]
 
 

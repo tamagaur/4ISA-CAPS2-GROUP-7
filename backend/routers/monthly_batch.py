@@ -463,6 +463,7 @@ def _live_checklist(month: str) -> tuple[dict, dict]:
     entries = store().files(month)
     files, hashes = live_files_and_hashes(entries)
     status = read_status(month, _live_slices(month, files))
+    status["unfinished_load"] = unfinished_load(month)
     job = JOB.state()
     checklist = batch_checklist.build_checklist(status, files, live_validation(month, entries, hashes), hashes, job)
     checklist = batch_checklist.with_month_gate(batch_checklist.for_loaded_month(checklist), month_gate(month, entries))
@@ -639,6 +640,12 @@ def _overlap(check: dict, name: str, kind: str, entries: list[dict]) -> str | No
 def read_loaded() -> dict:
     """Which months are loaded and what each can roll back to (scripts/demo_session.py status). Read-only."""
     return _script_json("scripts.demo_session", "status", "--json")
+
+
+def unfinished_load(month: str, loaded: dict | None = None) -> bool:
+    """The month's rollback point exists and its load did not finish (state 'taken' or 'failed'): Run analytics continues it, skipping what is done
+    (scripts/demo_session.py load). Read from the database, so a server restart does not forget it (2026-12-03)."""
+    return any(e.get("month") == month and e.get("state") in ("taken", "failed") for e in (loaded or read_loaded()).get("loaded") or [])
 
 
 def live_month(loaded: dict | None = None) -> str:

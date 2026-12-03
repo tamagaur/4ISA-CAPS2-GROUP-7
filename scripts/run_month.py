@@ -426,7 +426,9 @@ def run_plan_stage(args, params: dict) -> int:
     if rc:
         return rc
     from analytics import marts
-    if marts.refresh_marts(os.environ["SUPABASE_DB_URL"], "run_month") is None:
+    # The forecast's history capture rides on the forecast step's own refresh, so when that refresh was cancelled (job 20261203T105152Z) the
+    # capture was undone with it: asked again here, a no-op when the run is already kept (mart.capture_forecast_result).
+    if marts.refresh_marts(os.environ["SUPABASE_DB_URL"], "run_month", capture_forecast=(None, args.approved_by)) is None:
         print("[marts] did not refresh: batch stopped. Run the same command again.")
         return 1
     return _review(args, params)
