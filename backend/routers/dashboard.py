@@ -1175,6 +1175,14 @@ def _plan_blocks(db: Session, scope: str, rp_items: list, plan_count: str | None
              if gaps.get("available") else {"available": False, "reason": "No order plan for this scope."})
     gaps.pop("rows_all", None)
     gaps["count_period"] = plan_count
+    # The plan's own month, so backend/practice_copy flags these figures when the plan rests on a generated sales
+    # month (2026-12-04); on each served block too, since the tiles read them one by one.
+    cycle = str(rp_items[0].planning_cycle_date)[:7] if rp_items and scope == "unilever" else None
+    if cycle:
+        gaps["planning_cycle_date"] = cycle
+        for key in ("more_than_needed", "could_run_out"):
+            if isinstance(gaps.get(key), dict):
+                gaps[key]["planning_cycle_date"] = cycle
     return {"plan_gaps": gaps, "shelf_life_risk": shelf}
 
 
@@ -1748,6 +1756,8 @@ def get_dashboard(
         "pieces_note": (None if card_scope == "unilever"
                         else "pesos only: Del Monte's stock files have no pack size"),
         "blocked_reason": soh_value_blocked_reason,
+        # A count is a real count even in a generated sales month: backend/practice_copy does not flag it (2026-12-04).
+        "stock_count": True,
     }
     # The card keeps the range-end count even when the team flagged it (Yuan,
     # 2026-10-04) and says so: "Counted 2 Mar 2026: unusually high (₱46.6M),

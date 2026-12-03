@@ -23,6 +23,8 @@ import { ALL_PRINCIPALS, DEFAULT_PRINCIPAL, labelForPrincipal } from '../princip
 import { DEFAULT_STEP, DashSteps, PrincipalSwitch, showsSummary, stepOf } from './DashboardSteps';
 import { staleCoverageNotice } from '../dataCoverage';
 import { actNowSentence } from '../utils/actNowSentence';
+import { couldRunOutNotCountedPill } from '../utils/notCountedLabels';
+import { compareLabel, comparePeriod } from '../utils/stockCompare';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { PLACEHOLDER_START, isPlaceholderPeriod, isPreviewMode } from '../dataMode';
@@ -1938,7 +1940,7 @@ const Dashboard = () => {
         : { reason: 'This count is marked unusual, so it is not compared' })
       : changeCell(
         sohTrend.delta_pct,
-        `${periodLabel(sohTrend.prev_period)} count${(sohTrend.skipped || []).length > 0 ? ' (skips an unusual count)' : ''}`,
+        compareLabel({ label: `${periodLabel(sohTrend.prev_period)} count`, skipped_flagged: (sohTrend.skipped || []).map((k) => ({ label: periodLabel(k.period) })) }),
         (sohTrend.points || []).find((pt) => pt.period === sohTrend.latest_period)?.value,
         sohTrend.prev_value,
       );
@@ -2017,7 +2019,7 @@ const Dashboard = () => {
     && (Boolean(block.generated_sales_month) || generatedMonths.has(block.period) || generatedMonths.has(point?.period));
   const monthPill = (point, better, block) => {
     if (!point || generatedSide(block, point)) return null;
-    if (point.change_pct != null) return changePill(`${signedPct(point.change_pct)} vs ${point.label}`, point.change_pct, better);
+    if (point.change_pct != null) return changePill(`${signedPct(point.change_pct)} vs ${compareLabel(point)}`, point.change_pct, better);
     return point.reason ? { text: point.reason, tone: 'neutral' } : null;
   };
   // `better` defaults to the served direction; the stock tile passes its own, judged against SSM's rule (stockBetter).
@@ -2026,7 +2028,7 @@ const Dashboard = () => {
     ? [showPrevPill ? monthPill(block.previous, better, block) : null, showYearPill ? monthPill(block.year_ago, better, block) : null].filter(Boolean)
     : null);
   const monthVerdict = (block, better = block?.better) => (block && better
-    ? [showPrevPill && !generatedSide(block, block.previous) ? changeVerdict(block.previous?.change_pct, better, block.previous?.label) : null,
+    ? [showPrevPill && !generatedSide(block, block.previous) ? changeVerdict(block.previous?.change_pct, better, compareLabel(block.previous)) : null,
         showYearPill && !generatedSide(block, block.year_ago) ? changeVerdict(block.year_ago?.change_pct, better, block.year_ago?.label) : null]
       .filter(Boolean).join(' · ') || null
     : null);
@@ -2058,7 +2060,9 @@ const Dashboard = () => {
     return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
   };
   const ruleNow = stockPcs ? seriesPts.find((p) => p.period === stockPcs.period && p.above_rule != null) || null : null;
-  const rulePrev = ruleNow ? seriesPts.find((p) => p.period === monthBefore(ruleNow.period) && p.above_rule != null) || null : null;
+  // The pill's own comparison month (it skips a flagged count), so the verdict and the pill name the same month.
+  const rulePrevPeriod = ruleNow ? comparePeriod(stockPcs.previous, monthBefore(ruleNow.period)) : null;
+  const rulePrev = ruleNow ? seriesPts.find((p) => p.period === rulePrevPeriod && p.above_rule != null) || null : null;
   // The stock pills' direction (2026-12-03, Kelvin: follow the mockup's colours). Judged against SSM's 3-week rule at
   // the headline count, as the served better_note says, and as adviser A3 puts it (near the line is the goal): the
   // count above the rule means less stock is better; below it, more is better. Totals, as the tile itself shows. No
@@ -2066,7 +2070,7 @@ const Dashboard = () => {
   const stockBetter = ruleNow && ruleNow.rule > 0 && ruleNow.stock != null && ruleNow.stock !== ruleNow.rule
     ? (ruleNow.stock > ruleNow.rule ? 'down' : 'up') : null;
   const stockVerdict = showPrevPill && ruleNow && rulePrev
-    ? `${ruleNow.above_rule > rulePrev.above_rule ? 'Further above' : 'Closer to'} SSM's rule than in ${rulePrev.label}: `
+    ? `${ruleNow.above_rule > rulePrev.above_rule ? 'Further above' : 'Closer to'} SSM's rule than in ${rulePrevPeriod === stockPcs.previous?.period ? compareLabel(stockPcs.previous) : rulePrev.label}: `
       + `+${kTh(ruleNow.above_rule)} above / −${kTh(ruleNow.below_rule)} below, against +${kTh(rulePrev.above_rule)} / −${kTh(rulePrev.below_rule)}`
     : null;
   const cleanPt = stockPcs?.unusual
@@ -2208,7 +2212,7 @@ const Dashboard = () => {
       second: planGaps.could_run_out.products > 0
         ? `${Math.round(planGaps.could_run_out.pieces_short).toLocaleString()} pcs short of safety stock` : null,
       pills: planGaps.could_run_out.not_in_count > 0
-        ? [{ text: `${planGaps.could_run_out.not_in_count} not in stock count`, tone: 'danger' }] : [],
+        ? [{ text: couldRunOutNotCountedPill(planGaps.could_run_out.not_in_count, planGaps.could_run_out.products), tone: 'danger' }] : [],
       context: [planGaps.could_run_out.not_in_count > 0 ? 'treated as 0 on hand' : null, `of ${planGaps.products} plan products`, planFixed, planCount ? `${periodLabel(planCount.period)} count` : null].filter(Boolean).join(' · ') || null,
       onOpen: () => goTo('dash-stock-need'),
     } : {

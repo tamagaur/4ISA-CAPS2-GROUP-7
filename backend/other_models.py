@@ -31,6 +31,7 @@ MODELS = (  # (stored challenger id, method the router names it, label, minimum 
 )
 RULE = {"short": "ma3", "medium": "tsb", "long": "xgb_ma3_avg"}   # analytics.forecasting.router.LIVE_MODEL
 LABEL = {m: lab for _, m, lab, _, _ in MODELS}
+SHORT = {"ma3": "MA3", "tsb": "TSB", "xgb_ma3_avg": "XGBoost+MA3"}   # the head-to-head line's names
 DEFAULT_LABEL = "Model used for this product's history length (MA3 / TSB / XGBoost+MA3)"
 BAND = {"short": f"{LENGTH_V1_INSUFFICIENT} to {LENGTH_V1_LONG - 1} months of sales",
         "medium": f"{LENGTH_V1_LONG} to {LENGTH_V2_SEASONAL - 1} months of sales", "long": f"{LENGTH_V2_SEASONAL} or more months of sales"}
@@ -125,8 +126,10 @@ _OVERALL: dict = {}
 
 
 def overall(db: Session, month: str) -> dict:
-    """Across the cycle's forecast products with stored backtests: in how many did the model chosen by history length (the
-    cycle's band) have a lower WAPE than each other model that ran, over the tested months. Kept for 10 minutes per month."""
+    """Head to head (2026-12-04): for each other model, over the cycle's forecast products with stored backtests whose
+    model by history length (the cycle's band) is not that model, in how many that model by history length had the
+    lower WAPE over the tested months. Each model's own stored line; a product counts only where both have a WAPE.
+    Kept for 10 minutes per month."""
     hit = _OVERALL.get(month)
     if hit and time.time() - hit[0] < 600:
         return hit[1]
@@ -136,36 +139,48 @@ def overall(db: Session, month: str) -> dict:
     window = sorted({r["month"] for r in bt})
     keys = sorted(band)
     acts = _actuals(db, keys)
-    lower = ties = n = 0
+    tally = {m: {"wins": 0, "of": 0, "ties": 0} for _, m, _, _, _ in MODELS}
+    compared = 0
     for k in keys:
         rows = [r for r in bt if int(r["product_key"]) == k]
         if not rows:
             continue
-        per = _product_lines(rows, acts.get(k, {}), window)["lines"]
-        chosen = next((ln for ln in per if ln["model"] == RULE.get(band[k])), None)
-        others = [ln["wape"] for ln in per if ln is not chosen and ln["wape"] is not None]
-        if chosen is None or chosen["wape"] is None or not others:
+        per = {ln["model"]: ln for ln in _product_lines(rows, acts.get(k, {}), window)["lines"]}
+        chosen = per.get(RULE.get(band[k]))
+        if chosen is None or chosen["wape"] is None:
             continue
-        n += 1
-        lower += chosen["wape"] < min(others)
-        ties += chosen["wape"] == min(others)
-    out = {"products": n, "chosen_lower": lower, "ties": ties, "forecast_products": len(keys),
+        compared += 1
+        for m, ln in per.items():
+            if ln is chosen or ln["wape"] is None:
+                continue
+            tally[m]["of"] += 1
+            tally[m]["wins"] += chosen["wape"] < ln["wape"]
+            tally[m]["ties"] += chosen["wape"] == ln["wape"]
+    out = {"head_to_head": [{"model": m, "label": SHORT[m], **tally[m]} for _, m, _, _, _ in MODELS if tally[m]["of"]],
+           "products_compared": compared, "forecast_products": len(keys), "band_month": month,
            "months": [window[0], window[-1]] if window else None}
     _OVERALL[month] = (time.time(), out)
     return out
 
 
 def overall_line(o: dict) -> str | None:
-    if not o.get("products") or not o.get("months"):
+    """"The model chosen by history length had a lower error than MA3 in W of N products, ..." from overall()."""
+    if not o.get("head_to_head") or not o.get("months"):
         return None
-    line = (f"Across all {o['products']} forecast products, the model chosen by history length had the lower error in "
-            f"{o['chosen_lower']} of {o['products']}")
-    if o.get("ties"):
-        line += f" (tied in {o['ties']})"
-    line += f", {_month_text(o['months'][0])} – {_month_text(o['months'][1])} (WAPE over those months, forecasts made before each month)."
-    if o["forecast_products"] > o["products"]:
-        line += f" {o['forecast_products'] - o['products']} more have no tested months to compare."
-    return line
+    parts = [f"than {h['label']} in {h['wins']} of {h['of']} products" + (f" (tied in {h['ties']})" if h["ties"] else "")
+             for h in o["head_to_head"]]
+    return (f"The model chosen by history length had a lower error {'; '.join(parts)} "
+            f"({_month_text(o['months'][0])} – {_month_text(o['months'][1])}, WAPE, forecasts made before each month).")
+
+
+def overall_note(o: dict) -> str | None:
+    """Under the line: which band, and which products each count covers."""
+    if not o.get("head_to_head") or not o.get("band_month"):
+        return None
+    note = (f"History band as of the {_month_text(o['band_month'])} forecast: in an earlier month a product may have been "
+            "in another band, or served the 3-month average as a fallback. Each count leaves out the products whose model by "
+            "history length is that model, and those with no tested months to compare.")
+    return note
 
 
 def _month_text(ym: str) -> str:
@@ -183,7 +198,7 @@ def block(db: Session, product_key: int, newest: dict | None) -> dict:
     cyc = db.execute(CYCLE_SQL, {"m": f"{month}-01", "k": product_key}).mappings().all()
     o = overall(db, month)
     if not bt and not cyc:
-        return {"available": False, "label": DEFAULT_LABEL, "month": month, "overall_line": overall_line(o),
+        return {"available": False, "label": DEFAULT_LABEL, "month": month, "overall_line": overall_line(o), "overall_note": overall_note(o),
                 "reason": "The other models have not been computed for this month yet."}
     window = sorted({r["month"] for r in db.execute(BACKTEST_SQL, {"k": None}).mappings().all()}) if bt else []
     acts = _actuals(db, [product_key]).get(product_key, {})
@@ -202,7 +217,7 @@ def block(db: Session, product_key: int, newest: dict | None) -> dict:
         "sales_months": params.get("sales_months"), "band_text": BAND.get(bin_name),
         "chosen_model": RULE.get(bin_name), "chosen_label": LABEL.get(RULE.get(bin_name)), "served_method": served_method,
         "fallback": bool(params.get("backup_fired")), "window": [window[0], window[-1]] if window else None, **tested,
-        "overall": o, "overall_line": overall_line(o),
+        "overall": o, "overall_line": overall_line(o), "overall_note": overall_note(o),
         "basis": "Each line is the model's own one-step forecast, made before each month from the months before it, with the product's "
                  "calendar factor; nothing adjusted afterwards. WAPE: the misses, ignoring direction, over the pieces sold. MASE: the "
                  "average miss over the average month-to-month change in this product's sales before the tested months (below 1 = "

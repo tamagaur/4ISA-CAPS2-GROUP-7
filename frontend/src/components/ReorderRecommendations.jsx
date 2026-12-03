@@ -51,7 +51,7 @@ import { REVIEW_REASON_TEXT } from '../utils/reviewReasons';
 import { compareCycles, previousRunCycleDate, previousWindow, runCycles } from '../utils/cycleComparison';
 import { calendarSignoffText } from '../utils/calendarAdjustment';
 import {
-  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, actNowGroups, awaitsDecision, bulkSummary,
+  COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, actNowGroups, notInCountPill, awaitsDecision, bulkSummary,
   casesNote, filterRows, forecastsNoSales, formatUpdatedAgo, isActNow, isBelowTarget, isLikelyOutOfStock, isProjectedOpening,
   likelyOutFirst, noOrderReason, ordersNothing, paramsWithView, parseView,
   planOrderCounts, projectedLabel, projectedNote, revenueShareBasis, rowActions, splitBulkRows, tableTier,
@@ -1514,7 +1514,8 @@ const ReorderRecommendations = () => {
           value={localeOrDash(actNow.total)}
           valueTone={actNow.total > 0 ? 'danger' : null}
           unit={actNow.total === 1 ? 'product' : 'products'}
-          pill={actNow.orderFirst.length > 0 ? { text: `${actNow.orderFirst.length.toLocaleString()} not in the count`, tone: 'danger' } : null}
+          pill={notInCountPill(actNow.orderFirst.length, actNow.notCountedNoOrder.length)
+            ? { text: notInCountPill(actNow.orderFirst.length, actNow.notCountedNoOrder.length), tone: 'danger' } : null}
           context={`${actNow.orderNow.length.toLocaleString()} below target · ${actNow.checkManually.length.toLocaleString()} outside the plan`}
           verdict="Critical: on hand < safety stock · Urgent: on hand < target stock"
           tooltip="Below target stock or out of stock (not counted) and still waiting for a decision, plus the top sellers outside the plan to check by hand. Rows drop out as they are decided."

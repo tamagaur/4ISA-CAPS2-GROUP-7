@@ -330,6 +330,7 @@ export const ForecastVsActualCard = ({ rows = [], actuals = [], id, otherModels 
         )}
       </div>
       {otherModels?.overall_line && <p className="range-note pp-other-models-overall">{otherModels.overall_line}</p>}
+      {otherModels?.overall_note && <p className="range-note pp-other-models-overall">{otherModels.overall_note}</p>}
       {wape != null && (
         <CardLede num={pct1(wape)}>
           test error (WAPE) · forecast above sales in <strong>{above} of {data.length}</strong> months

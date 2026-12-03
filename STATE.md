@@ -115,6 +115,22 @@ LAST FIXES BEFORE THE DEFENCE (2026-12-03 night, master prompt; Dated record (20
     for her card). After it: planVsRule.js comment figures replaced by placeholders (provenance); test_stated_behaviour_text reads
     OrderCards.jsx too (the policy card's weekly-order assumption moved there). Pytest totals re-pinned 3,164 to 3,175 collected (3,157
     passed, 18 opt-in skips, 0 failed); 391 frontend tests pass; build clean.
+  LAST FIXES (2026-12-04, Kelvin's implement brief; Dated record (2026-12-04)). Live read only, nothing written; no model, plan or pin moved.
+    1 Other models: overall() now gives three head-to-heads of the history-band model, read on live: lower error than MA3 in 91 of 138
+      products, TSB 65 of 137, XGBoost+MA3 22 of 53 (Mar 2025 - Feb 2026, WAPE), with a note that the band is the Apr 2026 one; the
+      "62 of 164" best-of-three line is gone.
+    2 Not counted: Summary "Could run out" pill "11 of the 66 that could run out are not in the stock count" (plan_gaps.could_run_out);
+      Reorder "9 not in the count +5 not counted with no order" (14 not counted, from the rows). utils/notCountedLabels.js, reorderView.js.
+    3 Stock comparison: pieces_summary.stock.previous.skipped_flagged names the flagged counts walked past; the pill and the verdict read
+      "vs Jan 2026 (Feb 2026 count flagged, skipped)" and the verdict compares against the pill's month (utils/stockCompare.js).
+    4 Generated flags (backend/practice_copy): a block with stock_count true (kpis.soh_snapshot, pieces_summary.stock) is no longer flagged
+      generated; a sales_window holding the generated month flags weeks of cover; plan_gaps (and its two tiles) carry the plan's month,
+      so they read rests_on_generated_sales; turnover's pieces_series point stays flagged. tests/backend/test_generated_flags_dashboard.py.
+    5 a-l status: all done but (a)'s Reference Guide entry (weeks of stock said ÷ 4.35; the chart uses the month's days ÷ 7): fixed.
+      m (report only): 3 products with MASE below 0.1 for 2026-03 (68212522 0.009, 64953872 0.026, 64985759 0.038), all 3 in lp_run 11's
+      108 rows; lp_run 10's rows are not on live, so whether they were in its 115 is unresolved (settle: the 2026-12-02 backup).
+    Pytest totals re-pinned (+6 tests): 3,181 collected, 3,163 passed, 18 opt-in skips, 0 failed (local/check_runs/junit_20261204, inside
+      the fence; --verify-junit OK); clean clone 3,175 / 3,154. Only the four test-count figures changed. 395 frontend tests pass; build clean.
 OTHER MODELS SWITCH + FORECAST CARD TESTED MONTHS (2026-12-04, local only; Dated record (2026-12-04)). Nothing written to live yet.
   B "Show the other models" on SKU Forecast's Forecast vs actual card (frontend PagePieces.ForecastVsActualCard, utils/otherModels.js):
     default line "Model used for this product's history length (MA3 / TSB / XGBoost+MA3)"; switched on, the two other models' stored

@@ -181,7 +181,9 @@ def _label_points(node, months: list[str], delmonte: bool = False) -> None:
     if isinstance(node.get("principal"), str):
         delmonte = node["principal"].lower().replace(" ", "") == "delmonte"
     if not delmonte:
-        dated = [m for m in (_month_of(node.get(k)) for k in MONTH_KEYS) if m]
+        # A stock count (`stock_count: True`) is counted, not sold: a count taken in a generated sales month is still
+        # real, so it is not flagged generated (2026-12-04). Its children are labelled as usual.
+        dated = [] if node.get("stock_count") is True else [m for m in (_month_of(node.get(k)) for k in MONTH_KEYS) if m]
         if any(m in months for m in dated):
             node["generated_sales_month"] = True
             if node.get("data_kind") == "real":
@@ -190,6 +192,12 @@ def _label_points(node, months: list[str], delmonte: bool = False) -> None:
                 node["estimated"] = True
         if any(m > months[-1] for m in dated):
             node["rests_on_generated_sales"] = True
+        # A figure computed over a window of sales (weeks of cover: `sales_window` {start, end}) rests on every month in it.
+        window = node.get("sales_window")
+        if isinstance(window, dict):
+            start, end = _month_of(window.get("start")), _month_of(window.get("end"))
+            if start and end and any(start <= m <= end for m in months):
+                node["rests_on_generated_sales"] = True
         if isinstance(node.get("synthetic_months"), list):
             node["synthetic_months"] = sorted({*node["synthetic_months"], *(m for m in months if _in_range(m, node))})
     for value in list(node.values()):

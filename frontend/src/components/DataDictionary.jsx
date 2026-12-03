@@ -372,7 +372,7 @@ const entries = {
       term: 'Weeks of stock (month by month)',
       definition: 'How many weeks each month’s stock would last at that month’s sales rate.',
       plain: 'Each month’s stock value is divided by that month’s average weekly sales. Bars under SSM’s 3-week rule are blue, bars within half a week of it are grey, and bars over it are orange.',
-      technical: 'Weekly sales = the month’s sales ÷ 4.35 weeks (365.25 ÷ 12 ÷ 7). Blue under 2.5 weeks, grey 2.5 to 3.5 weeks, orange over 3.5 weeks; the dashed line is the 3-week rule. Stock is at last purchase price and sales at selling price. Only months with a real stock count are shown, and a count that needs checking is outlined.',
+      technical: 'Weekly sales = the month’s sales ÷ (days in that month ÷ 7): SSM’s rule as applied to past months, from actual sales (the plan’s rule uses the forecast ÷ 4.348214 weeks instead). Blue under 2.5 weeks, grey 2.5 to 3.5 weeks, orange over 3.5 weeks; the dashed line is the 3-week rule. Stock is at last purchase price and sales at selling price. Only months with a real stock count are shown, and a count that needs checking is outlined.',
     },
     {
       term: 'SSM’s 3-week rule',

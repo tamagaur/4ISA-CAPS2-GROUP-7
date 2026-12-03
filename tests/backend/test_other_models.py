@@ -44,11 +44,17 @@ def test_a_short_line_says_why_and_months_not_forecast_are_not_gaps():
     assert out["tested_note"] == "This product was forecast in 2 of the 12 tested months; the others are not scored."
 
 
-def test_the_overall_line_names_its_counts_and_months():
-    line = om.overall_line({"products": 164, "chosen_lower": 62, "ties": 0, "forecast_products": 176, "months": ["2025-03", "2026-02"]})
-    assert line.startswith("Across all 164 forecast products, the model chosen by history length had the lower error in 62 of 164, Mar 2025 – Feb 2026")
-    assert line.endswith("12 more have no tested months to compare.")
-    assert om.overall_line({"products": 0, "months": None}) is None
+def test_the_overall_line_is_head_to_head_and_names_the_band():
+    o = {"head_to_head": [{"model": "ma3", "label": "MA3", "wins": 91, "of": 138, "ties": 0},
+                          {"model": "tsb", "label": "TSB", "wins": 65, "of": 137, "ties": 0},
+                          {"model": "xgb_ma3_avg", "label": "XGBoost+MA3", "wins": 22, "of": 53, "ties": 1}],
+         "products_compared": 164, "forecast_products": 176, "band_month": "2026-04", "months": ["2025-03", "2026-02"]}
+    line = om.overall_line(o)
+    assert line.startswith("The model chosen by history length had a lower error than MA3 in 91 of 138 products; "
+                           "than TSB in 65 of 137 products; than XGBoost+MA3 in 22 of 53 products (tied in 1)")
+    assert "Mar 2025 – Feb 2026" in line and "best" not in line
+    assert om.overall_note(o).startswith("History band as of the Apr 2026 forecast")
+    assert om.overall_line({"head_to_head": [], "months": None}) is None
 
 
 def test_the_default_label_never_says_champion():

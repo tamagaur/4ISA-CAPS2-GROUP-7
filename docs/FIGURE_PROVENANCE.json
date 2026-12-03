@@ -855,9 +855,9 @@
   },
   {
    "file": "frontend/src/components/DataDictionary.jsx",
-   "pattern": "÷ 4\\.35 weeks \\(365\\.25 ÷ 12 ÷ 7\\)\\. Blue under 2\\.5 weeks, grey 2\\.5 to 3\\.5",
+   "pattern": "forecast ÷ 4\\.348214 weeks instead\\)\\. Blue under 2\\.5 weeks, grey 2\\.5 to 3\\.5",
    "kind": "definition",
-   "note": "4.35 = WEEKS_PER_MONTH (365.25 / 12 / 7, analytics/params.py); the bands are the 3-week policy +/- Charts.jsx WEEKS_NEAR_BAND 0.5"
+   "note": "4.348214 = the plan's weeks per month (backend/three_week_rule.FORMULA_FORECAST, utils/threeWeekRule.js); the chart divides by the month's days / 7 (Charts.jsx weeksOfStock; text corrected 2026-12-04); the bands are the 3-week policy +/- Charts.jsx WEEKS_NEAR_BAND 0.5"
   },
   {
    "file": "frontend/src/components/HeroKpis.jsx",

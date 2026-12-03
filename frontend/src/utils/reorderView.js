@@ -281,8 +281,19 @@ export function actNowGroups(rows = [], notPlanned = []) {
     orderNow: pending.filter((row) => !isLikelyOutOfStock(row)),
     checkManually: outside.filter((item) => CHECK_MANUALLY_REASONS.has(item.reason)),
     confirm: outside.filter((item) => !CHECK_MANUALLY_REASONS.has(item.reason)),
+    // In the plan, not in the stock count, still open, and ordering nothing (target stock 0): outside the total, as
+    // backend/act_now.py's out_of_stock_no_order, so the "not in the count" pill can say how many it leaves out.
+    notCountedNoOrder: rows.filter((row) => isLikelyOutOfStock(row) && !row.actionStatus && ordersNothing(row)),
   };
   return { ...groups, total: groups.orderFirst.length + groups.orderNow.length + groups.checkManually.length };
+}
+
+// Act now's "not in the count" pill (2026-12-04): the open orders not in the stock count, and beside them the ones
+// not counted that order nothing, so the pill never reads as every product missing from the count.
+export function notInCountPill(notCountedOrdering, notCountedNoOrder = 0) {
+  if (!(notCountedOrdering > 0) && !(notCountedNoOrder > 0)) return null;
+  const head = `${localeOrDash(notCountedOrdering)} not in the count`;
+  return notCountedNoOrder > 0 ? `${head} +${localeOrDash(notCountedNoOrder)} not counted with no order` : head;
 }
 
 // Tile 2's hint: "Below target stock. 10 critical, 5 urgent." Any other urgency is counted too.

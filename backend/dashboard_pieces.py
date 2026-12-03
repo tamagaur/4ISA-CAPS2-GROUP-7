@@ -75,12 +75,15 @@ def stock_pieces(db: Session, scope: str, month: str | None) -> dict:
     # A count flagged unusual (backend/data_notes, read only) is never a point of comparison, as the stock card's
     # own trend skips it: the previous point is the latest earlier count that is not flagged.
     before = marts.stock_period_at_or_before(db, marts.month_add(count, -1), PIECES_PRINCIPAL)
+    skipped = []                                    # the flagged counts passed over, so the pill can say so (2026-12-04)
     for _ in range(24):
         if before is None or before not in unusual_stock_snapshots(PIECES_PRINCIPAL, [before]):
             break
+        skipped.append({"period": before, "label": marts.month_label(before)})
         before = marts.stock_period_at_or_before(db, marts.month_add(before, -1), PIECES_PRINCIPAL)
     prev = (_compared(before, marts.stock_pieces_at(db, before, PIECES_PRINCIPAL), "No pieces in the count for")
             if before else {"period": None, "label": None, "pieces": None, "reason": "No earlier stock count."})
+    prev["skipped_flagged"] = skipped
     target = marts.month_add(count, -12)
     if marts.stock_period_at_or_before(db, target, PIECES_PRINCIPAL) != target:
         ago = {"period": target, "label": marts.month_label(target), "pieces": None,
@@ -102,6 +105,8 @@ def stock_pieces(db: Session, scope: str, month: str | None) -> dict:
         "unusual": flag,
         "better": None,
         "better_note": "Whether more stock is better is judged against SSM's 3-week rule (decision D2b, not yet settled).",
+        # A count is a real count even in a generated sales month: backend/practice_copy does not flag it (2026-12-04).
+        "stock_count": True,
     }
 
 
