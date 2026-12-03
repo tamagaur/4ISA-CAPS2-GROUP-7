@@ -11,7 +11,7 @@ export const ruleDirection = (pct) => {
   return 'same';
 };
 
-// "12%" from 12.0, "4.5%" from -4.5: whole numbers from 10 up, one decimal below (the served value has one).
+// The sign dropped; whole numbers from ten up, one decimal below ten (the served value has one).
 export const pctText = (pct) => {
   const a = Math.abs(Number(pct));
   return `${a >= 10 ? Math.round(a) : Number(a.toFixed(1))}%`;
@@ -37,7 +37,7 @@ export const planVsRuleVerdict = ({ pct, above, count, weeks = 3 }) => {
     : `Less stock than the rule asks, so less money is tied up.${split}`;
 };
 
-// One class's line under its bars: "47 products · 12% more".
+// One class's line under its bars: "N products · X% more".
 export const classLine = (group) => {
   if (!group) return '';
   const dir = ruleDirection(group.target_vs_rule_pct);
@@ -71,7 +71,7 @@ export const orderStatus = (urgency, notInCount = false) => (
 // safety stock's share of its target, the part that decides which side a product lands on.
 export const sideName = (key, weeks = 3) => (key === 'above' ? `More than ${weeks} weeks` : `${weeks} weeks or less`);
 
-// The two lines under a side's bars: "59 products · 18% more than the rule" and "safety stock 52% of target".
+// The two lines under a side's bars: "N products · X% more than the rule" and "safety stock Y% of target".
 export const sideLines = (group) => {
   if (!group) return [];
   const dir = ruleDirection(group.target_vs_rule_pct);
