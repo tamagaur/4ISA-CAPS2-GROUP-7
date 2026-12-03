@@ -81,6 +81,7 @@ class FakeSession:
         self.lp_generated_at = lp_generated_at
         self.forecast_generated_at = forecast_generated_at
         self.lp_run = None  # the lp_run row stored_run finds; None = table not applied
+        self.receipts = {}  # (cycle 'YYYY-MM-DD', sku_id) -> (pieces, receipts): accepted orders still on the way
         # The live shape: Unilever's '2026-02' count (taken 2 Mar 2026) opens
         # the 2026-03 cycle; its '2026-03' count was taken on 6 Apr 2026.
         self.count_date_by_period = {"2026-02": datetime.date(2026, 3, 2), "2026-03": datetime.date(2026, 4, 6),
@@ -146,6 +147,11 @@ class FakeSession:
             cycles = {datetime.date.fromisoformat(r["planning_cycle_date"])
                       for r in self.rows if scope is None or r["principal"] == scope}
             return FakeResult([{"d": d} for d in sorted(cycles)])
+        # Accepted orders still on the way (rec.receipts_on_the_way, stock_opening_v).
+        if "FROM stock_opening_v v" in sql:
+            return FakeResult([{"sku_id": sku, "pieces": pieces, "receipts": n}
+                               for (cyc, sku), (pieces, n) in self.receipts.items()
+                               if cyc == params["receipt_cycle"] and sku in params["receipt_skus"]])
         # The mart path's two reads beside the mart (rec._attach_avg_pieces, rec._decision_details).
         if "pd.sku_code = ANY(:skus)" in sql:
             return FakeResult([{"sku_id": r["sku_id"], "avg_monthly_pieces": r.get("avg_monthly_pieces")}

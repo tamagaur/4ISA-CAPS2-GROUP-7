@@ -64,6 +64,13 @@ test('the comparison lists loads only, one column per stage they reached, with X
     [['r2', '1 min 20 s', '30 s', '2 min 30 s'], ['rs', null, null, '15 s'], ['r1', '1 min 14 s', '30 s', '2 min 30 s']]);
 });
 
+test('a resume is carried as one, so Earlier loads can say so (2026-12-03)', () => {
+  const resume = { run_id: 'rr', kind: 'plan', status: 'done', total_seconds: 106.6, resumed: true,
+    timing: { rows: [{ key: 'summary_tables', level: 0, seconds: 105 }], totals: {} } };
+  const { table } = runComparison([resume, { run_id: 'r1', kind: 'plan', status: 'done', total_seconds: 193, timing: { rows: [] } }]);
+  assert.deepEqual(table.map((t) => [t.id, t.resumed]), [['rr', true], ['r1', false]]);
+});
+
 // -- the Run progress timer (2026-12-02) ----------------------------------------------------------------------------------------------------
 const T0 = Date.parse('2026-12-02T10:00:00Z');
 const runningJob = (overrides = {}) => ({

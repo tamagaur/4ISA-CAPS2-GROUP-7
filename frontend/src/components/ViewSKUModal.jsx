@@ -5,6 +5,7 @@ import { formatUnits } from '../utils/formatNumber';
 import { formatDate, formatMonth } from '../utils/formatDate';
 import ProductName from './ProductName';
 import './ViewSKUModal.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Helper to format SKU Code (e.g. SKU-10234)
 const formatSKU = (sku) => {
@@ -119,8 +120,8 @@ const ViewSKUModal = ({ isOpen, sku, onClose, onEdit, onOpenForecast, onOpenReor
                 <span className="view-sku-value mono-val">
                   {sku.currentStock != null
                     ? <>
-                        {sku.currentStock.toLocaleString()} pieces
-                        {sku.currentStockCases != null && <> ({sku.currentStockCases.toLocaleString()} cases)</>}
+                        {localeOrDash(sku.currentStock)} pieces
+                        {sku.currentStockCases != null && <> ({localeOrDash(sku.currentStockCases)} cases)</>}
                       </>
                     : <>{Number(sku.currentStockCases).toLocaleString(undefined, { maximumFractionDigits: 2 })} cases</>}
                 </span>

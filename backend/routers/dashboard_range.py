@@ -199,6 +199,11 @@ def _recode_flag(sku_code: str | None, in_force=None) -> dict | None:
     the row is a real entry or exit; it carries merged=True and "merged from <old code>" (the old code itself has no history left
     under its own code, so it does not appear). in_force: the pairs the database has merged (backend/recode_state)."""
     merged = recode_candidates.merged_pair(sku_code, in_force)
+    later = recode_candidates.as_old_code(sku_code, in_force) if merged and merged["role"] == "new" else None
+    if later:
+        # The new code of a merged pair that may itself have been re-coded since (top-seller review, 2026-12-03: VITAKERATIN 288X24ML
+        # -> 288X22ML): the unconfirmed later change is what explains the row, so it is flagged; the merge is kept in merged_from.
+        return {**later, "role": "old", "text": f"possible code change to {later['new_code']}", "merged_from": merged["old_code"]}
     if merged:
         text = (f"merged from {merged['old_code']}" if merged["role"] == "new" else f"merged into {merged['new_code']}")
         return {**merged, "merged": True, "text": text}

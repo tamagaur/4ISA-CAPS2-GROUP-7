@@ -502,6 +502,47 @@ def _attach_avg_pieces(db: Session, rows: list[dict]) -> None:
             r["avg_monthly_pieces"] = got.get(r["sku_id"])
 
 
+# The receipts the optimisation counted into each row's opening stock: accepted orders of earlier cycles still on
+# the way (stock_opening_v, the view run_lp reads, migration 0069). One statement per cycle on the page.
+_RECEIPTS_SQL = """
+    SELECT pd.sku_code AS sku_id, v.expected_receipt_pieces AS pieces, v.expected_receipts AS receipts
+    FROM stock_opening_v v JOIN product_dimension pd ON pd.product_key = v.product_key
+    WHERE v.cycle = :receipt_cycle AND v.expected_receipts > 0 AND pd.sku_code = ANY(:receipt_skus)
+"""
+
+
+def receipts_on_the_way(db: Session, rows) -> dict:
+    """(cycle 'YYYY-MM-DD', sku_id) -> (pieces, receipts) for every row with an accepted order still on the way;
+    a row missing from it has none. Rows of a principal without the view (Del Monte) have none either."""
+    by_cycle: dict = {}
+    for r in rows:
+        by_cycle.setdefault(str(r["planning_cycle_date"])[:10], set()).add(r["sku_id"])
+    out: dict = {}
+    for cycle, skus in by_cycle.items():
+        for x in db.execute(text(_RECEIPTS_SQL), {"receipt_cycle": cycle, "receipt_skus": sorted(skus)}).mappings():
+            out[(cycle, x["sku_id"])] = (float(x["pieces"]), int(x["receipts"]))
+    return out
+
+
+def zero_order_reason(q_i: float, forecast: float | None, rop: float, stock: float | None,
+                      receipts: float, receipt_count: int, short_units: float | None) -> str | None:
+    """Why a row with stock below its need orders 0 pieces, from the figures the row already carries. None when it
+    orders something, or when the stock on hand alone covers the month and the target."""
+    if q_i > 0 or forecast is None or stock is None:
+        return None
+    need_by_count = forecast + rop - stock
+    if need_by_count < 1.0:
+        return None
+    if receipts > 0 and forecast + rop - stock - receipts < 1.0:
+        orders = "1 accepted order" if receipt_count == 1 else f"{receipt_count} accepted orders"
+        return (f"0 because {round(receipts):,} pieces are already on the way ({orders} of an earlier plan, not yet "
+                f"received). The plan counts them as stock, and they cover this month's forecast and the target.")
+    if short_units:
+        return (f"0 because the supplier allocation ran out: {round(short_units):,} pieces of the need were cut "
+                "to keep the plan inside it.")
+    return None
+
+
 _PLAN_CYCLE_UNKNOWN = object()
 
 
@@ -522,7 +563,7 @@ def _outside_plan(r, plan_cycle=_PLAN_CYCLE_UNKNOWN) -> tuple[bool, bool]:
     return no_run or earlier, no_run
 
 
-def _to_item(r, present: dict | None = None, plan_cycle=_PLAN_CYCLE_UNKNOWN) -> RecommendationItem:
+def _to_item(r, present: dict | None = None, plan_cycle=_PLAN_CYCLE_UNKNOWN, receipts: dict | None = None) -> RecommendationItem:
     # current_stock is PIECES (backend/stock_units.py), the same unit as
     # rop_i. Until 2026-09-23 this read quantity_on_hand — CASES — straight
     # off the snapshot and compared it with a piece-scale ROP, which made
@@ -582,10 +623,14 @@ def _to_item(r, present: dict | None = None, plan_cycle=_PLAN_CYCLE_UNKNOWN) -> 
     # of 35,365), and a row cut to fit the allocation looks identical to a
     # filled one. short_units is that cut: the row ends the month short of
     # its target by this much. Under 1 piece is rounding, not a cut.
+    # Accepted orders still on the way are part of the opening stock the optimisation planned from
+    # (stock_opening_v): leaving them out made a covered row read as cut by the allocation (KNORR 64957375,
+    # Apr 2026: "4,552 short" with 4,704 pieces on the way, 2026-12-03).
     forecast = _opt_float(r, "forecast_units")
+    on_the_way, on_the_way_count = (receipts or {}).get((str(r["planning_cycle_date"])[:10], r["sku_id"]), (0.0, 0))
     short_units = None
     if forecast is not None and stock is not None:
-        short = max(0.0, forecast + rop - stock) - float(r["q_i"])
+        short = max(0.0, forecast + rop - stock - on_the_way) - float(r["q_i"])
         short_units = round(short, 2) if short >= 1.0 else 0.0
 
     on_order, on_order_cases, on_order_reason = _on_order(r, in_count, stock_not_in_count, present)
@@ -617,6 +662,9 @@ def _to_item(r, present: dict | None = None, plan_cycle=_PLAN_CYCLE_UNKNOWN) -> 
         days_of_cover=days_of_cover,
         forecast_units=forecast,
         short_units=short_units,
+        receipts_on_the_way=None if receipts is None else on_the_way,
+        receipts_on_the_way_count=None if receipts is None else on_the_way_count,
+        zero_order_reason=zero_order_reason(float(r["q_i"]), forecast, rop, stock, on_the_way, on_the_way_count, short_units),
         cover_blocked_reason=cover_reason,
         on_order=on_order,
         on_order_cases=on_order_cases,
@@ -960,7 +1008,8 @@ def get_recommendations(
         principals = sorted({r["principal"] for r in cycle_rows})
         counts.extend(stock_counts(db, opening_period(planning_cycle), principals, cycle=planning_cycle,
                                    run=current_run if str(planning_cycle)[:10] == freshness["cycle_date"] else None))
-    items = [_to_item(r, present, freshness["cycle_date"]) for r in rows]
+    on_the_way = receipts_on_the_way(db, rows) if present.get("receipts") else None
+    items = [_to_item(r, present, freshness["cycle_date"], on_the_way) for r in rows]
     return _attach_demo_unilever(_with_data_mode(RecommendationsResponse(
         items=items,
         count=len(items),
@@ -1023,7 +1072,8 @@ def _from_mart(db: Session, status: str | None, cycle: str, from_date: str | Non
     for r in rows:
         r.update(details.get(r["recommendation_key"], {}))
     _attach_avg_pieces(db, rows)
-    items = [_to_item(r, _MART_PRESENT, head["cycle"]) for r in rows]
+    on_the_way = receipts_on_the_way(db, rows)
+    items = [_to_item(r, _MART_PRESENT, head["cycle"], on_the_way) for r in rows]
     # Same anchor as the join path (recommendations.py's own loop above): the newest
     # displayed cycle's own month, never the mart's stored (unanchored) tier_period —
     # that column is missing for any principal with no pending rows this cycle.
@@ -1249,7 +1299,7 @@ def item_for(db: Session, present: dict, key: int, cycle) -> RecommendationItem:
             **abc_period_params(latest_abc_periods(db, None, str(cycle)[:7])),
         },
     ).mappings().first()
-    return _to_item(row, present)
+    return _to_item(row, present, receipts=receipts_on_the_way(db, [row]) if row and present.get("receipts") else None)
 
 
 REQUESTS_NOT_READY = ("Staff requests and stock counts aren't set up on this server yet "

@@ -27,6 +27,44 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   branch to write Chapter 4 from; Render and Vercel deploy "Main-Front-&-Back" since the rename of 2026-12-03 (kelvin-be kept
   identical to it): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+TWO PLANS, KEPT APART (decided by Kelvin, 2026-12-03 brief 2; Dated record (2026-12-03)).
+  MANUSCRIPT PLAN: cycle 2026-03, lp_run 11, 108 rows / 323,868 pieces, on real sales only. The plan: line above, every manuscript check
+    (scripts/manuscript_figures, the pinned figures, tests/invariants/test_a_plan_agreement.py) and the NUMERIC GATE pin to this one.
+  LIVE DEMO PLAN: cycle 2026-04, lp_run 12, 126 rows / 96 ordering / 1,004,464 pieces, on generated March 2026 sales (labelled,
+    _src_file qa_synthetic_march; the month load of 2026-12-03). It is what the pages show while March is loaded. It is never quoted as a
+    result, never pinned, and a later load or rollback may replace it without a gate: it moves with the demonstration, not with the paper.
+BATCH 2 OF 2026-12-03 (Kelvin's brief: SKU Forecast crash first, then items 0b-7; Dated record (2026-12-03)). Nothing written to live.
+  0 SKU FORECAST CRASH "Cannot read properties of null (reading 'toLocaleString')". Cause: backend/practice_copy.PracticeBodyLabel withholds
+    entry_test.mase_passed / mase_scored as null (with accuracy_withheld) while live holds generated March sales; SKUForecast.jsx (HEAD lines
+    1754-1761) called .toLocaleString() on them. Intermittent because only a range ENDING BEFORE March is withheld (Oct 2025-Mar 2026 loads).
+    Fix: the tile shows the withheld wording; utils/formatNumber.localeOrDash for every bare X.toLocaleString() in 32 frontend files.
+    Evidence: local/grid_batch2_2026-12-03/ on a copy with March loaded (ssm_resume_test): HEAD's frontend 8 of 12 FAIL with that exact
+    error (y2024, y2025), the fix 110 of 110 PASS (11 ranges x 9 targets fresh + in-app product switches; 65 answers withheld).
+  0b "Tested on" names a generated month in its window; Typical miss names its own months and source, and the note says why they differ.
+  1 REXONA 68562304 / 64824382 and CREAM SILK 67462921 / 64356034 / 64900598: MISSED by the detector (not HIGH or MEDIUM), why in
+    docs/RECODE_CANDIDATES.md (top-seller review); 19 look-alike pairs added LOW / unconfirmed, flagged "Possible code change", none merged.
+  2 THE FOUR CRITICAL ROWS WITH AN ORDER OF 0 on the Apr 2026 plan (live, read only; 0 of 25 Urgent): 64314344 DOVE (count 4, 1,200 on
+    the way), 64957375 KNORR PORK (0, 4,704), 64971078 KNORR ORIG (0, 6,768), 68200184 CLOSEUP (13, 864). Each is covered by its accepted
+    March order still on the way (expected_receipt 'expected', due 2026-12-06), which the LP counts as opening stock (stock_opening_v):
+    need 0, not an allocation cut. The page read "4,552 short" because short_units left the receipts out. Fix: GET /recommendations
+    carries receipts_on_the_way and zero_order_reason, short_units nets the receipts, the Reorder page shows "covered by N pcs on the way"
+    beside the 0 and the receipts in the working. The manuscript plan (2026-03) had no receipts: unchanged.
+  3 Review flags: scripts/run_month.py runs scripts.compute_review_flags --write --no-mart-refresh after the plan, every run and resume,
+    optional (a failure is reported and the batch goes on). It reads labelled rows only under the forecast's own permission
+    (practice_switch.labelled_rows_permitted), passed on to GlobalForecaster, route() and analytics/forecasting/review_flag.py (the
+    first rehearsal stopped the step there, "history contains 1 placeholder (is_demo) months"; tests/test_review_flag_labelled.py).
+    On the loaded copy: April, 179 flags, reproduce gap 0 on 176 rows. 16 s, peak working set 260 MB on the local copy. Live: Yuan is rolling back March on live
+    (2026-12-03 night, not read from here) and re-runs the March load on the new code after this deploy, which writes the April flags.
+    By hand, if ever needed: python -m scripts.compute_review_flags --calendar-factor --write (not run on live here).
+  4 Footnotes name no one: "Unconfirmed until SSM confirms the pair".
+  5 A resume (a plan run with no sales_rows or load stage) is left out of "Usually" and shows "Resumed: finished" in Earlier loads.
+  6 Control grid 211 of 211 PASS on the unloaded copy ssm_fe_items (local/grid_batch2_2026-12-03/regression/GRID.md); SKU Forecast grid
+    110 of 110 on the loaded copy (item 0). Month load RE-REHEARSED on the final code (closure 106 files: + scripts/compute_review_flags.py,
+    its edits to review_flag.py, run_month.py, recommendations.py): EVERY STEP EXACT, plans unchanged (Windows: April 126 / 987,558, May
+    126 / 940,272); the review-flag step ran in all 6 loads, 0 failed (179 flags for 2026-04, 176 for 2026-05); 16 tables change per first
+    load (was 15: + review_flag). local/rehearsal_2026-12-03b/. check.sh --full: see the line below.
+  Side finding: this VS Code bash hands child processes a lowercase c:\ working directory; the error card's render test then loads two
+    Reacts and fails (3 of 4). From a C:\ directory it passes 4 of 4. check.sh was run from PowerShell at C:\.
 LIVE MARCH LOAD RESUMED (2026-12-03 12:07-12:09 UTC, read on live read only afterwards). 5101b15 deployed by Yuan (/health 5101b1582d23);
   Run analytics pressed: batch_run 20261203T120758Z done, exit 0, 106.6 s (summary tables 67.0 s: mart.refresh() 51.6 s, refresh_log 86;
   planning 9.2 s, refresh_log 87; decomposition stamped 12:09:11, 104 rows). Plan 2026-04 still lp_run 12, 126 / 96 / 1,004,464; 2026-03

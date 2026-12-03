@@ -20,6 +20,7 @@ import { formatCompactPesos } from '../utils/formatters';
 import { MODEL_TONE, MonthsTrack } from './ui/ModelTrack';
 import { FORECAST_WEEKS_PER_MONTH, LABEL_FORECAST, LABEL_SALES, NO_SALES, coverWeeks, weeksInMonth, weeklyFromSales } from '../utils/threeWeekRule';
 import './ui/viz.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const pcs = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
 const kPcs = (v) => (v == null ? '—' : `${(v / 1000).toFixed(v >= 100000 ? 0 : 1)}k`);
@@ -164,7 +165,7 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null }) => 
         <span><i style={{ background: STOCK, height: 3 }} />Stock on hand at month end</span>
         <span><i className="is-dash" />SSM&apos;s rule ({LABEL_SALES})</span>
       </div>
-      <p className="pieces-foot">Products: {series.products_basis} ({series.products?.toLocaleString()} products). Pieces = the selling unit SSM records; sizes differ by product.</p>
+      <p className="pieces-foot">Products: {series.products_basis} ({localeOrDash(series.products)} products). Pieces = the selling unit SSM records; sizes differ by product.</p>
       {points.some((p) => p.partial) && (
         <p className="pieces-foot">Partial count: {points.filter((p) => p.partial).map((p) => `${p.label} (${p.partial.replace(/^Partial count: /, '')})`).join(' · ')}</p>
       )}
@@ -404,7 +405,7 @@ export const IdleStockTable = ({ idle, onOpenList = null, scope = null, blockedN
   return (
     <Card title={title}>
       <CardLede num={formatCompactPesos(idle.pesos)}>
-        inventory value, last purchase price, in <strong>{total.toLocaleString()} products</strong> that sold nothing
+        inventory value, last purchase price, in <strong>{localeOrDash(total)} products</strong> that sold nothing
         {idle.window_start && idle.window_end ? ` in ${shortRange(idle.window_start, idle.window_end)}` : ''}
       </CardLede>
       {scope && <p className="pieces-foot">{scope}</p>}
@@ -429,7 +430,7 @@ export const IdleStockTable = ({ idle, onOpenList = null, scope = null, blockedN
         {idle.never_sold != null ? ` ${idle.never_sold} of these products never sold at all.` : ''}
       </p>
       {onOpenList && (
-        <button type="button" className="pieces-pill" onClick={onOpenList}>See all {total.toLocaleString()} products</button>
+        <button type="button" className="pieces-pill" onClick={onOpenList}>See all {localeOrDash(total)} products</button>
       )}
     </Card>
   );

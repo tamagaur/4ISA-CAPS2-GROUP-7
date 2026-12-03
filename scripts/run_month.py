@@ -118,6 +118,7 @@ class Step:
     cmd: list[str]
     check: str | None = None     # the close_cycle check that says this step's work is in the database
     always: bool = False         # run even when the check already holds (a load the person asked for)
+    optional: bool = False       # a failure is reported and the batch goes on (its work is advisory, not the plan)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -237,7 +238,13 @@ def plan_steps(args, py: str = sys.executable) -> list[Step]:
     steps += [Step("abc", [py, "-m", "analytics.classification.orchestrate_abc", "--period", period, "--schema", "public",
                            "--method", abc_method(PRINCIPAL), "--principal", PRINCIPAL], "abc_run"),
               Step("forecast", forecast, "forecast_next"),
-              Step("lp", [py, "scripts/run_lp.py", "--retire-stale-pending"], "lp_next")]
+              Step("lp", [py, "scripts/run_lp.py", "--retire-stale-pending"], "lp_next"),
+              # The review-before-ordering flags of the cycle just forecast (2026-12-03): without them the planning summary
+              # stayed stale after every load (planning_stale: a flag row per forecast, of the same forecast run). Every run,
+              # resumes included: it replaces the cycle's rows (about 16 s on the local copy). Optional: the plan stands
+              # without it, so a failure here is reported and the dashboard tables are still refreshed.
+              Step("review_flags", [py, "-m", "scripts.compute_review_flags", "--write", "--no-mart-refresh"]
+                   + (["--calendar-factor"] if args.calendar_factor == "on" else []), always=True, optional=True)]
     return steps
 
 
@@ -250,6 +257,9 @@ def run_steps(steps: list[Step], runner, read_checks, out=print) -> int:
         stage_clock.begin(step.name)
         rc = runner(step.cmd)
         stage_clock.end(step.name, ok=rc == 0)
+        if rc and step.optional:
+            out(f"[{step.name}] exited {rc}: not needed for the plan, so the batch goes on. Run it again by hand once fixed.")
+            continue
         if rc:
             out(f"[{step.name}] exited {rc}: batch stopped. Fix it and run the same command again; finished steps are skipped.")
             return rc

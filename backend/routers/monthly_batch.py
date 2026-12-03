@@ -816,7 +816,8 @@ def runs(limit: int = Query(default=10, ge=1, le=50), _user: TokenPayload = Depe
     used = store()
     newest = used.runs(max(limit, batch_timing.TYPICAL_FROM_RUNS))
     # What a load usually takes, from this deployment's own completed loads (backend/batch_timing.typical): the Run progress timer.
-    return {"storage": used.name, "durable": used.durable, "runs": newest[:limit], "typical": batch_timing.typical(newest)}
+    return {"storage": used.name, "durable": used.durable, "runs": batch_timing.with_resume_flags(newest[:limit]),
+            "typical": batch_timing.typical(newest)}
 
 
 def _validate_live(month: str, user: TokenPayload) -> dict:

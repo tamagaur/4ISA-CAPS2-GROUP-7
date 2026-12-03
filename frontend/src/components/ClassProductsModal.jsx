@@ -15,6 +15,7 @@ import ParetoCurve from './ParetoCurve';
 import { labelForPrincipal } from '../principals';
 import './AtRiskProductsModal.css';
 import { gapLabel } from '../utils/gapReasons';
+import { localeOrDash } from '../utils/formatNumber';
 
 const pct = (share, digits = 1) => (share == null ? '—' : `${(share * 100).toFixed(digits)}%`);
 
@@ -118,7 +119,7 @@ const ClassProductsModal = ({ isOpen, onClose, tier, args, onOpenProduct, onOpen
           <React.Fragment key={block.principal}>
             <p className="at-risk-money">
               {blocks.length > 1 && <strong>{labelForPrincipal(block.principal)}: </strong>}
-              <strong>{block.cls.count.toLocaleString()}</strong> {isCategory ? 'categories' : 'products'} made{' '}
+              <strong>{localeOrDash(block.cls.count)}</strong> {isCategory ? 'categories' : 'products'} made{' '}
               <strong>{pct(block.cls.share)}</strong> of {pareto.label} revenue
               {block.cls.revenue != null && <> (about <strong>{formatCompactPesos(block.cls.revenue)}</strong>)</>}.
             </p>

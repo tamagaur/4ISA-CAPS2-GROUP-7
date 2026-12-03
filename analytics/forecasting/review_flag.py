@@ -82,18 +82,20 @@ def collapse_ratio(series: pd.Series, cycle: pd.Timestamp) -> float | None:
 
 def over_forecast_run(series: pd.Series, cycle: pd.Timestamp, served_bin: str | None,
                       forecaster: GlobalForecaster | None, calendar_totals: pd.Series | None = None,
-                      context=None) -> int | None:
+                      context=None, allow_placeholder: bool = False) -> int | None:
     """Over-forecast months in a row ending at M-1, counted back at most
     REVIEW_LOOKBACK_MONTHS. None when the product has no served bin, or the
     served model has no forecast for M-1 (too little history then).
     `calendar_totals`: score the calendar-adjusted values when that is what is served.
-    `context`: the served treatments (router.route), so the run scored is the forecast served."""
+    `context`: the served treatments (router.route), so the run scored is the forecast served.
+    `allow_placeholder`: only ever the forecast's own permission (practice_switch.labelled_rows_permitted), passed on by
+    scripts/compute_review_flags.py, so the flags of a forecast made on labelled generated sales can be computed at all."""
     if served_bin is None or served_bin == "insufficient":
         return None
     h = history_before(series, cycle)
     months = [m for m in (_prev_month(cycle, n) for n in range(REVIEW_LOOKBACK_MONTHS, 0, -1))
               if m in h.index and m > h.index[0]]
-    scored = rolling_one_step(h, months, forecaster, force_bin=served_bin,
+    scored = rolling_one_step(h, months, forecaster, force_bin=served_bin, allow_placeholder=allow_placeholder,
                             calendar_totals=calendar_totals, context=context).set_index("month")
     run, m = 0, _prev_month(cycle)
     if m not in scored.index:
@@ -104,13 +106,14 @@ def over_forecast_run(series: pd.Series, cycle: pd.Timestamp, served_bin: str | 
 
 
 def review_flag(series: pd.Series, cycle: pd.Timestamp, served_bin: str | None,
-                forecaster: GlobalForecaster | None, calendar_totals: pd.Series | None = None, context=None) -> dict:
+                forecaster: GlobalForecaster | None, calendar_totals: pd.Series | None = None, context=None,
+                allow_placeholder: bool = False) -> dict:
     """{needs_review, reasons, collapse, collapse_ratio, over_run_months} for
     one product and cycle month. needs_review is True when either rule trips,
     False when at least one rule was assessed and none tripped, and None when
     neither could be assessed."""
     ratio = collapse_ratio(series, cycle)
-    run = over_forecast_run(series, cycle, served_bin, forecaster, calendar_totals, context)
+    run = over_forecast_run(series, cycle, served_bin, forecaster, calendar_totals, context, allow_placeholder)
     collapse = None if ratio is None else ratio < REVIEW_COLLAPSE_RATIO
     over_run = None if run is None else run >= REVIEW_OVER_RUN_MONTHS
     reasons = [r for r, hit in ((REASON_COLLAPSE, collapse), (REASON_OVER_RUN, over_run)) if hit]

@@ -101,8 +101,10 @@ def test_the_job_start_and_end_may_be_iso_text():
 # -- what a load usually takes (2026-12-02: the Data Management timer) --------------------------------------------------------------------
 
 def _run(run_id, total, forecast, status="done", kind="plan", started=None):
+    # A full load writes its sales rows (sales_rows); a resume does not (bt.is_resume, 2026-12-03).
     return {"run_id": run_id, "kind": kind, "status": status, "total_seconds": total, "started_at": started or run_id,
-            "timing": {"rows": [{"key": "forecast", "level": 0, "seconds": forecast},
+            "timing": {"rows": [{"key": "sales_rows", "level": 0, "seconds": 1.0},
+                                {"key": "forecast", "level": 0, "seconds": forecast},
                                 {"key": "xgboost", "level": 1, "seconds": 5.0},
                                 {"key": "abc", "level": 0, "seconds": 6.0}]}}
 
@@ -118,7 +120,7 @@ def test_with_no_completed_load_there_is_no_usual_time():
 def test_one_completed_load_is_the_usual_time():
     out = bt.typical([_run("2026-12-01T10:00", 139.0, 61.0)])
     assert (out["runs"], out["total_seconds"]) == (1, 139.0)
-    assert out["stages"] == {"forecast": 61.0, "abc": 6.0}, "top-level stages only (XGBoost runs inside the forecast)"
+    assert out["stages"] == {"sales_rows": 1.0, "forecast": 61.0, "abc": 6.0}, "top-level stages only (XGBoost runs inside the forecast)"
     assert "1 completed load " in out["basis"]
 
 
@@ -135,3 +137,25 @@ def test_the_usual_time_reads_the_newest_completed_loads_only():
     out = bt.typical(runs)
     assert out["runs"] == bt.TYPICAL_FROM_RUNS
     assert out["total_seconds"] == float(median(100 + d for d in range(6, 26)))
+
+
+def _resume(run_id, total):
+    """Live's resume of the March load, 2026-12-03: the dashboard tables only, 106.6 s by the job's clock."""
+    return {"run_id": run_id, "kind": "plan", "status": "done", "total_seconds": total, "started_at": run_id,
+            "timing": {"rows": [{"key": "check_before_run", "level": 0, "seconds": 0.5},
+                                {"key": "summary_tables", "level": 0, "seconds": total - 1}]}}
+
+
+def test_a_resume_is_not_a_load_so_it_does_not_set_the_usual_time():
+    out = bt.typical([_run("r1", 193.0, 90.0), _resume("r2", 106.6)])
+    assert (out["runs"], out["total_seconds"]) == (1, 193.0)
+    assert bt.typical([_resume("r2", 106.6)])["runs"] == 0
+
+
+def test_runs_say_which_was_a_resume():
+    flagged = bt.with_resume_flags([_run("r1", 193.0, 90.0), _resume("r2", 106.6),
+                                    {"run_id": "old", "kind": "plan", "status": "done", "total_seconds": 80.0, "timing": {}},
+                                    _run("rb", 40.0, 0.0, kind="rollback")])
+    assert [r["resumed"] for r in flagged] == [False, True, False, False], "no stage table, or a rollback: never judged a resume"
+    local = {"run_id": "p", "kind": "plan", "timing": {"rows": [{"key": "load", "level": 0, "seconds": 3.0}]}}
+    assert bt.is_resume(local) is False, "the local copy's load stage is a full load too"

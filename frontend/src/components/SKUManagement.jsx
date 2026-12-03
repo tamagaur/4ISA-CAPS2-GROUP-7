@@ -24,6 +24,7 @@ import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod, tierBasisT
 import TopSellersByPeriod from './TopSellersByPeriod';
 import { isPreRegroupDelMonte } from '../utils/abcMonth';
 import './SKUManagement.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Product names render verbatim. A helper used to pull a pack size out onto
 // a second line, but its pattern only matched sizes after a space or
@@ -329,7 +330,7 @@ const SKUManagement = () => {
     if (s.cat === 'A' && !s.preRegroup) acc[s.principal] = (acc[s.principal] || 0) + 1;
     return acc;
   }, {});
-  const categoryAParts = Object.entries(categoryAByPrincipal).map(([p, n]) => `${n.toLocaleString()} ${labelForPrincipal(p)} ${p === 'delmonte' ? (n === 1 ? 'category' : 'categories') : 'SKUs'}`).join(' + ');
+  const categoryAParts = Object.entries(categoryAByPrincipal).map(([p, n]) => `${localeOrDash(n)} ${labelForPrincipal(p)} ${p === 'delmonte' ? (n === 1 ? 'category' : 'categories') : 'SKUs'}`).join(' + ');
   const preRegroupRows = skus.filter(s => s.preRegroup).length;
 
   // Each principal's newest classification period — its current ABC run.
@@ -538,8 +539,8 @@ const SKUManagement = () => {
     const when = sku.stockCountDate ? `, counted ${formatDate(sku.stockCountDate)}`
       : sku.stockCountPeriod ? `, from the ${formatMonth(sku.stockCountPeriod)} count` : '';
     if (sku.currentStock != null) {
-      const cases = sku.currentStockCases != null ? ` (${sku.currentStockCases.toLocaleString()} cases)` : '';
-      return `${sku.currentStock.toLocaleString()} pieces${cases}${when}`;
+      const cases = sku.currentStockCases != null ? ` (${localeOrDash(sku.currentStockCases)} cases)` : '';
+      return `${localeOrDash(sku.currentStock)} pieces${cases}${when}`;
     }
     if (sku.currentStockCases != null) {
       return `${casesText(sku.currentStockCases)}${when}; no pack size is recorded to convert this to pieces`;
@@ -588,36 +589,36 @@ const SKUManagement = () => {
           <KpiTile
             label={categoryRows > 0 ? 'Total products' : 'Total SKUs'}
             Icon={List}
-            value={totalSKUs.toLocaleString()}
+            value={localeOrDash(totalSKUs)}
             unit={countUnit}
             context={categoryRows > 0
-              ? `${(totalSKUs - categoryRows).toLocaleString()} item codes · ${categoryRows.toLocaleString()} Del Monte categories`
+              ? `${(totalSKUs - categoryRows).toLocaleString()} item codes · ${localeOrDash(categoryRows)} Del Monte categories`
               : 'in the current product master'}
           />
           <KpiTile
             label="Class A"
             Icon={Layers}
-            value={categoryASKUs.toLocaleString()}
+            value={localeOrDash(categoryASKUs)}
             unit={countUnit}
             context={`latest ABC run per SKU${runMonthsText ? ` · ${runMonthsText}` : ''}`}
             tooltip={`${categoryAParts && Object.keys(categoryAByPrincipal).length > 1 ? `Made up of ${categoryAParts}. ` : ''}`
               + `Each SKU's class is from the most recent run that ranked it.${categoryACarried > 0
-              ? ` ${categoryACarried.toLocaleString()} of these are carried forward from earlier runs.` : ''}`}
+              ? ` ${localeOrDash(categoryACarried)} of these are carried forward from earlier runs.` : ''}`}
           />
           <KpiTile
             label="Not classified"
             Icon={Filter}
-            value={notClassifiedSKUs.toLocaleString()}
+            value={localeOrDash(notClassifiedSKUs)}
             unit={countUnit}
             context={unrankedDelMonteItems === 0 ? 'no sales in any ABC run'
               : unrankedDelMonteItems === notClassifiedSKUs ? 'Del Monte item codes · ranked by category'
-                : `${unrankedDelMonteItems.toLocaleString()} Del Monte item codes · the rest never sold`}
+                : `${localeOrDash(unrankedDelMonteItems)} Del Monte item codes · the rest never sold`}
           />
           <KpiTile
             label="No brand recorded"
             Icon={Tag}
             iconTone={noBrandSKUs > 0 ? 'danger' : null}
-            value={noBrandSKUs.toLocaleString()}
+            value={localeOrDash(noBrandSKUs)}
             valueTone={noBrandSKUs > 0 ? 'watch' : null}
             unit={countUnit}
             context="fill in from the product's Edit button"
@@ -868,7 +869,7 @@ const SKUManagement = () => {
                 <span>
                   Stock: latest count ({latestCountText}), not your selected range.
                   {casesOnlyCount > 0 && (
-                    <> {casesOnlyCount.toLocaleString()} {casesOnlyCount === 1 ? 'product has' : 'products have'} a count in cases only:
+                    <> {localeOrDash(casesOnlyCount)} {casesOnlyCount === 1 ? 'product has' : 'products have'} a count in cases only:
                       no pieces-per-case is recorded for {casesOnlyCount === 1 ? 'it' : 'them'}, so pieces can&apos;t be shown.</>
                   )}
                 </span>

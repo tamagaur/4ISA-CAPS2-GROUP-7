@@ -38,6 +38,7 @@ import {
 import { revenueShareBasis } from '../utils/reorderView';
 import { shareBarWidth } from '../utils/stockBarScale';
 import './ABCClassification.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Story #43 / Manuscript §3.5.5: "flags SKUs approaching tier boundaries."
 // Every rule this page states — the tier cutoffs and the boundary margin —
@@ -205,7 +206,7 @@ const STOCK_BARS_NO_LP = [
 const ordinal = (n) => {
   const v = n % 100;
   const suffix = (v >= 11 && v <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
-  return `${n.toLocaleString()}${suffix}`;
+  return `${localeOrDash(n)}${suffix}`;
 };
 const changeOf = (item) => {
   if (!item.isCurrent) return { text: '—', tone: 'same', title: 'Not ranked this month' };
@@ -639,7 +640,7 @@ const ABCClassification = () => {
   const productShareOf = (tier) => {
     const s = tierSummary.find((t) => t.tier === tier);
     if (!s || s.sku_share == null) return undefined;
-    return `${asPct(s.sku_share)} of the ${currentRunCount.toLocaleString()} ${rowNoun.many} sold in ${windowText}`;
+    return `${asPct(s.sku_share)} of the ${localeOrDash(currentRunCount)} ${rowNoun.many} sold in ${windowText}`;
   };
 
   // 'pass' | 'fail' | 'not_applicable' (too few ranked rows for an 80/20
@@ -652,8 +653,8 @@ const ABCClassification = () => {
   ) : (
     <>
       <strong>Pareto check {paretoCheck.passes ? 'passes' : 'fails'}:</strong>{' '}
-      the top {asPct(paretoCheck.top_fraction, 0)} of {rowNoun.many} ({paretoCheck.top_count.toLocaleString()} of the{' '}
-      {paretoCheck.ranked_count.toLocaleString()} ranked) earn {asPct(paretoCheck.revenue_share)}{' '}
+      the top {asPct(paretoCheck.top_fraction, 0)} of {rowNoun.many} ({localeOrDash(paretoCheck.top_count)} of the{' '}
+      {localeOrDash(paretoCheck.ranked_count)} ranked) earn {asPct(paretoCheck.revenue_share)}{' '}
       {classificationPeriod
         ? (isUnilever ? revenueShareBasis('unilever', formatMonth(classificationPeriod)) : `of ${formatMonth(classificationPeriod)} revenue`)
         : 'of revenue'} —{' '}
@@ -722,9 +723,9 @@ const ABCClassification = () => {
           const phrase = noTargetPhrase(d.noTargetCode);
           reasons.set(phrase, (reasons.get(phrase) || 0) + 1);
         });
-        const parts = [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([phrase, n]) => `${n.toLocaleString()} ${phrase}`);
+        const parts = [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([phrase, n]) => `${localeOrDash(n)} ${phrase}`);
         const notCounted = rows.filter((d) => d.status === 'NO DATA').length;
-        if (notCounted > 0) parts.push(`${notCounted.toLocaleString()} not in the stock count`);
+        if (notCounted > 0) parts.push(`${localeOrDash(notCounted)} not in the stock count`);
         hover = parts.length ? parts.join(' · ') : null;
       }
       return {
@@ -1146,13 +1147,13 @@ const ABCClassification = () => {
                   by category). Under All, it includes Del Monte item codes. */}
               {!isDelMonte && unclassifiedCount > 0 && (
                 <li>
-                  {unclassifiedCount.toLocaleString()} products on SSM&apos;s list have no recorded sales up to {periodLabel ?? 'this month'}.
+                  {localeOrDash(unclassifiedCount)} products on SSM&apos;s list have no recorded sales up to {periodLabel ?? 'this month'}.
                   {hasDelMonteRows && ' This count includes Del Monte item codes, which are grouped by category, never one by one.'}
                 </li>
               )}
               {classificationPeriod && (
                 <li>
-                  The {catACount.toLocaleString()} top sellers come from {rankingText}. The Dashboard&apos;s ABC ring
+                  The {localeOrDash(catACount)} top sellers come from {rankingText}. The Dashboard&apos;s ABC ring
                   {canRank ? ' and the Selected range view rank' : ' ranks'} sales over {rangeLabel} instead, so their
                   top-seller count can differ.
                   {canRank && (
@@ -1236,17 +1237,17 @@ const ABCClassification = () => {
             <KpiTile
               label={isUnilever ? 'Not sold in 12 months' : isDelMonte ? 'Not sold this month' : 'Not sold in the period'}
               Icon={Layers}
-              value={carriedCount.toLocaleString()}
+              value={localeOrDash(carriedCount)}
               unit={rowNoun.unit}
               context={[
                 `no sale in ${windowText}, so they keep the class they last had`,
-                `${currentRunCount.toLocaleString()} sold`,
-                boundaryCount > 0 ? `${boundaryCount.toLocaleString()} near a cutoff` : null,
+                `${localeOrDash(currentRunCount)} sold`,
+                boundaryCount > 0 ? `${localeOrDash(boundaryCount)} near a cutoff` : null,
               ].filter(Boolean).join(' · ')}
               tooltip={[
                 ['A', 'B', 'C'].filter((cat) => carriedCountOf(cat) > 0)
                   .map((cat) => `Class ${cat}: ${carriedCountOf(cat).toLocaleString()}`).join(' · '),
-                boundaryCount > 0 ? `${boundaryCount.toLocaleString()} close to a group cutoff may move to another group next month.` : null,
+                boundaryCount > 0 ? `${localeOrDash(boundaryCount)} close to a group cutoff may move to another group next month.` : null,
               ].filter(Boolean)}
             />
           </div>
@@ -1271,8 +1272,8 @@ const ABCClassification = () => {
             <p className="abc-principal-note">
               <strong>Del Monte regrouped its product categories in Jan 2025</strong> — 82 sub-categories
               became 5 categories — so {preRegroupCarriedCount === carriedCount
-                ? `the ${preRegroupCarriedCount.toLocaleString()} rows not sold this month`
-                : `${preRegroupCarriedCount.toLocaleString()} of the ${carriedCount.toLocaleString()} rows not sold this month`}{' '}
+                ? `the ${localeOrDash(preRegroupCarriedCount)} rows not sold this month`
+                : `${localeOrDash(preRegroupCarriedCount)} of the ${localeOrDash(carriedCount)} rows not sold this month`}{' '}
               here are the older sub-categories, last grouped before the change.
             </p>
           )}

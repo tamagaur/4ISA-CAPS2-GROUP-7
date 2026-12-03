@@ -61,6 +61,7 @@ import { BELOW_TARGET, OUT_OF_STOCK_NOT_COUNTED, MANUAL_ORDER, tierShort } from 
 import { prefersReducedMotion } from '../theme/motion';
 import './ReorderRecommendations.css';
 import { URGENCY_HOVER, getUrgencyBadge, urgencyWord } from '../utils/urgency';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Helper to format SKU to 5 digits (SKU-#####)
 const formatSKU = (sku) => {
@@ -148,7 +149,8 @@ const lpQtyTitle = (item) => {
     return `${exact ? `${exact}. ` : ''}Worked out from projected opening stock, not a count.`;
   }
   if (item.forecast == null || item.stock == null) return piecesTitle(item.orderQty, item.packSize);
-  const need = Math.max(0, item.forecast + item.rop - item.stock);
+  const onTheWay = item.receiptsOnTheWay || 0;
+  const need = Math.max(0, item.forecast + item.rop - item.stock - onTheWay);
   // A Del Monte count has no loaded date: name its month, never the 1st-of-month placeholder.
   const counted = item.stockCountedOn
     ? `stock counted ${formatDate(item.stockCountedOn)}`
@@ -156,12 +158,16 @@ const lpQtyTitle = (item) => {
   const onHand = item.stockNotInCount
     ? `0 on hand (not in the opening stock count${counted ? `, ${counted}` : ''})`
     : `${n(item.stock)} on hand${counted ? ` (${counted})` : ''}`;
-  const working = `${n(item.forecast)} forecast + ${n(item.rop)} target − ${onHand} = ${n(need)} pieces needed`;
+  const working = `${n(item.forecast)} forecast + ${n(item.rop)} target − ${onHand}`
+    + `${onTheWay > 0 ? ` − ${n(onTheWay)} already on the way (accepted earlier, not yet received)` : ''} = ${n(need)} pieces needed`;
   if (item.shortUnits > 0) {
     return `${working}; ${n(item.shortUnits)} cut to fit the supplier allocation, so ${n(item.orderQty)} ordered `
       + `and the SKU ends the month ${n(item.shortUnits)} pieces below its target.`;
   }
-  return need === 0 ? `${working} — stock already covers the month and the target, so nothing is ordered.` : working;
+  if (need === 0) {
+    return `${working} — ${onTheWay > 0 ? 'stock and the orders on the way' : 'stock already'} cover the month and the target, so nothing is ordered.`;
+  }
+  return working;
 };
 
 // The stale-plan notice in plain words, from GET /recommendations'
@@ -169,7 +175,7 @@ const lpQtyTitle = (item) => {
 const staleText = (f) => {
   const fc = f.forecast_generated_at ? ` on ${formatDateTime(f.forecast_generated_at)}` : '';
   if (f.stale_row_count != null && f.row_count != null && f.stale_row_count < f.row_count) {
-    return `${f.stale_row_count.toLocaleString()} of the ${f.row_count.toLocaleString()} products in this plan were `
+    return `${localeOrDash(f.stale_row_count)} of the ${localeOrDash(f.row_count)} products in this plan were `
       + `worked out before the forecasts were updated${fc}, so their order quantity and target stock come from `
       + 'forecasts that have since changed. Check those before ordering.';
   }
@@ -192,8 +198,8 @@ const staleText = (f) => {
 const COMPARE_PREVIEW = 5; // rows per list before "See all"
 const COMPARE_WINDOW_MONTHS = 12;
 
-const pieces = (n) => `${n == null ? '—' : n.toLocaleString()} pieces`;
-const signed = (n) => (n > 0 ? `+${n.toLocaleString()}` : `−${Math.abs(n).toLocaleString()}`);
+const pieces = (n) => `${n == null ? '—' : localeOrDash(n)} pieces`;
+const signed = (n) => (n > 0 ? `+${localeOrDash(n)}` : `−${Math.abs(n).toLocaleString()}`);
 
 function CycleChangeList({ title, rows, render, emptyText }) {
   const [showAll, setShowAll] = useState(false);
@@ -306,7 +312,7 @@ function CycleComparison({ principal, dataMode }) {
   const { diff, cycle, previousCycle } = state;
   const cur = formatMonth(cycle);
   const prev = formatMonth(previousCycle);
-  const n = (v) => v.toLocaleString();
+  const n = (v) => localeOrDash(v);
   const panelId = 'reorder-compare-panel';
   return (
     <section className="reorder-compare" aria-label={heading}>
@@ -697,6 +703,9 @@ const ReorderRecommendations = () => {
         // The cycle month's forecast and any cut made to fit the allocation
         // (GET /recommendations): LP qty = forecast + target - stock - short.
         forecast: item.forecast_units,
+        // Accepted orders still on the way, which the plan counts as opening stock, and why a 0 is a 0 (2026-12-03).
+        receiptsOnTheWay: item.receipts_on_the_way ?? 0,
+        zeroOrderReason: item.zero_order_reason || null,
         shortUnits: item.short_units,
         // Review before ordering (review_flag): a likely large miss, never
         // accepted in bulk; the server needs reviewed=true to accept it.
@@ -804,7 +813,7 @@ const ReorderRecommendations = () => {
   // "18 SKUs below safety stock", said over the list and beside the Show all link.
   const listedText = (() => {
     const n = visibleRows.length;
-    const skus = `${n.toLocaleString()} ${n === 1 ? 'SKU' : 'SKUs'}`;
+    const skus = `${localeOrDash(n)} ${n === 1 ? 'SKU' : 'SKUs'}`;
     const what = VIEW_LABEL[view]?.what;
     return `${skus}${what ? ` ${what}` : ''}${classFilter ? ` in ${tierShort(classFilter).toLowerCase()} sellers (Class ${classFilter})` : ''}`
       + `${searching ? ` matching “${searchQuery.trim()}”` : ''}`;
@@ -1449,6 +1458,12 @@ const ReorderRecommendations = () => {
             <span className="reorder-cell-note rq-plan-note">accepted: {formatUnits(item.planQty)}</span>
           )}
           {item.shortUnits > 0 && <span className="reorder-short-note">{formatUnits(item.shortUnits)} short</span>}
+          {/* Why a row below its target orders 0 (GET /recommendations zero_order_reason, 2026-12-03). */}
+          {item.zeroOrderReason && !(item.shortUnits > 0) && (
+            <span className="reorder-cell-note" title={item.zeroOrderReason}>
+              covered by {formatUnits(item.receiptsOnTheWay)} pcs on the way
+            </span>
+          )}
         </td>
         <td className="reorder-urgency-cell" data-label="Status">
           <span className={getUrgencyBadge(item.urgency)} title={URGENCY_HOVER[item.urgency]}>
@@ -1482,7 +1497,7 @@ const ReorderRecommendations = () => {
           <AlertTriangle size={18} aria-hidden="true" />
           <span>
             {/* Plain counts (2026-11-28): what each group is, no "needs someone". */}
-            <strong>Act now:</strong> {actNow.total.toLocaleString()} {actNow.total === 1 ? 'product' : 'products'} in the {planLabel}
+            <strong>Act now:</strong> {localeOrDash(actNow.total)} {actNow.total === 1 ? 'product' : 'products'} in the {planLabel}
             {actNow.orderFirst.length > 0 && <>: <strong>{actNow.orderFirst.length.toLocaleString()} {OUT_OF_STOCK_NOT_COUNTED.toLowerCase()}</strong>, read as 0 on hand</>}
             {actNow.orderNow.length > 0 && <>{actNow.orderFirst.length > 0 ? ',' : ':'} {actNow.orderNow.length.toLocaleString()} below target stock</>}
             {(actNow.orderFirst.length > 0 || actNow.orderNow.length > 0) && ', waiting for a decision'}
@@ -1496,7 +1511,7 @@ const ReorderRecommendations = () => {
           Icon={AlertTriangle}
           iconTone="danger"
           accent={actNow.total > 0 ? 'danger' : null}
-          value={actNow.total.toLocaleString()}
+          value={localeOrDash(actNow.total)}
           valueTone={actNow.total > 0 ? 'danger' : null}
           unit={actNow.total === 1 ? 'product' : 'products'}
           pill={actNow.orderFirst.length > 0 ? { text: `${actNow.orderFirst.length.toLocaleString()} not in the count`, tone: 'danger' } : null}
@@ -1531,9 +1546,9 @@ const ReorderRecommendations = () => {
           label="Total suggested order"
           Icon={ShoppingCart}
           iconTone="plan"
-          value={totalOrderQty.toLocaleString()}
+          value={localeOrDash(totalOrderQty)}
           unit="pieces"
-          context={`${orderingCount.toLocaleString()} of ${cycleRows.length.toLocaleString()} products with an order above 0 · ${planLabel}`}
+          context={`${localeOrDash(orderingCount)} of ${cycleRows.length.toLocaleString()} products with an order above 0 · ${planLabel}`}
           tooltip={`Suggested by the optimizer${allocationPct != null ? ` within the ${allocationPct}% supplier allocation` : ''}. ${MONTH_TOTAL_NOTE}`}
           onOpen={showWholePlan}
         />
@@ -1552,7 +1567,7 @@ const ReorderRecommendations = () => {
                 eyebrow="Act now"
                 title={`Order for the ${actRows.length.toLocaleString()} ${actRows.length === 1 ? 'product' : 'products'} below target or out of stock first`}
                 cells={[
-                  { label: 'Pieces', value: `${pieces(actRows).toLocaleString()} of ${totalOrderQty.toLocaleString()}` },
+                  { label: 'Pieces', value: `${pieces(actRows).toLocaleString()} of ${localeOrDash(totalOrderQty)}` },
                   { label: 'First in line', value: first ? `${first.product} · ${first.stockNotInCount ? 'not in the count' : first.stock != null ? `${formatUnits(first.stock)} on hand` : 'no stock figure'}` : null, tone: 'danger' },
                 ]}
               />
@@ -1564,7 +1579,7 @@ const ReorderRecommendations = () => {
                 eyebrow="Review later"
                 title={`${reviewLaterTotal.length.toLocaleString()} other planned ${reviewLaterTotal.length === 1 ? 'order' : 'orders'} at or above target stock`}
                 cells={[
-                  { label: 'Pieces', value: `${pieces(reviewLaterTotal).toLocaleString()} of ${totalOrderQty.toLocaleString()}` },
+                  { label: 'Pieces', value: `${pieces(reviewLaterTotal).toLocaleString()} of ${localeOrDash(totalOrderQty)}` },
                   { label: 'Largest', value: largest ? `${largest.product} · ${formatUnits(wholeUnits(largest.planQty) || 0)} pcs` : null },
                 ]}
               />
@@ -1791,13 +1806,13 @@ const ReorderRecommendations = () => {
                   )}
                   {notCategoryACount > 0 && (
                     <>
-                      {' '}{notCategoryACount.toLocaleString()} of this cycle&apos;s {cycleRows.length.toLocaleString()} rows
+                      {' '}{localeOrDash(notCategoryACount)} of this cycle&apos;s {cycleRows.length.toLocaleString()} rows
                       {' '}are no longer Class A in the latest ABC run.
                     </>
                   )}
                   {meta?.supersededCount > 0 && (
                     <>
-                      {' '}Showing the current cycle only — {meta.supersededCount.toLocaleString()} undecided
+                      {' '}Showing the current cycle only — {localeOrDash(meta.supersededCount)} undecided
                       {' '}row{meta.supersededCount === 1 ? '' : 's'} from earlier runs {meta.supersededCount === 1 ? 'is' : 'are'} superseded and not listed.
                     </>
                   )}
@@ -2304,18 +2319,18 @@ const ReorderRecommendations = () => {
                 Each one is logged individually.
               </p>
               <dl className="reorder-bulk-facts">
-                <div><dt>Recommendations</dt><dd>{bulkFigures.count.toLocaleString()}</dd></div>
-                <div><dt>Total for the month</dt><dd>{bulkFigures.totalPieces.toLocaleString()} pieces</dd></div>
+                <div><dt>Recommendations</dt><dd>{localeOrDash(bulkFigures.count)}</dd></div>
+                <div><dt>Total for the month</dt><dd>{localeOrDash(bulkFigures.totalPieces)} pieces</dd></div>
                 <div><dt>Planning cycle</dt><dd>{formatMonth(pendingBulk.rows[0]?.planningCycleDate ?? selectedCycle)}</dd></div>
                 <div><dt>Principal</dt><dd>{bulkPrincipals}</dd></div>
-                <div><dt>Critical</dt><dd>{bulkFigures.critical.toLocaleString()}</dd></div>
-                <div><dt>{OUT_OF_STOCK_NOT_COUNTED}</dt><dd>{bulkFigures.notInCount.toLocaleString()}</dd></div>
+                <div><dt>Critical</dt><dd>{localeOrDash(bulkFigures.critical)}</dd></div>
+                <div><dt>{OUT_OF_STOCK_NOT_COUNTED}</dt><dd>{localeOrDash(bulkFigures.notInCount)}</dd></div>
               </dl>
               {bulkFigures.notInCount > 0 && (
                 <p className="reorder-bulk-warning">
                   <AlertTriangle size={15} aria-hidden="true" />
                   <span>
-                    {bulkFigures.notInCount.toLocaleString()} of these {bulkFigures.notInCount === 1 ? 'is' : 'are'} out of
+                    {localeOrDash(bulkFigures.notInCount)} of these {bulkFigures.notInCount === 1 ? 'is' : 'are'} out of
                     stock (not counted): not in the opening stock count, so the plan treats {bulkFigures.notInCount === 1 ? 'it' : 'them'} as
                     0 on hand. That 0 was never counted: check the shelf before ordering.
                   </span>

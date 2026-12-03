@@ -55,6 +55,7 @@ import { calendarYearView } from './calendarYearView';
 import { LABEL_SALES } from '../utils/threeWeekRule';
 import './Dashboard.css';
 import './Charts.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // value/contextLine for a KPI card whose backend field can be honestly
 // null: blockedReason present -> render "—" with the reason underneath
@@ -1377,7 +1378,7 @@ const Dashboard = () => {
   const ssTier = safetyStockMetricType(kpis.safety_stock_rate ?? null);
   const belowSs = kpiDisplay(
     exposure.below_count ?? null, exposure.below_count == null ? exposureReason : null,
-    (v) => `${v.toLocaleString()} of ${(exposure.comparable_count ?? 0).toLocaleString()}`,
+    (v) => `${localeOrDash(v)} of ${(exposure.comparable_count ?? 0).toLocaleString()}`,
     // Two dates meet in this figure — the LP plan's safety stock and the
     // stock count it is checked against (the latest count, stock_counts) —
     // so both are named.
@@ -1629,7 +1630,7 @@ const Dashboard = () => {
     ? `The order quantities are built on the calendar-adjusted forecast (${calendarFactorText(calendarAdj)} for `
       + `${periodLabel(calendarAdj.forecast_period)}, learned from ${calendarYearsText(calendarAdj) || 'earlier years'})`
       + `${calendarSignoffText(calendarAdj.signed_off) ? `, ${calendarSignoffText(calendarAdj.signed_off)}` : ''}`
-      + `${olderPlanRows > 0 ? ` (${olderPlanRows.toLocaleString()} of the ${planRows.toLocaleString()} plan rows predate it)` : ''}.`
+      + `${olderPlanRows > 0 ? ` (${localeOrDash(olderPlanRows)} of the ${localeOrDash(planRows)} plan rows predate it)` : ''}.`
     : null;
   const planCalendarSummary = calendarAdj && !lpHidden && lp.cycle_date && planRows > olderPlanRows
     ? `${calendarFactorText(calendarAdj)} · ${periodLabel(calendarAdj.forecast_period)}`
@@ -1678,14 +1679,14 @@ const Dashboard = () => {
   const summaryFinding = (() => {
     const parts = [];
     if (actNowCount != null) {
-      parts.push(`${actNowCount.toLocaleString()} ${actNowCount === 1 ? 'product is' : 'products are'} below target stock and `
+      parts.push(`${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product is' : 'products are'} below target stock and `
         + `${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
     }
     if (inventoryCover?.weeks != null) {
       parts.push(`stock covers ${inventoryCover.weeks.toFixed(1)} weeks of sales against SSM's ${policyWeeks}-week rule`);
     }
     if (!belowBlocked && exposure.comparable_count > 0 && exposure.below_count != null) {
-      parts.push(`${exposure.below_count.toLocaleString()} of the ${exposure.comparable_count.toLocaleString()} top sellers checked `
+      parts.push(`${localeOrDash(exposure.below_count)} of the ${localeOrDash(exposure.comparable_count)} top sellers checked `
         + 'are below safety stock');
     }
     if (parts.length === 0) return null;
@@ -1702,8 +1703,8 @@ const Dashboard = () => {
   const orderingCount = actions ? reorderPreview.plan_count - actions.no_order : null;
   const orderFinding = actions && reorderPreview.total_order_qty != null
     ? `The plan orders ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across `
-      + `${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}; the `
-      + `${actNowCount.toLocaleString()} below target stock come first.`
+      + `${localeOrDash(orderingCount)} ${orderingCount === 1 ? 'product' : 'products'}; the `
+      + `${localeOrDash(actNowCount)} below target stock come first.`
     : null;
   // The one high-priority list (backend/act_now.py, the Reorder page's Act Now
   // card): out of stock, below target, and out of stock outside the plan.
@@ -1713,7 +1714,7 @@ const Dashboard = () => {
     `Order recommendations in the ${planLabel || 'current plan'}: the whole plan, as the Reorder page counts it. `
       + 'A row that has been accepted or dismissed stays in it. '
       + (awaitingCount != null
-        ? `${awaitingCount.toLocaleString()} of them still wait for a decision `
+        ? `${localeOrDash(awaitingCount)} of them still wait for a decision `
           + `(${(reorderPreview.pending_order_qty ?? 0).toLocaleString()} pieces). ` : '')
       + 'Undecided rows from earlier plans are not counted.',
     // The tile's own parts (2026-11-28: the old card's labels were described here).
@@ -1795,7 +1796,7 @@ const Dashboard = () => {
   const aboveListProps = {
     title: aboveTotals?.above_rule_pesos != null && aboveTotals.above_rule_products != null
       ? `Above SSM's ${aboveWeeks}-week rule: ${formatCompactPesos(aboveTotals.above_rule_pesos)} in `
-        + `${aboveTotals.above_rule_products.toLocaleString()} products`
+        + `${localeOrDash(aboveTotals.above_rule_products)} products`
       : `Above SSM's ${aboveWeeks}-week rule`,
     lede: `Stock beyond ${aboveWeeks} weeks of each product's own sales`,
     subtitle: [
@@ -1816,7 +1817,7 @@ const Dashboard = () => {
       Array.isArray(aboveMeta?.items) && aboveMeta.items.length > 0
         ? noSaleNote(aboveMeta.items)
         : aboveTotals?.no_sale_products > 0
-          ? `${aboveTotals.no_sale_products.toLocaleString()} products had no sale in those months, so all of their stock counts `
+          ? `${localeOrDash(aboveTotals.no_sale_products)} products had no sale in those months, so all of their stock counts `
             + 'as above the rule.'
           : null,
       aboveTotals?.weeks_of_cover != null
@@ -2071,8 +2072,8 @@ const Dashboard = () => {
       ],
       value: Math.round(planGaps.more_than_needed.pieces).toLocaleString(),
       unit: 'pcs',
-      second: `in ${planGaps.more_than_needed.products.toLocaleString()} products${planGaps.more_than_needed.value != null ? ` · ${formatCompactPesos(planGaps.more_than_needed.value)} tied up` : ''}`,
-      context: `of ${planGaps.products.toLocaleString()} products in the plan · ${planFixed}${planCount ? ` · ${periodLabel(planCount.period)} count` : ''}`,
+      second: `in ${localeOrDash(planGaps.more_than_needed.products)} products${planGaps.more_than_needed.value != null ? ` · ${formatCompactPesos(planGaps.more_than_needed.value)} tied up` : ''}`,
+      context: `of ${localeOrDash(planGaps.products)} products in the plan · ${planFixed}${planCount ? ` · ${periodLabel(planCount.period)} count` : ''}`,
       onOpen: () => goTo('dash-stock-need'),
     } : {
       key: 'cover',
@@ -2106,7 +2107,7 @@ const Dashboard = () => {
       tooltip: ['Products in the current plan whose stock on hand is below their safety stock.',
         'Pieces short: what they lack to reach safety stock, summed product by product.',
         'A product missing from the stock count is read as 0 on hand, as the plan reads it.'],
-      value: planGaps.could_run_out.products.toLocaleString(),
+      value: localeOrDash(planGaps.could_run_out.products),
       unit: planGaps.could_run_out.products === 1 ? 'product' : 'products',
       valueTone: planGaps.could_run_out.products > 0 ? 'danger' : null,
       second: planGaps.could_run_out.products > 0
@@ -2125,7 +2126,7 @@ const Dashboard = () => {
       iconTone: 'danger',
       accent: !belowBlocked && exposure.below_count > 0 ? 'danger' : null,
       tooltip: belowTooltip,
-      value: belowBlocked || exposure.below_count == null ? null : exposure.below_count.toLocaleString(),
+      value: belowBlocked || exposure.below_count == null ? null : localeOrDash(exposure.below_count),
       unit: abcUnits,
       valueTone: exposure.below_count > 0 ? 'danger' : null,
       // The products below safety stock against the products checked: the
@@ -2135,10 +2136,10 @@ const Dashboard = () => {
           value={exposure.below_count}
           max={exposure.comparable_count}
           tone={exposure.below_count > 0 ? 'danger' : null}
-          label={`${exposure.below_count.toLocaleString()} of the ${exposure.comparable_count.toLocaleString()} ${abcUnits} checked are below safety stock`}
+          label={`${localeOrDash(exposure.below_count)} of the ${localeOrDash(exposure.comparable_count)} ${abcUnits} checked are below safety stock`}
         />
       ) : null,
-      pill: exposure.comparable_count > 0 ? { text: `of ${exposure.comparable_count.toLocaleString()} checked`, tone: exposure.below_count > 0 ? 'danger' : 'neutral' } : null,
+      pill: exposure.comparable_count > 0 ? { text: `of ${localeOrDash(exposure.comparable_count)} checked`, tone: exposure.below_count > 0 ? 'danger' : 'neutral' } : null,
       context: capitalise(planTierPhrase),
       reason: belowSs.contextLine,
       onOpen: canListAtRisk ? openAtRisk : null,
@@ -2153,10 +2154,10 @@ const Dashboard = () => {
       // Pieces first (2026-11-30, adviser A1/F1): the plan's total order in pieces, the product count beneath.
       value: toOrderCount != null && reorderPreview.total_order_qty != null
         ? Math.round(reorderPreview.total_order_qty).toLocaleString()
-        : toOrderCount != null ? toOrderCount.toLocaleString() : null,
+        : toOrderCount != null ? localeOrDash(toOrderCount) : null,
       unit: toOrderCount != null && reorderPreview.total_order_qty != null ? 'pcs' : toOrderCount === 1 ? 'product' : 'products',
       second: toOrderCount != null && reorderPreview.total_order_qty != null
-        ? `across ${toOrderCount.toLocaleString()} ${toOrderCount === 1 ? 'product' : 'products'}` : null,
+        ? `across ${localeOrDash(toOrderCount)} ${toOrderCount === 1 ? 'product' : 'products'}` : null,
       // The order breakdown: the products that order something, split as the
       // Reorder page counts them (reorder_preview.action_counts). The three
       // parts add up to the value: act now + review later + already decided.
@@ -2167,9 +2168,9 @@ const Dashboard = () => {
             { key: 'reviewLater', label: 'review later', value: actions.review_later, tone: 'plan' },
             { key: 'decided', label: 'decided', value: decidedCount, tone: 'muted' },
           ]}
-          label={`Of the ${orderingCount.toLocaleString()} products to order: ${actions.act_now.toLocaleString()} act now `
-            + `(below target stock, awaiting a decision), ${actions.review_later.toLocaleString()} review later `
-            + `(awaiting a decision), ${decidedCount.toLocaleString()} already decided`}
+          label={`Of the ${localeOrDash(orderingCount)} products to order: ${localeOrDash(actions.act_now)} act now `
+            + `(below target stock, awaiting a decision), ${localeOrDash(actions.review_later)} review later `
+            + `(awaiting a decision), ${localeOrDash(decidedCount)} already decided`}
         />
       ) : null,
       // The mockup's foot: one pill that opens the list, most urgent first (the act-now split is on the Reorder page).
@@ -2244,7 +2245,7 @@ const Dashboard = () => {
       ) : null,
       visual: <MiniShareBar mix={abcMix} label="Each class's share of sales: Class A, B and C" />,
       note: changedCount != null && rangeChanges?.compare_label
-        ? `${changedCount.toLocaleString()} joined or left the top sellers since ${rangeChanges.compare_label}` : null,
+        ? `${localeOrDash(changedCount)} joined or left the top sellers since ${rangeChanges.compare_label}` : null,
       reason: 'No ABC ranking for this range.',
       onOpen: () => goTo('dash-abc'),
     },
@@ -2256,7 +2257,7 @@ const Dashboard = () => {
       text: nextForecast ? (
         <>
           {/* "Pieces of what?" (adviser, 0:50:18): the total names what it sums. */}
-          {portfolioForecast.gated_sku_count > 0 ? `the sum of ${portfolioForecast.gated_sku_count.toLocaleString()} products' forecasts for ` : 'forecast for '}
+          {portfolioForecast.gated_sku_count > 0 ? `the sum of ${localeOrDash(portfolioForecast.gated_sku_count)} products' forecasts for ` : 'forecast for '}
           <strong>{formatMonth(nextForecast.period)}</strong>
           {nextForecast.low != null && nextForecast.high != null
             ? ` · likely ${formatCompactQty(nextForecast.low, 2)} – ${formatCompactQty(nextForecast.high, 2)}` : ''}
@@ -2264,7 +2265,7 @@ const Dashboard = () => {
       ) : null,
       visual: <MiniForecast series={portfolioSeries} label="Actual pieces each month, then the next month's forecast" />,
       note: nextForecast && portfolioForecast.gated_sku_count > 0
-        ? `The ${portfolioForecast.gated_sku_count.toLocaleString()} top sellers whose forecasts passed the accuracy check` : null,
+        ? `The ${localeOrDash(portfolioForecast.gated_sku_count)} top sellers whose forecasts passed the accuracy check` : null,
       reason: categoryOnly ? CATEGORY_ONLY_EMPTY : forecastNote || portfolioForecast.scope_label || 'No forecast for this range.',
       onOpen: () => goTo('dash-forecast'),
     },
@@ -2274,7 +2275,7 @@ const Dashboard = () => {
       section: 'What to order',
       num: orderTotal != null ? `${Math.round(orderTotal).toLocaleString()} pcs` : null,
       text: orderTotal != null
-        ? `to order across ${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}`
+        ? `to order across ${localeOrDash(orderingCount)} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}`
         : null,
       visual: <MiniOrderList rows={reorderRows.slice(0, 3)} />,
       // The suggested orders card's own order (Critical, then Urgent, then share of revenue × pieces short).
@@ -2360,7 +2361,7 @@ const Dashboard = () => {
                   </strong>
                   {planRows > 0 && olderPlanRows > 0 && (
                     <>
-                      {' '}{olderPlanRows.toLocaleString()} of the {planRows.toLocaleString()} suggested orders
+                      {' '}{localeOrDash(olderPlanRows)} of the {localeOrDash(planRows)} suggested orders
                       {lpCycleLabel ? ` in the ${lpCycleLabel} plan` : ''} predate it.
                     </>
                   )}
@@ -2374,7 +2375,7 @@ const Dashboard = () => {
                     given, so check them on the Reorder page before ordering.
                     {lp.superseded_pending_count > 0 && (
                       <>
-                        {' '}{lp.superseded_pending_count.toLocaleString()} undecided orders from earlier plans are not
+                        {' '}{localeOrDash(lp.superseded_pending_count)} undecided orders from earlier plans are not
                         counted here.
                       </>
                     )}
@@ -2679,7 +2680,7 @@ const Dashboard = () => {
                     <ActionCard
                       number={1}
                       eyebrow="Order"
-                      title={`Order ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across ${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}`}
+                      title={`Order ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across ${localeOrDash(orderingCount)} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}`}
                       cells={[
                         { label: 'Plan', value: planLabel },
                         {
@@ -2691,7 +2692,7 @@ const Dashboard = () => {
                         {
                           label: 'Below target stock',
                           value: actNowCount != null
-                            ? `${actNowCount.toLocaleString()} ${actNowCount === 1 ? 'product' : 'products'}`
+                            ? `${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product' : 'products'}`
                               + (reorderPreview.critical_count != null && reorderPreview.critical_count <= actNowCount
                                 ? ` (${reorderPreview.critical_count} below safety stock + ${actNowCount - reorderPreview.critical_count} below target)` : '')
                             : null,
@@ -2701,7 +2702,7 @@ const Dashboard = () => {
                           // The same products as the Summary tile "Could run out" (D3): the plan's own count, every tab.
                           label: 'Could run out (below safety stock)',
                           value: planGaps?.available
-                            ? `${planGaps.could_run_out.products.toLocaleString()} of ${planGaps.products.toLocaleString()} plan products · ${planFixed}` : null,
+                            ? `${localeOrDash(planGaps.could_run_out.products)} of ${localeOrDash(planGaps.products)} plan products · ${planFixed}` : null,
                           tone: planGaps?.could_run_out?.products > 0 ? 'danger' : null,
                         },
                       ]}

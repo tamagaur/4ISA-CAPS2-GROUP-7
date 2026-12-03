@@ -68,6 +68,7 @@ import {
   PAGE_NAMES, tierBadge, tierSingular, tierTechnical,
 } from '../labels';
 import { URGENCY_HOVER, getUrgencyBadge } from '../utils/urgency';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Pinned-star colour: brand chrome (--color-brand-primary's hex — SVG
 // presentation attributes can't take a CSS var()). It used to be the
@@ -116,7 +117,7 @@ const coverText = (item, weeks) => {
 // order-up-to level (which includes the keep-at-least level) − stock on hand,
 // never below 0, less any cut to fit the supplier allocation.
 const orderBreakdown = (item, month) => {
-  const n = (v) => Math.round(v).toLocaleString();
+  const n = fmtPcs;
   // NO DATA: a count row with no usable pack size (or no count) has no stock in pieces. The sum cannot be shown without
   // inventing the stock, so it says so and gives the plan's own order (until 2026-11-17 it printed "− 0 in stock").
   if (!item.stock_not_in_count && item.current_stock == null) {
@@ -315,7 +316,7 @@ const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = 
 
     // A true minus sign: a month's net figure is below zero when returns
     // outweighed sales, and "-12" read as a hyphen.
-    const qty = (v) => (Math.round(v) < 0 ? `−${Math.abs(Math.round(v)).toLocaleString()}` : Math.round(v).toLocaleString());
+    const qty = (v) => (v == null ? '—' : Math.round(v) < 0 ? `−${Math.abs(Math.round(v)).toLocaleString()}` : Math.round(v).toLocaleString());
     const point = payload[0]?.payload;
     const forecastMonth = point?.actual == null && point?.forecast != null;
     // The forecast month's most likely range, from the month itself: the
@@ -1012,7 +1013,7 @@ const SKUForecast = () => {
     const classA = sourceSKUs.filter((x) => x.cat === 'A');
     const missing = classA.filter((x) => !planBySku.has(String(x.code))).length;
     if (!classA.length || missing === 0) return null;
-    const head = `${missing.toLocaleString()} of ${classA.length.toLocaleString()} top sellers aren't in the plan`;
+    const head = `${localeOrDash(missing)} of ${classA.length.toLocaleString()} top sellers aren't in the plan`;
     const failed = reliability?.unreliable_count;
     const unscored = reliability?.total_count != null && reliability?.evaluated_count != null
       ? reliability.total_count - reliability.evaluated_count : null;
@@ -1021,9 +1022,9 @@ const SKUForecast = () => {
       return `${head}: the plan takes only products whose forecast is reliable enough to use for ordering.`;
     }
     const parts = [
-      `${failed.toLocaleString()} whose forecast isn't reliable enough yet`,
-      unscored > 0 ? `${unscored.toLocaleString()} with no checked forecast yet (too few months of sales, or no recent sales)` : null,
-      other > 0 ? `${other.toLocaleString()} set aside by the plan's own checks` : null,
+      `${localeOrDash(failed)} whose forecast isn't reliable enough yet`,
+      unscored > 0 ? `${localeOrDash(unscored)} with no checked forecast yet (too few months of sales, or no recent sales)` : null,
+      other > 0 ? `${localeOrDash(other)} set aside by the plan's own checks` : null,
     ].filter(Boolean);
     const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
     return `${head}: ${list}.`;
@@ -1291,6 +1292,10 @@ const SKUForecast = () => {
   // (2026-11-29: a code whose sales had moved to a new code showed MASE 0.00).
   const holdoutSoldNothing = holdoutStart != null && !(forecastResult?.actuals || [])
     .some((a) => a.period >= holdoutStart && a.period <= skuCoverage.end && a.quantity > 0);
+  // Tested months whose sales are generated (backend/practice_copy.py labels each such month generated_sales_month while the database holds
+  // them, 2026-12-03): the served model was checked on them, so they stay in the count, and the strip names them.
+  const holdoutGenerated = holdoutStart != null ? (forecastResult?.actuals || [])
+    .filter((a) => a.generated_sales_month && a.period >= holdoutStart && a.period <= skuCoverage.end).map((a) => a.period) : [];
   const ma3Window = skuCoverage
     ? `${formatPeriod(periodMinusMonths(skuCoverage.end, MA_WINDOW))} – ${formatPeriod(skuCoverage.end)}`
     : null;
@@ -1724,7 +1729,12 @@ const SKUForecast = () => {
             && Math.round(bucket.forecast) === Math.round(fcTotal)
             && bucket.confidence_lower != null && bucket.confidence_upper != null
             ? `range ${formatCompactQty(bucket.confidence_lower, 2)} – ${formatCompactQty(bucket.confidence_upper, 2)}` : null;
-          const entry = overviewData?.entry_test ?? null;
+          // The entry test's counts are withheld (null, with accuracy_withheld saying why) while the newest forecast rests on generated
+          // sales (backend/practice_copy.py): the tile then says so. Calling .toLocaleString on them crashed the page (2026-12-03).
+          const entryServed = overviewData?.entry_test ?? null;
+          const entry = entryServed && entryServed.mase_passed != null && entryServed.mase_scored != null ? entryServed : null;
+          const entryWithheld = (typeof entryServed?.accuracy_withheld === 'string' && entryServed.accuracy_withheld)
+            || (overviewData?.accuracy_withheld ? overviewData.blocked_reason : null);
           return (
             <div className="kpi-tiles forecast-tiles">
               <KpiTile
@@ -1751,20 +1761,20 @@ const SKUForecast = () => {
                 label="Passed the check"
                 Icon={CheckCircle2}
                 iconTone="good"
-                value={entry ? entry.mase_passed.toLocaleString() : null}
-                unit={entry ? `of ${entry.mase_scored.toLocaleString()}` : null}
+                value={entry ? localeOrDash(entry.mase_passed) : null}
+                unit={entry ? `of ${localeOrDash(entry.mase_scored)}` : null}
                 visual={entry ? (
                   <KpiBar
                     value={entry.mase_passed}
                     max={entry.mase_scored}
                     tone="good"
-                    label={`${entry.mase_passed.toLocaleString()} of ${entry.mase_scored.toLocaleString()} forecasts passed`}
+                    label={`${localeOrDash(entry.mase_passed)} of ${localeOrDash(entry.mase_scored)} forecasts passed`}
                   />
                 ) : null}
                 context={entry ? `MASE below ${entry.mase_gate} · the rest are not in the plan` : null}
-                reason={overviewError || (canSeeAccuracy ? (overviewData ? 'The forecasts’ test scores are not available.' : 'Loading…') : 'Needs the forecast accuracy permission')}
+                reason={overviewError || entryWithheld || (canSeeAccuracy ? (overviewData ? 'The forecasts’ test scores are not available.' : 'Loading…') : 'Needs the forecast accuracy permission')}
                 tooltip={entry ? [
-                  `Products whose forecast error in testing was below the average month-to-month change in their sales before the test months (MASE below ${entry.mase_gate}), of the ${entry.mase_scored.toLocaleString()} with a test score, on the ${formatPeriod(entry.forecast_date)} forecast.`,
+                  `Products whose forecast error in testing was below the average month-to-month change in their sales before the test months (MASE below ${entry.mase_gate}), of the ${localeOrDash(entry.mase_scored)} with a test score, on the ${formatPeriod(entry.forecast_date)} forecast.`,
                   'Only those are planned: the plan’s entry test, a team decision not confirmed by SSM or the adviser.',
                 ] : null}
               />
@@ -1773,7 +1783,7 @@ const SKUForecast = () => {
                 Icon={AlertTriangle}
                 iconTone="danger"
                 accent={below > 0 ? 'danger' : null}
-                value={planLoaded ? below.toLocaleString() : null}
+                value={planLoaded ? localeOrDash(below) : null}
                 valueTone={below > 0 ? 'danger' : null}
                 unit="products"
                 context={plan.cycle ? `Critical or Urgent · ${formatPeriod(plan.cycle)} plan` : 'Critical or Urgent'}
@@ -2006,11 +2016,11 @@ const SKUForecast = () => {
                           format: (v) => `${formatAxisPeriod(v)}${isPlaceholderPeriod(v, placeholder) ? ' (sample data)' : ''}`,
                           align: 'left',
                         },
-                        { key: 'actualV', label: 'Actual (pcs)', format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'forecastV', label: `${forecastName} (pcs)`, format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'lastYearV', label: 'Same month last year (pcs)', format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'ciLow', label: 'Most likely, low (pcs)', format: (v) => Math.round(v).toLocaleString() },
-                        { key: 'ciHigh', label: 'Most likely, high (pcs)', format: (v) => Math.round(v).toLocaleString() },
+                        { key: 'actualV', label: 'Actual (pcs)', format: fmtPcs },
+                        { key: 'forecastV', label: `${forecastName} (pcs)`, format: fmtPcs },
+                        { key: 'lastYearV', label: 'Same month last year (pcs)', format: fmtPcs },
+                        { key: 'ciLow', label: 'Most likely, low (pcs)', format: fmtPcs },
+                        { key: 'ciHigh', label: 'Most likely, high (pcs)', format: fmtPcs },
                       ]}
                       rows={chartData.map((pt) => ({
                         period: pt.label,
@@ -2241,14 +2251,14 @@ const SKUForecast = () => {
                   {recodeMergedText && (
                     <p className="pending-stock-limited">
                       <span>
-                        <strong>{recodeMergedText}</strong> (switch around {formatPeriod(recodeMerged.switch_month)}; merged on Yuan&apos;s decision, not confirmed by SSM).
+                        <strong>{recodeMergedText}</strong> (switch around {formatPeriod(recodeMerged.switch_month)}; merged on the team&apos;s decision, not confirmed by SSM).
                       </span>
                     </p>
                   )}
                   {recodeStopText ? (
                     <p className="pending-stock-limited">
                       <span>
-                        <strong>{recodeStopText}</strong> (switch around {formatPeriod(recodeCandidate.switch_month)}; unconfirmed until Yuan reviews the pair).
+                        <strong>{recodeStopText}</strong> (switch around {formatPeriod(recodeCandidate.switch_month)}; unconfirmed until SSM confirms the pair).
                       </span>
                     </p>
                   ) : <StockLimitedNote periods={stockLimitedPeriods} />}
@@ -2353,6 +2363,7 @@ const SKUForecast = () => {
                       {holdoutWindow && (
                         <span className="forecast-evidence-sub">
                           {holdoutWindow}{holdoutSoldNothing ? ' · no sales in those months' : ''}
+                          {holdoutGenerated.length > 0 && ` · ${holdoutGenerated.map(formatPeriod).join(', ')} ${holdoutGenerated.length === 1 ? 'is' : 'are'} generated sales`}
                         </span>
                       )}
                     </div>
@@ -2381,12 +2392,20 @@ const SKUForecast = () => {
                       {productAccuracy?.checked && (
                         <span className="forecast-evidence-sub">
                           above sales in {productAccuracy.error.over_months} of {productAccuracy.error.months_scored} months
+                          {' '}({productAccuracy.error.window_start === productAccuracy.error.window_end
+                            ? formatPeriod(productAccuracy.error.window_start)
+                            : `${formatPeriod(productAccuracy.error.window_start)} – ${formatPeriod(productAccuracy.error.window_end)}`}, {productAccuracy.error.source})
                         </span>
                       )}
                     </div>
                   </div>
                   <HowMeasured>
                     <p>The model was fitted on the earlier months only, then asked to forecast each tested month without seeing it. MASE divides its average miss by the average month-to-month change in this product&apos;s sales before the tested months: below 1 means the misses were smaller than that usual change, and only then does the plan order it.</p>
+                    <p>
+                      Tested on and Typical miss count different months. Tested on is the served model&apos;s own check: the last months of this
+                      product&apos;s sales when the forecast was made. Typical miss scores the forecasts as they were made each month, over the months
+                      of the range chosen above that have both a forecast and a sale figure; a month whose forecast error is withheld is not among them.
+                    </p>
                     {bandLevel != null && (
                       <p>
                         The most likely range is meant to cover about {Math.round(bandLevel / 10)} in 10 months, a design target rather than
@@ -2453,7 +2472,7 @@ const SKUForecast = () => {
                   own; a new code's merged history may not reach the picked range): say where the sales are counted. */}
               {!isForecastColdLoad && !forecastError && forecastResult && recodeMergedText && (
                 <p className="forecast-subtitle">
-                  {recodeMergedText} (switch around {formatPeriod(recodeMerged.switch_month)}; merged on Yuan&apos;s decision, not confirmed by SSM).
+                  {recodeMergedText} (switch around {formatPeriod(recodeMerged.switch_month)}; merged on the team&apos;s decision, not confirmed by SSM).
                 </p>
               )}
 

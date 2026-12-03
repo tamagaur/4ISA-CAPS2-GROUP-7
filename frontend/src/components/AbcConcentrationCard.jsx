@@ -3,6 +3,7 @@ import { ArrowLeftRight, BarChart3, Box, ChartColumnIncreasing, Crown } from 'lu
 import { CardLede, HowMeasured } from './ui/cardParts';
 import { CardTitle } from './AbcCards';
 import { parsePoints, straightPath } from '../utils/smoothPath';
+import { localeOrDash } from '../utils/formatNumber';
 
 // "How concentrated are sales?" (2026-11-28, Audrey: add the mockup's curve beside the stock check). The products
 // ranked in this run, best seller first, against their running share of sales: the same served running shares as the
@@ -79,7 +80,7 @@ const AbcConcentrationCard = ({
 
   // The crosshair: the ranked row nearest the pointer (or moved by the arrow keys), read off the served running share.
   const at = hover != null ? { x: x(hover + 1), y: Math.min(100, ranked[hover].cumulativePct), count: hover + 1 } : null;
-  const readout = at ? `The top ${at.count.toLocaleString()} ${noun} (${round0(at.x)} of all) make ${round0(at.y)} of sales` : null;
+  const readout = at ? `The top ${localeOrDash(at.count)} ${noun} (${round0(at.x)} of all) make ${round0(at.y)} of sales` : null;
   const moveTo = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const f = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
@@ -206,7 +207,7 @@ const AbcConcentrationCard = ({
               <span className="abc-conc-dot is-hover" style={{ left: `${at.x}%`, top: `${100 - at.y}%` }} />
               <span className={`abc-conc-readout${at.x > 58 ? ' is-left' : ''}`} style={{ left: `${at.x}%` }} aria-hidden="true">
                 <b>{round0(at.y)} of sales</b>
-                <span>from the top {at.count.toLocaleString()} {noun} ({round0(at.x)} of all)</span>
+                <span>from the top {localeOrDash(at.count)} {noun} ({round0(at.x)} of all)</span>
               </span>
             </>
           )}
@@ -260,7 +261,7 @@ const AbcConcentrationCard = ({
       )}
       <HowMeasured>
         <p>
-          The {n.toLocaleString()} {noun} sold{windowText ? ` in ${windowText}` : ''} are sorted by pesos sold, best first; the line
+          The {localeOrDash(n)} {noun} sold{windowText ? ` in ${windowText}` : ''} are sorted by pesos sold, best first; the line
           adds up their share of sales, the running share in the table below. The diagonal is what equal sales would look like.
           Point at the curve, or focus it and use the arrow keys, to read any point.
         </p>

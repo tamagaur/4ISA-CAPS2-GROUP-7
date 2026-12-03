@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, FileCheck2, Play, RotateCcw } from 'lucide-react';
 import Modal from './Modal';
 import { monthName } from '../utils/monthlyBatchSteps';
+import { localeOrDash } from '../utils/formatNumber';
 
 const Shell = ({ title, icon: Icon, onClose, closable = true, children, actions }) => (
   <Modal
@@ -45,8 +46,8 @@ export const PendingDecisionsDialog = ({ month, nextMonth, decisions, canReview,
   >
     <p>There are still reorder recommendations awaiting a decision. Please review and resolve them before running the next month&apos;s data.</p>
     <dl className="mb-dialog-facts">
-      <Fact term="Awaiting a decision">{decisions.unresolved.toLocaleString('en-US')}</Fact>
-      <Fact term="Staff requests awaiting an admin">{decisions.staff_requests.toLocaleString('en-US')}</Fact>
+      <Fact term="Awaiting a decision">{localeOrDash(decisions.unresolved, '—', 'en-US')}</Fact>
+      <Fact term="Staff requests awaiting an admin">{localeOrDash(decisions.staff_requests, '—', 'en-US')}</Fact>
       <Fact term="Processing month">{month}</Fact>
     </dl>
     <p className="mb-small">
@@ -79,13 +80,13 @@ export const RunConfirmDialog = ({ month, nextMonth, calendarFactor, warnings, w
       </dl>
       {warnings > 0 && <p className="mb-small">The checklist has {warnings} warning{warnings === 1 ? '' : 's'} you may want to read first.</p>}
       {waiting > 0 && !canDecide && (
-        <p className="mb-small">{waiting.toLocaleString('en-US')} orders of the {month} plan still wait for a decision. Accepting orders is an admin&apos;s decision, so ask an admin to run this month.</p>
+        <p className="mb-small">{localeOrDash(waiting, '—', 'en-US')} orders of the {month} plan still wait for a decision. Accepting orders is an admin&apos;s decision, so ask an admin to run this month.</p>
       )}
       {waiting > 0 && canDecide && (
         <label className="mb-confirm">
           <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
           <span>
-            <span className="mb-confirm-text">Accept the {waiting.toLocaleString('en-US')} orders that still wait for a decision, at the recommended quantity.</span>
+            <span className="mb-confirm-text">Accept the {localeOrDash(waiting, '—', 'en-US')} orders that still wait for a decision, at the recommended quantity.</span>
             <span className="mb-small mb-confirm-help">
               The next plan cannot be made while an order of the {month} plan waits. Accepted orders count as stock on the way in. Rolling this month back puts every one back.
             </span>
@@ -121,7 +122,7 @@ export const RollbackDialog = ({ month, alsoRemoves, restoresTo, onConfirm, onCl
     {restoresTo?.rows != null && (
       <dl className="mb-dialog-facts">
         <Fact term="The order plan goes back to">
-          {monthName(restoresTo.cycle)}: {restoresTo.rows.toLocaleString('en-US')} products, {Math.round(restoresTo.pieces).toLocaleString('en-US')} pieces
+          {monthName(restoresTo.cycle)}: {localeOrDash(restoresTo.rows, '—', 'en-US')} products, {restoresTo.pieces == null ? '—' : Math.round(restoresTo.pieces).toLocaleString('en-US')} pieces
         </Fact>
       </dl>
     )}

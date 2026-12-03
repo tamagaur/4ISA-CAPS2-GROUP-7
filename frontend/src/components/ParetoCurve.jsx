@@ -25,6 +25,7 @@ import { chartAnim } from '../theme/motion';
 import { GRID_PROPS } from './ChartZoom';
 import { LineShade, SOLID_LINE, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import './ParetoCurve.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const TIERS = ['A', 'B', 'C'];
 const TIER_COLOR = { A: CHART_COLORS.abcRamp[0], B: CHART_COLORS.abcRamp[1], C: CHART_COLORS.abcRamp[2] };
@@ -37,7 +38,7 @@ const CurveTooltip = ({ active, payload, many }) => {
   if (!point || !point.count) return null;
   return (
     <div className="chart-tooltip">
-      <p className="tooltip-label">Top {point.count.toLocaleString()} {many}</p>
+      <p className="tooltip-label">Top {localeOrDash(point.count)} {many}</p>
       <p className="tooltip-item">{point.x.toFixed(1)}% of those ranked</p>
       <p className="tooltip-item">{point.y.toFixed(1)}% of revenue</p>
     </div>
@@ -80,7 +81,7 @@ const ParetoCurve = ({ block, cutoffs = null, label = 'the selected range', heig
         <strong>Pareto curve</strong>
         {aEnd && (
           <span>
-            {' '}· the top {aEnd.count.toLocaleString()} {many} ({aEnd.x.toFixed(0)}% of the {total.toLocaleString()} ranked)
+            {' '}· the top {localeOrDash(aEnd.count)} {many} ({aEnd.x.toFixed(0)}% of the {localeOrDash(total)} ranked)
             make {aEnd.y.toFixed(0)}% of {label} revenue
           </span>
         )}

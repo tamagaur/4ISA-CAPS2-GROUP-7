@@ -9,6 +9,7 @@
 import { formatDate, formatMonth } from './formatDate.js';
 import { wholeUnits } from './formatNumber.js';
 import { REVIEW_REASON_TEXT } from './reviewReasons.js';
+import { localeOrDash } from './formatNumber.js';
 
 // ── How old the page's figures are ──────────────────────────────────────────
 // The planning panel's Last Update, worded like the top bar's DataFreshness.
@@ -93,8 +94,8 @@ export function actNowSummary(rows) {
 // The table's Act Now heading, from the same summary as the card.
 export function actNowHeading({ belowTarget, open }) {
   if (belowTarget === 0) return 'Act now — no SKU is below its target stock';
-  const skus = `${belowTarget.toLocaleString()} ${belowTarget === 1 ? 'SKU' : 'SKUs'}`;
-  const toDecide = open !== belowTarget ? `, ${open.toLocaleString()} still to decide` : '';
+  const skus = `${localeOrDash(belowTarget)} ${belowTarget === 1 ? 'SKU' : 'SKUs'}`;
+  const toDecide = open !== belowTarget ? `, ${localeOrDash(open)} still to decide` : '';
   return `Act now — ${skus} below target stock, by revenue at risk${toDecide}`;
 }
 
@@ -104,7 +105,7 @@ export function actNowNotInCountNote(notInCountOpen) {
   if (!(notInCountOpen > 0)) return null;
   return notInCountOpen === 1
     ? 'Of which 1 is not in the stock count (treated as 0).'
-    : `Of which ${notInCountOpen.toLocaleString()} are not in the stock count (treated as 0).`;
+    : `Of which ${localeOrDash(notInCountOpen)} are not in the stock count (treated as 0).`;
 }
 
 // Where the Not in Stock Count card's SKUs sit against Act Now. The card counts
@@ -124,8 +125,8 @@ export function notInCountVsActNow(total, inActNow) {
     return { context: 'none in Act Now', tip: 'None is below target stock and still awaiting a decision, so Act Now counts none of them.' };
   }
   return {
-    context: `${inActNow.toLocaleString()} in Act Now`,
-    tip: `${inActNow.toLocaleString()} of the ${total.toLocaleString()} ${inActNow === 1 ? 'is' : 'are'} below target stock and `
+    context: `${localeOrDash(inActNow)} in Act Now`,
+    tip: `${localeOrDash(inActNow)} of the ${localeOrDash(total)} ${inActNow === 1 ? 'is' : 'are'} below target stock and `
       + `still await${inActNow === 1 ? 's' : ''} a decision, so Act Now counts ${inActNow === 1 ? 'it too' : 'them too, once each'}; `
       + 'the rest are decided, order nothing, or are not below target.',
   };
@@ -247,7 +248,7 @@ function reasonWords(items) {
   });
   return counts.size === 1
     ? [...counts.keys()][0]
-    : [...counts].map(([words, count]) => `${count.toLocaleString()} ${words}`).join(', ');
+    : [...counts].map(([words, count]) => `${localeOrDash(count)} ${words}`).join(', ');
 }
 
 // ── The Act Now card ────────────────────────────────────────────────────────
@@ -290,9 +291,9 @@ export function belowTargetHint(rows) {
   const urgent = rows.filter((row) => row.urgency === 'URGENT').length;
   const other = rows.length - critical - urgent;
   const parts = [
-    critical && `${critical.toLocaleString()} critical`,
-    urgent && `${urgent.toLocaleString()} urgent`,
-    other && `${other.toLocaleString()} other`,
+    critical && `${localeOrDash(critical)} critical`,
+    urgent && `${localeOrDash(urgent)} urgent`,
+    other && `${localeOrDash(other)} other`,
   ].filter(Boolean);
   return `Below target stock.${parts.length ? ` ${parts.join(', ')}.` : ''}`;
 }
@@ -308,7 +309,7 @@ export function checkManuallyNote(items) {
 export function confirmLine(items = []) {
   const n = items.length;
   if (n === 0) return null;
-  const sellers = `${n.toLocaleString()} more top seller${n === 1 ? '' : 's'}`;
+  const sellers = `${localeOrDash(n)} more top seller${n === 1 ? '' : 's'}`;
   if (items.every((item) => item.reason === 'dead')) {
     return `${sellers} may be discontinued: not in the count, no sale in 6 months. Confirm with SSM`;
   }
@@ -320,9 +321,9 @@ export function notPlannedLede(items, month) {
   const parts = NOT_PLANNED_REASONS
     .map(([code, words]) => [items.filter((item) => item.reason === code).length, words])
     .filter(([count]) => count > 0)
-    .map(([count, words]) => `${count.toLocaleString()} ${words}`);
+    .map(([count, words]) => `${localeOrDash(count)} ${words}`);
   const other = items.filter((item) => !named.has(item.reason)).length;
-  if (other > 0) parts.push(`${other.toLocaleString()} for another reason`);
+  if (other > 0) parts.push(`${localeOrDash(other)} for another reason`);
   const one = items.length === 1;
   return `${items.length.toLocaleString()} top seller${one ? '' : 's'} (Class A${month ? ` as of ${month}` : ''}) `
     + `${one ? 'has' : 'have'} no suggested order: ${parts.join(', ')}.`;
@@ -356,13 +357,13 @@ export function casesNote(pieces, packSize) {
   const whole = wholeUnits(pieces); // the figure the table shows
   if (!whole || !(packSize > 0)) return null;
   const cases = whole / packSize;
-  const size = packSize.toLocaleString();
+  const size = localeOrDash(packSize);
   if (cases < 1) return `under 1 case of ${size}`;
   const n = Math.round(cases);
   const word = `case${n === 1 ? '' : 's'}`;
   return Number.isInteger(cases)
-    ? `${n.toLocaleString()} ${word} × ${size}`
-    : `≈ ${n.toLocaleString()} ${word} of ${size}`;
+    ? `${localeOrDash(n)} ${word} × ${size}`
+    : `≈ ${localeOrDash(n)} ${word} of ${size}`;
 }
 
 // The same count for a column already headed Cases: "131 × 360", "≈ 3 of 288".

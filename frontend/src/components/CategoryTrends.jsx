@@ -46,6 +46,7 @@ import SlowLoadNotice from './ui/SlowLoadNotice';
 import './CategoryTrends.css';
 import './GapNote.css';
 import { gapLabel } from '../utils/gapReasons';
+import { localeOrDash } from '../utils/formatNumber';
 
 // formatCompactPesos is unsigned by design (callers such as "falling ₱42k a
 // month" supply the direction in words). Revenue itself can be negative when
@@ -1046,7 +1047,7 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                         {unclassified && (
                           <span className="ct-unclassified-note">
                             Products without a category
-                            {unclassifiedCount != null ? ` (${unclassifiedCount.toLocaleString()} with sales)` : ''}. Assign them in{' '}
+                            {unclassifiedCount != null ? ` (${localeOrDash(unclassifiedCount)} with sales)` : ''}. Assign them in{' '}
                             {canOpenProducts ? (
                               <button
                                 type="button"

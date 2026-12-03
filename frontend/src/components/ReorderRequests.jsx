@@ -11,7 +11,7 @@ import { useSaveResult } from '../utils/useSaveResult';
 import { getCurrentUser } from '../auth';
 import { labelForPrincipal } from '../principals';
 import { formatDateTime, formatMonth } from '../utils/formatDate';
-import { formatUnits } from '../utils/formatNumber';
+import { formatUnits, localeOrDash } from '../utils/formatNumber';
 import { ordersNothing } from '../utils/reorderView';
 import { REVIEW_REASON_TEXT } from '../utils/reviewReasons';
 import {
@@ -946,7 +946,7 @@ function SummaryCards({ counts, isAdmin, filter, onFilterChange }) {
           <span className="rq-summary-icon" aria-hidden="true"><Icon size={16} /></span>
           <span className="rq-summary-text">
             <span className="rq-summary-label">{label}</span>
-            <span className="rq-summary-value">{counts[value].toLocaleString()}</span>
+            <span className="rq-summary-value">{localeOrDash(counts[value])}</span>
             <span className="rq-summary-caption">{caption[value]}</span>
           </span>
         </button>
@@ -1132,7 +1132,7 @@ export function StaffRequestsTab({
         <SummaryCards counts={counts} isAdmin={isAdmin} filter={filter} onFilterChange={onFilterChange} />
         {requests.pendingEarlier > 0 && (
           <p className="rq-help">
-            {requests.pendingEarlier.toLocaleString()} of the pending {requests.pendingEarlier === 1 ? 'request was' : 'requests were'} made on an
+            {localeOrDash(requests.pendingEarlier)} of the pending {requests.pendingEarlier === 1 ? 'request was' : 'requests were'} made on an
             earlier plan that a newer run has replaced. {requests.pendingEarlier === 1 ? 'It stays' : 'They stay'} listed and
             can no longer be approved, and the tab&rsquo;s badge does not count {requests.pendingEarlier === 1 ? 'it' : 'them'}.
           </p>
@@ -1161,7 +1161,7 @@ export function StaffRequestsTab({
                 onClick={() => onFilterChange(f.value)}
               >
                 {f.label}
-                <span className="segmented-count">{counts[f.value].toLocaleString()}</span>
+                <span className="segmented-count">{localeOrDash(counts[f.value])}</span>
               </button>
             ))}
           </div>

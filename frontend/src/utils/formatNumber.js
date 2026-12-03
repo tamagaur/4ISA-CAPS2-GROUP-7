@@ -48,3 +48,10 @@ export function formatApprox(value) {
   const n = approxCount(value);
   return n == null ? '—' : n.toLocaleString();
 }
+
+// value.toLocaleString(), except that a missing value reads "—" instead of throwing (2026-12-03: the SKU Forecast page crashed on
+// a withheld entry-test count, null.toLocaleString). Same output as value.toLocaleString() for every value that has it.
+export function localeOrDash(value, empty = '—', locales = undefined) {
+  if (value == null || (typeof value === 'number' && Number.isNaN(value))) return empty;
+  return value.toLocaleString(locales);
+}

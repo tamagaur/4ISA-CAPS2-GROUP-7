@@ -140,3 +140,46 @@ Read 2026-12-02 on the local copy (`local/dashboard_fix_2026-12-02/recode/plan_a
 | 101 | 67655819 | SUNSILK SH STRONG&LONG(SKYRISE) 12X350ML | 64888538 | SUNSILK SH STRONG & LONG SP 12X350ML | 2026-02 | MEDIUM | +SP |
 
 Yuan: mark each pair confirmed or rejected in `backend/recode_candidates.py`.
+
+## Top-seller review (Dated record (2026-12-03), Kelvin's brief; the local check copy of live, nothing read from live)
+The Dashboard's "Changes in the top sellers" (Unilever, 2025-03 to 2026-02 against 2024-03 to 2025-02: 42 Joined, 33 Left) showed two pairs that this
+list did not hold. Both were MISSED by the detector above, not scored HIGH or MEDIUM:
+- REXONA DLN POWDER DRY BRGHT 360X3ML (68562304, last sale 2024-10) / REX WMN DLN POWDER DRY + BRGHT 360X3ML (64824382, first sale 2024-10): step 3
+  needs the same brand word, and REXONA is written REX on the new code, so the pair was never compared (no row at any confidence).
+- CREAM SILK TRI-KERATIN STRAIGHT 288X10ML (67462921, last sale 2025-01) / CREAM SILK TRI-KRTN SCD STRT 288X14ML (64900598, first sale 2025-05): the
+  hand-over went through CREAM SILK TRI-KRTN SCD STRT 288X15ML (64356034, 2024-06 to 2025-05). 10 ML -> 15 ML: one added word (SCD) at name
+  similarity 0.831, under the 0.85 that rule 5 allows, so dropped before scoring; 15 ML -> 14 ML: LOW (pack size differs).
+
+Every other Left or Joined item was then compared with every Unilever product by the same name rules with those two gaps closed (a brand written
+short, REXONA ~ REX and CREAMSILK ~ CREAM SILK; a unit size that changed with the case count kept), the new code first selling from 12 months before
+to 3 months after the old code's last sale (`local/topseller_recodes_2026-12-03/scan_pairs.py`, git-ignored). 19 pairs are added to
+`backend/recode_candidates.py` as confidence LOW, status unconfirmed: flagged "Possible code change" and left out of the headline like the others,
+never merged. Unconfirmed until SSM confirms the pair.
+
+| Old code | Old name | New code | New name | Switch | Pack | What differs | Old code in the card |
+|---|---|---|---|---|---|---|---|
+| 68705296 | BREEZE POWDER ROSE GOLD PERFUME 144X66G | 64342777 | BREEZE POWDER ROSE GOLD PERFUME 144X64G | 2024-05 | 144X66G -> 144X64G | - | Left |
+| 68889260 | BREEZE PWD ACBLCH 24X(6+1)X(70G+70G) | 64387299 | BREEZE PWD ACBLCH 24X(6+1)X(66G+66G) | 2024-07 | 70G -> 66G | - | no (new code Left) |
+| 68889261 | BREEZE PWD ROSE GOLD 24X(6+1)X(66G+66G) | 64387300 | BREEZE PWD ROSE GOLD 24X(6+1)X(64G+64G) | 2024-08 | 66G -> 64G | - | no (new code Joined) |
+| 68562304 | REXONA DLN POWDER DRY BRGHT 360X3ML | 64824382 | REX WMN DLN POWDER DRY + BRGHT 360X3ML | 2024-10 | same | REXONA~REX, +WMN | Left |
+| 68555457 | REXONA W MRO PWDR DRY + BRGHTNNG 24X25ML | 64824378 | REX W MRO PWDR DRY + BRGHTENING 24X25ML | 2024-10 | same | REXONA~REX | Left |
+| 69695565 | REXONA WMN RO PWDR DRY BRT 72H 24X45ML | 64824374 | REX WMN RO POWDER DRY BRIGHT 72H 24X45ML | 2024-10 | same | REXONA~REX | Left |
+| 67462919 | CREAM SILK TRI-KRATIN REP SHINE 288X10ML | 64356043 | CREAM SILK TRI-KRTN SCD REP SHN 288X15ML | 2024-11 | 10ML -> 15ML | +SCD | Left |
+| 68830544 | KNORR SOUP CRAB&CORN 60X55G | 64830409 | KNORR SOUP CRAB & CORN 60X55G | 2024-11 | same | - | no (new code Joined) |
+| 67462921 | CREAM SILK TRI-KERATIN STRAIGHT 288X10ML | 64356034 | CREAM SILK TRI-KRTN SCD STRT 288X15ML | 2025-01 | 10ML -> 15ML | +SCD | Left |
+| 64356034 | CREAM SILK TRI-KRTN SCD STRT 288X15ML | 64900598 | CREAM SILK TRI-KRTN SCD STRT 288X14ML | 2025-05 | 15ML -> 14ML | - | no (new code Joined) |
+| 64356043 | CREAM SILK TRI-KRTN SCD REP SHN 288X15ML | 64900602 | CREAM SILK TRI-KRTN SCD REP SHN 288X14ML | 2025-05 | 15ML -> 14ML | - | Left |
+| 64356037 | CREAMSILK TR-KRTN SCD STRT 24(11+1)X15ML | 64900613 | CREAMSILK TR-KRTN SCD STRT 24(11+1)X14ML | 2025-06 | 15ML -> 14ML | - | no (new code Joined) |
+| 64817204 | VITAKERATIN TMT BRZLN STRGHT R 288X24ML | 64926066 | VITAKERATIN TMT BRZLN STRAIGHT 288X22ML | 2025-06 | 24ML -> 22ML | -R | Left (merged from 68852387) |
+| 67809400 | SUNSILK SH STRNG&LONG SR (1+1) 12X180ML | 65064585 | SUNSILK SH STRNG&LONG (1+1)12X180ML | 2025-08 | same | -SR | Left |
+| 64817163 | VITAKERATIN TMT DEEP REPAIR R 288X24ML | 64926070 | VITAKERATIN TMT DEEP REPAIR 288X22ML | 2025-10 | 24ML -> 22ML | -R | Left (merged from 68852389) |
+| 68395711 | KNORR LIQUID SEASONING ORIGINAL 6X1L | 64985759 | KNORR LIQUID SSONING ORIG TPR 6X1L | 2025-11 | same | +TPR | no (new code Joined) |
+| 64387300 | BREEZE PWD ROSE GOLD 24X(6+1)X(64G+64G) | 65086431 | BREEZE PWD ROSEGOLD ATL 24(6+1)(64G+64G) | 2026-01 | same | +ATL | Joined |
+| 64971078 | KNORR SIN ORIG+SINORIG 48(6+1)X11G | 65247615 | KNORR SIN ORIG+SINORIG 48(6+1)X11G | 2026-02 | same | - | Joined (both codes) |
+| 69617844 | KNORR SINIGANG ORIG+KOPIKOTP 24(6+1)X22G | 65459780 | KNORR SINIGANG ORIG+KOPIKOTP 24(6+1)22G | 2026-02 | same | - | no (new code Joined) |
+
+Looked alike by name and NOT flagged: a bundled item swapped (KNORR SINIGANG + PATIS / + KOPIKO / + GTWTP, 4 rows), a real size change (72X27ML ->
+72X80ML; 12X180ML -> 6X350ML, 2 rows; 24(11+1)X18ML -> 24X250ML, 2 rows; 24X170ML -> 24(11+1)X14ML; 360X40ML -> 360X25ML or 360X28ML, 2 rows), and
+SURF FABCON BLOSSOM FRESH SACH 360X25ML (67882538) -> STR 360X28ML (64856620), whose new code is already the new code of the merged pair from
+64373260 (one pair per code). The pairs already flagged (KNORR SINGLES PORK and BEEF, SINIGANG GABI, SUNSILK SMOOTH, BREEZE ATL, SURF FABCON SACH
+-> STR, SURF BAR SXFL, AXE DEO) were already in the list. The detector itself is not changed.

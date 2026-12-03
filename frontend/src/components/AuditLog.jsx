@@ -8,6 +8,7 @@ import SlowLoadNotice from './ui/SlowLoadNotice';
 import PageHeader from './ui/PageHeader';
 import { KpiTile } from './KpiTiles';
 import './AuditLog.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // The log shows RECENT_CHANGES_LIMIT entries and grows by the same step with
 // "Show more". GET /audit-log has a limit (at most 1000) and no offset or date
@@ -241,7 +242,7 @@ const AuditLog = () => {
   const tileReason = log.error ? 'The log could not be loaded.'
     : log.loading ? 'Loading…'
       : 'The log holds more entries than one request reads, so this period cannot be counted.';
-  const tileValue = (n) => (log.loading || log.error || !complete ? null : n.toLocaleString());
+  const tileValue = (n) => (log.loading || log.error || !complete ? null : localeOrDash(n));
   const people = new Set(inPeriod.map((e) => e.user_email).filter(Boolean)).size;
   const decisions = inPeriod.filter((e) => kindOf(e.action) === 'decision').length;
   const warnings = inPeriod.filter((e) => kindOf(e.action) === 'warning').length;
@@ -258,7 +259,7 @@ const AuditLog = () => {
   });
   const maxDay = Math.max(0, ...days.map((d) => d.count));
   const busiest = maxDay > 0 ? days.find((d) => d.count === maxDay) : null;
-  const entriesText = (n) => `${n.toLocaleString()} ${n === 1 ? 'entry' : 'entries'}`;
+  const entriesText = (n) => `${localeOrDash(n)} ${n === 1 ? 'entry' : 'entries'}`;
   const hoverText = hoverDay != null && days[hoverDay]
     ? `${shortDay(days[hoverDay].date)}: ${entriesText(days[hoverDay].count)}`
     : busiest ? `Busiest: ${shortDay(busiest.date)}, ${entriesText(busiest.count)}` : 'No entries in this period';
@@ -485,7 +486,7 @@ const AuditLog = () => {
             {!users.loading && !users.error && (
               <span className="audit-card-hint">
                 {users.items.length.toLocaleString()} user{users.items.length === 1 ? '' : 's'} ·{' '}
-                {totalLogins.toLocaleString()} sign-in{totalLogins === 1 ? '' : 's'}
+                {localeOrDash(totalLogins)} sign-in{totalLogins === 1 ? '' : 's'}
                 {signInSpan ? `, ${signInSpan}` : ''}
               </span>
             )}
@@ -524,7 +525,7 @@ const AuditLog = () => {
                             className="audit-num-cell"
                             title={row.first_login_at ? `Since ${formatDateTime(row.first_login_at)}` : undefined}
                           >
-                            {row.login_count.toLocaleString()}
+                            {localeOrDash(row.login_count)}
                           </td>
                           <td data-label="Longest session" className="audit-num-cell" title={longestSessionTitle(row)}>
                             <span className="audit-duration">

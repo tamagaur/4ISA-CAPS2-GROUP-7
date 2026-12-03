@@ -19,6 +19,7 @@ import { KpiTile } from './KpiTiles';
 import { LoadingStatus, SkeletonTableRows } from './Skeleton';
 import PageHeader from './ui/PageHeader';
 import './UserManagement.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 
 // Selects the whole link, then scrolls the field back to its start (the
@@ -350,7 +351,7 @@ const UserManagement = () => {
                   label="Two-step on"
                   Icon={ShieldPlus}
                   iconTone="good"
-                  value={loading ? null : twoStep.toLocaleString()}
+                  value={loading ? null : localeOrDash(twoStep)}
                   unit={`of ${users.length.toLocaleString()}`}
                   context="accounts that ask for a code at sign-in"
                   reason="Loading…"
@@ -363,7 +364,7 @@ const UserManagement = () => {
                 iconTone="plan"
                 value={loading ? null : open.length.toLocaleString()}
                 unit={open.length === 1 ? 'link' : 'links'}
-                context={expired > 0 ? `not used yet · ${expired.toLocaleString()} expired` : 'not used yet'}
+                context={expired > 0 ? `not used yet · ${localeOrDash(expired)} expired` : 'not used yet'}
                 reason="Loading…"
                 tooltip="Invite links sent and not used yet. An expired link needs a new one: Resend invite on that person's row."
               />

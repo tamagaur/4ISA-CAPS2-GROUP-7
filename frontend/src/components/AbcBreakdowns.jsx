@@ -8,6 +8,7 @@ import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
 import { AbcCard } from './AbcCards';
 import { CardLede } from './ui/cardParts';
 import './AbcBreakdowns.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // The card under the ABC stock check, for the analytical-mapping question
 // the product table can't answer on its own:
@@ -117,7 +118,7 @@ export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInf
     ? (n === 1 ? 'category' : 'categories')
     : (n === 1 ? 'product' : 'products'));
   const clickable = (r) => grain === 'brand' && !r.isOthers && typeof onSelectBrand === 'function';
-  const rowTitle = (r) => `${r.isOthers ? `${r.othersCount.toLocaleString()} more ${grainPlural}, each smaller` : titleCase(r.name)}: `
+  const rowTitle = (r) => `${r.isOthers ? `${localeOrDash(r.othersCount)} more ${grainPlural}, each smaller` : titleCase(r.name)}: `
     + `${r.sharePct.toFixed(1)}% of sales (${formatCompactPesos(r.revenue)})`
     + `${r.piecesPct != null ? ` and ${r.piecesPct.toFixed(1)}% of the pieces` : ''} in ${periodText} · `
     + `${(r.products || 0).toLocaleString()} ${productUnit(r.products)}`;

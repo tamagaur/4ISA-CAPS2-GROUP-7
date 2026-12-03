@@ -35,6 +35,7 @@ import { formatDate, formatMonth } from '../utils/formatDate';
 import './AtRiskProductsModal.css';
 import './PendingCards.css';
 import './RangeCards.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const pct = (share) => (share == null ? '—' : `${(share * 100).toFixed(1)}%`);
 // A missing change (null) prints the not-collected marker, never ₱0 (audit FE-4).
@@ -155,7 +156,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
     ? `At the earlier stock count (${prior.count_date ? formatDate(prior.count_date) : formatMonth(prior.count_period)}):`
     : null;
   const priorRest = priorUsable
-    ? `${prior.products.toLocaleString()} products${prior.pesos != null ? ` worth ${formatCompactPesos(prior.pesos)}` : ''}, `
+    ? `${localeOrDash(prior.products)} products${prior.pesos != null ? ` worth ${formatCompactPesos(prior.pesos)}` : ''}, `
       + (priorChange === 0 ? 'the same number as now.'
         : `${Math.abs(priorChange).toLocaleString()} ${priorChange < 0 ? 'more' : 'fewer'} than now.`)
     : null;
@@ -180,7 +181,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
           One line since 2026-11-05. A product without a price is a gap in
           the sum, so it stays on the line. */}
       <CardLede num={idle.pesos != null ? formatCompactPesos(idle.pesos) : null}>
-        sits in <strong>{idle.products.toLocaleString()} products</strong> that sold nothing in {window}
+        sits in <strong>{localeOrDash(idle.products)} products</strong> that sold nothing in {window}
       </CardLede>
       {/* What to do with it (Technical Adviser, 2 Oct 2026: what to order,
           and what to do with stock that stopped selling). 2026-10-22. */}
@@ -218,7 +219,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
               ))}
               {othersCount > 0 && (
                 <li className="idle-bar-row">
-                  <span className="idle-bar-name">Others ({othersCount.toLocaleString()})</span>
+                  <span className="idle-bar-name">Others ({localeOrDash(othersCount)})</span>
                   <span className="range-note" style={{ margin: 0 }}>the rest of the list</span>
                   <span className="idle-bar-value">{othersPesos != null ? formatCompactPesos(othersPesos) : '—'}</span>
                 </li>
@@ -240,7 +241,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
       {idle.products > 0 && (
         <div className="dash-card-footer">
           <button type="button" className="range-card-action" onClick={onOpenList}>
-            See all {idle.products.toLocaleString()} products <ArrowRight size={14} aria-hidden="true" />
+            See all {localeOrDash(idle.products)} products <ArrowRight size={14} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -890,7 +891,7 @@ export const ForecastErrorSummaryCard = ({
         <button type="button" className="fc-action fc-action-alert" onClick={() => onOpenList(showingBefore ? twinRunId : null)}>
           <AlertTriangle className="fc-action-icon" size={16} aria-hidden="true" />
           <span className="fc-action-text">
-            <strong>{runs.count.toLocaleString()} products</strong> had forecasts that were too high {runs.run_months} or
+            <strong>{localeOrDash(runs.count)} products</strong> had forecasts that were too high {runs.run_months} or
             more months in a row.
           </span>
           <ArrowRight size={14} aria-hidden="true" />
@@ -1057,7 +1058,8 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
     // pair (Yuan's R1) is a real entry or exit: its old code's history is counted under the new code, said on the second line.
     tag: item.recode_candidate && !item.recode_candidate.merged ? 'Possible code change' : side === 'entered' ? 'Joined' : 'Left',
     recode: item.recode_candidate && !item.recode_candidate.merged ? item.recode_candidate : null,
-    detail: item.recode_candidate?.merged ? `Merged from ${item.recode_candidate.old_code}` : undefined,
+    detail: item.recode_candidate?.merged ? `Merged from ${item.recode_candidate.old_code}`
+      : item.recode_candidate?.merged_from ? `Merged from ${item.recode_candidate.merged_from}` : undefined,
     priceNa: item.change_price_pct == null && item.change_price_reason ? item.change_price_reason : null,
     noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
@@ -1116,8 +1118,8 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
       )}
       {recodeCount > 0 && (
         <p className="range-note">
-          {recodeCount.toLocaleString()} marked &quot;Possible code change&quot;: the product stopped selling while a near-identical code
-          started around the same month (or the reverse). Unconfirmed until Yuan reviews the pair (docs/RECODE_CANDIDATES.md).
+          {localeOrDash(recodeCount)} marked &quot;Possible code change&quot;: the product stopped selling while a near-identical code
+          started around the same month (or the reverse). Unconfirmed until SSM confirms the pair (docs/RECODE_CANDIDATES.md).
         </p>
       )}
       {withPieces && priceNaCount > 0 && (
@@ -1237,8 +1239,8 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                 no {one} can be said to have joined or left the
                 top sellers.{' '}
                 {compareMissing
-                  ? <>Top sellers in {changes.label}: <strong>{p.class_a_count.toLocaleString()}</strong> {noun}.</>
-                  : <>Top sellers in {changes.compare_label}: <strong>{p.compare_class_a_count.toLocaleString()}</strong> {noun}.</>}
+                  ? <>Top sellers in {changes.label}: <strong>{localeOrDash(p.class_a_count)}</strong> {noun}.</>
+                  : <>Top sellers in {changes.compare_label}: <strong>{localeOrDash(p.compare_class_a_count)}</strong> {noun}.</>}
               </p>
             ) : (
               <>
@@ -1251,9 +1253,9 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                 )}
                 {!compact && (
                   <p className="range-note range-change-summary">
-                    Top sellers: <strong>{p.compare_class_a_count.toLocaleString()}</strong> {noun} a year
-                    earlier, <strong>{p.class_a_count.toLocaleString()}</strong> now
-                    (<strong>{p.stayed_count.toLocaleString()}</strong> stayed).{' '}
+                    Top sellers: <strong>{localeOrDash(p.compare_class_a_count)}</strong> {noun} a year
+                    earlier, <strong>{localeOrDash(p.class_a_count)}</strong> now
+                    (<strong>{localeOrDash(p.stayed_count)}</strong> stayed).{' '}
                     {changeTotals(p)}
                   </p>
                 )}

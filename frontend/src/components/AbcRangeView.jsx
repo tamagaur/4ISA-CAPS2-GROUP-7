@@ -30,6 +30,7 @@ import { labelForPrincipal } from '../principals';
 import { LoadingStatus, SkeletonStatCards, SkeletonTable } from './Skeleton';
 import { ClassChanges } from './RangeCards';
 import { createLatestOnly } from '../utils/latestOnly';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Below this many ranked items the 80/20 check says nothing: the same
 // floor the monthly view uses (PARETO_MIN_ITEMS, backend/routers/abc.py:160).
@@ -172,7 +173,7 @@ const AbcRangeView = ({ startPeriod, endPeriod, principal, initialClass = null, 
                 <KPICard
                   key={cls.tier}
                   title={`Class ${cls.tier}`}
-                  value={cls.count.toLocaleString()}
+                  value={localeOrDash(cls.count)}
                   unit={many}
                   contextLine={`${pct(cls.share)} of sales · ${label}`}
                   note={cls.revenue != null ? `about ${formatCompactPesos(cls.revenue)}` : null}
@@ -197,8 +198,8 @@ const AbcRangeView = ({ startPeriod, endPeriod, principal, initialClass = null, 
                 {check.passes ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
                 <span>
                   <strong>Pareto check {check.passes ? 'passes' : 'fails'}:</strong>{' '}
-                  the top {pct(check.top_fraction, 0)} of {many} ({check.top_count.toLocaleString()} of the{' '}
-                  {check.ranked_count.toLocaleString()} ranked) earn {pct(check.revenue_share)} of {label} revenue,{' '}
+                  the top {pct(check.top_fraction, 0)} of {many} ({localeOrDash(check.top_count)} of the{' '}
+                  {localeOrDash(check.ranked_count)} ranked) earn {pct(check.revenue_share)} of {label} revenue,{' '}
                   {check.passes ? 'inside' : 'outside'} the {pct(check.band_low, 0)}–{pct(check.band_high, 0)} range
                   a valid classification should fall in.
                 </span>

@@ -1,3 +1,4 @@
+import { localeOrDash } from './formatNumber.js';
 // frontend/src/utils/reorderRequests.js — the arithmetic behind the Reorder
 // page's staff requests (2026-10-28): a quantity typed in pieces or cases,
 // the whole-case check the server makes (backend/case_pack.check_whole_cases),
@@ -25,7 +26,7 @@ export const casesAvailable = (packSize) => Number(packSize) > 1;
 export function casesText(pieces, packSize) {
   if (pieces == null || !casesAvailable(packSize)) return null;
   const n = round2(Number(pieces) / Number(packSize));
-  const shown = Number.isInteger(n) ? n.toLocaleString() : `≈ ${n.toLocaleString(undefined, { maximumFractionDigits: 1 })}`;
+  const shown = Number.isInteger(n) ? localeOrDash(n) : `≈ ${n.toLocaleString(undefined, { maximumFractionDigits: 1 })}`;
   return `${shown} case${n === 1 ? '' : 's'}`;
 }
 
@@ -75,8 +76,8 @@ export function validateProposedQuantity({ amount, unit, packSize, recommended }
       const { below, above } = nearestWholeCases(pieces, pack);
       return {
         code: 'not_whole_cases',
-        message: `${pieces.toLocaleString()} pieces is ${cases.toFixed(2)} cases. This product is ordered in whole `
-          + `cases of ${pack.toLocaleString()} pieces.`,
+        message: `${localeOrDash(pieces)} pieces is ${cases.toFixed(2)} cases. This product is ordered in whole `
+          + `cases of ${localeOrDash(pack)} pieces.`,
         alternatives: [below, above].filter((v) => v >= 0 && !sameQuantity(v, recommended)),
       };
     }
@@ -122,7 +123,7 @@ export function quantityWarnings(row, proposed, { planHasCuts = false } = {}) {
       if (over > 0) {
         warnings.push({
           key: 'above_target',
-          text: `This quantity ends the month above target stock by about ${over.toLocaleString()} pieces `
+          text: `This quantity ends the month above target stock by about ${localeOrDash(over)} pieces `
             + '(opening stock + this order − the month’s forecast, against the target stock).',
         });
       }

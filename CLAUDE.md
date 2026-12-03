@@ -23,8 +23,10 @@ SCOPE FENCE. Only what the prompt names is in scope. Never touch the forecast,
 the LP objective, migrations or frontend files unless told to. Log a side
 finding in one line; do not investigate it.
 
-NUMERIC GATE. Plan invariant: 108 rows, 323,868 pieces, nothing decided (lp_run 11, the merged re-codes of Yuan's R1 (2026-12-02), on the check copy ssm_check since Phase 2a and on live since 2026-12-03 (Phase 3b); before that live held lp_run 10, 115 rows / 330,212 pieces, live 2026-11-13 to 2026-12-03: scripts/apply_calendar_grain.py, the calendar factor computed per product with the December rule; lp_run 9 was 110 / 378,700, lp_run 8 110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988; SPIKE-COPY and GATE-COPY are rehearsal plans of unapplied branches, never live). If a
-change moves either, STOP and report. Pinned manuscript figures are verified,
+NUMERIC GATE. Plan invariant: 108 rows, 323,868 pieces, nothing decided (lp_run 11, the merged re-codes of Yuan's R1 (2026-12-02), on the check copy ssm_check since Phase 2a and on live since 2026-12-03 (Phase 3b); before that live held lp_run 10, 115 rows / 330,212 pieces, live 2026-11-13 to 2026-12-03: scripts/apply_calendar_grain.py, the calendar factor computed per product with the December rule; lp_run 9 was 110 / 378,700, lp_run 8 110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988; SPIKE-COPY and GATE-COPY are rehearsal plans of unapplied branches, never live). That is the MANUSCRIPT PLAN (cycle
+2026-03, real sales). The LIVE DEMO PLAN (cycle 2026-04, lp_run 12, 126 / 1,004,464, on generated March sales since the load of
+2026-12-03) is kept apart: never pinned, never quoted, not under this gate (Kelvin, 2026-12-03; STATE.md, TWO PLANS). If a
+change moves the manuscript plan, STOP and report. Pinned manuscript figures are verified,
 never recomputed into new values.
 
 BLOCKED, DON'T INVENT. A figure must trace to a query, a file or a commit.

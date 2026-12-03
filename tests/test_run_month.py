@@ -97,9 +97,32 @@ def test_loading_again_after_the_abc_ran_is_refused():
 
 # ---- the steps ------------------------------------------------------------------------------------------------------
 
-def test_the_steps_run_load_abc_forecast_lp_in_that_order():
-    assert [s.name for s in rm.plan_steps(_args(slice=["a:b:2026-03"]), py="py")] == ["load", "abc", "forecast", "lp"]
-    assert [s.name for s in rm.plan_steps(_args(), py="py")] == ["abc", "forecast", "lp"]
+def test_the_steps_run_load_abc_forecast_lp_review_flags_in_that_order():
+    assert [s.name for s in rm.plan_steps(_args(slice=["a:b:2026-03"]), py="py")] == ["load", "abc", "forecast", "lp", "review_flags"]
+    assert [s.name for s in rm.plan_steps(_args(), py="py")] == ["abc", "forecast", "lp", "review_flags"]
+
+
+@pytest.mark.parametrize("choice,present", [("on", True), ("off", False)])
+def test_the_review_flags_run_every_time_on_the_forecasts_calendar_setting_and_leave_the_marts_to_the_batch(choice, present):
+    """2026-12-03: the planning summary stayed stale after every load, no flag row existing for the new forecast month."""
+    step = next(s for s in rm.plan_steps(_args(calendar_factor=choice), py="py") if s.name == "review_flags")
+    assert step.cmd[:3] == ["py", "-m", "scripts.compute_review_flags"]
+    assert {"--write", "--no-mart-refresh"} <= set(step.cmd)
+    assert ("--calendar-factor" in step.cmd) is present
+    assert (step.check, step.always, step.optional) == (None, True, True)
+
+
+def test_a_failed_optional_step_is_reported_and_the_run_goes_on():
+    ran, said = [], []
+
+    def runner(cmd):
+        ran.append(cmd[0])
+        return 3 if cmd[0] == "flags" else 0
+
+    steps = [rm.Step("flags", ["flags"], always=True, optional=True), rm.Step("after", ["after"], always=True)]
+    assert rm.run_steps(steps, runner, lambda: dict(NONE_DONE), out=said.append) == 0
+    assert ran == ["flags", "after"]
+    assert any("not needed for the plan" in line for line in said)
 
 
 @pytest.mark.parametrize("choice,present", [("on", True), ("off", False)])

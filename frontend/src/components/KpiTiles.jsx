@@ -5,6 +5,7 @@ import { prefersReducedMotion } from '../theme/motion';
 import './ui/cardParts.css';
 import { changeTone } from '../utils/changeVerdict';
 import { straightPath } from '../utils/smoothPath';
+import { localeOrDash } from '../utils/formatNumber';
 
 // The tile's figure counts up to its served value once, in about 0.6s
 // (2026-11-25, Audrey: animations across the system). Only the number
@@ -201,13 +202,13 @@ export const KpiSplit = ({ parts, label }) => {
             key={p.key}
             className={`kpi-tile-split-seg is-${p.tone}`}
             style={{ flex: `${p.value} 1 0` }}
-            title={`${p.label}: ${p.value.toLocaleString()}`}
+            title={`${p.label}: ${localeOrDash(p.value)}`}
           />
         ))}
       </span>
       <span className="kpi-tile-split-key" aria-hidden="true">
         {shown.map((p) => (
-          <span key={p.key}><i className={`is-${p.tone}`} />{p.value.toLocaleString()} {p.label}</span>
+          <span key={p.key}><i className={`is-${p.tone}`} />{localeOrDash(p.value)} {p.label}</span>
         ))}
       </span>
     </span>

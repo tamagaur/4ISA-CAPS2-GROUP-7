@@ -42,6 +42,7 @@ import {
 } from '../utils/calendarAdjustment';
 import './Charts.css';
 import { LABEL_FORECAST, LABEL_SALES, coverWeeks, weeklyFromSales } from '../utils/threeWeekRule';
+import { localeOrDash } from '../utils/formatNumber';
 
 // X-axis tick + tooltip header for every period-keyed chart on this page:
 // "Jan · 2026" — short month, middle dot, full year. Was the raw 'YYYY-MM'
@@ -1908,7 +1909,7 @@ const AbcInsight = ({ facts, total, units, rules, onOpenClass, tip }) => {
     <span>
       {facts.revenuePct != null
         ? <>Top sellers drive <strong>{facts.revenuePct.toFixed(0)}%</strong> of revenue from just <strong>{pctOf}%</strong> of {units}{when}.</>
-        : <>Top sellers are <strong>{facts.count.toLocaleString()}</strong> of the {total.toLocaleString()} {units} ranked (<strong>{pctOf}%</strong>){when}.</>}
+        : <>Top sellers are <strong>{localeOrDash(facts.count)}</strong> of the {localeOrDash(total)} {units} ranked (<strong>{pctOf}%</strong>){when}.</>}
     </span>
   );
   return (
@@ -1920,7 +1921,7 @@ const AbcInsight = ({ facts, total, units, rules, onOpenClass, tip }) => {
       </p>
       <p className="abc-finding-definition">{definition}</p>
       <ClassListLink facts={facts} onOpenClass={onOpenClass} className="abc-finding-link">
-        See the {facts.count.toLocaleString()} {units} <ArrowRight size={13} aria-hidden="true" />
+        See the {localeOrDash(facts.count)} {units} <ArrowRight size={13} aria-hidden="true" />
       </ClassListLink>
     </div>
   );
@@ -1933,8 +1934,8 @@ const AbcInsight = ({ facts, total, units, rules, onOpenClass, tip }) => {
 // measurable. Red while any is below, green when none is.
 const AbcAtRisk = ({ atRisk }) => {
   const clear = atRisk.below === 0;
-  const below = atRisk.below.toLocaleString();
-  const measurable = atRisk.measurable.toLocaleString();
+  const below = localeOrDash(atRisk.below);
+  const measurable = localeOrDash(atRisk.measurable);
   return (
     <div className={`abc-panel abc-atrisk${clear ? ' is-clear' : ''}`} role="status">
       <span className="abc-atrisk-icon" aria-hidden="true">
@@ -1980,7 +1981,7 @@ const AbcTierCard = ({ facts, onOpenClass = null }) => {
       </p>
       <div className="abc-tier-card-body">
         <div className="abc-tier-card-stat">
-          <p className="abc-tier-card-skus">{facts.count.toLocaleString()}</p>
+          <p className="abc-tier-card-skus">{localeOrDash(facts.count)}</p>
           <p className="abc-tier-card-note">{facts.units}</p>
         </div>
         <div className="abc-tier-card-stat">
@@ -1996,7 +1997,7 @@ const AbcTierCard = ({ facts, onOpenClass = null }) => {
       {/* "Which ones?" — the products behind this class's count, one click
           away. */}
       <ClassListLink facts={facts} onOpenClass={onOpenClass} className="abc-tier-card-link">
-        See the {facts.count.toLocaleString()} {role ? role.name.toLowerCase() : `Class ${facts.tier} ${facts.units}`} <ArrowRight size={12} aria-hidden="true" />
+        See the {localeOrDash(facts.count)} {role ? role.name.toLowerCase() : `Class ${facts.tier} ${facts.units}`} <ArrowRight size={12} aria-hidden="true" />
       </ClassListLink>
     </div>
   );
@@ -2068,7 +2069,7 @@ const AbcHoverTooltip = ({ hover, facts, ringRef }) => {
       <Callout
         color={abcTierColor(facts.tier)}
         period={`Class ${facts.tier}${ABC_TIER_ROLE[facts.tier] ? ` · ${ABC_TIER_ROLE[facts.tier].name}` : ''}`}
-        value={`${facts.count.toLocaleString()} ${facts.units}`}
+        value={`${localeOrDash(facts.count)} ${facts.units}`}
         name={`${facts.skuPct.toFixed(0)}% of ${facts.units}`}
       >
         <CalloutLine>{revenueLine}</CalloutLine>
@@ -2276,7 +2277,7 @@ export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, c
                       <text x={centre} y={centre + 10} textAnchor="middle" className="abc-donut-centre-value">
                         {selectedFacts.revenuePct != null
                           ? `${selectedFacts.revenuePct.toFixed(0)}%`
-                          : selectedFacts.count.toLocaleString()}
+                          : localeOrDash(selectedFacts.count)}
                       </text>
                       <text x={centre} y={centre + 30} textAnchor="middle" className="abc-donut-centre-label">
                         {selectedFacts.revenuePct != null ? 'of revenue' : units}
@@ -2384,8 +2385,8 @@ const tierStockDetail = (row) => {
   // "products": the unit every count here is in.
   return `Class ${row.tier} products — active: ${(row.inStock || 0).toLocaleString()}, `
     + `dead stock (Inactive): ${(row.deadStock || 0).toLocaleString()}`
-    + (pending != null ? `, pending reorder: ${pending.toLocaleString()}` : '')
-    + (noData ? `, no inventory record: ${noData.toLocaleString()}` : '');
+    + (pending != null ? `, pending reorder: ${localeOrDash(pending)}` : '')
+    + (noData ? `, no inventory record: ${localeOrDash(noData)}` : '');
 };
 
 // One bar per ABC tier — `data` is
@@ -2466,7 +2467,7 @@ export const CategoryStockBarWidget = ({
               <CheckCircle2 size={15} aria-hidden="true" />
               <span>
                 No dead stock flagged in {countPhrase} — every one of the{' '}
-                {flaggedTotal.toLocaleString()} classified products with a stock record is marked Active.
+                {localeOrDash(flaggedTotal)} classified products with a stock record is marked Active.
               </span>
             </p>
           )}
@@ -2946,8 +2947,8 @@ export const PortfolioForecastWidget = ({
           <h4>
             <span>Forecast demand · Top sellers</span>
             {gatedSkuCount > 0 && !(gatedSkuCount != null && tierACount) && (
-              <span className="pf-sku-badge" title={`The chart sums ${gatedSkuCount.toLocaleString()} SKUs`}>
-                {gatedSkuCount.toLocaleString()} SKUs{planLabel ? ` · ${planLabel}` : ''}
+              <span className="pf-sku-badge" title={`The chart sums ${localeOrDash(gatedSkuCount)} SKUs`}>
+                {localeOrDash(gatedSkuCount)} SKUs{planLabel ? ` · ${planLabel}` : ''}
               </span>
             )}
             {gatedSkuCount != null && tierACount ? (
@@ -2955,13 +2956,13 @@ export const PortfolioForecastWidget = ({
                 label="Which SKUs are summed"
                 trigger={(
                   <>
-                    <span className="pf-sku-badge">{gatedSkuCount.toLocaleString()} SKUs{planLabel ? ` · ${planLabel}` : ''}</span>
+                    <span className="pf-sku-badge">{localeOrDash(gatedSkuCount)} SKUs{planLabel ? ` · ${planLabel}` : ''}</span>
                     <i className="dash-info-i" aria-hidden="true">i</i>
                   </>
                 )}
                 className="dash-tip-wrap"
               >
-                {`Demand summed across ${gatedSkuCount.toLocaleString()} of the ${tierACount.toLocaleString()} ${tierAUnits}: `
+                {`Demand summed across ${localeOrDash(gatedSkuCount)} of the ${localeOrDash(tierACount)} ${tierAUnits}: `
                   + 'those whose forecasts had a test error below the average month-to-month change in their sales before the test months (MASE below 1), the same check the reorder plan uses, '
                   + 'a check the team adopted, not confirmed by SSM or the adviser. '
                   + `The other ${(tierACount - gatedSkuCount).toLocaleString()} are left out rather than summed on forecasts that failed `
@@ -2985,7 +2986,7 @@ export const PortfolioForecastWidget = ({
             <p className="keep-visible">
               {seriesSpan ? `Pieces per month, ${seriesSpan}` : 'Pieces per month'}
               {gatedSkuCount != null && tierACount
-                ? ` · ${gatedSkuCount.toLocaleString()} of ${tierACount.toLocaleString()} ${tierAUnits} passed the accuracy check`
+                ? ` · ${localeOrDash(gatedSkuCount)} of ${localeOrDash(tierACount)} ${tierAUnits} passed the accuracy check`
                 : ' · planned Class A SKUs'}
             </p>
           )}
@@ -2995,7 +2996,7 @@ export const PortfolioForecastWidget = ({
             <CardLede num={`${formatCompactQty(highlights.next.value, 2)} pcs`}>
               {/* "Pieces of what?" (2026-11-30, adviser D1): the total names what it sums, from the served count. */}
               {gatedSkuCount != null
-                ? <>the sum of {gatedSkuCount.toLocaleString()} products&apos; forecasts for <strong>{formatMonth(highlights.next.period)}</strong></>
+                ? <>the sum of {localeOrDash(gatedSkuCount)} products&apos; forecasts for <strong>{formatMonth(highlights.next.period)}</strong></>
                 : <>forecast for <strong>{formatMonth(highlights.next.period)}</strong></>}
               {highlights.next.low != null && highlights.next.high != null
                 ? ` · likely ${formatCompactQty(highlights.next.low, 2)} – ${formatCompactQty(highlights.next.high, 2)} pcs`
@@ -3225,11 +3226,11 @@ export const PortfolioForecastWidget = ({
             <div className="pf-evidence-box">
               <span className="pf-evidence-label">Passed the check</span>
               <span className="pf-evidence-value">
-                {entryTest.mase_passed.toLocaleString()} of {entryTest.mase_scored.toLocaleString()} top sellers scored
+                {localeOrDash(entryTest.mase_passed)} of {localeOrDash(entryTest.mase_scored)} top sellers scored
               </span>
               <span className="pf-evidence-sub">
                 MASE under {Number(entryTest.mase_gate ?? 1)}
-                {tierACount ? ` · ${tierACount.toLocaleString()} top sellers in all` : ''} · the rest get no order
+                {tierACount ? ` · ${localeOrDash(tierACount)} top sellers in all` : ''} · the rest get no order
               </span>
             </div>
           )}
@@ -3568,14 +3569,14 @@ export const ReorderRecommendationWidget = ({
                     <tr role="row" key={p.urgency} className={`reorder-mini-part${i === 0 ? ' is-first' : ''}`}>
                       <td role="cell" colSpan={5}>
                         <strong>{URGENCY_PART_LABEL[p.urgency] || p.urgency}</strong>
-                        {`: ${p.ordering.toLocaleString()} ordering, of ${p.products.toLocaleString()} in the plan`}
+                        {`: ${localeOrDash(p.ordering)} ordering, of ${localeOrDash(p.products)} in the plan`}
                       </td>
                       <td role="cell" className="reorder-mini-qty">{formatUnits(p.pieces)}</td>
                     </tr>
                   ))}
                   <tr role="row" className="reorder-mini-total">
                     <td role="cell" colSpan={5}>
-                      Total, all {orderCount.toLocaleString()} products ({sortedRows.length.toLocaleString()} most urgent shown)
+                      Total, all {localeOrDash(orderCount)} products ({sortedRows.length.toLocaleString()} most urgent shown)
                     </td>
                     <td role="cell" className="reorder-mini-qty">{formatUnits(totalOrderQty)}</td>
                   </tr>

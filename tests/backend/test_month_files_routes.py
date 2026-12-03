@@ -166,7 +166,9 @@ def test_a_jobs_stage_times_show_while_it_runs_and_are_kept_as_a_run_afterwards(
     monkeypatch.setenv("SUPABASE_DB_URL", LIVE)
     monkeypatch.setattr(mb, "LOGS", tmp_path / "logs")
     code = ("from analytics import stage_clock\nimport time\n"
-            "with stage_clock.stage('validation'):\n    time.sleep(0.05)\nprint('[abc] running', flush=True)\n"
+            "with stage_clock.stage('validation'):\n    time.sleep(0.05)\n"
+            # every real load writes its sales rows; a run without them is a resume (backend/batch_timing.is_resume, 2026-12-03)
+            "with stage_clock.stage('sales_rows'):\n    time.sleep(0.05)\nprint('[abc] running', flush=True)\n"
             "with stage_clock.stage('abc'):\n    time.sleep(0.05)\n")
     job = mb.Job(env_factory=lambda: dict(os.environ))
     pre = [{"e": "start", "k": "check_before_run", "t": datetime.now(timezone.utc).timestamp() - 1, "p": "api"},
@@ -175,13 +177,13 @@ def test_a_jobs_stage_times_show_while_it_runs_and_are_kept_as_a_run_afterwards(
     job.thread.join(timeout=60)
     state = job.state()
     assert state["status"] == "done"
-    assert [r["key"] for r in state["timing"]["rows"]] == ["check_before_run", "validation", "abc"]
+    assert [r["key"] for r in state["timing"]["rows"]] == ["check_before_run", "validation", "sales_rows", "abc"]
     assert all(r["state"] == "done" and r["seconds"] >= 0.04 for r in state["timing"]["rows"][1:])
     assert not any("@@stage" in line for line in job.lines)                         # the markers never reach the page's step list
     assert state["steps"] == [{"stage": "abc", "label": "ABC classification", "state": "running"}]
     (kept,) = mb.store().runs(5)
     assert kept["run_id"] == job.id and kept["kind"] == "plan" and kept["started_by"] == "admin@ssmcapstone.com"
-    assert [r["key"] for r in kept["timing"]["rows"]] == ["check_before_run", "validation", "abc"] and kept["total_seconds"] >= 1
+    assert [r["key"] for r in kept["timing"]["rows"]] == ["check_before_run", "validation", "sales_rows", "abc"] and kept["total_seconds"] >= 1
     app.dependency_overrides[get_current_user] = _admin
     try:
         body = TestClient(app).get("/batch/runs?limit=5").json()
@@ -190,5 +192,5 @@ def test_a_jobs_stage_times_show_while_it_runs_and_are_kept_as_a_run_afterwards(
     assert body["storage"] == "server_disk" and body["runs"][0]["run_id"] == job.id
     # the timer's "usually about" (2026-12-02): this deployment's one completed load is the usual time, stage by stage
     assert body["typical"]["runs"] == 1 and body["typical"]["total_seconds"] == round(kept["total_seconds"], 1)
-    assert set(body["typical"]["stages"]) == {"check_before_run", "validation", "abc"}
+    assert set(body["typical"]["stages"]) == {"check_before_run", "validation", "sales_rows", "abc"}
     assert datetime.fromisoformat(state["server_now"]) <= datetime.now(timezone.utc), "the server's clock rides on every job answer"

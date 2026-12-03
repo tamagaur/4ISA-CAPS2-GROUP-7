@@ -42,7 +42,7 @@ const StageTiming = ({ timing, title, runs = [], typical = null }) => {
               </tfoot>
             </table>
           </div>
-          <p className="mb-small">{usual ? `Usually: the median of the ${usual.runs} completed ${usual.runs === 1 ? 'load' : 'loads'} recorded on this deployment. ` : ''}Indented rows happen inside the step above them. XGBoost is the time spent inside its training and prediction, which are spread through the forecast.</p>
+          <p className="mb-small">{usual ? `Usually: the median of the ${usual.runs} completed ${usual.runs === 1 ? 'load' : 'loads'} recorded on this deployment; a resume of a stopped load is not counted. ` : ''}Indented rows happen inside the step above them. XGBoost is the time spent inside its training and prediction, which are spread through the forecast.</p>
         </>
       )}
       {table.length > 0 && (
@@ -61,7 +61,7 @@ const StageTiming = ({ timing, title, runs = [], typical = null }) => {
                   <tr key={r.id}>
                     <th scope="row">{formatWhen(r.startedAt) || r.id}</th>
                     <td>{monthName(r.month)}</td>
-                    <td>{r.status === 'done' ? 'Finished' : 'Stopped'}</td>
+                    <td>{r.resumed ? 'Resumed: ' : ''}{r.status === 'done' ? (r.resumed ? 'finished' : 'Finished') : (r.resumed ? 'stopped' : 'Stopped')}</td>
                     <td>{r.total ?? ''}</td>
                     {columns.map((c) => <td key={c.key}>{r.cells[c.key] ?? ''}</td>)}
                   </tr>

@@ -101,6 +101,15 @@ class RecommendationItem(BaseModel):
     # the supplier allocation couldn't cover the whole need. 0 when filled;
     # None without a forecast or a stock figure to work it out from.
     short_units: float | None = None
+    # Accepted orders of earlier cycles not yet received (expected_receipt, state 'expected'), in pieces, as the
+    # optimisation counted them into this cycle's opening stock (stock_opening_v, migration 0069): the need is
+    # forecast + rop_i - (current_stock + receipts_on_the_way). 0 when none; None where the view can't be read.
+    receipts_on_the_way: float | None = None
+    receipts_on_the_way_count: int | None = None
+    # Why a row whose stock is below its target orders 0 pieces, in words (2026-12-03: four Critical rows of the
+    # Apr 2026 plan read "0" with no reason, their accepted March orders still on the way). None when it orders, or
+    # when stock already covers the month and the target.
+    zero_order_reason: str | None = None
     # The opening count's "PO Qty" (2026-10-04, migration 0042), in pieces
     # (on_order_cases: as the file records it). INFORMATION ONLY: its meaning
     # is unverified (pending SSM), so it is never subtracted from q_i or any

@@ -7,6 +7,7 @@ import InfoTip from './InfoTip';
 import { CardLede, HowMeasured } from './ui/cardParts';
 import { formatCompactPesos } from '../utils/formatters';
 import './AbcCards.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const pct = (n, of) => (of > 0 ? Math.round((n / of) * 100) : 0);
 
@@ -80,8 +81,8 @@ export const AbcStockCard = ({
                   className={`abc-cover-seg ${SWATCH[b.tone] || 'is-neutral'}`}
                   style={{ flex: `${b.count} 1 0` }}
                   onClick={() => onSegment?.(b)}
-                  title={`${word(b)} (${b.label}): ${b.count.toLocaleString()} of ${total.toLocaleString()} Class A products${b.hover ? ` · ${b.hover}` : ''}. Click to show them in the table below.`}
-                  aria-label={`${word(b)}: ${b.count.toLocaleString()} products, ${pct(b.count, total)}%. Show them in the table below.`}
+                  title={`${word(b)} (${b.label}): ${localeOrDash(b.count)} of ${localeOrDash(total)} Class A products${b.hover ? ` · ${b.hover}` : ''}. Click to show them in the table below.`}
+                  aria-label={`${word(b)}: ${localeOrDash(b.count)} products, ${pct(b.count, total)}%. Show them in the table below.`}
                 >
                   {pct(b.count, total) >= 7 ? `${pct(b.count, total)}%` : ''}
                 </button>
@@ -96,8 +97,8 @@ export const AbcStockCard = ({
               type="button"
               className="abc-cover-bar is-unchecked"
               onClick={() => onClass?.(o.cat)}
-              title={`${o.total.toLocaleString()} products. Only top sellers get a safety stock and target stock in the plan. Click to show them in the table below.`}
-              aria-label={`Class ${o.cat}: ${o.total.toLocaleString()} products, not checked. Show them in the table below.`}
+              title={`${localeOrDash(o.total)} products. Only top sellers get a safety stock and target stock in the plan. Click to show them in the table below.`}
+              aria-label={`Class ${o.cat}: ${localeOrDash(o.total)} products, not checked. Show them in the table below.`}
             >
               Not checked: only top sellers get a target stock
             </button>
