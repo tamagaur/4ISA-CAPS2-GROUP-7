@@ -25,8 +25,9 @@ import { changeCause, excludedAhead, moveTag, pesoPrice, pickLead } from '../uti
 import { changeTone } from '../utils/changeVerdict';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
-import { FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import { getForecastAccuracy } from '../api/dashboard';
+import { generatedMonthsNote } from '../utils/generatedMonths';
 import { CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarSignoffText } from '../utils/calendarAdjustment';
 import { CHART_COLORS, COLORS } from '../theme/colors';
 import { chartAnim } from '../theme/motion';
@@ -37,6 +38,7 @@ import { formatDate, formatMonth } from '../utils/formatDate';
 import './AtRiskProductsModal.css';
 import './PendingCards.css';
 import './RangeCards.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const pct = (share) => (share == null ? '—' : `${(share * 100).toFixed(1)}%`);
 // A missing change (null) prints the not-collected marker, never ₱0 (audit FE-4).
@@ -157,7 +159,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
     ? `At the earlier stock count (${prior.count_date ? formatDate(prior.count_date) : formatMonth(prior.count_period)}):`
     : null;
   const priorRest = priorUsable
-    ? `${prior.products.toLocaleString()} products${prior.pesos != null ? ` worth ${formatCompactPesos(prior.pesos)}` : ''}, `
+    ? `${localeOrDash(prior.products)} products${prior.pesos != null ? ` worth ${formatCompactPesos(prior.pesos)}` : ''}, `
       + (priorChange === 0 ? 'the same number as now.'
         : `${Math.abs(priorChange).toLocaleString()} ${priorChange < 0 ? 'more' : 'fewer'} than now.`)
     : null;
@@ -182,7 +184,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
           One line since 2026-11-05. A product without a price is a gap in
           the sum, so it stays on the line. */}
       <CardLede num={idle.pesos != null ? formatCompactPesos(idle.pesos) : null}>
-        sits in <strong>{idle.products.toLocaleString()} products</strong> that sold nothing in {window}
+        sits in <strong>{localeOrDash(idle.products)} products</strong> that sold nothing in {window}
       </CardLede>
       {/* What to do with it (Technical Adviser, 2 Oct 2026: what to order,
           and what to do with stock that stopped selling). 2026-10-22. */}
@@ -220,7 +222,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
               ))}
               {othersCount > 0 && (
                 <li className="idle-bar-row">
-                  <span className="idle-bar-name">Others ({othersCount.toLocaleString()})</span>
+                  <span className="idle-bar-name">Others ({localeOrDash(othersCount)})</span>
                   <span className="range-note" style={{ margin: 0 }}>the rest of the list</span>
                   <span className="idle-bar-value">{othersPesos != null ? formatCompactPesos(othersPesos) : '—'}</span>
                 </li>
@@ -242,7 +244,7 @@ export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNo
       {idle.products > 0 && (
         <div className="dash-card-footer">
           <button type="button" className="range-card-action" onClick={onOpenList}>
-            See all {idle.products.toLocaleString()} products <ArrowRight size={14} aria-hidden="true" />
+            See all {localeOrDash(idle.products)} products <ArrowRight size={14} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -646,7 +648,7 @@ export const ForecastErrorSummaryCard = ({
         <p className="fc-plan-line" title={planned.label}>
           Products in the order plan{windowText && <>, {windowText}</>}: MAPE, {formatCount(planned.products)} of
           the {formatCount(planned.plan_products)} products in the {formatMonth(String(planned.planning_cycle_date).slice(0, 7))} order plan
-          {planned.lp_run_key != null && <> (LP run {planned.lp_run_key})</>} with no near-zero month (typical product):{' '}
+          {' '}with no near-zero month (typical product):{' '}
           <strong>{onePct(planned.value)}</strong>
           {mape && <>, against {onePct(mape.value)} for all {formatCount(mape.products)} above</>}.
           {otherPlanned > 0 && plannedApart.length > 0 && (
@@ -818,11 +820,11 @@ export const ForecastErrorSummaryCard = ({
                       draws an Area under every Line (its layer order). Neither
                       adds to the hover (tooltipType none): the note does. */}
                   <Area
-                    type="monotone" dataKey="tooHigh" name="Forecast too high" fill={FC_TOO_HIGH} fillOpacity={0.16}
+                    type={LINE_TYPE} dataKey="tooHigh" name="Forecast too high" fill={FC_TOO_HIGH} fillOpacity={0.16}
                     stroke="none" dot={false} activeDot={false} {...chartAnim(0)} tooltipType="none" legendType="none"
                   />
                   <Area
-                    type="monotone" dataKey="tooLow" name="Forecast too low" fill={FC_TOO_LOW} fillOpacity={0.18}
+                    type={LINE_TYPE} dataKey="tooLow" name="Forecast too low" fill={FC_TOO_LOW} fillOpacity={0.18}
                     stroke="none" dot={false} activeDot={false} {...chartAnim(0)} tooltipType="none" legendType="none"
                   />
                   <Line
@@ -892,7 +894,7 @@ export const ForecastErrorSummaryCard = ({
         <button type="button" className="fc-action fc-action-alert" onClick={() => onOpenList(showingBefore ? twinRunId : null)}>
           <AlertTriangle className="fc-action-icon" size={16} aria-hidden="true" />
           <span className="fc-action-text">
-            <strong>{runs.count.toLocaleString()} products</strong> had forecasts that were too high {runs.run_months} or
+            <strong>{localeOrDash(runs.count)} products</strong> had forecasts that were too high {runs.run_months} or
             more months in a row.
           </span>
           <ArrowRight size={14} aria-hidden="true" />
@@ -1060,13 +1062,18 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
     side,
     // A possible code change (backend/recode_candidates, Yuan's D5; the pairs are listed in docs/RECODE_CANDIDATES.md)
     // is flagged, not read as a real entry or exit. A MERGED pair (Yuan's R1) is a real entry or exit: its old code's
-    // history is counted under the new code, said on the second line. Otherwise the tag names the other class or that
+    // history is counted under the new code, said on the second line. D-P2 (Yuan, 2026-12-03): a pair whose unit size
+    // changed reads "Replaced by a new size"; flagged, never merged. Otherwise the tag names the other class or that
     // nothing sold (utils/changeHeadline.moveTag; the mockup's class letter, and "Left" no longer bare).
-    tag: item.recode_candidate && !item.recode_candidate.merged ? 'Possible code change' : moveTag(item, side),
+    tag: item.recode_candidate && !item.recode_candidate.merged
+      ? (item.recode_candidate.kind === 'new_size' ? 'Replaced by a new size' : 'Possible code change')
+      : moveTag(item, side),
     recode: item.recode_candidate && !item.recode_candidate.merged ? item.recode_candidate : null,
     excluded: Boolean(item.recode_candidate && !item.recode_candidate.merged),
     // Name first, SKU code under it (Sir Catubag, 2 Oct 2026: "product name first, code underneath — everywhere").
-    detail: [item.sku_id, item.recode_candidate?.merged ? `merged from ${item.recode_candidate.old_code}` : null]
+    // A merged pair names its old code from either side of the pair (merged_from, 2026-12-03).
+    detail: [item.sku_id, item.recode_candidate?.merged ? `merged from ${item.recode_candidate.old_code}`
+      : item.recode_candidate?.merged_from ? `merged from ${item.recode_candidate.merged_from}` : null]
       .filter(Boolean).join(' · ') || undefined,
     // The served item, for the headline's figures (both periods' pieces and pesos, the price per piece in each).
     raw: item,
@@ -1226,7 +1233,8 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
       // at the last month with sales, so the label is the months actually compared.
       // D6 (Yuan, 2026-12-02): at most 12 months a year apart; a longer range compares its last 12 months.
       lead={(compact ? `Same months a year earlier, compares up to 12 months${changes.capped_to_12_months ? ' (the last 12 months of the range)' : ''}: ${changes.label} vs ${changes.compare_label}` : `${changes.label}, compared with ${changes.compare_label} (compares up to 12 months${changes.capped_to_12_months ? ': the last 12 months of the range' : ''}). Each list starts with the biggest change in revenue.`)
-        + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')}
+        + (compact ? '' : ' The amount beside each product is the change in its revenue between the two periods.')
+        + generatedMonthsNote(changes)}
       leadVisible
       controls={compact ? (
         <ViewBySelect value={shownView} onChange={setView} piecesUnavailable={!piecesServed} />
@@ -1284,8 +1292,8 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                 no {one} can be said to have joined or left the
                 top sellers.{' '}
                 {compareMissing
-                  ? <>Top sellers in {changes.label}: <strong>{p.class_a_count.toLocaleString()}</strong> {noun}.</>
-                  : <>Top sellers in {changes.compare_label}: <strong>{p.compare_class_a_count.toLocaleString()}</strong> {noun}.</>}
+                  ? <>Top sellers in {changes.label}: <strong>{localeOrDash(p.class_a_count)}</strong> {noun}.</>
+                  : <>Top sellers in {changes.compare_label}: <strong>{localeOrDash(p.compare_class_a_count)}</strong> {noun}.</>}
               </p>
             ) : (
               <>
@@ -1298,9 +1306,9 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                 )}
                 {!compact && (
                   <p className="range-note range-change-summary">
-                    Top sellers: <strong>{p.compare_class_a_count.toLocaleString()}</strong> {noun} a year
-                    earlier, <strong>{p.class_a_count.toLocaleString()}</strong> now
-                    (<strong>{p.stayed_count.toLocaleString()}</strong> stayed).{' '}
+                    Top sellers: <strong>{localeOrDash(p.compare_class_a_count)}</strong> {noun} a year
+                    earlier, <strong>{localeOrDash(p.class_a_count)}</strong> now
+                    (<strong>{localeOrDash(p.stayed_count)}</strong> stayed).{' '}
                     {changeTotals(p)}
                   </p>
                 )}
@@ -1340,9 +1348,9 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                     )}
                     {recodeShown > 0 && (
                       <p>
-                        {recodeShown.toLocaleString()} marked &quot;Possible code change&quot;: the product stopped selling while a
-                        near-identical code started around the same month (or the reverse). Not yet confirmed as the same product, so
-                        it never leads the headline.
+                        {recodeShown.toLocaleString()} marked &quot;Possible code change&quot; or &quot;Replaced by a new size&quot;: the
+                        product stopped selling while a near-identical code started around the same month (or the reverse), or a pack
+                        size was replaced by a new size. Unconfirmed until SSM confirms the pair, so it never leads the headline.
                       </p>
                     )}
                   </HowMeasured>

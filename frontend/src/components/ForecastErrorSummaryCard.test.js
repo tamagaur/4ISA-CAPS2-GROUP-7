@@ -95,7 +95,7 @@ const EMPTY_AS_TEXT = /\bnull\b|\bundefined\b|\bNaN\b/;
 test('a full answer: every figure on both lines', () => {
   const out = text(render({ accuracy: fullAnswer() }));
   for (const s of ['8.5%', '32.0%', '32.4%', '31.8%', '38.7%', '4,241', '10,676', '115 of 175', '(median 0.76)', '27.2%',
-    'LP run 10', 'those 39 only', 'near-zero ones included', 'forecast products with a MASE']) {
+    'those 39 only', 'near-zero ones included', 'forecast products with a MASE']) {
     assert.ok(out.includes(s), `missing ${s}`);
   }
 });
@@ -105,7 +105,7 @@ test('a withheld entry test renders, says it is withheld and why, and keeps the 
   assert.ok(out.includes('MASE, plan entry test on the latest forecast'), 'the MASE item is still named');
   assert.ok(out.includes(REASON), 'it gives the reason the answer carries');
   assert.ok(!EMPTY_AS_TEXT.test(out), 'no empty value printed as text');
-  for (const s of ['8.5%', '32.0%', '32.4%', '38.7%', '28.7%', 'LP run 11', '131', '12 have no scored month']) {
+  for (const s of ['8.5%', '32.0%', '32.4%', '38.7%', '28.7%', '131', '12 have no scored month']) {
     assert.ok(out.includes(s), `missing ${s}`);
   }
 });

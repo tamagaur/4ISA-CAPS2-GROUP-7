@@ -10,7 +10,8 @@
 // all give 0 in JavaScript, which is how a missing figure used to print as "₱0" (audit FE-4, 2026-10-20). A real
 // zero still prints as a zero. The backend makes the same distinction (null + a reason vs 0).
 export const NOT_COLLECTED = '—';
-export const isMissing = (value) => value == null || (typeof value === 'number' && Number.isNaN(value));
+// Infinity and NaN are not figures either (a ratio over a zero base): they read as missing, never "₱InfinityB".
+export const isMissing = (value) => value == null || (typeof value === 'number' && !Number.isFinite(value));
 
 // Exact pesos, thousands-separated: ₱1,234,567 (Charts tooltip, purchases tooltip).
 export function formatExactPesos(value) {

@@ -154,13 +154,13 @@ function withCalendar(served, params) {
 // GlobalForecaster.forecast() in global_model.py); each is restated here
 // without adding anything it didn't say. An unknown code is returned as
 // stored, never guessed at — callers keep the raw string in a tooltip.
-const wholeUnits = (value) => Math.round(Number(value)).toLocaleString();
+const wholeUnits = (value) => (value == null || !Number.isFinite(Number(value)) ? '—' : Math.round(Number(value)).toLocaleString());
 const FALLBACK_REASONS = [
   [/^above_historical_max: (\S+) > (\S+)$/, (value, max) => `the model's value (${wholeUnits(value)}) was above this product's highest month (${wholeUnits(max)})`],
   [/^below_zero: (\S+)$/, (value) => `the model's value (${wholeUnits(value)}) was below zero`],
-  [/^xgb_unavailable: (.+)$/, (detail) => `XGBoost wasn't available (${detail})`],
-  [/^xgb_no_forecast: (.+)$/, (detail) => `XGBoost produced no forecast (${detail})`],
-  [/^xgb_failed: (.+)$/, (detail) => `XGBoost failed (${detail})`],
+  [/^xgb_unavailable: (.+)$/, () => 'the machine-learning model (XGBoost) could not run on this server'],
+  [/^xgb_no_forecast: (.+)$/, () => 'the machine-learning model (XGBoost) produced no forecast'],
+  [/^xgb_failed: (.+)$/, () => 'the machine-learning model (XGBoost) failed'],
 ];
 
 export function describeFallbackReason(reason) {

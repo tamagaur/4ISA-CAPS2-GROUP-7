@@ -27,6 +27,7 @@ import ReferencePicture from './ReferenceVisuals';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { OUT_OF_STOCK_NOT_COUNTED, NOT_CONFIRMED, TO_BE_CONFIRMED } from '../labels';
+import { shortParagraphs } from '../utils/shortParagraphs';
 import './DataDictionary.css';
 
 // The order weights entry, filled from the stored plan's lp_model.weights (analytics/params.LP_WEIGHTS, written into
@@ -293,7 +294,7 @@ const entries = {
       caveat: 'Grouping by category is a team assumption; SSM has not sent shelf lives',
       definition: 'The plan’s products holding more than SSM’s 3-week rule, split by whether their goods expire.',
       plain: 'Food products (condiments, cooking aids, dressings, beverages) can expire, so a lot of extra stock there is watched first. Household and personal-care products keep, so extra stock there ties up money but rarely spoils.',
-      technical: 'Weeks of cover per product = stock on hand ÷ (this month’s forecast ÷ weeks in a month). Pieces above the rule = stock on hand minus 3 weeks of that forecast. SSM sends no spoilage figure per product, so the food group is Yuan’s grouping by category (Condiments, Cooking Aids, Dressings, Scratch Cooking Aids, Mini Meals, Other Foods, Other Nutrition, Beverages), pending SSM’s shelf-life list.',
+      technical: 'Weeks of cover per product = stock on hand ÷ (this month’s forecast ÷ weeks in a month). Pieces above the rule = stock on hand minus 3 weeks of that forecast. SSM sends no spoilage figure per product, so the food group is the team’s grouping by category (Condiments, Cooking Aids, Dressings, Scratch Cooking Aids, Mini Meals, Other Foods, Other Nutrition, Beverages), pending SSM’s shelf-life list.',
     },
     {
       term: 'Annual sales and allocation',
@@ -495,7 +496,9 @@ function WordDetail({ word, query, techHit, where, canOpen, prev, next, onPick }
       )}
       <details className="dict-tech" key={techHit ? 'hit' : 'closed'} open={techHit || undefined}>
         <summary>Technical details</summary>
-        <p><Highlight text={entry.technical} query={query} /></p>
+        {shortParagraphs(entry.technical).map((part, i) => (
+          <p key={i}><Highlight text={part} query={query} /></p>
+        ))}
       </details>
       <nav className="dict-word-nav" aria-label="The words before and after">
         {prev ? (

@@ -18,10 +18,10 @@
  },
  "forecast_result_date": "2026-03-01",
  "inputs_sha256": {
-  "accuracy_as_served_rows.csv": "476d84021a27ea3366d38d0b1d9888263935c084d8013c0c5cfabd2f267cf9df",
-  "demand_money.csv": "1ed3f5e84366fac6c8a13d04e4f7e3428dbf72b67804411093fbf27fdc2d5d47",
-  "error_decomposition_row.csv": "a018487b65fe7e5184237ba9d7684375563021272d330ac8c267b401b7d3cca7",
-  "mase_rows.csv": "44eedcc9f8eba9f973864bd11e30a1fe85e698ddb7891c669b0870f60b5d32de"
+  "accuracy_as_served_rows.csv": "3fb92b1626dc8c9189956887014c2902bd14f53a4d3d53088e5019a470b9cefe",
+  "demand_money.csv": "2e3c9b553a7e3b570ecff3ef452d2edd319808a3f331d65ecc5c3e56812be075",
+  "error_decomposition_row.csv": "c6eaa0066c5ca28208bf2e6cc847f1fe7cead6588bdec72252a05f886c8f3f90",
+  "mase_rows.csv": "f680072b97ec9fd3921585fd8f61f8a5390cad4edcb43b33b4dfe7cd98647021"
  },
  "figures": {
   "headline_wape": {

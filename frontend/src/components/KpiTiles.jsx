@@ -5,7 +5,8 @@ import InfoTip from './InfoTip';
 import { prefersReducedMotion } from '../theme/motion';
 import './ui/cardParts.css';
 import { changeTone } from '../utils/changeVerdict';
-import { smoothPath } from '../utils/smoothPath';
+import { straightPath } from '../utils/smoothPath';
+import { localeOrDash } from '../utils/formatNumber';
 
 // The tile's figure counts up to its served value once, in about 0.6s
 // (2026-11-25, Audrey: animations across the system). Only the number
@@ -177,8 +178,8 @@ export const KpiSpark = ({ points, color }) => {
   if (values.length < 2) return null;
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
-  // Smooth like every chart line (utils/smoothPath: Recharts' monotone curve), and drawn in from the left with them.
-  const d = smoothPath(values.map((v, i) => [(i * SPARK_W) / (values.length - 1), SPARK_H - 2 - ((v - min) / span) * (SPARK_H - 4)]));
+  // Straight like every chart line (utils/smoothPath straightPath, 2026-12-03), and drawn in from the left with them.
+  const d = straightPath(values.map((v, i) => [(i * SPARK_W) / (values.length - 1), SPARK_H - 2 - ((v - min) / span) * (SPARK_H - 4)]));
   return (
     <svg className="kpi-tile-spark" width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden="true">
       <path d={d} pathLength="1" className="chart-draw-line" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
@@ -215,13 +216,13 @@ export const KpiSplit = ({ parts, label }) => {
             key={p.key}
             className={`kpi-tile-split-seg is-${p.tone}`}
             style={{ flex: `${p.value} 1 0` }}
-            title={`${p.label}: ${p.value.toLocaleString()}`}
+            title={`${p.label}: ${localeOrDash(p.value)}`}
           />
         ))}
       </span>
       <span className="kpi-tile-split-key" aria-hidden="true">
         {shown.map((p) => (
-          <span key={p.key}><i className={`is-${p.tone}`} />{p.value.toLocaleString()} {p.label}</span>
+          <span key={p.key}><i className={`is-${p.tone}`} />{localeOrDash(p.value)} {p.label}</span>
         ))}
       </span>
     </span>

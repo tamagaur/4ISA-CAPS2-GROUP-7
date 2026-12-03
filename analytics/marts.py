@@ -9,6 +9,15 @@ is one transaction (mart.refresh(): DELETE + INSERT of every derived mart, a few
 readers keep the previous rows until it commits), logged in mart.refresh_log. GET /dashboard
 reads mart.refresh_status and says when a source changed after the last refresh.
 
+THE STATEMENT TIMEOUT (2026-12-03). Supabase sets statement_timeout = 2min for every role without its own (pg_settings source
+"configuration file", /etc/postgresql-custom/platform-defaults.conf, read on live 2026-12-03). On Micro compute, with people browsing, the
+live March load's three refreshes each hit it (job 20261203T105152Z). Every refresh transaction here raises it for ITSELF only, with
+SET LOCAL (REFRESH_STATEMENT_TIMEOUT), which ends with the transaction: no role, database or session setting changes. refresh_marts(),
+refresh_marts_engine() and the manual refresh run the steps as separate committed transactions (refresh_marts_conn): the full refresh
+(mart.refresh(): sales, flow, inventory, idle stock, accuracy), then the planning mart, then the error decomposition, so a slow step never
+holds the others' locks or dead rows, and what committed stays. refresh_marts_cursor() keeps the one-transaction form for callers whose
+own work shares it (the forecast's history capture, the backtests).
+
 After the commit, vacuum_marts() reclaims the replaced rows (VACUUM cannot run inside a
 transaction), so a mart table peaks at its live rows plus one refresh's worth of dead ones.
 
@@ -49,6 +58,10 @@ MART_SCHEMA = "mart"
 # fails and ends the loop.
 MART_TABLES = ("sales_mart", "flow_month", "inventory_mart", "idle_stock", "accuracy_mart", "planning_mart",
                "error_decomposition_row", "error_decomposition")
+# Each refresh transaction's own statement timeout (SET LOCAL; see THE STATEMENT TIMEOUT above). The full refresh took 57 s on live when
+# idle (mart.refresh_log 84, 2026-12-03 08:01 UTC) and passed the platform's 2 min under load; 15 min is about 15 times that idle time.
+REFRESH_STATEMENT_TIMEOUT = "15min"
+
 # mart.refresh()'s arguments since migration 0043 (the stock-limited rule's three numbers).
 REFRESH_SIGNATURE = "refresh(text,integer,text[],numeric,integer,integer)"
 
@@ -96,10 +109,12 @@ def _skip(schema: str | None) -> str | None:
     return None
 
 
-def refresh_marts_cursor(cur, trigger: str, schema: str | None = "public", mart_schema: str = MART_SCHEMA) -> dict | None:
-    """<mart_schema>.refresh() on a psycopg2 cursor, inside the caller's transaction (the
-    caller commits, then calls vacuum_marts). None when skipped."""
-    mart = _mart(mart_schema)
+def raise_statement_timeout(cur) -> None:
+    """This transaction's statement timeout, for this transaction only (SET LOCAL ends with it)."""
+    cur.execute(f"SET LOCAL statement_timeout = '{REFRESH_STATEMENT_TIMEOUT}'")
+
+
+def _full_refresh_missing(cur, schema: str | None, mart: str) -> str | None:
     reason = _skip(schema)
     if reason is None:
         cur.execute(f"SELECT to_regprocedure('{mart}.{REFRESH_SIGNATURE}') IS NOT NULL")
@@ -107,14 +122,60 @@ def refresh_marts_cursor(cur, trigger: str, schema: str | None = "public", mart_
             reason = "migrations 0041/0043 (mart schema, its refresh) are not applied"
     if reason is not None:
         print(f"[marts] refresh skipped: {reason}")
+    return reason
+
+
+def _full_refresh(cur, trigger: str, mart: str) -> dict:
+    cur.execute(f"SELECT {mart}.refresh(%(trigger)s, %(idle_months)s, %(partial)s, %(low_weeks)s, %(avg_months)s, %(avg_min_months)s)", refresh_params(trigger))
+    counts = cur.fetchone()[0]
+    print(f"[marts] refreshed ({trigger}): {counts}")
+    return counts
+
+
+def refresh_marts_cursor(cur, trigger: str, schema: str | None = "public", mart_schema: str = MART_SCHEMA) -> dict | None:
+    """<mart_schema>.refresh() on a psycopg2 cursor, inside the caller's transaction (the
+    caller commits, then calls vacuum_marts). None when skipped. Raises the statement timeout
+    for the rest of the caller's transaction (SET LOCAL)."""
+    mart = _mart(mart_schema)
+    if _full_refresh_missing(cur, schema, mart) is not None:
         return None
     with stage_clock.stage("summary_tables", kind="summary"):
-        cur.execute(f"SELECT {mart}.refresh(%(trigger)s, %(idle_months)s, %(partial)s, %(low_weeks)s, %(avg_months)s, %(avg_min_months)s)", refresh_params(trigger))
-        counts = cur.fetchone()[0]
-        print(f"[marts] refreshed ({trigger}): {counts}")
+        raise_statement_timeout(cur)
+        counts = _full_refresh(cur, trigger, mart)
         planning = refresh_planning_cursor(cur, trigger, schema, mart_schema)
         decomposition = refresh_error_decomposition_cursor(cur, trigger, schema, mart_schema)
     return {**counts, **(planning or {}), **(decomposition or {})}
+
+
+def refresh_marts_conn(conn, trigger: str, schema: str | None = "public", mart_schema: str = MART_SCHEMA,
+                       capture_forecast: tuple[str | None, str | None] | None = None) -> dict | None:
+    """The full refresh as separate transactions on a DB-API connection, each with its own raised statement timeout and
+    committed before the next: (the forecast history capture, when asked: (code_version, created_by)), mart.refresh(), the
+    planning mart, the error decomposition. None when skipped. An exception propagates; the steps that committed stay."""
+    mart = _mart(mart_schema)
+    reason = _skip(schema)
+    if reason is not None:
+        print(f"[marts] refresh skipped: {reason}")
+        return None
+    with stage_clock.stage("summary_tables", kind="summary"):
+        if capture_forecast is not None:
+            cur = conn.cursor()
+            raise_statement_timeout(cur)
+            capture_forecast_cursor(cur, *capture_forecast)
+            conn.commit()
+        cur = conn.cursor()
+        if _full_refresh_missing(cur, schema, mart) is not None:
+            conn.rollback()
+            return None
+        raise_statement_timeout(cur)
+        counts = dict(_full_refresh(cur, trigger, mart))
+        conn.commit()
+        for step in (refresh_planning_cursor, refresh_error_decomposition_cursor):
+            cur = conn.cursor()
+            raise_statement_timeout(cur)
+            counts.update(step(cur, trigger, schema, mart_schema) or {})
+            conn.commit()
+    return counts
 
 
 def refresh_error_decomposition_cursor(cur, trigger: str, schema: str | None = "public",
@@ -174,6 +235,7 @@ def refresh_planning_conn(conn, trigger: str) -> dict | None:
     (the review-flag write): its own transaction; a failure is reported, not raised."""
     try:
         with conn.cursor() as cur:
+            raise_statement_timeout(cur)
             counts = refresh_planning_cursor(cur, trigger)
         conn.commit()
         return counts
@@ -214,9 +276,11 @@ def _failed(trigger: str, exc: Exception) -> None:
           f"[marts] !!! The dashboard reads the previous refresh until this runs: {MANUAL_REFRESH}")
 
 
-def refresh_marts(db_url: str, trigger: str, schema: str | None = "public") -> dict | None:
-    """Refresh in its own committed transaction, then vacuum. For callers that have already
-    committed their own work (the LP run): a failure is reported, not raised."""
+def refresh_marts(db_url: str, trigger: str, schema: str | None = "public",
+                  capture_forecast: tuple[str | None, str | None] | None = None) -> dict | None:
+    """Refresh in its own committed transactions (refresh_marts_conn), then vacuum. For callers that have already
+    committed their own work (the LP run, the monthly batch): a failure is reported, not raised. capture_forecast
+    (code_version, created_by) first keeps forecast_result in the forecast history: a no-op when that run is already kept."""
     import psycopg2
 
     reason = _skip(schema)
@@ -226,9 +290,7 @@ def refresh_marts(db_url: str, trigger: str, schema: str | None = "public") -> d
     try:
         conn = psycopg2.connect(db_url)
         try:
-            cur = conn.cursor()
-            counts = refresh_marts_cursor(cur, trigger, schema)
-            conn.commit()
+            counts = refresh_marts_conn(conn, trigger, schema, capture_forecast=capture_forecast)
         except BaseException:
             conn.rollback()
             raise
@@ -251,12 +313,14 @@ def refresh_marts_engine(engine, trigger: str, schema: str | None = "public") ->
         print(f"[marts] refresh skipped: {reason}")
         return None
     try:
-        with engine.begin() as conn:
-            cur = conn.connection.cursor()
-            try:
-                counts = refresh_marts_cursor(cur, trigger, schema)
-            finally:
-                cur.close()
+        raw = engine.raw_connection()
+        try:
+            counts = refresh_marts_conn(raw, trigger, schema)
+        except BaseException:
+            raw.rollback()
+            raise
+        finally:
+            raw.close()
     except Exception as exc:  # noqa: BLE001 - see _failed
         _failed(trigger, exc)
         return None
@@ -305,12 +369,16 @@ def main() -> int:
     db_url = get_settings().supabase_db_url
     conn = psycopg2.connect(db_url)
     try:
-        cur = conn.cursor()
-        if args.capture_forecast:
-            capture_forecast_cursor(cur, None, getpass.getuser())
-        refresh = refresh_planning_cursor if args.planning_only else refresh_marts_cursor
-        counts = refresh(cur, args.trigger)
-        conn.commit()
+        capture = (None, getpass.getuser()) if args.capture_forecast else None
+        if args.planning_only:
+            cur = conn.cursor()
+            raise_statement_timeout(cur)
+            if capture:
+                capture_forecast_cursor(cur, *capture)
+            counts = refresh_planning_cursor(cur, args.trigger)
+            conn.commit()
+        else:
+            counts = refresh_marts_conn(conn, args.trigger, capture_forecast=capture)
     except BaseException:
         conn.rollback()
         raise

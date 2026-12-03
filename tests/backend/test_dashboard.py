@@ -1156,6 +1156,13 @@ def test_reorder_preview_top5_sorted_by_urgency_full_set_counts():
     assert preview["critical_count"] == 5
     assert preview["low_count"] == preview["urgent_count"] == 2
     assert preview["total_order_qty"] == pytest.approx(80.0)  # 8 rows x q_i=10, full set not just top 5
+    # The breakdown by urgency (2026-12-03): the whole plan, parts adding up to the total.
+    parts = {p["urgency"]: p for p in preview["order_by_urgency"]}
+    assert [p["urgency"] for p in preview["order_by_urgency"]] == ["critical", "urgent", "planned", "no_data"]
+    assert [parts[u]["products"] for u in ("critical", "urgent", "planned", "no_data")] == [5, 2, 1, 0]
+    assert parts["critical"]["pieces"] == 50 and parts["urgent"]["pieces"] == 20 and parts["planned"]["pieces"] == 10
+    assert sum(p["pieces"] for p in preview["order_by_urgency"]) == preview["total_order_qty"]
+    assert sum(p["products"] for p in preview["order_by_urgency"]) == preview["plan_count"]
 
 
 def test_reorder_preview_action_counts_follow_the_reorder_page_rule():
@@ -1225,6 +1232,7 @@ def test_reorder_preview_empty_when_no_pending_recommendations():
         "out_of_stock_by_urgency": {"critical": 0, "urgent": 0, "no_data": 0},
         "act_now": {"out_of_stock": 0, "below_target": 0, "check_manually": 0, "confirm": 0,
                     "out_of_stock_no_order": 0, "total": 0},
+        "order_by_urgency": [{"urgency": u, "products": 0, "ordering": 0, "pieces": 0} for u in ("critical", "urgent", "planned", "no_data")],
         "plan_count": 0, "pending_count": 0, "pending_order_qty": 0,
         "action_counts": {"act_now": 0, "review_later": 0, "no_order": 0},
         "lp_weights": {"cost": 0.45, "service_level": 0.35, "storage": 0.2},

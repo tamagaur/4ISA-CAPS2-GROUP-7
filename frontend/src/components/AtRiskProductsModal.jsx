@@ -18,6 +18,7 @@ import ProductName from './ProductName';
 import { formatCompactPesos } from '../utils/formatters';
 import { formatUnits } from '../utils/formatNumber';
 import './AtRiskProductsModal.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const pct = (share, digits = 1) => (share == null ? '—' : `${(share * 100).toFixed(digits)}%`);
 
@@ -72,7 +73,7 @@ const AtRiskProductsModal = ({
           <li key={step.label} className={`at-risk-step${step.last ? ' is-last' : ''}`}>
             {i > 0 && <ArrowRight size={14} className="at-risk-step-arrow" aria-hidden="true" />}
             <span className="at-risk-step-body">
-              <span className="at-risk-step-value">{step.value.toLocaleString()}</span>
+              <span className="at-risk-step-value">{localeOrDash(step.value)}</span>
               <span className="at-risk-step-label">{step.label}</span>
               {step.note && <span className="at-risk-step-note">{step.note}</span>}
             </span>

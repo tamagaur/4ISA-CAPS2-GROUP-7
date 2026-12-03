@@ -539,6 +539,13 @@ iv_grpconf (no method passes the interval bar on TEST; iv_grpconf is still the n
 | Extra stock the rule needs for the plan's fill rate, PHP M/month, 12 months | 3.17 [0.76, 7.88] | 2.63 [0.68, 7.30] |
 | Extra stock the rule needs for the plan's fill rate, PHP M/month, held out | 7.50 [0.53, 11.27] | 5.95 [0.02, 10.40] |
 
+**Which figure the headline is, and whether "about equal stock" holds (2026-12-03).** The manuscript's "+3.2% stock (interval
+crossing zero), -40% lost sales" is Figure r's 12-month window (Mar 2025-Feb 2026): +3.2 [-1.5, +7.7] -> +2.7 [-1.7, +7.3] stock,
+-39.9 [-58.3, -24.4] -> -40.3 [-59.2, -23.9] lost sales. On that basis "about equal stock" still holds after the merge: the interval
+still crosses zero. On the held-out months (Sep 2025-Feb 2026) Figure r was +8.9 [+1.5, +17.5] before and is +9.1 [+1.9, +17.7]
+after: the plan holds significantly MORE stock there, before and after alike, so the merge changes neither reading. A sentence that
+quotes the held-out window must not say "about equal stock".
+
 ### 9.3 Supply-shortage scenarios, review 5 days, held out (Figure t; lost sales at cost, PHP M over 6 months)
 
 | Ceiling | Served LP lost, before -> after | Proportional rationing minus LP | Equal weeks of cover minus LP | Greedy lost-at-cost minus LP |
@@ -623,3 +630,11 @@ Unchanged images: a, b, f, g, l (their data does not move; their SVGs differed o
 655 measured figures moved: 437 in Phase 2a (sections 2-6 and the full list in the local evidence) and 218 of the 224 values compared in Phase 2b (section 9: Figure r 22 of 22, Figure t 160 of 160, Figure u 34 of 36, Holm 2 of 6; local/recode_merge_2026-12-02/holm/compare_2b.json; each end of an interval counted). 139 of 265 manuscript statements' computed values moved (2a; the 2b figures are not among the 265 checked statements).
 
 **437 (Phase 2a) against 439 (Phase 1).** The same comparison, with two more entries in Phase 1: `actuals_version.key` and `eval_source.actuals_version.key`. They are fingerprints of the actuals table (a hash and the identifier built from it), so they change whenever any actual changes; they are not figures and Phase 2a's comparison leaves them out. The other 437 are the same set in both.
+
+## 12. DATA-7: products not in the opening stock count (Dated record (2026-12-03), Yuan's decision D-P1 batch)
+
+For the manuscript, on the manuscript plan (cycle 2026-03, lp_run 11, 108 rows / 323,868 pieces): **5 of the 108 plan rows are not in the
+opening stock count** (read as 0 on hand, as the LP reads them); **2 of them order** something, **11,472 pieces**, **3.5%** of the plan's
+pieces (11,472 / 323,868 = 3.54%). Query: the plan rows of scripts/demo_session.PLAN_SQL joined to mart.planning_mart.stock_not_in_count,
+on the local copy ssm_check (= live's manuscript plan; plan line of STATE.md), read only, 2026-12-03. No figure moved; the paper is not
+edited here.

@@ -111,3 +111,18 @@ def test_the_live_headline_is_the_frozen_headline_when_the_stored_rows_are_the_f
     for run in sp.HEADLINE_RUNS:
         for k in sp.HEADLINE_KEYS:
             assert abs(got[run][k] - pinned[run][k]) < 1e-9, (run, k)
+
+
+def test_input_hashes_do_not_depend_on_line_endings(tmp_path):
+    """2026-12-03: the pins were hashed on a CRLF Windows checkout, so a rollback on Render (Linux, LF) failed step 3. The hash now
+    normalises line endings: a CRLF copy and an LF copy of the same file hash alike, and equal the pin."""
+    import json
+    from pathlib import Path
+    from scripts.snapshot_published_figures import SNAP_DIR, SNAP_JSON, sha256
+    pins = json.loads(SNAP_JSON.read_text(encoding="utf-8"))["inputs_sha256"]
+    for name, want in pins.items():
+        text = (SNAP_DIR / name).read_bytes().replace(b"\r\n", b"\n")
+        (tmp_path / "lf").write_bytes(text)
+        (tmp_path / "crlf").write_bytes(text.replace(b"\n", b"\r\n"))
+        assert sha256(tmp_path / "lf") == sha256(tmp_path / "crlf") == want, name
+    assert Path  # noqa: B018

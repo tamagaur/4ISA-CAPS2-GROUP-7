@@ -29,7 +29,7 @@ What that says: the running build is older than `36f0b90` (2026-11-06, "Load a m
 when `MONTHLY_BATCH_ENABLED` is true and the database is the local throwaway server, which a Render service never is. So 84 is also exactly the
 figure pinned in `docs/CHAPTER4_CODE_FIGURES.json` on 2026-11-04. **What the probe cannot tell**: which commit between `4f12e24`/`7b91936`
 and `36f0b90^` it is. Every one of them has 84 routes. The `/health` and `/openapi.json` bodies carry no commit id. **DASHBOARD**: the service's
-Events/Deploys tab shows the commit. STATE.md says `thea-dashboardedits` (now `6b7197e`) was pushed to `team` for Render to deploy; it did not
+Events/Deploys tab shows the commit. STATE.md says `Main-Front-&-Back` (now `6b7197e`) was pushed to `team` for Render to deploy; it did not
 deploy that, or this service is not watching that branch.
 
 ## 2. Service settings
@@ -38,7 +38,7 @@ deploy that, or this service is not watching that branch.
 |---|---|---|
 | Type | Web Service | |
 | Repo | `https://github.com/tamagaur/4ISA-CAPS2-GROUP-7` (public; no GitHub login needed to connect it, a Render GitHub link is still the simplest) | |
-| Branch | `thea-dashboardedits` (it is at `6b7197e`, contains everything in `kelvin-be` today). `kelvin-be` on `team` is still at `36f0b90`, missing the top-bar commit | The branch the group chose to deploy (STATE.md) |
+| Branch | `Main-Front-&-Back` (it is at `6b7197e`, contains everything in `kelvin-be` today). `kelvin-be` on `team` is still at `36f0b90`, missing the top-bar commit | The branch the group chose to deploy (STATE.md) |
 | Region | Any. Supabase is `aws-0-ap-south-1` (Mumbai); Singapore is the nearest Render region and keeps the database round trips short (the app is round-trip bound, STATE/speed notes). Choosing it is a judgement, not a repo fact | |
 | Root Directory | **leave empty (repository root)** | The backend imports `analytics/`, `config/`, `scripts/` and starts `scripts.*` as subprocesses from the repo root (`backend/routers/monthly_batch.py` runs `python -m scripts...` with `cwd=REPO`). A root of `backend/` would break all of that. The frontend is in `frontend/` and is deployed on Vercel, not here; with the root empty Render ignores it because the build only installs Python |
 | Runtime | Python 3 | |
@@ -124,7 +124,7 @@ Other things that need attention before trusting a load on the new service:
 
 ## 5. Copy-paste checklist
 
-1. Render > New > Web Service > connect `tamagaur/4ISA-CAPS2-GROUP-7`, branch `thea-dashboardedits`, Root Directory empty.
+1. Render > New > Web Service > connect `tamagaur/4ISA-CAPS2-GROUP-7`, branch `Main-Front-&-Back`, Root Directory empty.
 2. Build `pip install -r requirements.txt`; Start `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`; Health Check Path `/health`.
 3. Environment: `SUPABASE_DB_URL`, `JWT_SECRET_KEY` (new), `CORS_ALLOWED_ORIGINS=https://ssm-dsd.vercel.app`, `FRONTEND_URL=https://ssm-dsd.vercel.app`, `APP_ENV=production`, then the SMTP five, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the `MFA_*` values copied from the old service.
 4. After deploy: `GET <new-url>/health` is 200; `GET <new-url>/docs` is **404** (production); `GET <new-url>/batch/status` is **401** (proves the new code is running; 404 means an old commit).

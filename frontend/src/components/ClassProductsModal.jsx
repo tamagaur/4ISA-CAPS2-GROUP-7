@@ -15,6 +15,8 @@ import ParetoCurve from './ParetoCurve';
 import { labelForPrincipal } from '../principals';
 import './AtRiskProductsModal.css';
 import { gapLabel } from '../utils/gapReasons';
+import { localeOrDash } from '../utils/formatNumber';
+import { generatedMonthsShort } from '../utils/generatedMonths';
 
 const pct = (share, digits = 1) => (share == null ? '—' : `${(share * 100).toFixed(digits)}%`);
 
@@ -36,6 +38,12 @@ const YOY_PRIOR = {
   before_data_began: 'No data a year earlier (records begin Jan 2023)',
 };
 
+// D-P8 (Yuan, 2026-12-03): a percentage on a tiny earlier base reads as a headline (+114,091% on ₱4).
+// Under 1,000 pieces or ₱10,000 on the earlier side, the column says "new" instead of a percentage.
+export const YOY_FLOOR_PIECES = 1000;
+export const YOY_FLOOR_PESOS = 10000;
+const belowFloor = (row) => row.prior_pesos < YOY_FLOOR_PESOS || (row.prior_pieces != null && row.prior_pieces < YOY_FLOOR_PIECES);
+
 export const yoyText = (row) => {
   if (!row || row.pesos == null) {
     const r = row?.pesos_reason;
@@ -45,7 +53,7 @@ export const yoyText = (row) => {
     const r = row.prior_pesos_reason;
     return { text: YOY_PRIOR[r] || `${gapLabel(r)} a year earlier`, tone: null };
   }
-  if (row.prior_pesos == null || row.prior_pesos <= 0) return { text: 'new', tone: null };
+  if (row.prior_pesos == null || row.prior_pesos <= 0 || belowFloor(row)) return { text: 'new', tone: null };
   const change = (row.pesos - row.prior_pesos) / row.prior_pesos;
   // Fewer months of sales a year earlier than now is not a like-for-like
   // year: the figure says how many it had.
@@ -118,7 +126,7 @@ const ClassProductsModal = ({ isOpen, onClose, tier, args, onOpenProduct, onOpen
           <React.Fragment key={block.principal}>
             <p className="at-risk-money">
               {blocks.length > 1 && <strong>{labelForPrincipal(block.principal)}: </strong>}
-              <strong>{block.cls.count.toLocaleString()}</strong> {isCategory ? 'categories' : 'products'} made{' '}
+              <strong>{localeOrDash(block.cls.count)}</strong> {isCategory ? 'categories' : 'products'} made{' '}
               <strong>{pct(block.cls.share)}</strong> of {pareto.label} revenue
               {block.cls.revenue != null && <> (about <strong>{formatCompactPesos(block.cls.revenue)}</strong>)</>}.
             </p>
@@ -150,7 +158,7 @@ const ClassProductsModal = ({ isOpen, onClose, tier, args, onOpenProduct, onOpen
                     </th>
                     <th scope="col">
                       Change (%)
-                      <span className="at-risk-th-sub">vs {priorLabel}</span>
+                      <span className="at-risk-th-sub">vs {priorLabel}{generatedMonthsShort(state.yoy) ? ` · ${generatedMonthsShort(state.yoy)}` : ''}</span>
                     </th>
                   </tr>
                 </thead>

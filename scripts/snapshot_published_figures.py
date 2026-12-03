@@ -66,15 +66,15 @@ KEEP_COLUMNS = {
 def write_frozen(name: str, df: pd.DataFrame, folder: Path = SNAP_DIR) -> None:
     """Write one frozen file with only its KEEP_COLUMNS, in that order."""
     folder.mkdir(parents=True, exist_ok=True)
-    df[KEEP_COLUMNS[name]].to_csv(folder / name, index=False)
+    df[KEEP_COLUMNS[name]].to_csv(folder / name, index=False, lineterminator="\n")
 
 
 def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    """The sha256 of a text file with its line endings normalised to \\n (2026-12-03). A Windows checkout with core.autocrlf=true
+    writes these files with CRLF, a Linux checkout (Render) with LF, the bytes git stores: the pins were hashed on the CRLF bytes, so
+    a rollback on Render failed step 3 ("demand_money.csv ... hash differs") while the same verify passed on Windows. Normalised,
+    both checkouts hash the git blob's bytes."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def doc_sections(text: str, headings: tuple[str, ...]) -> dict[str, str]:

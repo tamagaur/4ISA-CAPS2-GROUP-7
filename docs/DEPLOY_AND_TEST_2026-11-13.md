@@ -9,12 +9,12 @@ of `docs/RENDER_SETUP.md`, which predates three of these findings (SUPABASE_KEY,
 | Thing | Finding |
 |---|---|
 | Backend `https://fourisa-caps2-group-7.onrender.com` | Up (`/health` 200). Serves 84 routes; the repo has 95. The 11 missing are all of `/batch/*`, so **Data Management cannot load or roll back a month on it**. Its route list matches neither `abc-tab-edits` (8010f11) nor Main-BE (4f12e24) exactly. `/docs` is open, so `APP_ENV` is not `production`. CORS already allows `https://ssm-dsd.vercel.app`. Email is off there (`GET /auth/forgot-password` says `email_enabled: false`). |
-| Which branch Render deploys | **Not readable from the repo**: there is no `render.yaml`. The service's Settings tab shows it. Whatever it watches, it is not running any team branch's current tip: `thea-dashboardedits` and `kelvin-be` both have `/batch/*`. |
+| Which branch Render deploys | **Not readable from the repo**: there is no `render.yaml`. The service's Settings tab shows it. Whatever it watches, it is not running any team branch's current tip: `Main-Front-&-Back` and `kelvin-be` both have `/batch/*`. |
 | Frontend `https://ssm-dsd.vercel.app` | Up (200). Its bundle calls the backend above. `ssm-dsd-six.vercel.app` (the local `.env`'s FRONTEND_URL) answers 404. |
 | Unauthenticated access | Every data route answers 401. Only `/health`, `/status` and `GET /auth/forgot-password` answer without a sign-in. |
 
 **What has to happen.** Point both Render and Vercel at branch `kelvin-be` on `https://github.com/tamagaur/4ISA-CAPS2-GROUP-7`
-and deploy. No merge is needed: `kelvin-be` already contains `thea-dashboardedits` (afc4d7e) and `abc-tab-edits` (8010f11). The
+and deploy. No merge is needed: `kelvin-be` already contains `Main-Front-&-Back` (afc4d7e) and `abc-tab-edits` (8010f11). The
 month-load attestation (`docs/MONTH_LOAD_REHEARSAL.json`) matches this code, so a load on live is allowed from it.
 
 ## 2. Settings sheet

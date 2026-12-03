@@ -105,7 +105,7 @@ class _NoQueries:
 def test_every_full_refresh_also_refreshes_the_planning_mart():
     cur = _Cursor()
     assert marts.refresh_marts_cursor(cur, "run_lp") == {"sales_mart": 1, "planning_mart": 3}
-    refreshes = [c for c in cur.calls if "to_regprocedure" not in c]
+    refreshes = [c for c in cur.calls if "to_regprocedure" not in c and "SET LOCAL" not in c]
     assert "mart.refresh(" in refreshes[0] and "mart.refresh_planning(" in refreshes[1]
 
 
@@ -239,7 +239,9 @@ def test_mart_rows_become_the_same_items_the_joined_rows_do(monkeypatch):
     db = _StubDb()
     out = rec._from_mart(db, "pending", "current", None, None, "unilever")
     assert sum("avg_monthly_pieces" in q for q in db.statements) == 1, "one pieces statement per cycle, not removed"
-    assert [i.model_dump() for i in out.items] == [rec._to_item(r, rec._MART_PRESENT).model_dump() for r in rows]
+    # receipts={}: the mart path reads the accepted orders still on the way (rec.receipts_on_the_way; none here).
+    assert [i.model_dump() for i in out.items] == [rec._to_item(r, rec._MART_PRESENT, receipts={}).model_dump() for r in rows]
+    assert sum(":receipt_cycle" in q for q in db.statements) == 1, "one receipts statement per cycle"
     first, second = out.items
     assert (first.urgency, first.current_stock, first.needs_review) == ("URGENT", 240.0, True)
     # Missing from Unilever's count = 0 on hand, as the LP reads it.

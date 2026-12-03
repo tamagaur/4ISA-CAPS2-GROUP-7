@@ -32,12 +32,13 @@ import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod } from './TierBasisLabel';
 import {
-  CANT_CHECK_YET, NOT_CHECKED, OUT_OF_STOCK, RELIABILITY_SHORT, SAMPLE_DATA, STOCK_STATUS_LABEL, TO_BE_CONFIRMED,
+  CANT_CHECK_YET, NOT_CHECKED, OUT_OF_STOCK, RELIABILITY_SHORT, STOCK_STATUS_LABEL, TO_BE_CONFIRMED,
   abcMonthViewLabel, tierLabel,
 } from '../labels';
 import { revenueShareBasis } from '../utils/reorderView';
 import { shareBarWidth } from '../utils/stockBarScale';
 import './ABCClassification.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Story #43 / Manuscript §3.5.5: "flags SKUs approaching tier boundaries."
 // Every rule this page states — the tier cutoffs and the boundary margin —
@@ -45,7 +46,10 @@ import './ABCClassification.css';
 // same numbers the run applied. The legend used to hard-code "3pp" while
 // the stored flags used 2pp; stating the backend's own value can't drift.
 // Fractions (0-1) from the backend, as a percent: "80%", "18.6%".
-const asPct = (fraction, digits = 1) => `${Number((fraction * 100).toFixed(digits))}%`;
+// A missing or non-numeric fraction shows a dash, never "0%" or "NaN%".
+const asPct = (fraction, digits = 1) => (
+  fraction == null || !Number.isFinite(Number(fraction)) ? '—' : `${Number((Number(fraction) * 100).toFixed(digits))}%`
+);
 // "A makes up the first 80% of revenue, B the next 15%, C the last 5%."
 const tierRuleText = (rules) =>
   `Class A makes up the first ${asPct(rules.tier_a_cutoff, 0)} of sales, `
@@ -137,7 +141,7 @@ const NO_TARGET_TEXT = {
 const noTargetDetail = (code, reason) => {
   if (code === 'accuracy') {
     const m = /MASE ([\d.]+)/.exec(reason || '');
-    if (m) return `MASE ${m[1]} (needs below 1)`;
+    if (m) return `MASE ${m[1]} (error vs a naive forecast; needs below 1)`;
   }
   return reason || null;
 };
@@ -205,7 +209,7 @@ const STOCK_BARS_NO_LP = [
 const ordinal = (n) => {
   const v = n % 100;
   const suffix = (v >= 11 && v <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
-  return `${n.toLocaleString()}${suffix}`;
+  return `${localeOrDash(n)}${suffix}`;
 };
 const changeOf = (item) => {
   if (!item.isCurrent) return { text: '—', tone: 'same', title: 'Not ranked this month' };
@@ -639,7 +643,7 @@ const ABCClassification = () => {
   const productShareOf = (tier) => {
     const s = tierSummary.find((t) => t.tier === tier);
     if (!s || s.sku_share == null) return undefined;
-    return `${asPct(s.sku_share)} of the ${currentRunCount.toLocaleString()} ${rowNoun.many} sold in ${windowText}`;
+    return `${asPct(s.sku_share)} of the ${localeOrDash(currentRunCount)} ${rowNoun.many} sold in ${windowText}`;
   };
 
   // 'pass' | 'fail' | 'not_applicable' (too few ranked rows for an 80/20
@@ -652,8 +656,8 @@ const ABCClassification = () => {
   ) : (
     <>
       <strong>Pareto check {paretoCheck.passes ? 'passes' : 'fails'}:</strong>{' '}
-      the top {asPct(paretoCheck.top_fraction, 0)} of {rowNoun.many} ({paretoCheck.top_count.toLocaleString()} of the{' '}
-      {paretoCheck.ranked_count.toLocaleString()} ranked) earn {asPct(paretoCheck.revenue_share)}{' '}
+      the top {asPct(paretoCheck.top_fraction, 0)} of {rowNoun.many} ({localeOrDash(paretoCheck.top_count)} of the{' '}
+      {localeOrDash(paretoCheck.ranked_count)} ranked) earn {asPct(paretoCheck.revenue_share)}{' '}
       {classificationPeriod
         ? (isUnilever ? revenueShareBasis('unilever', formatMonth(classificationPeriod)) : `of ${formatMonth(classificationPeriod)} revenue`)
         : 'of revenue'} —{' '}
@@ -722,9 +726,9 @@ const ABCClassification = () => {
           const phrase = noTargetPhrase(d.noTargetCode);
           reasons.set(phrase, (reasons.get(phrase) || 0) + 1);
         });
-        const parts = [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([phrase, n]) => `${n.toLocaleString()} ${phrase}`);
+        const parts = [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([phrase, n]) => `${localeOrDash(n)} ${phrase}`);
         const notCounted = rows.filter((d) => d.status === 'NO DATA').length;
-        if (notCounted > 0) parts.push(`${notCounted.toLocaleString()} not in the stock count`);
+        if (notCounted > 0) parts.push(`${localeOrDash(notCounted)} not in the stock count`);
         hover = parts.length ? parts.join(' · ') : null;
       }
       return {
@@ -867,7 +871,7 @@ const ABCClassification = () => {
   const catTitle = (item) => {
     if (!item.catPeriod) return `Class ${item.cat}`;
     const when = isPlaceholderPeriod(item.catPeriod, placeholder)
-      ? `${formatMonth(item.catPeriod)} (${SAMPLE_DATA})`
+      ? `${formatMonth(item.catPeriod)} (generated)`
       : formatMonth(item.catPeriod);
     if (item.isCurrent) return `Class ${item.cat} — current ranking (${rankedWhenOf(item, when)})`;
     // Per row, so a Del Monte row keeps its reason in the All view too.
@@ -905,7 +909,7 @@ const ABCClassification = () => {
   // while refetching removed the control the user had just changed. Same
   // fix as Dashboard.jsx's `header`.
   const periodPlaceholderNote = isPlaceholderPeriod(classificationPeriod, placeholder)
-    ? ` — a sample-data month: these classes come from ${SAMPLE_DATA}, not SSM's sales`
+    ? ` — a generated month: these classes come from generated sales, not SSM's files`
     : '';
   // How to read the table's faded rows and its boundary flag, now one item
   // of "About these numbers". The flag is the backend's boundary margin
@@ -1146,13 +1150,13 @@ const ABCClassification = () => {
                   by category). Under All, it includes Del Monte item codes. */}
               {!isDelMonte && unclassifiedCount > 0 && (
                 <li>
-                  {unclassifiedCount.toLocaleString()} products on SSM&apos;s list have no recorded sales up to {periodLabel ?? 'this month'}.
+                  {localeOrDash(unclassifiedCount)} products on SSM&apos;s list have no recorded sales up to {periodLabel ?? 'this month'}.
                   {hasDelMonteRows && ' This count includes Del Monte item codes, which are grouped by category, never one by one.'}
                 </li>
               )}
               {classificationPeriod && (
                 <li>
-                  The {catACount.toLocaleString()} top sellers come from {rankingText}. The Dashboard&apos;s ABC ring
+                  The {localeOrDash(catACount)} top sellers come from {rankingText}. The Dashboard&apos;s ABC ring
                   {canRank ? ' and the Selected range view rank' : ' ranks'} sales over {rangeLabel} instead, so their
                   top-seller count can differ.
                   {canRank && (
@@ -1236,17 +1240,17 @@ const ABCClassification = () => {
             <KpiTile
               label={isUnilever ? 'Not sold in 12 months' : isDelMonte ? 'Not sold this month' : 'Not sold in the period'}
               Icon={Layers}
-              value={carriedCount.toLocaleString()}
+              value={localeOrDash(carriedCount)}
               unit={rowNoun.unit}
               context={[
                 `no sale in ${windowText}, so they keep the class they last had`,
-                `${currentRunCount.toLocaleString()} sold`,
-                boundaryCount > 0 ? `${boundaryCount.toLocaleString()} near a cutoff` : null,
+                `${localeOrDash(currentRunCount)} sold`,
+                boundaryCount > 0 ? `${localeOrDash(boundaryCount)} near a cutoff` : null,
               ].filter(Boolean).join(' · ')}
               tooltip={[
                 ['A', 'B', 'C'].filter((cat) => carriedCountOf(cat) > 0)
                   .map((cat) => `Class ${cat}: ${carriedCountOf(cat).toLocaleString()}`).join(' · '),
-                boundaryCount > 0 ? `${boundaryCount.toLocaleString()} close to a group cutoff may move to another group next month.` : null,
+                boundaryCount > 0 ? `${localeOrDash(boundaryCount)} close to a group cutoff may move to another group next month.` : null,
               ].filter(Boolean)}
             />
           </div>
@@ -1271,8 +1275,8 @@ const ABCClassification = () => {
             <p className="abc-principal-note">
               <strong>Del Monte regrouped its product categories in Jan 2025</strong> — 82 sub-categories
               became 5 categories — so {preRegroupCarriedCount === carriedCount
-                ? `the ${preRegroupCarriedCount.toLocaleString()} rows not sold this month`
-                : `${preRegroupCarriedCount.toLocaleString()} of the ${carriedCount.toLocaleString()} rows not sold this month`}{' '}
+                ? `the ${localeOrDash(preRegroupCarriedCount)} rows not sold this month`
+                : `${localeOrDash(preRegroupCarriedCount)} of the ${localeOrDash(carriedCount)} rows not sold this month`}{' '}
               here are the older sub-categories, last grouped before the change.
             </p>
           )}
@@ -1647,7 +1651,7 @@ const ABCClassification = () => {
                       {/* Sample-data marking on the face, not only in the
                           cell's hover (2026-11-09): same test as catTitle. */}
                       {isPlaceholderPeriod(item.catPeriod, placeholder) && (
-                        <span className="abc-cat-sample">{SAMPLE_DATA}</span>
+                        <span className="abc-cat-sample">generated</span>
                       )}
                     </td>
                     {(() => {
@@ -1673,7 +1677,7 @@ const ABCClassification = () => {
                       ? <td className="table-center">{item.cumulativePct.toFixed(1)}%</td>
                       : <td className="table-center cell-empty" title="Not part of this ranking's total">—</td>}
                     <td>
-                      <span className={getStatusClass(item.status)} title={`stock_status: ${item.status}`}>
+                      <span className={getStatusClass(item.status)} title={`Stock status: ${statusLabel(item.status, lpHidden)}`}>
                         <span className={`abc-status-dot is-${STATUS_TONE[item.status] || 'neutral'}`} aria-hidden="true" />
                         {statusLabel(item.status, lpHidden)}
                       </span>

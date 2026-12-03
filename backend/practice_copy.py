@@ -422,6 +422,8 @@ def _labelled_bytes(raw: bytes, path: str = "", data_keyed: bool = False) -> byt
     if data_keyed:
         generated, uploaded = demo_labels()
         note = demo_note(generated, uploaded)
+    if not raw.strip():          # an empty body is not a JSON answer that lost its label
+        return raw
     try:
         body = json.loads(raw)
     except ValueError:
@@ -456,7 +458,8 @@ class PracticeBodyLabel:
             nonlocal start
             if message["type"] == "http.response.start":
                 ctype = dict(message.get("headers") or []).get(b"content-type", b"")
-                if 200 <= message["status"] < 300 and ctype.startswith(b"application/json"):
+                # 204 / 205 carry no body (the heartbeat answers 204 with a JSON content type): nothing to label.
+                if 200 <= message["status"] < 300 and message["status"] not in (204, 205) and ctype.startswith(b"application/json"):
                     start = message
                     return
                 await send(message)

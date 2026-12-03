@@ -2,7 +2,7 @@
 
 Dated record (2026-12-02, Kelvin's run-through of Yuan's decisions D1-D5 on top of the Dashboard audit of the same day).
 Figures as of 2026-12-02, read on the local copy of live (restored from full_backup_20261130T163346Z); nothing was read from or
-written to live. Starting commit fdd6fa1 (thea-dashboardedits = kelvin-be). No visual redesign: chart types, line style, layout,
+written to live. Starting commit fdd6fa1 (Main-Front-&-Back = kelvin-be). No visual redesign: chart types, line style, layout,
 section order, card designs and colours are unchanged; what changed is which month, value, rule and wording each card shows.
 
 ## Yuan's decisions applied

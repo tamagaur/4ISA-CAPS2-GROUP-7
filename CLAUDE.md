@@ -3,10 +3,13 @@
 Read STATE.md first. Update it before finishing.
 
 REPO (changed 2026-11-05, Kelvin). The team's repo, and the basis for the final deploys, is
-https://github.com/tamagaur/4ISA-CAPS2-GROUP-7 (remote `team`). It holds `thea-dashboardedits` (Audrey's frontend, afc4d7e on 2026-11-13), `abc-tab-edits` (8010f11, 2026-11-06) and `kelvin-be`;
-both team branches are ancestors of `kelvin-be` (unprotected, no rulesets, read with `gh api` 2026-11-05; the repo is PUBLIC). Deploy
-`kelvin-be` to Render and Vercel: `docs/DEPLOY_AND_TEST_2026-11-13.md` is the settings sheet. My branch there is
-`kelvin-be`: made from Main-BE's tip 4f12e24 with `thea-dashboardedits` (7b91936) merged in by `git merge`, never by copying
+https://github.com/tamagaur/4ISA-CAPS2-GROUP-7 (remote `team`). It holds `Main-Front-&-Back` (Audrey's frontend, afc4d7e on 2026-11-13), `abc-tab-edits` (8010f11, 2026-11-06) and `kelvin-be`;
+both team branches are ancestors of `kelvin-be` (unprotected, no rulesets, read with `gh api` 2026-11-05; the repo is PUBLIC). BRANCH
+RENAMED 2026-12-03 by the team on GitHub: `thea-dashboardedits` is now `Main-Front-&-Back`, the repo's default branch; Vercel
+Production and Render deploy it (Render Auto-Deploy off: Yuan presses Deploy). Records before that date that said
+`thea-dashboardedits` were updated to the new name; it is the same branch. The name holds "&": always quote it in a shell
+("Main-Front-&-Back"). Keep `kelvin-be` identical to it. `docs/DEPLOY_AND_TEST_2026-11-13.md` is the settings sheet. My branch there is
+`kelvin-be`: made from Main-BE's tip 4f12e24 with `Main-Front-&-Back` (7b91936) merged in by `git merge`, never by copying
 files. `4ISA-Capstone-Group-7/SSM_DSD` (remote `newrepo`, branches Main-BE, Main-FE, Main-Final) stays as the history; nothing
 new is pushed to it unless the prompt says so. Never touch origin or group7. Never push unless the prompt says so, and read a
 branch's protection before pushing to it. No force, no history rewrite. Stage files by name. At most two sessions at once, and
@@ -20,8 +23,10 @@ SCOPE FENCE. Only what the prompt names is in scope. Never touch the forecast,
 the LP objective, migrations or frontend files unless told to. Log a side
 finding in one line; do not investigate it.
 
-NUMERIC GATE. Plan invariant: 108 rows, 323,868 pieces, nothing decided (lp_run 11, the merged re-codes of Yuan's R1 (2026-12-02), on the check copy ssm_check since Phase 2a and on live since 2026-12-03 (Phase 3b); before that live held lp_run 10, 115 rows / 330,212 pieces, live 2026-11-13 to 2026-12-03: scripts/apply_calendar_grain.py, the calendar factor computed per product with the December rule; lp_run 9 was 110 / 378,700, lp_run 8 110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988; SPIKE-COPY and GATE-COPY are rehearsal plans of unapplied branches, never live). If a
-change moves either, STOP and report. Pinned manuscript figures are verified,
+NUMERIC GATE. Plan invariant: 108 rows, 323,868 pieces, nothing decided (lp_run 11, the merged re-codes of Yuan's R1 (2026-12-02), on the check copy ssm_check since Phase 2a and on live since 2026-12-03 (Phase 3b); before that live held lp_run 10, 115 rows / 330,212 pieces, live 2026-11-13 to 2026-12-03: scripts/apply_calendar_grain.py, the calendar factor computed per product with the December rule; lp_run 9 was 110 / 378,700, lp_run 8 110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988; SPIKE-COPY and GATE-COPY are rehearsal plans of unapplied branches, never live). That is the MANUSCRIPT PLAN (cycle
+2026-03, real sales). The LIVE DEMO PLAN (cycle 2026-04, lp_run 12, 126 / 1,004,464, on generated March sales since the load of
+2026-12-03) is kept apart: never pinned, never quoted, not under this gate (Kelvin, 2026-12-03; STATE.md, TWO PLANS). If a
+change moves the manuscript plan, STOP and report. Pinned manuscript figures are verified,
 never recomputed into new values.
 
 BLOCKED, DON'T INVENT. A figure must trace to a query, a file or a commit.
@@ -51,7 +56,7 @@ Tier A basis (DEC-38; adopted by the team as DEC-42, 2026-11-02; not confirmed b
 
 ## Repo
 Canonical now (2026-11-05): https://github.com/tamagaur/4ISA-CAPS2-GROUP-7, remote `team`, branch `kelvin-be` (mine) beside Audrey's
-`thea-dashboardedits`; the group chooses how these reach a deploy. It is a PUBLIC repo whose history is Main-BE's up to 136edf2,
+`Main-Front-&-Back`; the group chooses how these reach a deploy. It is a PUBLIC repo whose history is Main-BE's up to 136edf2,
 so the per-SKU cost files of hard rule 9 (G14) are already readable there: that is a handover decision (G13), not something a push
 changes. Not changed by this: nothing below about migrations, tests or the database.
 Earlier (still the history): https://github.com/4ISA-Capstone-Group-7/SSM_DSD (UNDERSCORE), remote `newrepo`. Backend went to `Main-BE`, frontend to `Main-FE`; `Main-Final` is the integration branch and took merges by pull request only (a team convention, not GitHub-enforced: branch protection needs GitHub Pro or a public repo, and that repo is private). Local work is on a `kelvin/<name>` branch (`kelvin-be` is the one exception, named by Kelvin on 2026-11-05); push with an explicit refspec. Local `kelvin-etl` still has `newrepo/Main-BE` as its upstream but is stale (174 commits behind on 2026-11-04): do not push from it. Retired (corrected 2026-10-19): `group7` = 4ISA-Capstone-Group-7/SSM-DSD (HYPHEN), whose `kelvin-etl` was the old base branch, and KYG07/Capstone-Project.

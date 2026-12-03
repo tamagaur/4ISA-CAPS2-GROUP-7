@@ -563,7 +563,7 @@ test('the Act Now heading helper words each count', () => {
 test('the Act Now tile and card are read from actNowGroups', () => {
   const page = source('ReorderRecommendations.jsx');
   assert.ok(page.includes('const actNow = actNowGroups(rankedRows, meta?.notPlanned || []);'));
-  assert.ok(page.includes('value={actNow.total.toLocaleString()}'), 'the Act now tile');
+  assert.ok(page.includes('value={localeOrDash(actNow.total)}'), 'the Act now tile');
   assert.ok(page.includes('const actRows = [...actNow.orderFirst, ...actNow.orderNow];'), 'the numbered Act now card');
   assert.ok(!page.includes('topRows.filter(awaitsDecision)'), 'no count of its own');
 });

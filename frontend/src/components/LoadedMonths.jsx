@@ -2,9 +2,10 @@ import React from 'react';
 import { History, RotateCcw } from 'lucide-react';
 import EmptyState from './ui/EmptyState';
 import { formatWhen, loadedStateWord, monthName } from '../utils/monthlyBatchSteps';
+import { localeOrDash } from '../utils/formatNumber';
 
-const pieces = (n) => Math.round(n).toLocaleString('en-US');
-const planText = (plan) => (plan ? `${monthName(plan.cycle)}: ${plan.rows.toLocaleString('en-US')} products, ${pieces(plan.pieces)} pieces` : 'No plan written');
+const pieces = (n) => (n == null ? '—' : Math.round(n).toLocaleString('en-US'));
+const planText = (plan) => (plan ? `${monthName(plan.cycle)}: ${localeOrDash(plan.rows, '—', 'en-US')} products, ${pieces(plan.pieces)} pieces` : 'No plan written');
 
 // The months loaded onto the system, newest first, and (for an admin) the way back. Each rollback point is the system as it was before that month, so
 // rolling a month back also removes the months loaded after it. The words are facts about the input: the sales of these months are generated.
@@ -43,7 +44,7 @@ const LoadedMonths = ({ loaded, released = [], max, canRollback, busy, onRollbac
                   <td>
                     <span className="mb-small">
                       Back to before {monthName(entry.month)}: {entry.restores_to?.rows != null
-                        ? `${entry.restores_to.rows.toLocaleString('en-US')} products, ${pieces(entry.restores_to.pieces)} pieces`
+                        ? `${localeOrDash(entry.restores_to.rows, '—', 'en-US')} products, ${pieces(entry.restores_to.pieces)} pieces`
                         : 'its earlier plan'}
                     </span>
                     <button type="button" className="btn btn-secondary btn-sm mb-rollback-btn" disabled={busy} onClick={() => onRollback(entry.month)}>

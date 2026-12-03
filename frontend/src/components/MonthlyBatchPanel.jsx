@@ -24,6 +24,7 @@ import {
 // Told to the layout when a job that changed the data has ended, so the date range, the caches and the figures on every page are read again.
 export const DATA_CHANGED_EVENT = 'dsd:data-changed';
 import './MonthlyBatchPanel.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const POLL_MS = 2000;
 // One moment, two months, named so the panel and the Reorder page agree: the batch is still closing this month while the Reorder page already
@@ -32,7 +33,7 @@ const planNote = (label, reorderPage, closed) => {
   if (label === reorderPage) return 'On the Reorder page now, not closed';
   return label < reorderPage ? `Last month's plan, ${closed ? 'closed' : 'not closed yet'}` : 'Not made yet';
 };
-const pieces = (n) => Math.round(n).toLocaleString('en-US');
+const pieces = (n) => (n == null ? '—' : Math.round(n).toLocaleString('en-US'));
 const pct = (n) => (n == null ? 'n/a' : `${(n * 100).toFixed(1)}%`);
 
 // What POST /batch/files takes (backend/routers/monthly_batch.py), said where the
@@ -166,8 +167,8 @@ const RunTracker = ({ nodes }) => (
 const PlanRow = ({ label, plan, note, isNew = false }) => (
   <tr className={isNew ? 'is-new' : undefined}>
     <th scope="row">{label}</th>
-    <td>{plan.rows.toLocaleString('en-US')}</td>
-    <td>{plan.ordering.toLocaleString('en-US')}</td>
+    <td>{localeOrDash(plan.rows, '—', 'en-US')}</td>
+    <td>{localeOrDash(plan.ordering, '—', 'en-US')}</td>
     <td>{pieces(plan.pieces)}</td>
     <td>{note}</td>
   </tr>
@@ -349,11 +350,11 @@ const JobOutput = ({ job }) => {
 const ClosedBanner = ({ month, nextMonth, nextPlan, closedAt }) => (
   <div className="mb-result is-closed" role="status">
     <h5><Lock size={16} aria-hidden="true" /> {month} is closed</h5>
-    <p>Its accepted orders are settled against the stock count and its plan is marked closed. Nothing was deleted, and it can be reopened from the command line.</p>
+    <p>Its accepted orders are settled against the stock count and its plan is marked closed. Nothing was deleted, and an administrator can reopen it.</p>
     <dl className="mb-result-facts">
       {closedAt && <div><dt>Closed</dt><dd>{closedAt}</dd></div>}
       <div><dt>Next month</dt><dd>{nextMonth}</dd></div>
-      <div><dt>Its plan</dt><dd>{nextPlan.rows.toLocaleString('en-US')} products, {pieces(nextPlan.pieces)} pieces</dd></div>
+      <div><dt>Its plan</dt><dd>{localeOrDash(nextPlan.rows, '—', 'en-US')} products, {pieces(nextPlan.pieces)} pieces</dd></div>
     </dl>
     <p className="mb-small">Reload the page to move on to {nextMonth}.</p>
   </div>

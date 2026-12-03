@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePoints, smoothPath } from './smoothPath.js';
+import { parsePoints, smoothPath, straightPath } from './smoothPath.js';
 
 test('the path passes through every point, as a curve', () => {
   const d = smoothPath([[0, 10], [10, 0], [20, 6], [30, 2]]);
@@ -22,4 +22,10 @@ test('few points and bad input', () => {
   assert.equal(smoothPath([[0, 0], [5, 5]]), 'M0,0L5,5');
   assert.equal(smoothPath([[0, 0], [Number.NaN, 3], [5, 5]]), 'M0,0L5,5', 'a point with no figure is left out');
   assert.deepEqual(parsePoints('0,1 2,3'), [[0, 1], [2, 3]]);
+});
+
+test('straightPath draws straight segments through every point, skipping a point with no figure', () => {
+  assert.equal(straightPath([[0, 10], [10, 0], [20, 6]]), 'M0,10L10,0L20,6');
+  assert.equal(straightPath([[0, 0], [Number.NaN, 3], [5, 5]]), 'M0,0L5,5');
+  assert.equal(straightPath([]), '');
 });

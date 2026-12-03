@@ -32,12 +32,13 @@ import { demandHighlights } from '../utils/forecastHighlights';
 import MonthTick, { MONTH_TICK_EXTRA_HEIGHT, monthName } from './MonthTick';
 import { Callout, CalloutLine, Callouts } from './ui/ChartParts';
 import { CardLede, HowMeasured } from './ui/cardParts';
-import { COMPARISON_LINE, FORECAST_LINE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, lineHoverDot, useLineShadeId } from './ui/lineDesign';
+import { COMPARISON_LINE, FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import {
   CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarFactorText, calendarSignoffText, calendarYearsText,
 } from '../utils/calendarAdjustment';
 import './Charts.css';
 import { LABEL_SALES, coverWeeks, weeklyFromSales } from '../utils/threeWeekRule';
+import { localeOrDash } from '../utils/formatNumber';
 
 // X-axis tick + tooltip header for every period-keyed chart on this page:
 // "Jan · 2026" — short month, middle dot, full year. Was the raw 'YYYY-MM'
@@ -141,8 +142,8 @@ export const CoverTrendWidget = ({ coverSeries = [], policyTarget = 3 }) => {
                   label={{ value: 'Weeks of stock', angle: -90, position: 'insideLeft', fontSize: 11, fill: CHART_COLORS.axisLabel }}
                 />
                 <Tooltip content={<CoverTooltip policyTarget={policyTarget} />} />
-                <Area type="monotone" dataKey="base" stackId="cover" stroke="none" fill="transparent" {...chartAnim()} />
-                <Area type="monotone" dataKey="excess" stackId="cover" fill={CHART_COLORS.stockSeries} fillOpacity={0.18} stroke="none" {...chartAnim()} />
+                <Area type={LINE_TYPE} dataKey="base" stackId="cover" stroke="none" fill="transparent" {...chartAnim()} />
+                <Area type={LINE_TYPE} dataKey="excess" stackId="cover" fill={CHART_COLORS.stockSeries} fillOpacity={0.18} stroke="none" {...chartAnim()} />
                 <ReferenceLine
                   y={policyTarget}
                   stroke={STATUS_TIERS.loss}
@@ -320,7 +321,7 @@ const weekTicks = (values, policy) => {
   const hi = Math.ceil(top / step) * step;
   return Array.from({ length: hi / step + 1 }, (_, i) => i * step);
 };
-const fmtWeeksValue = (v) => `${Number(v).toFixed(1)} wks`;
+const fmtWeeksValue = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v).toFixed(1)} wks`);
 // The figures a point can carry onto the chart.
 const PLOTTED_FIELDS = [
   'sales', 'stockOnHand', 'received', 'receivedEstimated', 'salesEstimated', 'stockEstimated', 'returns', 'returnsEstimated',
@@ -407,8 +408,8 @@ const WEEKS_LABEL = 'Weeks of stock';
 //   shade of the metric's own colour, and in a bar pair the earlier month is on
 //   the left. Two periods are never added together.
 //     Both           one combo chart: monthly sales as bar pairs, stock value as
-//                    a solid line and the comparison as a dashed one (monotone,
-//                    so a curve never overshoots a month's figure), on one ₱ axis
+//                    a solid line and the comparison as a dashed one (straight from
+//                    month to month), on one ₱ axis
 //                    from ₱0;
 //     Sales          the bar pairs alone;
 //     Inventory,
@@ -1180,7 +1181,7 @@ export const SalesVsStockWidget = ({
     <Line
       key={key}
       {...(estimate || compared ? COMPARISON_LINE : SOLID_LINE)}
-      type="monotone"
+      type={LINE_TYPE}
       dataKey={estimate ? `${key}Line` : key}
       name={key}
       stroke={color}
@@ -1472,24 +1473,65 @@ export const SalesVsStockWidget = ({
                       across, a month is read down from its label. */}
                   <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
                   {/* The months after the latest sales (2026-11-30): shaded and named, never drawn as zero. Last year's
-                      bars still stand in them, from SSM's real 2025 sales. */}
+                      bars still stand in them, from SSM's real 2025 sales. A month after the latest sales that HAS a real
+                      stock count (Mar 2026: the count is real, its sales are not loaded yet; 2026-12-03) is not part of
+                      that zone: only its missing sales are shaded, as a column where its sales bar would stand, from the
+                      floor to just under the count, so the count itself sits outside any shading. */}
                   {latestPeriod && (() => {
                     const ahead = visibleRows.filter((r) => r.period > latestPeriod);
-                    return ahead.length > 0 ? (
-                      <ReferenceArea
-                        x1={ahead[0].period}
-                        x2={ahead[ahead.length - 1].period}
-                        fill="#F1F5F9"
-                        fillOpacity={0.9}
-                        stroke="none"
-                        zIndex={ZONE_Z_INDEX}
-                        label={{
-                          // "Loaded", not "happened" (2026-12-03): a month can be over and still not sent by SSM.
-                          value: ahead.length > 2 ? 'NOT YET LOADED · SALES ARE LOADED MONTHLY' : 'NOT LOADED',
-                          position: 'insideTop', offset: 8, fontSize: 10.5, fontWeight: 700, fill: '#64748B',
-                        }}
-                      />
-                    ) : null;
+                    const counted = drawsStock && salesBars ? ahead.filter((r) => r.stock != null) : [];
+                    const zone = ahead.filter((r) => !counted.includes(r));
+                    return (
+                      <>
+                        {counted.map((r) => (
+                          <ReferenceArea
+                            key={`no-sales-${r.period}`}
+                            x1={r.period}
+                            x2={r.period}
+                            y1={0}
+                            y2={r.stock}
+                            ifOverflow="hidden"
+                            stroke="none"
+                            zIndex={ZONE_Z_INDEX}
+                            shape={({ x, y, width, height }) => {
+                              const gap = 10;   // clear of the count's dot (r 4, ring 2)
+                              const h = Math.max(0, height - gap);
+                              return (
+                                <g>
+                                  <rect x={x + 2} y={y + gap} width={Math.max(0, width - 4)} height={h} fill="#F1F5F9" fillOpacity={0.9} rx={3} />
+                                  {h > 84 && (() => {
+                                    // In this year's bar slot: the right of the pair when last year's bar stands beside it.
+                                    const tx = comparedVisible ? x + width * 0.74 : x + width / 2;
+                                    const ty = y + gap + h / 2;
+                                    return (
+                                      <text x={tx} y={ty} transform={`rotate(-90 ${tx} ${ty})`} textAnchor="middle" dominantBaseline="central"
+                                        fontSize={9.5} fontWeight={700} letterSpacing={0.4} fill="#64748B">
+                                        SALES NOT LOADED
+                                      </text>
+                                    );
+                                  })()}
+                                </g>
+                              );
+                            }}
+                          />
+                        ))}
+                        {zone.length > 0 && (
+                          <ReferenceArea
+                            x1={zone[0].period}
+                            x2={zone[zone.length - 1].period}
+                            fill="#F1F5F9"
+                            fillOpacity={0.9}
+                            stroke="none"
+                            zIndex={ZONE_Z_INDEX}
+                            label={{
+                              // "Loaded", not "happened" (2026-12-03): a month can be over and still not sent by SSM.
+                              value: zone.length > 2 ? 'NOT YET LOADED · SALES ARE LOADED MONTHLY' : 'NOT LOADED',
+                              position: 'insideTop', offset: 8, fontSize: 10.5, fontWeight: 700, fill: '#64748B',
+                            }}
+                          />
+                        )}
+                      </>
+                    );
                   })()}
                   {/* scale="band": a view with no bars would otherwise run its months from
                       edge to edge, out of line with the panel and the highlight. */}
@@ -1900,7 +1942,7 @@ const AbcInsight = ({ facts, total, units, rules, onOpenClass, tip }) => {
     <span>
       {facts.revenuePct != null
         ? <>Top sellers drive <strong>{facts.revenuePct.toFixed(0)}%</strong> of revenue from just <strong>{pctOf}%</strong> of {units}{when}.</>
-        : <>Top sellers are <strong>{facts.count.toLocaleString()}</strong> of the {total.toLocaleString()} {units} ranked (<strong>{pctOf}%</strong>){when}.</>}
+        : <>Top sellers are <strong>{localeOrDash(facts.count)}</strong> of the {localeOrDash(total)} {units} ranked (<strong>{pctOf}%</strong>){when}.</>}
     </span>
   );
   return (
@@ -1912,7 +1954,7 @@ const AbcInsight = ({ facts, total, units, rules, onOpenClass, tip }) => {
       </p>
       <p className="abc-finding-definition">{definition}</p>
       <ClassListLink facts={facts} onOpenClass={onOpenClass} className="abc-finding-link">
-        See the {facts.count.toLocaleString()} {units} <ArrowRight size={13} aria-hidden="true" />
+        See the {localeOrDash(facts.count)} {units} <ArrowRight size={13} aria-hidden="true" />
       </ClassListLink>
     </div>
   );
@@ -1925,8 +1967,8 @@ const AbcInsight = ({ facts, total, units, rules, onOpenClass, tip }) => {
 // measurable. Red while any is below, green when none is.
 const AbcAtRisk = ({ atRisk }) => {
   const clear = atRisk.below === 0;
-  const below = atRisk.below.toLocaleString();
-  const measurable = atRisk.measurable.toLocaleString();
+  const below = localeOrDash(atRisk.below);
+  const measurable = localeOrDash(atRisk.measurable);
   return (
     <div className={`abc-panel abc-atrisk${clear ? ' is-clear' : ''}`} role="status">
       <span className="abc-atrisk-icon" aria-hidden="true">
@@ -1972,7 +2014,7 @@ const AbcTierCard = ({ facts, onOpenClass = null }) => {
       </p>
       <div className="abc-tier-card-body">
         <div className="abc-tier-card-stat">
-          <p className="abc-tier-card-skus">{facts.count.toLocaleString()}</p>
+          <p className="abc-tier-card-skus">{localeOrDash(facts.count)}</p>
           <p className="abc-tier-card-note">{facts.units}</p>
         </div>
         <div className="abc-tier-card-stat">
@@ -1988,7 +2030,7 @@ const AbcTierCard = ({ facts, onOpenClass = null }) => {
       {/* "Which ones?" — the products behind this class's count, one click
           away. */}
       <ClassListLink facts={facts} onOpenClass={onOpenClass} className="abc-tier-card-link">
-        See the {facts.count.toLocaleString()} {role ? role.name.toLowerCase() : `Class ${facts.tier} ${facts.units}`} <ArrowRight size={12} aria-hidden="true" />
+        See the {localeOrDash(facts.count)} {role ? role.name.toLowerCase() : `Class ${facts.tier} ${facts.units}`} <ArrowRight size={12} aria-hidden="true" />
       </ClassListLink>
     </div>
   );
@@ -2060,7 +2102,7 @@ const AbcHoverTooltip = ({ hover, facts, ringRef }) => {
       <Callout
         color={abcTierColor(facts.tier)}
         period={`Class ${facts.tier}${ABC_TIER_ROLE[facts.tier] ? ` · ${ABC_TIER_ROLE[facts.tier].name}` : ''}`}
-        value={`${facts.count.toLocaleString()} ${facts.units}`}
+        value={`${localeOrDash(facts.count)} ${facts.units}`}
         name={`${facts.skuPct.toFixed(0)}% of ${facts.units}`}
       >
         <CalloutLine>{revenueLine}</CalloutLine>
@@ -2268,7 +2310,7 @@ export const ABCDonutWidget = ({ data = [], revenue, rules, emptyReason, note, c
                       <text x={centre} y={centre + 10} textAnchor="middle" className="abc-donut-centre-value">
                         {selectedFacts.revenuePct != null
                           ? `${selectedFacts.revenuePct.toFixed(0)}%`
-                          : selectedFacts.count.toLocaleString()}
+                          : localeOrDash(selectedFacts.count)}
                       </text>
                       <text x={centre} y={centre + 30} textAnchor="middle" className="abc-donut-centre-label">
                         {selectedFacts.revenuePct != null ? 'of revenue' : units}
@@ -2376,8 +2418,8 @@ const tierStockDetail = (row) => {
   // "products": the unit every count here is in.
   return `Class ${row.tier} products — active: ${(row.inStock || 0).toLocaleString()}, `
     + `dead stock (Inactive): ${(row.deadStock || 0).toLocaleString()}`
-    + (pending != null ? `, pending reorder: ${pending.toLocaleString()}` : '')
-    + (noData ? `, no inventory record: ${noData.toLocaleString()}` : '');
+    + (pending != null ? `, pending reorder: ${localeOrDash(pending)}` : '')
+    + (noData ? `, no inventory record: ${localeOrDash(noData)}` : '');
 };
 
 // One bar per ABC tier — `data` is
@@ -2458,7 +2500,7 @@ export const CategoryStockBarWidget = ({
               <CheckCircle2 size={15} aria-hidden="true" />
               <span>
                 No dead stock flagged in {countPhrase} — every one of the{' '}
-                {flaggedTotal.toLocaleString()} classified products with a stock record is marked Active.
+                {localeOrDash(flaggedTotal)} classified products with a stock record is marked Active.
               </span>
             </p>
           )}
@@ -2552,9 +2594,9 @@ export const CategoryStockBarWidget = ({
               cycle, grouped by each SKU's tier in the latest ABC run. */}
           {hasPending && (
             <p className="chart-placeholder-note tier-stock-pending-note">
-              Pending reorder recommendations in the {cycleLabel ? `${cycleLabel} plan` : 'LP\'s current plan'}, in SKUs:{' '}
+              Pending reorder recommendations in the {cycleLabel ? `${cycleLabel} plan` : 'current order plan'}, in SKUs:{' '}
               {data.map((row) => `${row.tier} ${(row.pendingReorderCount || 0).toLocaleString()}`).join(' · ')}.
-              {' '}The LP plans Class A
+              {' '}The order plan (linear programme) plans Class A
               {/* Only true while an older run's rows linger in the cycle —
                   the 2026-09-30 run retired them, leaving B and C at 0. */}
               {data.some((row) => row.tier !== 'A' && (row.pendingReorderCount || 0) > 0)
@@ -2951,8 +2993,8 @@ export const PortfolioForecastWidget = ({
           <h4>
             <span>{hasData && highlights.next ? `Forecast for ${longMonth(highlights.next.period)}, in pieces` : 'Forecast, in pieces'}</span>
             {gatedSkuCount > 0 && !(gatedSkuCount != null && tierACount) && (
-              <span className="pf-sku-badge" title={`The chart sums ${gatedSkuCount.toLocaleString()} products`}>
-                {gatedSkuCount.toLocaleString()} products{planLabel ? ` · ${planLabel}` : ''}
+              <span className="pf-sku-badge" title={`The chart sums ${localeOrDash(gatedSkuCount)} products`}>
+                {localeOrDash(gatedSkuCount)} products{planLabel ? ` · ${planLabel}` : ''}
               </span>
             )}
             {gatedSkuCount != null && tierACount ? (
@@ -2960,16 +3002,16 @@ export const PortfolioForecastWidget = ({
                 label="Which SKUs are summed"
                 trigger={(
                   <>
-                    <span className="pf-sku-badge">{gatedSkuCount.toLocaleString()} products{planLabel ? ` · ${planLabel}` : ''}</span>
+                    <span className="pf-sku-badge">{localeOrDash(gatedSkuCount)} products{planLabel ? ` · ${planLabel}` : ''}</span>
                     <i className="dash-info-i" aria-hidden="true">i</i>
                   </>
                 )}
                 className="dash-tip-wrap"
               >
-                {`Demand summed across ${gatedSkuCount.toLocaleString()} of the ${tierACount.toLocaleString()} ${tierAUnits}: `
+                {`Demand summed across ${localeOrDash(gatedSkuCount)} of the ${localeOrDash(tierACount)} ${tierAUnits}: `
                   + 'those whose forecasts had a test error below the average month-to-month change in their sales before the test months (MASE below 1), the same check the reorder plan uses, '
                   + 'a check the team adopted, not confirmed by SSM or the adviser. '
-                  + `The other ${(tierACount - gatedSkuCount).toLocaleString()} are left out rather than summed on forecasts that failed `
+                  + `The other ${localeOrDash(tierACount != null && gatedSkuCount != null ? tierACount - gatedSkuCount : null)} are left out rather than summed on forecasts that failed `
                   + 'the check, and the plan gives them no order recommendation: their forecast did not pass, or the product '
                   + 'has too little history or no recent sales.'}
                 {piecesShare && (
@@ -2999,7 +3041,7 @@ export const PortfolioForecastWidget = ({
             <p className="keep-visible">
               {seriesSpan ? `Pieces per month, ${seriesSpan}` : 'Pieces per month'}
               {gatedSkuCount != null && tierACount
-                ? ` · ${gatedSkuCount.toLocaleString()} of ${tierACount.toLocaleString()} ${tierAUnits} passed the accuracy check`
+                ? ` · ${localeOrDash(gatedSkuCount)} of ${localeOrDash(tierACount)} ${tierAUnits} passed the accuracy check`
                 : ' · planned Class A SKUs'}
             </p>
           )}
@@ -3010,7 +3052,7 @@ export const PortfolioForecastWidget = ({
               {/* "Pieces of what?" (2026-11-30, adviser D1): the total names what it sums, from the served count. The
                   month is in the title since 2026-12-03, so it is not repeated here. */}
               {gatedSkuCount != null
-                ? <>the sum of {gatedSkuCount.toLocaleString()} products&apos; forecasts</>
+                ? <>the sum of {localeOrDash(gatedSkuCount)} products&apos; forecasts</>
                 : <>forecast for <strong>{formatMonth(highlights.next.period)}</strong></>}
               {highlights.next.low != null && highlights.next.high != null
                 ? ` · likely ${formatCompactQty(highlights.next.low, 2)} – ${formatCompactQty(highlights.next.high, 2)} pcs`
@@ -3147,7 +3189,7 @@ export const PortfolioForecastWidget = ({
                         beneath. The hovered month gets a dot. */}
                     <Area
                       {...SOLID_LINE}
-                      type="monotone"
+                      type={LINE_TYPE}
                       dataKey="actual"
                       name="Actual demand"
                       stroke={PF_ACTUAL}
@@ -3159,7 +3201,7 @@ export const PortfolioForecastWidget = ({
                     />
                     <Line
                       {...FORECAST_LINE}
-                      type="monotone"
+                      type={LINE_TYPE}
                       dataKey="forecast"
                       name="Forecast"
                       stroke={PF_FORECAST}
@@ -3220,7 +3262,7 @@ export const PortfolioForecastWidget = ({
             <span className="pf-evidence-label">How a model is picked</span>
             <span className="pf-evidence-value">By months of sales</span>
             <span className="pf-evidence-sub">
-              3–11 months: 3-month average · 12–23: TSB · 24 or more: XGBoost and the 3-month average, averaged.
+              3–11 months: 3-month average · 12–23: TSB (for products that do not sell every month) · 24 or more: the machine-learning model (XGBoost) and the 3-month average, averaged.
               Fewer than 3: a provisional average.
             </span>
           </div>
@@ -3241,7 +3283,7 @@ export const PortfolioForecastWidget = ({
               <span className="pf-evidence-value">Missed {missPct(comparison.all.miss_used_pct)} of pieces sold</span>
               <span className="pf-evidence-sub">
                 3-month average alone: {missPct(comparison.all.miss_ma3_pct)}
-                {comparison.all.products != null ? ` · ${comparison.all.products.toLocaleString()} products` : ''} · lower is better
+                {comparison.all.products != null ? ` · ${localeOrDash(comparison.all.products)} products` : ''} · lower is better
               </span>
             </div>
           )}
@@ -3249,12 +3291,14 @@ export const PortfolioForecastWidget = ({
             <div className="pf-evidence-box">
               <span className="pf-evidence-label">Passed the check</span>
               <span className="pf-evidence-value">
-                {entryTest.mase_passed.toLocaleString()} of {entryTest.mase_scored.toLocaleString()} top sellers scored
+                {localeOrDash(entryTest.mase_passed)} of {localeOrDash(entryTest.mase_scored)} top sellers scored
               </span>
               <span className="pf-evidence-sub">
                 MASE under {Number(entryTest.mase_gate ?? 1)}
+                {/* MASE spelled out where the median now sits (the team's wording of 2026-12-03, from the old Accuracy box). */}
+                {' (error vs a naive forecast)'}
                 {entryTest.median_mase != null ? `, median ${Number(entryTest.median_mase).toFixed(2)}` : ''}
-                {tierACount ? ` · ${tierACount.toLocaleString()} top sellers in all` : ''} · the rest get no order
+                {tierACount ? ` · ${localeOrDash(tierACount)} top sellers in all` : ''} · the rest get no order
               </span>
             </div>
           )}

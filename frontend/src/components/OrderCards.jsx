@@ -97,7 +97,7 @@ export const PlanOrdersCard = ({
                   </span>
                 ))}
                 <span className="chart-tip-line">The percentages are {LP_WEIGHTS_SOURCE_NOTE}.</span>
-                {inputsArePlaceholders && <span className="chart-tip-line">Cost and capacity figures are placeholders until SSM confirms them.</span>}
+                {inputsArePlaceholders && <span className="chart-tip-line">Cost and capacity figures are assumptions the team set, not confirmed by SSM.</span>}
                 {calendarNote && <span className="chart-tip-line">{calendarNote}</span>}
               </InfoTip>
             )}
@@ -216,7 +216,7 @@ export const PlanOrdersCard = ({
               allocation can&apos;t cover every order, a product comes up short, and its order says by how much. SSM&apos;s
               3-week rule is a separate check on the whole plan&apos;s stock, valued at cost (the card below compares it in
               pieces).
-              {inputsArePlaceholders ? ' Cost and capacity figures are placeholders until SSM confirms them.' : ''}
+              {inputsArePlaceholders ? ' Cost and capacity figures are assumptions the team set, not confirmed by SSM.' : ''}
             </p>
             {calendarSummary && <p>Forecast adjustment: {calendarSummary}</p>}
           </HowMeasured>
@@ -386,7 +386,7 @@ export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = tru
               {windowDays != null ? ` ${windowDays.toFixed(0)} business days` : ' the review period plus lead time'} (SSM’s
               stated practice of weekly orders, delivered 2–3 days later, an assumption the system neither implements nor
               verifies), assuming demand is independent from one day to the next.
-              {c.inputs_are_placeholders ? ' These are placeholder inputs until SSM confirms them, and the headline is sensitive to them.' : ''}
+              {c.inputs_are_placeholders ? ' These inputs are assumptions the team set, not confirmed by SSM, and the headline is sensitive to them.' : ''}
             </p>
           </HowMeasured>
           {open && (

@@ -56,6 +56,7 @@ import { calendarYearView } from './calendarYearView';
 import { LABEL_SALES } from '../utils/threeWeekRule';
 import './Dashboard.css';
 import './Charts.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // value/contextLine for a KPI card whose backend field can be honestly
 // null: blockedReason present -> render "—" with the reason underneath
@@ -1079,7 +1080,7 @@ const Dashboard = () => {
   const portfolioRealOnly = preview && realOnly.has('portfolio_forecast');
   const placeholderNote = (period) => (
     isPlaceholderPeriod(period, placeholder)
-      ? `${periodLabel(period)} is a sample-data month — these classes come from sample data, not SSM's sales.`
+      ? `${periodLabel(period)} is a generated month — these classes come from generated sales, not SSM's.`
       : null
   );
 
@@ -1435,7 +1436,7 @@ const Dashboard = () => {
   const ssTier = safetyStockMetricType(kpis.safety_stock_rate ?? null);
   const belowSs = kpiDisplay(
     exposure.below_count ?? null, exposure.below_count == null ? exposureReason : null,
-    (v) => `${v.toLocaleString()} of ${(exposure.comparable_count ?? 0).toLocaleString()}`,
+    (v) => `${localeOrDash(v)} of ${(exposure.comparable_count ?? 0).toLocaleString()}`,
     // Two dates meet in this figure — the LP plan's safety stock and the
     // stock count it is checked against (the latest count, stock_counts) —
     // so both are named.
@@ -1627,15 +1628,15 @@ const Dashboard = () => {
   const syntheticInRange = rangeSales.synthetic_months || [];
   const monthsText = (list) => list.map(periodLabel).join(', ');
   const rangeSyntheticMark = syntheticInRange.length > 0
-    ? `Includes ${syntheticInRange.length} sample-data month${syntheticInRange.length === 1 ? '' : 's'}`
+    ? `Includes ${syntheticInRange.length} generated month${syntheticInRange.length === 1 ? '' : 's'}`
     : null;
   const allocSyntheticMark = selectedYearView?.syntheticMonths.length > 0
-    ? `Calendar year ${selectedYearView.year} sales include sample-data months: ${monthsText(selectedYearView.syntheticMonths)}`
+    ? `Calendar year ${selectedYearView.year} sales include generated months: ${monthsText(selectedYearView.syntheticMonths)}`
     : null;
   // The chart's sentence quotes two months; say so when either is synthetic.
   const insightSynthetic = syntheticInRange.filter((m) => (data.sales_vs_stock_insight?.text || '').includes(periodLabel(m)));
   const chartSyntheticNote = insightSynthetic.length > 0
-    ? `${monthsText(insightSynthetic)} ${insightSynthetic.length === 1 ? 'is a sample-data month' : 'are sample-data months'}, `
+    ? `${monthsText(insightSynthetic)} ${insightSynthetic.length === 1 ? 'is a generated month' : 'are generated months'}, `
       + 'not SSM\u2019s own figures.'
     : null;
   const annualCard = {
@@ -1687,7 +1688,7 @@ const Dashboard = () => {
     ? `The order quantities are built on the calendar-adjusted forecast (${calendarFactorText(calendarAdj)} for `
       + `${periodLabel(calendarAdj.forecast_period)}, learned from ${calendarYearsText(calendarAdj) || 'earlier years'})`
       + `${calendarSignoffText(calendarAdj.signed_off) ? `, ${calendarSignoffText(calendarAdj.signed_off)}` : ''}`
-      + `${olderPlanRows > 0 ? ` (${olderPlanRows.toLocaleString()} of the ${planRows.toLocaleString()} plan rows predate it)` : ''}.`
+      + `${olderPlanRows > 0 ? ` (${localeOrDash(olderPlanRows)} of the ${localeOrDash(planRows)} plan rows predate it)` : ''}.`
     : null;
   const planCalendarSummary = calendarAdj && !lpHidden && lp.cycle_date && planRows > olderPlanRows
     ? `${calendarFactorText(calendarAdj)} · ${periodLabel(calendarAdj.forecast_period)}`
@@ -1732,18 +1733,24 @@ const Dashboard = () => {
   // One finding per section (F9, 2026-11-09): what the served figures show, then what that means, in words a
   // non-analyst can retell. Built only from values this page already shows; a part with no figure is left out,
   // and no part is a new calculation. Top products and the idle-stock card already lead with their own finding.
-  const actNowCount = actions?.act_now ?? null;
+  // D-P1 (Yuan, 2026-12-03): one count with one name on every page, the Reorder page's Act Now breakdown:
+  // below target + not in the stock count (both in the plan, awaiting a decision). Top sellers outside the plan are not in it.
+  const actNowBlock = lpHidden || noPlan ? null : reorderPreview.act_now || null;
+  const notCountedCount = actNowBlock?.out_of_stock ?? null;
+  const actNowCount = actNowBlock && actNowBlock.below_target != null && actNowBlock.out_of_stock != null
+    ? actNowBlock.below_target + actNowBlock.out_of_stock : actions?.act_now ?? null;
+  const notCountedNote = notCountedCount > 0 ? ` (${localeOrDash(notCountedCount)} not in the stock count)` : '';
   const summaryFinding = (() => {
     const parts = [];
     if (actNowCount != null) {
-      parts.push(`${actNowCount.toLocaleString()} ${actNowCount === 1 ? 'product is' : 'products are'} below target stock and `
-        + `${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
+      parts.push(`${localeOrDash(actNowCount)} ${actNowCount === 1 ? 'product is' : 'products are'} below target or not counted`
+        + `${notCountedNote} and ${actNowCount === 1 ? 'needs' : 'need'} an order decision`);
     }
     if (inventoryCover?.weeks != null) {
       parts.push(`stock covers ${inventoryCover.weeks.toFixed(1)} weeks of sales against SSM's ${policyWeeks}-week rule`);
     }
     if (!belowBlocked && exposure.comparable_count > 0 && exposure.below_count != null) {
-      parts.push(`${exposure.below_count.toLocaleString()} of the ${exposure.comparable_count.toLocaleString()} top sellers checked `
+      parts.push(`${localeOrDash(exposure.below_count)} of the ${localeOrDash(exposure.comparable_count)} top sellers checked `
         + 'are below safety stock');
     }
     if (parts.length === 0) return null;
@@ -1754,14 +1761,14 @@ const Dashboard = () => {
   const salesFinding = selectedYearView?.sales != null && selectedYearView.months > 0 && yoy?.pct != null
     ? `Sales ${selectedYearView.months < 12 ? 'so far ' : ''}in ${selectedYearView.year} are ${formatCompactPesos(selectedYearView.sales)}, `
       + `${yoy.pct >= 0 ? 'up' : 'down'} ${Math.abs(yoy.pct).toFixed(1)}% on ${yoy.label}`
-      + `${selectedYearView.syntheticMonths.length ? ' (counting sample-data months)' : ''}. `
+      + `${selectedYearView.syntheticMonths.length ? ' (counting generated months)' : ''}. `
       + 'The charts below show which years and months moved it, and how stock followed.'
     : null;
   const orderingCount = actions ? reorderPreview.plan_count - actions.no_order : null;
   const orderFinding = actions && reorderPreview.total_order_qty != null
     ? `The plan orders ${Math.round(reorderPreview.total_order_qty).toLocaleString()} pieces across `
-      + `${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}; the `
-      + `${actNowCount.toLocaleString()} below target stock come first.`
+      + `${localeOrDash(orderingCount)} ${orderingCount === 1 ? 'product' : 'products'}; the `
+      + `${localeOrDash(actNowCount)} below target or not counted${notCountedNote} come first.`
     : null;
   // The one high-priority list (backend/act_now.py, the Reorder page's Act Now
   // card): out of stock, below target, and out of stock outside the plan.
@@ -1771,11 +1778,11 @@ const Dashboard = () => {
     `Order recommendations in the ${planLabel || 'current plan'}: the whole plan, as the Reorder page counts it. `
       + 'A row that has been accepted or dismissed stays in it. '
       + (awaitingCount != null
-        ? `${awaitingCount.toLocaleString()} of them still wait for a decision `
+        ? `${localeOrDash(awaitingCount)} of them still wait for a decision `
           + `(${(reorderPreview.pending_order_qty ?? 0).toLocaleString()} pieces). ` : '')
       + 'Undecided rows from earlier plans are not counted.',
     // The tile's own parts (2026-11-28: the old card's labels were described here).
-    'Act now: below target stock and waiting for a decision. Review later: waiting for a decision, not below target. '
+    'Act now: below target or not in the stock count, and waiting for a decision. Review later: waiting for a decision, not below target. '
       + 'Decided: accepted or dismissed. '
       + `Stock is the count that opens the plan${openingCount ? ` (${openingCount})` : ''}; a SKU missing from that `
       + 'count is read as 0 on hand.',
@@ -1822,7 +1829,7 @@ const Dashboard = () => {
       // With synthetic data on, Del Monte's charts fill those months from the
       // demonstration, so the list gives way to what is real and what is not.
       + (preview && data.demonstration?.demonstration
-        ? `Totals and comparisons count those months only; the charts draw the other ${gapMonths.length} as sample data.`
+        ? `Totals and comparisons count those months only; the charts draw the other ${gapMonths.length} as generated.`
         : `No sales on record in ${gapMonths.map(periodLabel).join(', ')}: totals and comparisons cover the other months only.`)
     : null;
   // Months whose sales are generated or filled, not SSM's files (counted
@@ -1830,8 +1837,8 @@ const Dashboard = () => {
   // total on the page passes as SSM's own figure.
   const syntheticMonths = salesTotal?.synthetic_months || [];
   const syntheticNote = syntheticMonths.length > 0
-    ? `${syntheticMonths.length} of the ${salesTotal.months_with_data} months of sales in this range are sample data `
-      + `(generated to complete the months, not from SSM's files): ${syntheticMonths.map(periodLabel).join(', ')}. `
+    ? `${syntheticMonths.length} of the ${salesTotal.months_with_data} months of sales in this range ${syntheticMonths.length === 1 ? 'is' : 'are'} generated `
+      + `(SSM has not sent ${syntheticMonths.length === 1 ? 'that month' : 'those months'}): ${syntheticMonths.map(periodLabel).join(', ')}. `
       + 'Sales totals and comparisons on this page include them.'
     : null;
   const idle = data.idle_stock || {};
@@ -1853,7 +1860,7 @@ const Dashboard = () => {
   const aboveListProps = {
     title: aboveTotals?.above_rule_pesos != null && aboveTotals.above_rule_products != null
       ? `Above SSM's ${aboveWeeks}-week rule: ${formatCompactPesos(aboveTotals.above_rule_pesos)} in `
-        + `${aboveTotals.above_rule_products.toLocaleString()} products`
+        + `${localeOrDash(aboveTotals.above_rule_products)} products`
       : `Above SSM's ${aboveWeeks}-week rule`,
     lede: `Stock beyond ${aboveWeeks} weeks of each product's own sales`,
     subtitle: [
@@ -1874,7 +1881,7 @@ const Dashboard = () => {
       Array.isArray(aboveMeta?.items) && aboveMeta.items.length > 0
         ? noSaleNote(aboveMeta.items)
         : aboveTotals?.no_sale_products > 0
-          ? `${aboveTotals.no_sale_products.toLocaleString()} products had no sale in those months, so all of their stock counts `
+          ? `${localeOrDash(aboveTotals.no_sale_products)} products had no sale in those months, so all of their stock counts `
             + 'as above the rule.'
           : null,
       aboveTotals?.weeks_of_cover != null
@@ -1995,18 +2002,25 @@ const Dashboard = () => {
   const stockPcs = piecesSummary.stock?.available ? piecesSummary.stock : null;
   const showPrevPill = compare === COMPARE_MODES.PREVIOUS || compare === COMPARE_MODES.BOTH;
   const showYearPill = compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH;
-  const monthPill = (point, better) => {
-    if (!point) return null;
+  // D-P3 (Yuan, 2026-12-03): no change pill when either side is a generated month (practice_copy.generated_months:
+  // sales SSM has not sent). The card's range note says the month is generated.
+  const generatedMonths = new Set(data.practice_copy?.generated_months || []);
+  // Sales only: a stock count taken in a generated month is still a real count.
+  const generatedSide = (block, point) => Boolean(block) && block === soldPcs
+    && (Boolean(block.generated_sales_month) || generatedMonths.has(block.period) || generatedMonths.has(point?.period));
+  const monthPill = (point, better, block) => {
+    if (!point || generatedSide(block, point)) return null;
     if (point.change_pct != null) return changePill(`${signedPct(point.change_pct)} vs ${point.label}`, point.change_pct, better);
     return point.reason ? { text: point.reason, tone: 'neutral' } : null;
   };
   // `better` defaults to the served direction; the stock tile passes its own, judged against SSM's rule (stockBetter).
+  // A generated month on either side gives no pill and no verdict (D-P3, generatedSide above).
   const monthPills = (block, better = block?.better) => (block
-    ? [showPrevPill ? monthPill(block.previous, better) : null, showYearPill ? monthPill(block.year_ago, better) : null].filter(Boolean)
+    ? [showPrevPill ? monthPill(block.previous, better, block) : null, showYearPill ? monthPill(block.year_ago, better, block) : null].filter(Boolean)
     : null);
   const monthVerdict = (block, better = block?.better) => (block && better
-    ? [showPrevPill ? changeVerdict(block.previous?.change_pct, better, block.previous?.label) : null,
-        showYearPill ? changeVerdict(block.year_ago?.change_pct, better, block.year_ago?.label) : null]
+    ? [showPrevPill && !generatedSide(block, block.previous) ? changeVerdict(block.previous?.change_pct, better, block.previous?.label) : null,
+        showYearPill && !generatedSide(block, block.year_ago) ? changeVerdict(block.year_ago?.change_pct, better, block.year_ago?.label) : null]
       .filter(Boolean).join(' · ') || null
     : null);
   const salesMonthPesos = kpis.sales_snapshot?.value ?? null;
@@ -2146,8 +2160,8 @@ const Dashboard = () => {
       // "Could run out"). Only when the served figure is above zero; the number itself is unchanged.
       accent: planGaps.more_than_needed.pieces > 0 ? 'above' : null,
       valueTone: planGaps.more_than_needed.pieces > 0 ? 'above' : null,
-      second: `in ${planGaps.more_than_needed.products.toLocaleString()} products${planGaps.more_than_needed.value != null ? ` · ${formatCompactPesos(planGaps.more_than_needed.value)} tied up` : ''}`,
-      context: `of ${planGaps.products.toLocaleString()} products in the plan · ${planFixed}${planCount ? ` · ${periodLabel(planCount.period)} count` : ''}`,
+      second: `in ${localeOrDash(planGaps.more_than_needed.products)} products${planGaps.more_than_needed.value != null ? ` · ${formatCompactPesos(planGaps.more_than_needed.value)} tied up` : ''}`,
+      context: `of ${localeOrDash(planGaps.products)} products in the plan · ${planFixed}${planCount ? ` · ${periodLabel(planCount.period)} count` : ''}`,
       onOpen: () => goTo('dash-stock-need'),
     } : {
       key: 'cover',
@@ -2181,7 +2195,7 @@ const Dashboard = () => {
       tooltip: ['Products in the current plan whose stock on hand is below their safety stock.',
         'Pieces short: what they lack to reach safety stock, summed product by product.',
         'A product missing from the stock count is read as 0 on hand, as the plan reads it.'],
-      value: planGaps.could_run_out.products.toLocaleString(),
+      value: localeOrDash(planGaps.could_run_out.products),
       unit: planGaps.could_run_out.products === 1 ? 'product' : 'products',
       valueTone: planGaps.could_run_out.products > 0 ? 'danger' : null,
       second: planGaps.could_run_out.products > 0
@@ -2200,7 +2214,7 @@ const Dashboard = () => {
       iconTone: 'danger',
       accent: !belowBlocked && exposure.below_count > 0 ? 'danger' : null,
       tooltip: belowTooltip,
-      value: belowBlocked || exposure.below_count == null ? null : exposure.below_count.toLocaleString(),
+      value: belowBlocked || exposure.below_count == null ? null : localeOrDash(exposure.below_count),
       unit: abcUnits,
       valueTone: exposure.below_count > 0 ? 'danger' : null,
       // The products below safety stock against the products checked: the
@@ -2210,10 +2224,10 @@ const Dashboard = () => {
           value={exposure.below_count}
           max={exposure.comparable_count}
           tone={exposure.below_count > 0 ? 'danger' : null}
-          label={`${exposure.below_count.toLocaleString()} of the ${exposure.comparable_count.toLocaleString()} ${abcUnits} checked are below safety stock`}
+          label={`${localeOrDash(exposure.below_count)} of the ${localeOrDash(exposure.comparable_count)} ${abcUnits} checked are below safety stock`}
         />
       ) : null,
-      pill: exposure.comparable_count > 0 ? { text: `of ${exposure.comparable_count.toLocaleString()} checked`, tone: exposure.below_count > 0 ? 'danger' : 'neutral' } : null,
+      pill: exposure.comparable_count > 0 ? { text: `of ${localeOrDash(exposure.comparable_count)} checked`, tone: exposure.below_count > 0 ? 'danger' : 'neutral' } : null,
       context: capitalise(planTierPhrase),
       reason: belowSs.contextLine,
       onOpen: canListAtRisk ? openAtRisk : null,
@@ -2228,10 +2242,10 @@ const Dashboard = () => {
       // Pieces first (2026-11-30, adviser A1/F1): the plan's total order in pieces, the product count beneath.
       value: toOrderCount != null && reorderPreview.total_order_qty != null
         ? Math.round(reorderPreview.total_order_qty).toLocaleString()
-        : toOrderCount != null ? toOrderCount.toLocaleString() : null,
+        : toOrderCount != null ? localeOrDash(toOrderCount) : null,
       unit: toOrderCount != null && reorderPreview.total_order_qty != null ? 'pcs' : toOrderCount === 1 ? 'product' : 'products',
       second: toOrderCount != null && reorderPreview.total_order_qty != null
-        ? `across ${toOrderCount.toLocaleString()} ${toOrderCount === 1 ? 'product' : 'products'}` : null,
+        ? `across ${localeOrDash(toOrderCount)} ${toOrderCount === 1 ? 'product' : 'products'}` : null,
       // The order breakdown: the products that order something, split as the
       // Reorder page counts them (reorder_preview.action_counts). The three
       // parts add up to the value: act now + review later + already decided.
@@ -2242,9 +2256,9 @@ const Dashboard = () => {
             { key: 'reviewLater', label: 'review later', value: actions.review_later, tone: 'plan' },
             { key: 'decided', label: 'decided', value: decidedCount, tone: 'muted' },
           ]}
-          label={`Of the ${orderingCount.toLocaleString()} products to order: ${actions.act_now.toLocaleString()} act now `
-            + `(below target stock, awaiting a decision), ${actions.review_later.toLocaleString()} review later `
-            + `(awaiting a decision), ${decidedCount.toLocaleString()} already decided`}
+          label={`Of the ${localeOrDash(orderingCount)} products to order: ${localeOrDash(actions.act_now)} act now `
+            + `(below target or not counted, awaiting a decision), ${localeOrDash(actions.review_later)} review later `
+            + `(awaiting a decision), ${localeOrDash(decidedCount)} already decided`}
         />
       ) : null,
       // The foot's link (2026-12-03, Kelvin): "See each product →" opens the Reorder Recommendations page, most urgent
@@ -2291,10 +2305,11 @@ const Dashboard = () => {
       // same served figures as the Pieces sold and Stock tiles (stock and rule as the Stock vs rule card reads them).
       visual: soldPcs ? (
         <>
+          {/* A generated month on either side gives no label (D-P3, generatedSide): a null change is left out. */}
           <MiniChanges
             items={[
-              { key: 'previous', change: soldPcs.previous?.change_pct, against: soldPcs.previous?.label, better: 'up' },
-              { key: 'year', change: soldPcs.year_ago?.change_pct, against: soldPcs.year_ago?.label, better: 'up' },
+              { key: 'previous', change: generatedSide(soldPcs, soldPcs.previous) ? null : soldPcs.previous?.change_pct, against: soldPcs.previous?.label, better: 'up' },
+              { key: 'year', change: generatedSide(soldPcs, soldPcs.year_ago) ? null : soldPcs.year_ago?.change_pct, against: soldPcs.year_ago?.label, better: 'up' },
             ]}
           />
           {stockPcs && (
@@ -2326,7 +2341,7 @@ const Dashboard = () => {
       ) : null,
       visual: <MiniShareBar mix={abcMix} label="Each class's share of sales: Class A, B and C" />,
       note: changedCount != null && rangeChanges?.compare_label
-        ? `${changedCount.toLocaleString()} joined or left the top sellers since ${rangeChanges.compare_label}` : null,
+        ? `${localeOrDash(changedCount)} joined or left the top sellers since ${rangeChanges.compare_label}` : null,
       reason: 'No ABC ranking for this range.',
       onOpen: () => goTo('dash-abc'),
     },
@@ -2337,7 +2352,7 @@ const Dashboard = () => {
       text: nextForecast ? (
         <>
           {/* "Pieces of what?" (adviser, 0:50:18): the total names what it sums; the list under it names the largest. */}
-          {portfolioForecast.gated_sku_count > 0 ? `forecast across ${portfolioForecast.gated_sku_count.toLocaleString()} products for ` : 'forecast for '}
+          {portfolioForecast.gated_sku_count > 0 ? `forecast across ${localeOrDash(portfolioForecast.gated_sku_count)} products for ` : 'forecast for '}
           <strong>{formatMonth(nextForecast.period)}</strong>
           {nextForecast.low != null && nextForecast.high != null
             ? ` (likely ${formatCompactQty(nextForecast.low, 2)} – ${formatCompactQty(nextForecast.high, 2)})` : ''}
@@ -2355,7 +2370,7 @@ const Dashboard = () => {
       // "most urgent first" names the order of the list under it: the suggested orders card's own order (Critical,
       // then Urgent, then share of revenue × pieces short).
       text: orderTotal != null
-        ? `to order across ${orderingCount.toLocaleString()} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}${reorderRows.length > 0 ? ', most urgent first' : ''}`
+        ? `to order across ${localeOrDash(orderingCount)} ${orderingCount === 1 ? 'product' : 'products'}${lpCycleLabel ? ` for the ${lpCycleLabel} plan` : ''}${reorderRows.length > 0 ? ', most urgent first' : ''}`
         : null,
       visual: <MiniOrderList rows={reorderRows.slice(0, 3)} />,
       reason: lpHidden ? LP_HIDDEN_NOTE : categoryOnly ? DEL_MONTE_NO_ORDERS_REASON : noPlanNote,
@@ -2439,7 +2454,7 @@ const Dashboard = () => {
                   </strong>
                   {planRows > 0 && olderPlanRows > 0 && (
                     <>
-                      {' '}{olderPlanRows.toLocaleString()} of the {planRows.toLocaleString()} suggested orders
+                      {' '}{localeOrDash(olderPlanRows)} of the {localeOrDash(planRows)} suggested orders
                       {lpCycleLabel ? ` in the ${lpCycleLabel} plan` : ''} predate it.
                     </>
                   )}
@@ -2453,7 +2468,7 @@ const Dashboard = () => {
                     given, so check them on the Reorder page before ordering.
                     {lp.superseded_pending_count > 0 && (
                       <>
-                        {' '}{lp.superseded_pending_count.toLocaleString()} undecided orders from earlier plans are not
+                        {' '}{localeOrDash(lp.superseded_pending_count)} undecided orders from earlier plans are not
                         counted here.
                       </>
                     )}
@@ -2656,7 +2671,7 @@ const Dashboard = () => {
                 revenueLabel={data.abc_revenue?.label || null}
                 coverage={abcCoverage}
                 syntheticNote={rangeSyntheticMark
-                  ? `The revenue ranked here includes ${syntheticInRange.length} sample-data month${syntheticInRange.length === 1 ? '' : 's'}: ${monthsText(syntheticInRange)}.`
+                  ? `The revenue ranked here includes ${syntheticInRange.length} generated month${syntheticInRange.length === 1 ? '' : 's'}: ${monthsText(syntheticInRange)}.`
                   : placeholderNote(data.abc_revenue?.period)}
                 planningNote={data.abc_basis?.differs_from_planning_basis && pagePrincipal !== 'delmonte'
                   ? 'Ranks sales over the range on screen only. The ABC page, the SKU list and the order plan use each principal’s own monthly run '

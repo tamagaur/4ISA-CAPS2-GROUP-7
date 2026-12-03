@@ -38,7 +38,7 @@ export function fileCheckText(check) {
 // What the storage line says: the database keeps files until they are replaced or removed; the server's disk loses them on a restart.
 export function storageNote(monthFiles) {
   if (!monthFiles || monthFiles.durable !== false) return null;
-  return 'Uploaded files are kept on this server only until it restarts or is redeployed (migration 0082 is not applied yet). Upload and run on the same day.';
+  return 'Uploaded files are kept on this server only until it restarts or is redeployed (the server cannot store uploads yet). Upload and run on the same day.';
 }
 
 // The stage table's rows for display, with the totals that follow them.
@@ -88,7 +88,8 @@ export function runComparison(runs) {
     const xgb = rows.find((row) => row.key === 'xgboost');
     cells.xgboost = xgb ? secondsText(xgb.seconds) : null;
     cells.writes = secondsText(r.timing?.totals?.database_writes_seconds);
-    return { id: r.run_id, month: r.month, status: r.status, startedAt: r.started_at, total: secondsText(r.total_seconds), cells };
+    // resumed (GET /batch/runs, 2026-12-03): it finished a load that had stopped, so it is not a full load's time.
+    return { id: r.run_id, month: r.month, status: r.status, resumed: Boolean(r.resumed), startedAt: r.started_at, total: secondsText(r.total_seconds), cells };
   });
   return { columns, table };
 }

@@ -1989,6 +1989,11 @@
 .pieces-shelf-split .is-keeping { border-color: #BFD3EA; background: #F4F8FD; } .pieces-shelf-split .is-keeping b { color: #1E4E8C; }
 .pieces-table.is-shelf { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .pieces-table-name small { font-size: 12px; color: #64748B; }
+/* Money tied up and Stock with no sale (2026-12-03): the full product name reads without hovering at 1366 px. The name
+   wraps instead of ending in an ellipsis, and the two long numeric headings wrap so the name column keeps its room. */
+.pieces-table.is-wrap { grid-template-columns: minmax(150px, 1fr) minmax(0, auto) minmax(0, auto); }
+.pieces-table.is-wrap .pieces-table-name > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
+.pieces-table.is-wrap .pieces-th.is-num { white-space: normal; }
 .pieces-inputs { border: 1px solid #E7EBF0; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
 .pieces-inputs .cell-label { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0F172A; }
 .pieces-inputs ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #334155; line-height: 1.5; }

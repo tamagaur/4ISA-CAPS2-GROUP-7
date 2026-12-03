@@ -647,6 +647,11 @@
   color: var(--color-text-body);
 }
 
+/* Long technical text comes as short paragraphs (shortParagraphs): a small gap between them. */
+.dict-word .dict-tech p + p {
+  margin-top: 0.5rem;
+}
+
 /* The Technical details row spans both columns of the panel's grid, under
    the "How it's computed" label and its text. */
 .dict-method-inner > .dict-tech {

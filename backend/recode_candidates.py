@@ -3,7 +3,7 @@ backend.recode_candidates - product codes that may have been RE-CODED (Yuan's de
 
 An old code stopped selling while a near-identical new code started around the same month (same brand and category;
 names differ only by a variant token such as SOL/STR/SACH/L/S/3C, an abbreviation, or the case count). These are
-CANDIDATES for Yuan to confirm, never pairs: nothing here merges, re-points or re-scores a product. Until a pair is
+CANDIDATES to confirm, never pairs: nothing here merges, re-points or re-scores a product. Until a pair is
 confirmed the page only flags it: the Dashboard's "Changes in the top sellers" marks it "possible code change" and
 leaves it out of the biggest-drop headline, and SKU Forecast says "stopped selling - possible code change to <new>".
 
@@ -20,6 +20,8 @@ file that the database has not merged yet reads as the candidate it still is (20
 are used.
 """
 from __future__ import annotations
+
+import re
 
 from analytics import recode_pairs
 
@@ -126,7 +128,57 @@ CANDIDATES: tuple[tuple[str, str, str, str, str, str, str], ...] = (
     ('69617845', 'KNORR SINIGANG GABI+KOPIKOTP 24(6+1)X22G', '65459782', 'KNORR SINIGANG GABI+KOPIKOTP 24(6+1)22G', '2026-01', 'MEDIUM', 'unconfirmed'),
     ('67655817', 'SUNSILK SH STRONG&LONG 24X180ML', '64888507', 'SUNSILK SH STRONG & LONG SP 24X180ML', '2026-02', 'MEDIUM', 'unconfirmed'),
     ('67655819', 'SUNSILK SH STRONG&LONG(SKYRISE) 12X350ML', '64888538', 'SUNSILK SH STRONG & LONG SP 12X350ML', '2026-02', 'MEDIUM', 'unconfirmed'),
+    # TOP-SELLER REVIEW (2026-12-03, Kelvin's brief): pairs the 2026-12-02 detector did not list as HIGH or MEDIUM, found on the
+    # Dashboard's "Changes in the top sellers" (2025-03..2026-02 vs 2024-03..2025-02, the local copy of live): the same name once a
+    # brand written short (REXONA ~ REX, CREAMSILK ~ CREAM SILK) and the detector's abbreviations are allowed, the case count kept, the
+    # unit size the same or changed a little (10 -> 15 ML, 24 -> 22 ML, 66 -> 64 G). The detector dropped them before scoring (brand word
+    # differs; one added word at name similarity under 0.85) or scored them LOW (pack size differs). Flagged only, like every
+    # candidate here; nothing merges them. docs/RECODE_CANDIDATES.md, "Top-seller review".
+    ('68705296', 'BREEZE POWDER ROSE GOLD PERFUME 144X66G', '64342777', 'BREEZE POWDER ROSE GOLD PERFUME 144X64G', '2024-05', 'LOW', 'unconfirmed'),
+    ('68889260', 'BREEZE PWD ACBLCH 24X(6+1)X(70G+70G)', '64387299', 'BREEZE PWD ACBLCH 24X(6+1)X(66G+66G)', '2024-07', 'LOW', 'unconfirmed'),
+    ('68889261', 'BREEZE PWD ROSE GOLD 24X(6+1)X(66G+66G)', '64387300', 'BREEZE PWD ROSE GOLD 24X(6+1)X(64G+64G)', '2024-08', 'LOW', 'unconfirmed'),
+    ('68562304', 'REXONA DLN POWDER DRY BRGHT 360X3ML', '64824382', 'REX WMN DLN POWDER DRY + BRGHT 360X3ML', '2024-10', 'LOW', 'unconfirmed'),
+    ('68555457', 'REXONA W MRO PWDR DRY + BRGHTNNG 24X25ML', '64824378', 'REX W MRO PWDR DRY + BRGHTENING 24X25ML', '2024-10', 'LOW', 'unconfirmed'),
+    ('69695565', 'REXONA WMN RO PWDR DRY BRT 72H 24X45ML', '64824374', 'REX WMN RO POWDER DRY BRIGHT 72H 24X45ML', '2024-10', 'LOW', 'unconfirmed'),
+    ('67462919', 'CREAM SILK TRI-KRATIN REP SHINE 288X10ML', '64356043', 'CREAM SILK TRI-KRTN SCD REP SHN 288X15ML', '2024-11', 'LOW', 'unconfirmed'),
+    ('68830544', 'KNORR SOUP CRAB&CORN 60X55G', '64830409', 'KNORR SOUP CRAB & CORN 60X55G', '2024-11', 'LOW', 'unconfirmed'),
+    ('67462921', 'CREAM SILK TRI-KERATIN STRAIGHT 288X10ML', '64356034', 'CREAM SILK TRI-KRTN SCD STRT 288X15ML', '2025-01', 'LOW', 'unconfirmed'),
+    ('64356034', 'CREAM SILK TRI-KRTN SCD STRT 288X15ML', '64900598', 'CREAM SILK TRI-KRTN SCD STRT 288X14ML', '2025-05', 'LOW', 'unconfirmed'),
+    ('64356043', 'CREAM SILK TRI-KRTN SCD REP SHN 288X15ML', '64900602', 'CREAM SILK TRI-KRTN SCD REP SHN 288X14ML', '2025-05', 'LOW', 'unconfirmed'),
+    ('64356037', 'CREAMSILK TR-KRTN SCD STRT 24(11+1)X15ML', '64900613', 'CREAMSILK TR-KRTN SCD STRT 24(11+1)X14ML', '2025-06', 'LOW', 'unconfirmed'),
+    ('64817204', 'VITAKERATIN TMT BRZLN STRGHT R 288X24ML', '64926066', 'VITAKERATIN TMT BRZLN STRAIGHT 288X22ML', '2025-06', 'LOW', 'unconfirmed'),
+    ('67809400', 'SUNSILK SH STRNG&LONG SR (1+1) 12X180ML', '65064585', 'SUNSILK SH STRNG&LONG (1+1)12X180ML', '2025-08', 'LOW', 'unconfirmed'),
+    ('64817163', 'VITAKERATIN TMT DEEP REPAIR R 288X24ML', '64926070', 'VITAKERATIN TMT DEEP REPAIR 288X22ML', '2025-10', 'LOW', 'unconfirmed'),
+    ('68395711', 'KNORR LIQUID SEASONING ORIGINAL 6X1L', '64985759', 'KNORR LIQUID SSONING ORIG TPR 6X1L', '2025-11', 'LOW', 'unconfirmed'),
+    ('64387300', 'BREEZE PWD ROSE GOLD 24X(6+1)X(64G+64G)', '65086431', 'BREEZE PWD ROSEGOLD ATL 24(6+1)(64G+64G)', '2026-01', 'LOW', 'unconfirmed'),
+    ('64971078', 'KNORR SIN ORIG+SINORIG 48(6+1)X11G', '65247615', 'KNORR SIN ORIG+SINORIG 48(6+1)X11G', '2026-02', 'LOW', 'unconfirmed'),
+    ('69617844', 'KNORR SINIGANG ORIG+KOPIKOTP 24(6+1)X22G', '65459780', 'KNORR SINIGANG ORIG+KOPIKOTP 24(6+1)22G', '2026-02', 'LOW', 'unconfirmed'),
+    # UI SWEEP P2 (2026-12-03, Yuan's D-P2: flag, never merge): pairs still read as a drop plus a rise on "Changes in the top
+    # sellers" (cal. 2026). Switch month = the new code's first month with a sale (local copy ssm_check, the demand view, read
+    # 2026-12-03: old 64820649 2024-11..2025-07, new 65071340 2025-09..; 64820651 ..2025-08, 65071335 2025-08..; 64395913
+    # ..2025-08, 64953874 2025-08..; 64395926 ..2025-10, 64953872 2025-10..). The CLOSEUP pairs are promo packs.
+    ('64820649', 'SURF FABCON LP 60(25ML 6PHP30)', '65071340', 'SURF FABCON LP STR 60(5+1)25ML', '2025-09', 'LOW', 'unconfirmed'),
+    ('64820651', 'SURF FABCON BF 60(28ML 6PHP30)', '65071335', 'SURF FABCON BF STR 60(5+1)28ML', '2025-08', 'LOW', 'unconfirmed'),
+    ('64395913', 'CLOSE UP RED HOT BYC PRM DUA2 48X2X120G', '64953874', 'CLOSEUP RED HOT PROMO HL 48X2X120G', '2025-08', 'LOW', 'unconfirmed'),
+    ('64395926', 'CLOSE UP RED HOT PRMO DUA2 36X2X175G', '64953872', 'CLOSEUP RED HOT PROMO HL 36X2X173G', '2025-10', 'LOW', 'unconfirmed'),
+    # UI sweep F1 (2026-12-03, local copy ssm_resume_test, 9 ranges): the headline drop of cal. 2025 / last 12 / last 24 / custom.
+    # 64320191 sold 2024-01..2025-01, 64971078 (same name, 48(6+1) packing) from 2025-05 (ssm_check, the demand view).
+    ('64320191', 'KNORR SIN ORIG+SINORIG 24(12+1)X11G', '64971078', 'KNORR SIN ORIG+SINORIG 48(6+1)X11G', '2025-05', 'LOW', 'unconfirmed'),
 )
+
+# D-P2 (Yuan, 2026-12-03): a pair whose unit size changed (CREAM SILK 15ML -> 14ML, VITAKERATIN 24ML -> 22ML) is shown as
+# "Replaced by a new size", not "Possible code change". Read from the names: the unit sizes (a number before ML, G, L or KG)
+# differ. The case count (288X, 48X2X) is not a unit size.
+_SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*(KG|ML|G|L)(?![A-Z])")
+
+
+def unit_sizes(name: str) -> list[tuple[str, str]]:
+    return sorted(_SIZE.findall(name.upper()))
+
+
+def pair_kind(old_name: str, new_name: str) -> str:
+    """'new_size' when the unit sizes in the two names differ, else 'code_change'."""
+    return "new_size" if unit_sizes(old_name) != unit_sizes(new_name) else "code_change"
 
 _BY_OLD = {c[0]: c for c in CANDIDATES}
 _BY_NEW = {c[2]: c for c in CANDIDATES}
@@ -144,7 +196,7 @@ def _status(c: tuple, in_force=None) -> str:
 
 def _entry(c: tuple, in_force=None) -> dict:
     return {"old_code": c[0], "old_name": c[1], "new_code": c[2], "new_name": c[3], "switch_month": c[4],
-            "confidence": c[5].lower(), "status": _status(c, in_force)}
+            "confidence": c[5].lower(), "status": _status(c, in_force), "kind": pair_kind(c[1], c[3])}
 
 
 def _details(old_code: str, new_code: str) -> dict:

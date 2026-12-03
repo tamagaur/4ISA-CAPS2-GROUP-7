@@ -3,6 +3,7 @@ import { CardLede, HowMeasured } from './ui/cardParts';
 import { CHART_COLORS } from '../theme/colors';
 import './ui/cardParts.css';
 import './ClassShareCard.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 // Share by ABC class (2026-11-25 redesign, after the mockup; replaces the
 // ring on the Dashboard): two 100% bars, the share of products and the share
@@ -97,7 +98,7 @@ const ClassShareCard = ({
                     const v = r.values[i];
                     if (!(v > 0)) return null;
                     const count = byTier[t]?.count ?? 0;
-                    const aria = `Class ${t}: ${pctText(v)} of ${r.measure} (${count.toLocaleString()} ${units}).`
+                    const aria = `Class ${t}: ${pctText(v)} of ${r.measure} (${localeOrDash(count)} ${units}).`
                       + (onFilterTier ? ` ${filterTier === t ? 'Clear the filter' : `Filter the list to Class ${t}`}.` : '');
                     return (
                       <button

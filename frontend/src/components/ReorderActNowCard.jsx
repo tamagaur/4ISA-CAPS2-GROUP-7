@@ -9,8 +9,9 @@ import { ArrowRight } from 'lucide-react';
 import InfoTip from './InfoTip';
 import { BELOW_TARGET, MANUAL_ORDER } from '../labels';
 import { belowTargetHint, checkManuallyNote, confirmLine } from '../utils/reorderView';
+import { localeOrDash } from '../utils/formatNumber';
 
-const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word) => `${localeOrDash(n)} ${word}${n === 1 ? '' : 's'}`;
 
 // planLabel: "Mar 2026 plan". countHeader: "Stock counted Mar 2, 2026", or how the
 // opening stock was obtained when there is no counted day.
@@ -18,13 +19,13 @@ const ReorderActNowCard = ({
   groups, planLabel, countHeader, noStockFigureCount = 0, onFilterTable, onOpenNotPlanned,
 }) => {
   const { orderFirst, orderNow, checkManually, confirm, total } = groups;
-  // Tiles 1 and 3 say "Out of stock" without "(not counted)": each hint says why
-  // (the table, the drawer and the Reference Guide keep the longer label).
+  // Tiles 1 and 3 carry distinct labels (D-P1, Yuan 2026-12-03): tile 1 is in the plan and not in the
+  // stock count, tile 3 is out of stock and outside the plan.
   const tiles = [
     {
       key: 'orderFirst',
       tone: 'is-first',
-      label: 'Out of stock',
+      label: 'Not counted, order waiting for a decision',
       n: orderFirst.length,
       chip: 'Order ready · do first',
       hint: 'Not in the stock count, so treated as 0.',
@@ -44,7 +45,7 @@ const ReorderActNowCard = ({
     {
       key: 'checkManually',
       tone: 'is-manual',
-      label: 'Out of stock',
+      label: 'Out of stock, not in the plan',
       n: checkManually.length,
       chip: MANUAL_ORDER,
       hint: checkManuallyNote(checkManually),
@@ -67,12 +68,12 @@ const ReorderActNowCard = ({
               suggested order: check its stock and order by hand if needed. Top sellers that may be discontinued are listed
               under the tiles and are not in the total.
               {noStockFigureCount > 0
-                && ` ${noStockFigureCount.toLocaleString()} more in the plan have no stock figure in pieces (NO DATA), so they are not ranked here.`}
+                && ` ${localeOrDash(noStockFigureCount)} more in the plan have no stock figure in pieces (NO DATA), so they are not ranked here.`}
             </InfoTip>
           </span>
           <h3 className="reorder-actnow-title" id="reorder-actnow-title">
             {total > 0
-              ? `${total.toLocaleString()} top seller${total === 1 ? ' needs' : 's need'} attention`
+              ? `${localeOrDash(total)} top seller${total === 1 ? ' needs' : 's need'} attention`
               : 'No top sellers need action right now.'}
           </h3>
         </div>
@@ -100,7 +101,7 @@ const ReorderActNowCard = ({
                   <span className="reorder-actnow-dot" aria-hidden="true" />
                   {tile.label}
                 </span>
-                <span className="reorder-actnow-count">{tile.n.toLocaleString()}</span>
+                <span className="reorder-actnow-count">{localeOrDash(tile.n)}</span>
                 <span className="reorder-actnow-chip">{tile.chip}</span>
                 <span className="reorder-actnow-hint">{tile.hint}</span>
                 {tile.n > 0 && (

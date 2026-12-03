@@ -40,8 +40,14 @@ LABELS: dict[str, tuple[str, str | None]] = {
     "summary_tables": ("Summary tables refreshed", "summary"),
     "review": ("Review of the new plan", None),
     "load": ("Loading the files", None),
+    # A rollback's four checks (2026-12-03): a failed rollback's table says which one failed.
+    "rollback_restore": ("Rollback 1/4: tables, views and functions put back", "write"),
+    "rollback_plan_check": ("Rollback 2/4: plan equals the one before the load", None),
+    "rollback_pins_check": ("Rollback 3/4: pinned figures reproduce", None),
+    "rollback_drop_point": ("Database writes: rollback point dropped", "write"),
 }
-TOP_LEVEL = ("check_before_run", "validation", "rollback_point", "accept_orders", "sales_rows", "load", "abc", "forecast", "lp", "review")
+TOP_LEVEL = ("check_before_run", "validation", "rollback_point", "accept_orders", "sales_rows", "load", "abc", "forecast", "lp", "review",
+             "rollback_restore", "rollback_plan_check", "rollback_pins_check", "rollback_drop_point")
 
 
 def parse_mark(line: str) -> dict | None:
@@ -174,10 +180,29 @@ def _top_seconds(run: dict) -> dict[str, float]:
     return out
 
 
+# A full load writes the month's sales rows (stage sales_rows on live, load on the local copy). A resume picks up a load that stopped after them
+# (2026-12-03: live's 1 min 47 s resume of the March load, which counted as a full load in "Usually"), so it has neither. A run with no stage
+# table at all (recorded before the stage clock) is not judged a resume.
+LOAD_STAGES = ("sales_rows", "load")
+
+
+def is_resume(run: dict) -> bool:
+    if run.get("kind") != "plan":
+        return False
+    tops = _top_seconds(run)
+    return bool(tops) and not any(key in tops for key in LOAD_STAGES)
+
+
+def with_resume_flags(runs: list[dict]) -> list[dict]:
+    """Each run with `resumed` (is_resume), for the page's Earlier loads."""
+    return [{**r, "resumed": is_resume(r)} for r in runs]
+
+
 def typical(runs: list[dict]) -> dict:
     """{"runs": N, "total_seconds": median or None, "stages": {top-level key: median seconds}, "basis": words}. The median of the completed
-    loads among `runs` (the newest TYPICAL_FROM_RUNS); a stage's median is over the completed loads that reached it."""
-    done = [r for r in runs if r.get("kind") == "plan" and r.get("status") == "done" and r.get("total_seconds") is not None]
+    loads among `runs` (the newest TYPICAL_FROM_RUNS); a stage's median is over the completed loads that reached it. A resume is not a load."""
+    done = [r for r in runs if r.get("kind") == "plan" and r.get("status") == "done" and r.get("total_seconds") is not None
+            and not is_resume(r)]
     done = sorted(done, key=lambda r: r.get("started_at") or "", reverse=True)[:TYPICAL_FROM_RUNS]
     if not done:
         return {"runs": 0, "total_seconds": None, "stages": {},

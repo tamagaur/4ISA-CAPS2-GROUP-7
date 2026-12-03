@@ -167,7 +167,13 @@ def _decisions_check(status: dict) -> dict:
 
 
 def can_resume(status: dict, job: dict) -> bool:
-    """A plan run that stopped after writing the plan (the marts did not refresh) is finished by running it again."""
+    """A run that stopped partway is finished by running it again, and its finished steps are skipped. On a live database the month's rollback point
+    says so (status["unfinished_load"], set by the live checklist: state 'taken' or 'failed', which scripts/demo_session.py load continues from the
+    rows already written), so the answer survives a server restart. Elsewhere: a plan run in this process that stopped after writing the plan
+    (the marts did not refresh). Asked BEFORE "already ran" and "plan exists": both are what a stopped run leaves behind (2026-12-03, job 20261203T105152Z
+    was refused by them)."""
+    if status.get("unfinished_load"):
+        return True
     return bool(status["checks"].get("lp_next")) and job.get("kind") == "plan" and job.get("status") == "failed" and job.get("month") == status.get("month")
 
 
@@ -192,13 +198,16 @@ def build_checks(status: dict, files: dict, validation: dict | None, hashes: dic
 
     if status.get("cycle_state") == "closed":
         out.append(_check("not_already_run", "Monthly run not already completed", FAILED, f"{month} is already closed."))
-    elif checks.get("lp_next") and not can_resume(status, job):
+    elif can_resume(status, job):
+        done = f"The {next_month} plan is written; Run analytics finishes the dashboard tables." if checks.get("lp_next") else "Finished steps will be skipped."
+        out.append(_check("not_already_run", "Monthly run not already completed", PASSED, f"An earlier run stopped partway. {done}"))
+    elif checks.get("lp_next"):
         out.append(_check("not_already_run", "Monthly run not already completed", FAILED,
                           f"The {next_month} plan already exists, so there is nothing to run. Review it and close the month.", action="Review the plan"))
     elif "already_ran" in codes:
         out.append(_check("not_already_run", "Monthly run not already completed", FAILED,
                           "The month has already started, so a new file would not reach the forecast or the plan."))
-    elif checks.get("abc_run") or can_resume(status, job):
+    elif checks.get("abc_run"):
         out.append(_check("not_already_run", "Monthly run not already completed", PASSED, "An earlier run stopped partway. Finished steps will be skipped."))
     else:
         out.append(_check("not_already_run", "Monthly run not already completed", PASSED, "This month has not been run yet."))

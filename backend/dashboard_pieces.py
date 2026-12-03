@@ -382,7 +382,7 @@ def shelf_life_risk(db: Session, gaps: dict, policy_weeks: float | None = None, 
                         f"{len(out_rows):,} with a forecast above 0 are measured."),
         "cover_formula": f"on hand ÷ (this month's forecast ÷ {rule.FORECAST_WEEKS_PER_MONTH:.6f} weeks), "
                          f"against {rule.LABEL_FORECAST}",
-        "basis": ("Shelf life assumed from category (Yuan's grouping D4, 2026-12-02, pending SSM's shelf-life list): food "
+        "basis": ("Shelf life assumed from category (the team's grouping D4, 2026-12-02, pending SSM's shelf-life list): food "
                   "categories have a shelf life to watch; household, personal-care and fabric categories have a longer "
                   "shelf life; Unclassified is unknown. SSM sends no spoilage figure per product."),
     }

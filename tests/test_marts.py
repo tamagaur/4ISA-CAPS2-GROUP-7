@@ -159,3 +159,77 @@ def test_accuracy_actuals_are_real_sales(cur):
     assert cur.fetchone()[0] == 0
     cur.execute(f"SELECT DISTINCT forecast_source FROM {SCHEMA}.accuracy_mart")
     assert {r[0] for r in cur.fetchall()} <= {"stored_run", "backtest_recreated"}
+
+
+# ---- the statement timeout and the separate transactions (2026-12-03, job 20261203T105152Z) ----------------------------
+
+class _Conn:
+    """Records every statement and every commit, in order, and answers the refreshes like the database."""
+
+    def __init__(self):
+        self.log = []
+
+    def cursor(self):
+        conn = self
+
+        class Cur:
+            _last = None
+
+            def execute(self, sql, params=None):
+                conn.log.append(sql)
+                if "to_regprocedure" in sql:
+                    self._last = (True,)
+                elif "refresh_planning(" in sql:
+                    self._last = ({"planning_mart": 3},)
+                elif "refresh_error_decomposition(" in sql:
+                    self._last = ({"error_decomposition": 7},)
+                elif "capture_forecast_result" in sql:
+                    self._last = (29,)
+                elif "mart.refresh(" in sql:
+                    self._last = ({"sales_mart": 1},)
+
+            def fetchone(self):
+                return self._last
+        return Cur()
+
+    def commit(self):
+        self.log.append("COMMIT")
+
+    def rollback(self):
+        self.log.append("ROLLBACK")
+
+
+def test_each_refresh_step_is_its_own_transaction_with_its_own_raised_timeout():
+    conn = _Conn()
+    counts = marts.refresh_marts_conn(conn, "run_month", capture_forecast=(None, "tester"))
+    assert counts == {"sales_mart": 1, "planning_mart": 3, "error_decomposition": 7}
+    # split at each commit: every transaction raises the timeout with SET LOCAL before its work, and commits before the next
+    txns, current = [], []
+    for entry in conn.log:
+        if entry == "COMMIT":
+            txns.append(current)
+            current = []
+        else:
+            current.append(entry)
+    assert current == []
+    work = ["SELECT mart.capture_forecast_result(", "SELECT mart.refresh(", "SELECT mart.refresh_planning(", "SELECT mart.refresh_error_decomposition("]
+    assert len(txns) == len(work)
+    for txn, name in zip(txns, work):
+        assert any(name in s for s in txn), (name, txn)
+        first_work = next(i for i, s in enumerate(txn) if name in s)
+        assert any(s.startswith("SET LOCAL statement_timeout") for s in txn[:first_work]), txn
+    assert not any(s.startswith("SET statement_timeout") or "ALTER ROLE" in s or "ALTER DATABASE" in s for s in conn.log)
+
+
+def test_the_refresh_timeout_is_above_the_platform_default_of_two_minutes():
+    value = marts.REFRESH_STATEMENT_TIMEOUT
+    assert re.fullmatch(r"\d+min", value) and int(value[:-3]) > 2
+
+
+def test_the_one_transaction_form_raises_the_timeout_before_the_refresh():
+    conn = _Conn()
+    cur = conn.cursor()
+    marts.refresh_marts_cursor(cur, "run_baseline_forecast --write")
+    first_refresh = next(i for i, s in enumerate(conn.log) if s.startswith("SELECT mart.refresh("))
+    assert any(s.startswith("SET LOCAL statement_timeout") for s in conn.log[:first_refresh])
+    assert "COMMIT" not in conn.log

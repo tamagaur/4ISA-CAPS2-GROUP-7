@@ -123,7 +123,11 @@ def get_range_pareto(
             "classes": classes,
             "blocked_reason": None if rows else marts.pareto_blocked_reason(db, start, end, who, mode),
         })
-    payload = {"start_period": start, "end_period": end, "label": marts.range_label(start, end),
+    # The label names the months that hold sales (UI sweep F2, 2026-12-03: cal. 2026 read "Jan 2026 - Dec 2026" while the same
+    # range on /class-changes and /yoy ends at Mar 2026). The ranking is unchanged: no month after the last with sales adds a row.
+    shown_end = headline_month(db, scope, end)
+    shown_end = shown_end if start <= shown_end <= end else end
+    payload = {"start_period": start, "end_period": shown_end, "requested_end_period": end, "label": marts.range_label(start, shown_end),
                "cutoffs": {"A": TIER_A_CUTOFF, "B": TIER_B_CUTOFF}, "principals": out}
     if mode == PREVIEW:
         payload["data_mode"] = preview_block(db)
@@ -199,15 +203,23 @@ def _recode_flag(sku_code: str | None, in_force=None) -> dict | None:
     the row is a real entry or exit; it carries merged=True and "merged from <old code>" (the old code itself has no history left
     under its own code, so it does not appear). in_force: the pairs the database has merged (backend/recode_state)."""
     merged = recode_candidates.merged_pair(sku_code, in_force)
+    later = recode_candidates.as_old_code(sku_code, in_force) if merged and merged["role"] == "new" else None
+    if later:
+        # The new code of a merged pair that may itself have been re-coded since (top-seller review, 2026-12-03: VITAKERATIN 288X24ML
+        # -> 288X22ML): the unconfirmed later change is what explains the row, so it is flagged; the merge is kept in merged_from.
+        return {**later, "role": "old", "text": (f"replaced by a new size, {later['new_code']}" if later["kind"] == "new_size"
+                                                 else f"possible code change to {later['new_code']}"), "merged_from": merged["old_code"]}
     if merged:
         text = (f"merged from {merged['old_code']}" if merged["role"] == "new" else f"merged into {merged['new_code']}")
         return {**merged, "merged": True, "text": text}
     old = recode_candidates.as_old_code(sku_code, in_force)
     if old:
-        return {**old, "role": "old", "text": f"possible code change to {old['new_code']}"}
+        return {**old, "role": "old", "text": (f"replaced by a new size, {old['new_code']}" if old["kind"] == "new_size"
+                                               else f"possible code change to {old['new_code']}")}
     new = recode_candidates.as_new_code(sku_code, in_force)
     if new:
-        return {**new, "role": "new", "text": f"possible code change from {new['old_code']}"}
+        return {**new, "role": "new", "text": (f"a new size of {new['old_code']}" if new["kind"] == "new_size"
+                                               else f"possible code change from {new['old_code']}")}
     return None
 
 
@@ -403,7 +415,7 @@ def _stamped(db: Session, body: dict) -> dict:
 
 def _range_entry_test(db: Session) -> dict | None:
     """MASE beside the two WAPEs (backend/routers/dashboard._entry_test): the plan's entry test on Unilever's latest
-    real forecast. The error card reads this route since it moved to SKU Forecast (thea-dashboardedits ba0396d), so
+    real forecast. The error card reads this route since it moved to SKU Forecast (Main-Front-&-Back ba0396d), so
     GET /dashboard's copy alone no longer reached the screen (2026-11-11)."""
     return _entry_test(batch.first(db, *_forecast_counts_query("unilever", "real")))
 

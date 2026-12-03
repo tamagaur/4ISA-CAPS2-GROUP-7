@@ -2,7 +2,7 @@
 //
 // The server's own reason is always shown when it sent one as text. The cases this file exists for are the ones where it did not:
 //   - a 404 with FastAPI's bare "Not Found": the backend this page talks to has no /batch routes, i.e. it was built from an older branch
-//     (Render showed exactly this while it ran thea-dashboardedits b9e2be4, where the routes were mounted on the local practice server only);
+//     (Render showed exactly this while it ran Main-Front-&-Back b9e2be4, where the routes were mounted on the local practice server only);
 //   - a 422 whose detail is a LIST of validation errors (a malformed month, a missing field): shown as text, never "[object Object]";
 //   - a gateway page with no JSON body (Render's proxy answering 502/503/504): the step may still be running behind it;
 //   - no answer at all (the browser's "Failed to fetch").

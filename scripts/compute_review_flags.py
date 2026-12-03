@@ -22,6 +22,8 @@ run being flagged, and the script stops.
     python -m scripts.compute_review_flags --write         # also replace the cycle's rows
     python -m scripts.compute_review_flags --cycle 2026-03 # default: latest forecast_date
     python -m scripts.compute_review_flags --calendar-factor --write
+    python -m scripts.compute_review_flags --calendar-factor --write --no-mart-refresh
+        # what scripts/run_month.py runs after the plan (2026-12-03): it refreshes the marts itself next.
         # required when the forecast run was made with run_baseline_forecast --calendar-factor: the
         # reproduce check and the over-forecast run then score the calendar-adjusted values, as served.
         # Rerun it after every forecast rerun: planning_stale (migration 0061) is true while any flag
@@ -44,6 +46,7 @@ import psycopg2.extras
 from dotenv import load_dotenv
 
 from analytics.forecasting.calendar import calendar_basis, for_product
+from analytics.forecasting.practice_switch import labelled_rows_permitted
 from analytics.forecasting.global_model import GlobalForecaster
 from analytics.forecasting.review_flag import review_flag
 from analytics.forecasting.router import assert_real_rows, route
@@ -70,7 +73,10 @@ def connect():
 
 
 def read_inputs(conn, cycle: str | None):
-    """(cycle date, forecast rows, demand) in one read-only transaction."""
+    """(cycle date, forecast rows, demand, contexts, labelled) in one read-only transaction. labelled: whether the
+    labelled generated rows in `demand` may be read, by the forecast's own test (practice_switch.labelled_rows_permitted,
+    from the connection: the practice copy, or a loaded month's window in force). The flags then rest on generated
+    sales exactly as the forecast they check does."""
     with conn.cursor() as cur:
         cur.execute("SET TRANSACTION READ ONLY")
         if cycle is None:
@@ -96,22 +102,25 @@ def read_inputs(conn, cycle: str | None):
                                                    "forecast_value", "served_bin", "generated_at"])
         demand = fetch_demand(cur)
         contexts = fetch_contexts(cur, demand)   # the served succession / fading treatments (router.route)
+        labelled = labelled_rows_permitted(cur, demand)
     conn.rollback()
-    return cycle_date, fr, demand, contexts
+    return cycle_date, fr, demand, contexts, labelled
 
 
-def compute(cycle_date, fr: pd.DataFrame, demand: pd.DataFrame, calendar: bool = False, contexts: dict | None = None) -> pd.DataFrame:
-    assert_real_rows(demand)
+def compute(cycle_date, fr: pd.DataFrame, demand: pd.DataFrame, calendar: bool = False, contexts: dict | None = None,
+            labelled: bool = False) -> pd.DataFrame:
+    assert_real_rows(demand, allow_placeholder=labelled)
     cycle = pd.Timestamp(cycle_date)
     wanted = set(int(k) for k in fr.product_key)
     last_month = (cycle - pd.DateOffset(months=1)).strftime("%Y-%m")   # the latest real demand month
     series = {int(k): build_series(g, last_month) for k, g in demand.groupby("product_key") if int(k) in wanted}
     calendar_totals = calendar_basis(demand) if calendar else None
-    forecaster = GlobalForecaster(series)
+    forecaster = GlobalForecaster(series, allow_placeholder=labelled)
 
     gaps = []
     for r in fr[fr.status == "ok"].itertuples():
         got = route(series[int(r.product_key)], cycle, forecaster, calendar_totals=for_product(calendar_totals, int(r.product_key)),
+                    allow_placeholder=labelled,
                     context=None if contexts is None else contexts.get(int(r.product_key)))["value"]
         gaps.append(abs(round(float(got), STORED_DECIMALS) - float(r.forecast_value)))
     worst = max(gaps, default=0.0)
@@ -127,14 +136,14 @@ def compute(cycle_date, fr: pd.DataFrame, demand: pd.DataFrame, calendar: bool =
         s = series.get(k)
         served_bin = r.served_bin if r.status == "ok" else None
         f = review_flag(s, cycle, served_bin, forecaster, for_product(calendar_totals, k),
-                        None if contexts is None else contexts.get(k)) if s is not None else {
+                        None if contexts is None else contexts.get(k), allow_placeholder=labelled) if s is not None else {
             "needs_review": None, "reasons": [], "collapse": None, "collapse_ratio": None, "over_run_months": None}
         rows.append({"product_key": k, "sku_code": r.sku_code, "product_name": r.product_name,
                      "served_bin": served_bin, "forecast_generated_at": r.generated_at, **f})
     return pd.DataFrame(rows)
 
 
-def write(conn, cycle_date, flags: pd.DataFrame) -> None:
+def write(conn, cycle_date, flags: pd.DataFrame, refresh_mart: bool = True) -> None:
     expected = len(flags)
     with conn.cursor() as cur:
         cur.execute("DELETE FROM review_flag WHERE planning_cycle_date = %s AND principal = %s",
@@ -157,6 +166,9 @@ def write(conn, cycle_date, flags: pd.DataFrame) -> None:
     conn.commit()
     print(f"wrote {expected} review_flag rows for {cycle_date} (replaced {replaced})")
     # Migration 0046: the Reorder page reads each row's flag from the planning mart.
+    if not refresh_mart:
+        print("planning mart not refreshed here (--no-mart-refresh): the caller refreshes the marts next")
+        return
     from analytics.marts import refresh_planning_conn
     refresh_planning_conn(conn, "compute_review_flags --write")
 
@@ -167,13 +179,15 @@ def main():
     ap.add_argument("--calendar-factor", action="store_true",
                     help="the forecast being flagged was made with --calendar-factor: apply it when re-running route()")
     ap.add_argument("--write", action="store_true", help="replace the cycle's review_flag rows")
+    ap.add_argument("--no-mart-refresh", action="store_true",
+                    help="with --write: leave the planning mart to the caller (scripts/run_month.py refreshes every mart next)")
     args = ap.parse_args()
 
     conn = connect()
-    cycle_date, fr, demand, contexts = read_inputs(conn, args.cycle)
+    cycle_date, fr, demand, contexts, labelled = read_inputs(conn, args.cycle)
     if fr.empty:
         sys.exit(f"no Forecast_Result rows for {cycle_date}")
-    flags = compute(cycle_date, fr, demand, args.calendar_factor, contexts)
+    flags = compute(cycle_date, fr, demand, args.calendar_factor, contexts, labelled)
 
     flagged = flags[flags.needs_review.eq(True)]
     summary = {
@@ -189,7 +203,7 @@ def main():
     show = flagged[["product_name", "sku_code", "served_bin", "reasons", "collapse_ratio", "over_run_months"]]
     print(show.to_string(index=False) if len(show) else "(none flagged)")
     if args.write:
-        write(conn, cycle_date, flags)
+        write(conn, cycle_date, flags, refresh_mart=not args.no_mart_refresh)
     conn.close()
 
 

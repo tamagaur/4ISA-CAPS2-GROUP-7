@@ -27,6 +27,7 @@ import { FORECAST_WEEKS_PER_MONTH, LABEL_FORECAST, LABEL_SALES, NO_SALES, coverW
 import { CHANGE_WORDS, coverChange, coverStatus, monthsBack, weeksFromRule } from '../utils/coverVerdict';
 import './ui/viz.css';
 import './StockWorthCards.css';
+import { localeOrDash } from '../utils/formatNumber';
 
 const pcs = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
 const kPcs = (v) => (v == null ? '—' : `${(v / 1000).toFixed(v >= 100000 ? 0 : 1)}k`);
@@ -684,7 +685,8 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
 const WorthTable = ({ piecesLabel, rows }) => {
   const max = Math.max(...rows.map((r) => r.value ?? 0), 1);
   return (
-    <div className="pieces-table is-worth">
+    // is-wrap: product names wrap instead of being cut at 1366 px (the team's fix of 2026-12-03, carried into this table).
+    <div className="pieces-table is-worth is-wrap">
       <span className="pieces-th">Product</span><span className="pieces-th is-num">{piecesLabel}</span><span className="pieces-th is-num">Value of inventory</span>
       {rows.map((r) => (
         <React.Fragment key={r.key}>
@@ -804,15 +806,16 @@ export const IdleStockTable = ({ idle, onOpenList = null, scope = null, blockedN
   return (
     <Card title={title} className="is-worth">
       <CardLede num={formatCompactPesos(idle.pesos)}>
-        value of inventory in {totalPieces != null && <><strong>{pcs(totalPieces)} pcs</strong> of </>}
-        <strong>{total.toLocaleString()} products</strong> that sold nothing{windowText ? ` in ${windowText}` : ''}
+        {/* Its basis named in the headline (2026-12-03, adviser G1: "label it explicitly" as value of inventory, cost). */}
+        value of inventory at last purchase price, in {totalPieces != null && <><strong>{pcs(totalPieces)} pcs</strong> of </>}
+        <strong>{localeOrDash(total)} products</strong> that sold nothing{windowText ? ` in ${windowText}` : ''}
       </CardLede>
       {line && <p className="pieces-foot">{line}</p>}
       {scope && <p className="pieces-foot">{scope}</p>}
       <WorthTable piecesLabel="Pieces on hand" rows={rows} />
       <p className="pieces-foot is-method">Value of inventory: pieces on hand × last purchase price, the same basis as the card beside it, {VALUE_ESTIMATE}.</p>
       {onOpenList && (
-        <button type="button" className="pieces-pill" onClick={onOpenList}>See all {total.toLocaleString()} products</button>
+        <button type="button" className="pieces-pill" onClick={onOpenList}>See all {localeOrDash(total)} products</button>
       )}
       <HowMeasured>
         <p>Products: every product in {countName || 'the stock count'} with no sale in the {idle.window_rule_months || 6} months before it{windowText ? ` (${windowText})` : ''}. Pieces on hand and value of inventory are that count&apos;s.</p>
@@ -967,7 +970,7 @@ export const ForecastInputs = () => (
       <li><b>The time of year:</b> the calendar month, then a calendar factor from how that month sold in earlier years.</li>
       <li><b>Team rules:</b> a product fading out or replaced by a new code is adjusted (fading and succession).</li>
     </ol>
-    <span className="pieces-foot">The model is picked by months of sales (3–11: 3-month average · 12–23: TSB · 24+: XGBoost and the 3-month average, averaged). Only products whose test error beat a naive guess (MASE under 1) go into the plan.</span>
+    <span className="pieces-foot">The model is picked by months of sales (3–11: 3-month average · 12–23: TSB, for products that do not sell every month · 24+: the machine-learning model (XGBoost) and the 3-month average, averaged). Only products whose test error beat a naive guess (MASE under 1) go into the plan.</span>
   </div>
 );
 

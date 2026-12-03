@@ -1,5 +1,6 @@
 import React from 'react';
 import PageJump from './PageJump';
+import { localeOrDash } from '../utils/formatNumber';
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [25, 50, 100];
 
@@ -34,7 +35,7 @@ const Pagination = ({
   return (
     <div className="table-pagination-row">
       <span className="table-pagination-info">
-        Showing {firstRow.toLocaleString()}–{lastRow.toLocaleString()} of {totalItems.toLocaleString()}
+        Showing {localeOrDash(firstRow)}–{localeOrDash(lastRow)} of {localeOrDash(totalItems)}
       </span>
 
       <div className="table-pagination-controls">
