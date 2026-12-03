@@ -62,11 +62,16 @@ MERGED RE-CODES: PHASE 2b, CHECKPOINT 2 (2026-12-03, early morning; committed lo
      ROLLBACK (added 2026-12-03): --target-public takes an in-database rollback point after its backup (schema demo_revert_recode_r1,
      scripts/demo_revert's machinery plus the views/functions 0083 replaces); --rollback --target-public restores it in one transaction.
      Tested on a throwaway restore (ssm_rb_test): point, chain, rollback -> every table of all four schemas, the definitions and the
-     privileges equal the start, preflight passes again (local/recode_merge_2026-12-02/rollback_test.json, PASS). NOT YET RUN end to end
-     through --check / --target-public / --rollback on the stand-in (needs a clean tree; first step on resume).
+     privileges equal the start, preflight passes again (local/recode_merge_2026-12-02/rollback_test.json, PASS). END TO END on the
+     stand-in at f02381e (2026-12-03 afternoon): --rehearse (364 s, 0 tables differ), --check passed, --target-public (backup_everything
+     RESULT: PASS, rollback point 20 tables copied / 61 fingerprinted, chain, "identical to the rehearsal", 328 s), --rollback
+     --target-public ("ROLLED BACK AND PROVEN", 32 s), --drop-rollback-point, --check passes again. Logs local/recode_merge_2026-12-02/
+     standin_*.log; the stand-in's backup and attestation moved to local/recode_merge_2026-12-02/standin/ (never the live ones).
   REHEARSALS (closure files changed), on the merged backup full_backup_20261202T133946Z: month load EVERY STEP EXACT, attestation
      rewritten (local/recode_merge_2026-12-02/rehearsal_2b.log); over HTTP 11 of 11 steps exact (http_rehearsal_2b.log); 0 connections
      beyond the machine in either.
+  CHECKS: pytest totals re-pinned for the 16 new tests (3,131 collected, 3,113 passed, 18 opt-in skips; f02381e); check.sh --full on
+     the merged LOCAL COPY GREEN, 14 of 14 (2026-12-03 14:29; not a check of live).
   INCIDENT: during 2b two test files were run without the egress fence (tests/test_marts.py, tests/backend/test_error_decomposition.py);
      backend/main.py's load_dotenv gave them the live pooler, so they READ live (3 test_marts tests failed on a broken transaction). Their two
      live tests open SET TRANSACTION READ ONLY (read in the code); the same file's TestClient tests ran the app against that URL too, and
