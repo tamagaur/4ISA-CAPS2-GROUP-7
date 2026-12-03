@@ -109,6 +109,12 @@ LAST FIXES BEFORE THE DEFENCE (2026-12-03 night, master prompt; Dated record (20
     the Linux VM (xgboost 3.4.1, as Render: Windows refused, max gap 7.28e+03 pieces, because XGBoost draws differ by build; Linux
     gap 0 on 176 rows). Read afterwards: plans and Forecast_Result unchanged; "62 of 164". RE-RUN AFTER A LOAD: backtest from any
     machine; the cycle rows on Linux (the VM, or a Render shell) when Render made the forecasts.
+  MERGE (2026-12-04): Main-Front-&-Back had moved to 8d433d3 (Audrey's dashboard work, merged with 5f42b39); merged in by git merge
+    (baec30f). Conflicts: imports and the forecast widget's props kept from both; the What to order action card (where F6's sentence sat)
+    taken as Audrey's PlanOrdersCard, so the Dashboard's F6 sentence is gone with it (Reorder keeps it; utils/actNowSentence.js is there
+    for her card). After it: planVsRule.js comment figures replaced by placeholders (provenance); test_stated_behaviour_text reads
+    OrderCards.jsx too (the policy card's weekly-order assumption moved there). Pytest totals re-pinned 3,164 to 3,175 collected (3,157
+    passed, 18 opt-in skips, 0 failed); 391 frontend tests pass; build clean.
 OTHER MODELS SWITCH + FORECAST CARD TESTED MONTHS (2026-12-04, local only; Dated record (2026-12-04)). Nothing written to live yet.
   B "Show the other models" on SKU Forecast's Forecast vs actual card (frontend PagePieces.ForecastVsActualCard, utils/otherModels.js):
     default line "Model used for this product's history length (MA3 / TSB / XGBoost+MA3)"; switched on, the two other models' stored
