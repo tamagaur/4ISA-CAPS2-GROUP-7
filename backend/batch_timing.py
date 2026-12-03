@@ -40,8 +40,14 @@ LABELS: dict[str, tuple[str, str | None]] = {
     "summary_tables": ("Summary tables refreshed", "summary"),
     "review": ("Review of the new plan", None),
     "load": ("Loading the files", None),
+    # A rollback's four checks (2026-12-03): a failed rollback's table says which one failed.
+    "rollback_restore": ("Rollback 1/4: tables, views and functions put back", "write"),
+    "rollback_plan_check": ("Rollback 2/4: plan equals the one before the load", None),
+    "rollback_pins_check": ("Rollback 3/4: pinned figures reproduce", None),
+    "rollback_drop_point": ("Database writes: rollback point dropped", "write"),
 }
-TOP_LEVEL = ("check_before_run", "validation", "rollback_point", "accept_orders", "sales_rows", "load", "abc", "forecast", "lp", "review")
+TOP_LEVEL = ("check_before_run", "validation", "rollback_point", "accept_orders", "sales_rows", "load", "abc", "forecast", "lp", "review",
+             "rollback_restore", "rollback_plan_check", "rollback_pins_check", "rollback_drop_point")
 
 
 def parse_mark(line: str) -> dict | None:

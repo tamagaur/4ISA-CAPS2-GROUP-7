@@ -123,7 +123,11 @@ def get_range_pareto(
             "classes": classes,
             "blocked_reason": None if rows else marts.pareto_blocked_reason(db, start, end, who, mode),
         })
-    payload = {"start_period": start, "end_period": end, "label": marts.range_label(start, end),
+    # The label names the months that hold sales (UI sweep F2, 2026-12-03: cal. 2026 read "Jan 2026 - Dec 2026" while the same
+    # range on /class-changes and /yoy ends at Mar 2026). The ranking is unchanged: no month after the last with sales adds a row.
+    shown_end = headline_month(db, scope, end)
+    shown_end = shown_end if start <= shown_end <= end else end
+    payload = {"start_period": start, "end_period": shown_end, "requested_end_period": end, "label": marts.range_label(start, shown_end),
                "cutoffs": {"A": TIER_A_CUTOFF, "B": TIER_B_CUTOFF}, "principals": out}
     if mode == PREVIEW:
         payload["data_mode"] = preview_block(db)

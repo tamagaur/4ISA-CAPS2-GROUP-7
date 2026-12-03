@@ -25,6 +25,7 @@ import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
 import { FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import { getForecastAccuracy } from '../api/dashboard';
+import { generatedMonthsNote } from '../utils/generatedMonths';
 import { CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarSignoffText } from '../utils/calendarAdjustment';
 import { CHART_COLORS, COLORS } from '../theme/colors';
 import { chartAnim } from '../theme/motion';
@@ -1170,19 +1171,6 @@ const changeTotals = (p) => (
 // it, or left for it). Only the lists are filtered: the counts and totals stay the whole range's.
 const inClassFilter = (classFilter, side) => (item) => !classFilter || classFilter === 'A'
   || (side === 'entered' ? item.compare_class === classFilter : item.class === classFilter);
-
-// D-P3 (Yuan, 2026-12-03): a comparison whose range or comparison range includes a generated month says so under the
-// title (practice_copy.generated_months, sales SSM has not sent).
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const monthText = (ym) => `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-export const generatedMonthsNote = (resp) => {
-  const gen = resp?.practice_copy?.generated_months || [];
-  const within = (m, a, b) => a && b && m >= a && m <= b;
-  const hit = gen.filter((m) => within(m, resp.start_period, resp.end_period) || within(m, resp.compare_start_period, resp.compare_end_period));
-  if (hit.length === 0) return '';
-  return ` ${hit.map(monthText).join(', ')} ${hit.length === 1 ? 'is a generated month' : 'are generated months'} (SSM has not sent `
-    + `${hit.length === 1 ? 'it' : 'them'}), so this comparison rests on generated sales.`;
-};
 
 export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact = false, classFilter = null, onClearClassFilter = null }) => {
   // The Dashboard's View by drop-down (2026-11-30, adviser B2), quantity first. Pieces exist only where the

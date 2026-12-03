@@ -161,6 +161,9 @@ CANDIDATES: tuple[tuple[str, str, str, str, str, str, str], ...] = (
     ('64820651', 'SURF FABCON BF 60(28ML 6PHP30)', '65071335', 'SURF FABCON BF STR 60(5+1)28ML', '2025-08', 'LOW', 'unconfirmed'),
     ('64395913', 'CLOSE UP RED HOT BYC PRM DUA2 48X2X120G', '64953874', 'CLOSEUP RED HOT PROMO HL 48X2X120G', '2025-08', 'LOW', 'unconfirmed'),
     ('64395926', 'CLOSE UP RED HOT PRMO DUA2 36X2X175G', '64953872', 'CLOSEUP RED HOT PROMO HL 36X2X173G', '2025-10', 'LOW', 'unconfirmed'),
+    # UI sweep F1 (2026-12-03, local copy ssm_resume_test, 9 ranges): the headline drop of cal. 2025 / last 12 / last 24 / custom.
+    # 64320191 sold 2024-01..2025-01, 64971078 (same name, 48(6+1) packing) from 2025-05 (ssm_check, the demand view).
+    ('64320191', 'KNORR SIN ORIG+SINORIG 24(12+1)X11G', '64971078', 'KNORR SIN ORIG+SINORIG 48(6+1)X11G', '2025-05', 'LOW', 'unconfirmed'),
 )
 
 # D-P2 (Yuan, 2026-12-03): a pair whose unit size changed (CREAM SILK 15ML -> 14ML, VITAKERATIN 24ML -> 22ML) is shown as

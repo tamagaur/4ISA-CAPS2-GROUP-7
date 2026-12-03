@@ -31,6 +31,7 @@ import { LoadingStatus, SkeletonStatCards, SkeletonTable } from './Skeleton';
 import { ClassChanges } from './RangeCards';
 import { createLatestOnly } from '../utils/latestOnly';
 import { localeOrDash } from '../utils/formatNumber';
+import { generatedMonthsShort } from '../utils/generatedMonths';
 
 // Below this many ranked items the 80/20 check says nothing: the same
 // floor the monthly view uses (PARETO_MIN_ITEMS, backend/routers/abc.py:160).
@@ -314,7 +315,7 @@ const AbcRangeView = ({ startPeriod, endPeriod, principal, initialClass = null, 
               <th className="table-num">Sold (pieces)<span className="abc-th-sub">{label}</span></th>
               <th className="table-num">Share<span className="abc-th-sub">of sales</span></th>
               <th className="table-num">Running total<span className="abc-th-sub">top seller down</span></th>
-              <th className="table-num">Change<span className="abc-th-sub">vs {state.yoy?.prior_label || 'a year earlier'}</span></th>
+              <th className="table-num">Change<span className="abc-th-sub">vs {state.yoy?.prior_label || 'a year earlier'}{generatedMonthsShort(state.yoy) ? ` · ${generatedMonthsShort(state.yoy)}` : ''}</span></th>
               <th className="table-num col-fit">Months sold<span className="abc-th-sub">in the range</span></th>
             </tr>
           </thead>

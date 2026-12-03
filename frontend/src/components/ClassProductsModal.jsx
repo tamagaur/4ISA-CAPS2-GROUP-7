@@ -16,6 +16,7 @@ import { labelForPrincipal } from '../principals';
 import './AtRiskProductsModal.css';
 import { gapLabel } from '../utils/gapReasons';
 import { localeOrDash } from '../utils/formatNumber';
+import { generatedMonthsShort } from '../utils/generatedMonths';
 
 const pct = (share, digits = 1) => (share == null ? '—' : `${(share * 100).toFixed(digits)}%`);
 
@@ -157,7 +158,7 @@ const ClassProductsModal = ({ isOpen, onClose, tier, args, onOpenProduct, onOpen
                     </th>
                     <th scope="col">
                       Change (%)
-                      <span className="at-risk-th-sub">vs {priorLabel}</span>
+                      <span className="at-risk-th-sub">vs {priorLabel}{generatedMonthsShort(state.yoy) ? ` · ${generatedMonthsShort(state.yoy)}` : ''}</span>
                     </th>
                   </tr>
                 </thead>

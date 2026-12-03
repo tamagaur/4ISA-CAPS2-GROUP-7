@@ -22,8 +22,8 @@ def test_the_two_named_pairs_are_flagged_and_unconfirmed():
     assert _recode_flag("64900598", FILE)["text"] == "a new size of 64356034"
 
 
-def test_the_review_adds_twenty_three_low_pairs_and_merges_none():
-    assert len(LOW) == 23      # 19 of the top-seller review + 4 of the UI sweep P2 (SURF FABCON LP/BF, CLOSEUP RED HOT x2)
+def test_the_review_adds_twenty_four_low_pairs_and_merges_none():
+    assert len(LOW) == 24      # 19 of the top-seller review + 4 of the UI sweep P2 (SURF FABCON LP/BF, CLOSEUP RED HOT x2) + F1 KNORR
     assert not LOW & set(FILE)
     assert all(c[6] == "unconfirmed" for c in rc.CANDIDATES if c[5] == "LOW")
 

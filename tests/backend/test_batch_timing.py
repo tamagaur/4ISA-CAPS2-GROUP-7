@@ -159,3 +159,15 @@ def test_runs_say_which_was_a_resume():
     assert [r["resumed"] for r in flagged] == [False, True, False, False], "no stage table, or a rollback: never judged a resume"
     local = {"run_id": "p", "kind": "plan", "timing": {"rows": [{"key": "load", "level": 0, "seconds": 3.0}]}}
     assert bt.is_resume(local) is False, "the local copy's load stage is a full load too"
+
+
+def test_a_rollback_reports_each_check_and_which_one_failed():
+    """2026-12-03: a failed rollback on Render showed no stage table; the rollback now marks its four checks."""
+    t = 1000.0
+    events = [{"e": "start", "k": "rollback_restore", "kind": "write", "t": t, "p": 1}, {"e": "end", "k": "rollback_restore", "ok": True, "t": t + 20, "p": 1},
+              {"e": "start", "k": "rollback_plan_check", "t": t + 20, "p": 1}, {"e": "end", "k": "rollback_plan_check", "ok": True, "t": t + 21, "p": 1},
+              {"e": "start", "k": "rollback_pins_check", "t": t + 21, "p": 1}, {"e": "end", "k": "rollback_pins_check", "ok": False, "t": t + 40, "p": 1}]
+    out = bt.build(events)
+    flat = json.dumps(out)
+    assert "Rollback 3/4: pinned figures reproduce" in flat and "Rollback 1/4" in flat
+    assert all(k in bt.TOP_LEVEL for k in ("rollback_restore", "rollback_plan_check", "rollback_pins_check", "rollback_drop_point"))

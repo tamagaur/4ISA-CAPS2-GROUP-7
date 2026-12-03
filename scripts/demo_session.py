@@ -460,10 +460,17 @@ def rollback_month(conn, month: str, by: str, is_local: bool, target_public: boo
         digest, n = ds.definitions_fingerprint(cur)
         return [] if digest == chosen["defs_fingerprint"] else [f"the views and functions ({n} of them) do not fingerprint as they did before {month} was loaded"]
 
-    touched = demo_revert.revert(conn, tag, after_tables=restore_definitions)
+    stage_clock.begin("rollback_restore", kind="write")
+    try:
+        touched = demo_revert.revert(conn, tag, after_tables=restore_definitions)
+    except BaseException:
+        stage_clock.end("rollback_restore", ok=False)
+        raise
+    stage_clock.end("rollback_restore")
     for line in touched:
         print("  " + line, flush=True)
     say("rollback", f"1/4 done: {len(touched)} table(s) put back; every table, view and function equals what it was")
+    stage_clock.begin("rollback_plan_check")
     cur = conn.cursor()
     cur.execute("SET TRANSACTION READ ONLY")
     cycle = datetime.date.fromisoformat(str(chosen["baseline_cycle"])[:10])
@@ -481,13 +488,16 @@ def rollback_month(conn, month: str, by: str, is_local: bool, target_public: boo
         failures.append(f"plan {cycle:%Y-%m} reads {now[0]} rows / {now[1]:,} pieces, not the {base[0]} / {base[1]:,} it was before {month}")
     if later_plans:
         failures.append(f"{later_plans} plan rows of a later cycle survived")
+    stage_clock.end("rollback_plan_check", ok=not failures)
     say("rollback", f"2/4 plan {cycle:%Y-%m}: {now[0]} rows, {now[1]:,} pieces (before {month}: {base[0]} / {base[1]:,}); later plans: {later_plans}")
     pins_exit = None
     if window_shut:
         say("rollback", "3/4 back at the original state: the pinned figures (scripts.snapshot_published_figures --verify) ...")
+        stage_clock.begin("rollback_pins_check")
         pins = subprocess.run([sys.executable, "-m", "scripts.snapshot_published_figures", "--verify"], cwd=REPO, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", env={**os.environ, "PYTHONUTF8": "1"})
         pins_exit = pins.returncode
+        stage_clock.end("rollback_pins_check", ok=pins.returncode == 0)
         tail = [ln for ln in (pins.stdout + pins.stderr).strip().splitlines() if ln.strip()][-3:]
         if pins.returncode != 0:
             failures.append("the pinned figures do not reproduce")
@@ -502,10 +512,11 @@ def rollback_month(conn, month: str, by: str, is_local: bool, target_public: boo
     if failures:
         say("rollback", "NOT FINISHED: " + "; ".join(failures) + ". The rollback points are kept. Nothing was dropped.")
         return 1
-    cur = conn.cursor()
-    for c in [chosen, *later]:
-        cur.execute(f'DROP SCHEMA "{c["schema"]}" CASCADE')
-    conn.commit()
+    with stage_clock.stage("rollback_drop_point", kind="write"):
+        cur = conn.cursor()
+        for c in [chosen, *later]:
+            cur.execute(f'DROP SCHEMA "{c["schema"]}" CASCADE')
+        conn.commit()
     say("rollback", f"4/4 ROLLED BACK AND PROVEN: {month} is no longer loaded; plan {cycle:%Y-%m} = {now[0]} rows, {now[1]:,} pieces; every table, view and function equals what it was")
     return 0
 
