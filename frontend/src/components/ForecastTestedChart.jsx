@@ -6,6 +6,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip,
 import { formatCompactQty } from '../utils/formatters';
 import { coverageNote, monthName, testedRows, testedStrip } from '../utils/forecastTested';
 import { GRID_PROPS } from './ChartZoom';
+import { chartAnim } from '../theme/motion';
 import { FORECAST_LINE, SOLID_LINE, lineHoverDot } from './ui/lineDesign';
 import './ForecastTestedChart.css';
 
@@ -45,9 +46,9 @@ const ForecastTestedChart = ({ tested }) => {
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748B' }} />
             <YAxis tickFormatter={(v) => formatCompactQty(v, 2)} tickLine={false} axisLine={false} width={52} tick={{ fontSize: 11, fill: '#8792A2' }} />
             <Tooltip content={<TestedTooltip />} />
-            <Area dataKey="gap" stroke="none" fill={GAP} fillOpacity={0.22} isAnimationActive={false} name="Gap" />
-            <Line {...SOLID_LINE} dataKey="actual_pieces" name="Actual sales" stroke={ACTUAL} dot={false} activeDot={lineHoverDot} />
-            <Line {...FORECAST_LINE} dataKey="forecast_pieces" name="Forecast, made before each month" stroke={FORECAST} dot={false} activeDot={lineHoverDot} />
+            <Area dataKey="gap" stroke="none" fill={GAP} fillOpacity={0.22} name="Gap" {...chartAnim(0)} />
+            <Line {...SOLID_LINE} dataKey="actual_pieces" name="Actual sales" stroke={ACTUAL} dot={false} activeDot={lineHoverDot} {...chartAnim(1)} />
+            <Line {...FORECAST_LINE} dataKey="forecast_pieces" name="Forecast, made before each month" stroke={FORECAST} dot={false} activeDot={lineHoverDot} {...chartAnim(2)} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
