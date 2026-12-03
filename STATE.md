@@ -25,6 +25,16 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+MERGED RE-CODES: PHASE 3a (2026-12-03 afternoon; live READ ONLY so far, nothing written to live). team/thea-dashboardedits and
+  team/kelvin-be were both still 18e0237 (fetched 14:36 Manila): no merge needed. Live backup full_backup_20261203T063744Z
+  (RESULT: PASS; app 399, demo 28,728, mart 299,644, public 322,053 rows). Tested restore = `python -m scripts.apply_recode_merge
+  --rehearse --backup backups/full_backup_20261203T063744Z` (14:52): the restore equals live on every public and mart table (only
+  app.users differs, not compared), start plan 115 / 330,212, result 108 / 323,868 (61 ordering, SS 463,050.97), equal to the merged
+  check copy on the 15 compared measures; 13 March forecast rows deleted (64373260, 64895400, 64957373, 64971076, 67469129, 67834798,
+  67834803, 68176942, 68854475, 68854478, 69668147, 69668151, 69731886). Attestation docs/RECODE_MERGE_REHEARSAL.json (files sha256
+  f65a2cee8f0cb320...). Next: push, Yuan deploys Render (Vercel deploys thea-dashboardedits by itself), then Phase 3b: `--check`,
+  `--target-public`, cache clear, verify; rollback = `python -m scripts.apply_recode_merge --rollback --target-public`.
+
 MERGED RE-CODES: PHASE 2b, CHECKPOINT 2 (2026-12-03, early morning; committed locally, NOT pushed; no live access by this phase's own
   steps; live still lp_run 10 and ledger 0082). Evidence (git-ignored): local/recode_merge_2026-12-02/ (holm/, compat/, *_2b.log).
   HOLM (all 127 alternatives re-scored on the merged inputs, 8 workers, pool 01:43-02:24): 0 pass H1, 0 pass H2, 71 Holm rejections (was
