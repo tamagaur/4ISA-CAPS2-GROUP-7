@@ -9,28 +9,28 @@
 
 | total Tier A | ok | insufficient_data | dead_sku | LP-fallback (ins+dead) |
 |---|---|---|---|---|
-| 189 | 175 | 9 | 5 | 14 |
+| 177 | 167 | 7 | 3 | 10 |
 
 ## Aggregate accuracy (status='ok', own valid subset per method)
 
 | metric | naive | ma3 | sba |
 |---|---|---|---|
-| MASE median | 1.065 | 1.024 | 1.038 |
-| MASE mean | 1.216 | 1.138 | 1.209 |
-| MASE<1.0 % | 45.714 | 48.571 | 46.286 |
-| MAPE median | 0.532 | 0.497 | 0.491 |
-| MAPE<20% % | 10.000 | 10.588 | 7.647 |
-| MAE median | 917.000 | 838.583 | 1075.750 |
-| RMSE median | 1104.307 | 966.050 | 1245.766 |
-| outright wins (oracle) | 73 | 49 | 53 |
+| MASE median | 1.109 | 1.069 | 1.038 |
+| MASE mean | 1.252 | 1.167 | 1.216 |
+| MASE<1.0 % | 43.114 | 44.910 | 46.108 |
+| MAPE median | 0.565 | 0.524 | 0.498 |
+| MAPE<20% % | 8.537 | 9.756 | 6.098 |
+| MAE median | 1008.250 | 868.238 | 1036.096 |
+| RMSE median | 1149.854 | 975.404 | 1242.870 |
+| outright wins (oracle) | 65 | 47 | 55 |
 
 ## Pass rates (MASE<1.0)
 
 | selection | pass | rate |
 |---|---|---|
-| oracle (upper bound) | 115/175 | 65.7% |
-| rule (deployable) | 82/175 | 46.9% |
-| plain MA3 alone | 85/175 | 48.6% |
+| oracle (upper bound) | 105/167 | 62.9% |
+| rule (deployable) | 78/167 | 46.7% |
+| plain MA3 alone | 75/167 | 44.9% |
 
 ## rule_method mapping
 
