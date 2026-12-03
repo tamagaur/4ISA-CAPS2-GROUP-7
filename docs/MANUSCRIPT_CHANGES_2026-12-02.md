@@ -17,8 +17,10 @@ Dated record (2026-12-02, Phase 2a of Yuan's decisions R1-R4; Phase 2b rows fill
 | Peak stock above the rule, rule read as peak (pesos) | +12.0% | +11.0% | unchanged |
 | Forecast accuracy (pooled WAPE, as served, calendar) | 28.87% | 28.21% | slightly better |
 | No alternative passes Holm (127 alternatives) | 0 pass (H1 and H2); 70 differ significantly; 1 nominal win (2e, p 0.0048) | 0 pass (H1 and H2); 71 differ significantly; 0 nominal wins | unchanged (none passes) |
-| Plan vs rule, held out: plan stock minus rule, % (Figure r) | +8.9 [+1.5, +17.5] | +9.1 [+1.9, +17.7] | unchanged (more stock, significant) |
-| Plan vs rule, held out: plan lost sales minus rule, % (Figure r) | -57.3 [-86.3, -34.1] | -56.5 [-82.0, -30.8] | unchanged (fewer lost sales, significant) |
+| **The chapters' headline** (Chapter 4 prescriptive evaluation, Chapter 5): plan stock minus rule, %, 12 months Mar 2025-Feb 2026 (Figure r) | +3.2 [-1.5, +7.7] | +2.7 [-1.7, +7.3] | unchanged (interval still crosses 0: about the same stock) |
+| **The chapters' headline**: plan lost sales minus rule, %, 12 months (Figure r) | -39.9 [-58.3, -24.4] ("40% fewer, 24% to 58%") | -40.3 [-59.2, -23.9] ("40% fewer, 24% to 59%") | unchanged |
+| Plan vs rule, held out Sep 2025-Feb 2026 (not the headline): plan stock minus rule, % (Figure r) | +8.9 [+1.5, +17.5] | +9.1 [+1.9, +17.7] | unchanged (more stock, significant before and after) |
+| Plan vs rule, held out (not the headline): plan lost sales minus rule, % (Figure r) | -57.3 [-86.3, -34.1] | -56.5 [-82.0, -30.8] | unchanged (fewer lost sales, significant) |
 | Plan vs rule, held out: stock the rule needs to match the plan's fill rate, PHP M/month (Figure r) | 7.50 [0.53, 11.27] | 5.95 [0.02, 10.40] | unchanged (still above 0; the lower bound is now close to 0) |
 
 ## 2. The March 2026 plan (Tables 4.2.19, 4.2.20, 4.2.22; plan totals in the text)
@@ -575,6 +577,24 @@ not computed (settle: tag each rejected row with the sign of its primary differe
 | Forecastable, hindsight rule | 32.42% [29.53, 36.69], 179 | 32.04% [28.20, 36.94], 176 |
 | Forecastable, decided in advance (E4) | 36.75% [31.74, 40.27], 194 | 34.80% [29.76, 39.05], 187 |
 | Order plan | 27.21% [24.13, 30.65], 100 | 27.43% [24.02, 30.55], 97 |
+
+### 9.6 Plan products missing from the stock count, planned as 0 on hand (DATA-7, reports/AUDIT_360_2026-10-20.md)
+
+A plan product absent from the 2 March 2026 count is read as 0 on hand (Unilever's count omits zero-stock items;
+`mart.planning_mart.stock_not_in_count`). Measured 2026-12-03 on the plan's own rows (cycle 2026-03, the legacy accepted row 20292811
+with no run left out), read only: before = live's backup full_backup_20261130T163346Z (lp_run 10), after = the merged check copy.
+Evidence: local/recode_merge_2026-12-02/data7_before_after.txt.
+
+| Figure | Before | After |
+|---|---:|---:|
+| Plan products not in the count | 8 of 115 | 5 of 108 |
+| of which ordering more than 0 | 3 | 2 |
+| of which flagged for review | 7 | 4 |
+| Their order, pieces | 16,560 | 11,472 |
+| Share of plan pieces | 5.0% | 3.5% |
+
+The three that leave the list (64957373, 67834803, 64373260) are among the 13 March forecast rows the merge deletes (64373260 is one of the 38 merged old codes).
+The 2026-10-20 audit's figures (6 of 107 products, 15%; 8 products, 16.8%) describe older plans and are not comparable.
 
 ## 10. Colour figures regenerated (reports/figures/colour)
 
