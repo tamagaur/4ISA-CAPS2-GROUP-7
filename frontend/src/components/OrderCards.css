@@ -1,0 +1,114 @@
+/* What to order (2026-12-04, Kelvin): Orders product by product and Our plan vs SSM's 3-week rule (OrderCards.jsx),
+   drawn as the redesign mockup draws them. Red is "Could run out", amber "Running low"; the words always print, so
+   colour only repeats them. */
+
+/* ── Orders, product by product ─────────────────────────────────────────── */
+.order-card-head { align-items: flex-start; gap: 12px; }
+.order-card-head h4 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.order-review-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid #5B5FEF;
+  border-radius: 999px;
+  background: #EEF0FF;
+  color: #3730A3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.order-review-link:hover { background: #E0E4FF; }
+
+/* The rules, before the rows (H2). */
+.order-rules { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 12px; font-size: 12px; color: #475467; }
+.order-rule { display: inline-flex; align-items: center; gap: 6px; }
+
+.order-status { display: inline-block; font-size: 12px; font-weight: 600; color: #475467; white-space: nowrap; }
+.order-status.is-danger { color: #B42318; }
+.order-status.is-warn { color: #93370D; }
+.order-rules .order-status { padding: 2px 7px; border-radius: 4px; }
+.order-rules .order-status.is-danger { background: #FEE4E2; }
+.order-rules .order-status.is-warn { background: #FEF0C7; }
+
+.order-table-wrap { overflow-x: auto; }
+.order-table { width: 100%; border-collapse: collapse; font-size: 13px; color: #1D2939; }
+.order-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid #EAECF0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #667085;
+  text-align: left;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.order-table th small { display: block; font-size: 10px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #98A2B3; }
+.order-table td { padding: 8px 10px; border-bottom: 1px solid #F2F4F7; vertical-align: middle; }
+.order-table .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+.order-table .is-center { text-align: center; }
+.order-table td.is-num small { display: block; font-size: 11px; color: #98A2B3; white-space: nowrap; }
+.order-table tbody tr.is-danger { background: #FEF3F2; }
+.order-table tbody tr.is-warn { background: #FFFAEB; }
+.order-table tbody tr.is-danger td,
+.order-table tbody tr.is-warn td { border-bottom-color: #FFFFFF; }
+
+.order-product { min-width: 200px; }
+.order-product .product-name { display: flex; flex-direction: column; gap: 1px; }
+.order-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; }
+.order-nocount { font-size: 12px; font-weight: 600; color: #B42318; white-space: nowrap; }
+.order-qty strong { font-weight: 700; }
+.order-table td.order-qty small.is-short { color: #B42318; }
+
+.order-class { font-weight: 600; }
+.order-class.is-carried { color: #98A2B3; }
+.order-class.is-none { color: #98A2B3; }
+
+.order-total td { border-bottom: 0; border-top: 1px solid #EAECF0; font-weight: 600; }
+.order-see-all { font-size: 12px; font-weight: 600; color: var(--color-info, #2E5AAC); text-decoration: none; white-space: nowrap; }
+.order-see-all:hover { text-decoration: underline; }
+
+.order-foot { margin: 10px 0 0; font-size: 12px; color: #667085; }
+
+/* Narrow screens: the table scrolls sideways rather than squeezing the names. */
+@media (max-width: 720px) {
+  .order-table { min-width: 680px; }
+}
+
+/* ── Our plan vs SSM's 3-week rule ──────────────────────────────────────── */
+.plan-rule-card .card-lede { flex-wrap: wrap; }
+.plan-rule-verdict { margin: 2px 0 8px; font-size: 13px; color: #344054; max-width: 72ch; }
+.plan-rule-chart { width: 100%; }
+.plan-rule-tick { font-size: 12px; font-weight: 600; fill: #344054; }
+.plan-rule-tick-line { font-size: 11px; fill: #667085; }
+.plan-rule-bar-label { font-size: 11px; font-weight: 600; fill: #475467; }
+.plan-rule-bar-label.is-plan { fill: #3730A3; }
+.plan-rule-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 4px; font-size: 12px; color: #475467; }
+.plan-rule-key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.plan-rule-axis { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #667085; }
+/* One "See the N products" button under each side of the rule, centred under its bars: the columns start past the
+   y-axis (44px) and stop short of the chart's right margin (8px), as the bar groups do. */
+.plan-rule-lists { display: grid; padding: 0 8px 0 44px; margin: 2px 0 8px; text-align: center; }
+.plan-rule-list-btn { font: inherit; font-size: 12px; font-weight: 600; color: var(--color-info, #2E5AAC); background: #fff; border: 1px solid #D5DCE6; border-radius: 999px; padding: 4px 14px; cursor: pointer; }
+.plan-rule-list-btn:hover { border-color: #2E5AAC; background: #F5F8FF; }
+.plan-rule-list-btn:focus-visible { outline: 2px solid #2E5AAC; outline-offset: 2px; }
+.plan-rule-foot { margin: 8px 0 0; font-size: 12px; color: #667085; }
+.plan-rule-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #EAECF0;
+  border-radius: 6px;
+  background: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.08);
+  font-size: 12px;
+  color: #344054;
+}

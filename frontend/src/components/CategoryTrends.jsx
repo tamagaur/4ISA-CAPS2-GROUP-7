@@ -877,6 +877,8 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
               downLabel="Expected to slow"
               ariaLabel="Each category's projected change"
               zeroAt="data"
+              // Bars grow out from 0 on each sort (2026-12-03, Kelvin), as on How far off.
+              animate
             />
             <HowMeasured>
               <p>{shortWindows}: each category&apos;s trend line extended over the coming months, against the same line over the last months. Only categories whose direction is clear (a Mann–Kendall test) are drawn. A trend line follows the past; it does not know about promotions or price changes.</p>

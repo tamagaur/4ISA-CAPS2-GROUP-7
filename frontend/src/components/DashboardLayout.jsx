@@ -60,10 +60,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // user just saw an empty chart with no indication why.
 const periodValue = (month, year) => Number(year) * 12 + MONTHS.indexOf(month);
 
-// The shared filter opens on the latest overall data calendar year,
-// Jan-Dec. Months without records stay missing; they are not treated as zero.
-const DEFAULT_RANGE_KEY = 'calendarYear';
-const rangeForAnchor = (anchor, latest) => (anchor === DEFAULT_RANGE_KEY
+// The shared filter opens on the last 12 months up to the principal's latest month with data (2026-12-03, Kelvin:
+// every month on the pieces chart then has its stock against SSM's rule; until then it opened on the latest data
+// calendar year, Jan-Dec, mostly months not loaded yet). The calendar-year anchor stays for ?range=calendarYear links.
+// Months without records stay missing; they are not treated as zero.
+const CALENDAR_YEAR_KEY = 'calendarYear';
+const DEFAULT_RANGE_KEY = 'last12';
+const rangeForAnchor = (anchor, latest) => (anchor === CALENDAR_YEAR_KEY
   ? calendarYearRange(latest.year)
   : lastNRange(RELATIVE_RANGES[anchor], latest));
 
@@ -82,8 +85,8 @@ const rangeForAnchor = (anchor, latest) => (anchor === DEFAULT_RANGE_KEY
 // No minimum since 2026-11-30 (Kelvin): any range of one month or more can be picked, e.g. 3 months.
 const MIN_RANGE_MONTHS = 1;
 
-// `latest`: the latest month with data for either principal.
-const getDefaultDateRange = (latest) => calendarYearRange(latest.year);
+// `latest`: the latest month with data (the page principal's, where known).
+const getDefaultDateRange = (latest) => lastNRange(RELATIVE_RANGES[DEFAULT_RANGE_KEY], latest);
 
 // Whether a range can be shown in a mode: real mode's picker starts in
 // January of FIRST_DATA_YEAR, synthetic mode's at PLACEHOLDER_START.
@@ -121,12 +124,14 @@ const loadUrlRange = (mode, today, search = window.location.search) => {
 // or one of the rolling ranges, worked out from the principal's coverage.
 const loadUrlAnchor = () => {
   const key = new URLSearchParams(window.location.search).get('range');
-  return key === DEFAULT_RANGE_KEY || (key && RELATIVE_RANGES[key]) ? key : null;
+  return key === CALENDAR_YEAR_KEY || (key && RELATIVE_RANGES[key]) ? key : null;
 };
 
-// The comparison in the address, else the default: the same months a year
-// earlier, the like-for-like one for seasonal FMCG sales and the Technical
-// Adviser's own question ("2025 vs 2024?").
+// The comparison in the address, else the default: "Month-over-month and
+// year-over-year" (2026-11-30, adviser A5; renamed 2026-12-03): the tiles' last
+// month against the month before and a year earlier, whole ranges against the
+// same months a year earlier, the like-for-like one for seasonal FMCG sales and
+// the Technical Adviser's own question ("2025 vs 2024?").
 const loadCompare = () => {
   const fromUrl = new URLSearchParams(window.location.search).get('compare');
   return isValidCompare(fromUrl) ? fromUrl : COMPARE_MODES.BOTH;
@@ -193,8 +198,8 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
   const dataLatest = latestFor(coverage, 'all');
 
   // Where the page opens (2026-10-09): the filters in the address when there
-  // are any (a reload, a shared link), else the latest calendar year,
-  // compared with the same calendar year before it. A range picked on an
+  // are any (a reload, a shared link), else the last 12 months (since
+  // 2026-12-03; the latest calendar year before), compared month-over-month and year-over-year. A range picked on an
   // earlier visit is no longer carried over. The current-calendar-year
   // anchor follows the latest overall data year; selected
   // calendar years and custom ranges stay fixed. The address keeps anchors
@@ -207,7 +212,7 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
   const [initialRange] = useState(() => (rangeAnchor
     ? rangeForAnchor(
       rangeAnchor,
-      rangeAnchor === DEFAULT_RANGE_KEY ? latestFor(initialCoverage, 'all') : latestFor(initialCoverage, principal),
+      rangeAnchor === CALENDAR_YEAR_KEY ? latestFor(initialCoverage, 'all') : latestFor(initialCoverage, principal),
     )
     : loadUrlRange(dataMode, latestFor(initialCoverage, 'all')) || getDefaultDateRange(latestFor(initialCoverage, 'all'))));
   // A shared link's from/to that failed the check above (audit FE-13,
@@ -223,8 +228,8 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
   );
 
   // What every comparison on the page is against (src/periodFilter.js):
-  // the same months a year earlier (default), the period just before, or
-  // none. Shared like the range, remembered per browser, kept in the address.
+  // month-over-month and year-over-year (default), year-over-year, the prior
+  // period of the same duration, or none. Shared like the range, remembered per browser, kept in the address.
   const [compare, setCompareState] = useState(loadCompare);
   const setCompare = (next) => {
     if (isValidCompare(next)) setCompareState(next);
@@ -266,10 +271,10 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
   // The default calendar year follows overall coverage; rolling ranges
   // follow the page principal's latest month. Selected years and custom
   // ranges are fixed.
-  const rangeLatest = rangeAnchor === DEFAULT_RANGE_KEY ? dataLatest : latestPeriod;
+  const rangeLatest = rangeAnchor === CALENDAR_YEAR_KEY ? dataLatest : latestPeriod;
   const latestKey = `${rangeLatest.month} ${rangeLatest.year}`;
   useEffect(() => {
-    if (!rangeAnchor || (rangeAnchor !== DEFAULT_RANGE_KEY && !RELATIVE_RANGES[rangeAnchor])) return;
+    if (!rangeAnchor || (rangeAnchor !== CALENDAR_YEAR_KEY && !RELATIVE_RANGES[rangeAnchor])) return;
     const next = rangeForAnchor(rangeAnchor, rangeLatest);
     if (sameRange(next, { startMonth, startYear, endMonth, endYear })) return;
     setStartMonth(next.startMonth);
@@ -428,13 +433,13 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
     setPendingEndYear(endYear);
   };
 
-  // "Latest year" is a one-click reset to the latest data calendar year — unlike a manual
-  // month/year pick, it applies immediately (via updatePeriodImmediately,
-  // defined below) rather than staging a pending change that still needs
-  // a separate Save — and forgets the saved range, so the next visit opens
-  // on the default too.
+  // "Back to default" (and the Dashboard's "Go to the latest data") is a one-click reset to the default range, the
+  // last 12 months up to the page principal's latest month (the latest data calendar year until 2026-12-03); the name
+  // is kept for its callers. Unlike a manual month/year pick, it applies immediately (via updatePeriodImmediately,
+  // defined below) rather than staging a pending change that still needs a separate Save, and forgets the saved
+  // range, so the next visit opens on the default too.
   const handleResetToLatestYear = () => {
-    const range = getDefaultDateRange(dataLatest);
+    const range = getDefaultDateRange(latestPeriod);
     setRangeAnchor(DEFAULT_RANGE_KEY);
     updatePeriodImmediately(range.startMonth, range.startYear, range.endMonth, range.endYear);
     setCompareState(COMPARE_MODES.BOTH);
@@ -443,7 +448,7 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
   // Flipping the mode keeps the range and comparison on screen, so the same
   // dashboard comes back with or without the synthetic months. Only a range
   // that reaches into 2021-22, which real mode can't show, falls back to the
-  // calendar-year default when synthetic data is turned off. The principal stays:
+  // default range (the last 12 months) when synthetic data is turned off. The principal stays:
   // since the demonstration data (2026-10-15) both principals have synthetic
   // months. Every cached response is dropped and the page remounts, like the
   // Refresh button.
@@ -453,7 +458,7 @@ const DashboardLayoutInner = ({ initialCoverage }) => {
     setDataModeState(mode);
     const current = { startMonth, startYear, endMonth, endYear };
     const fits = rangeFitsMode(current, mode);
-    const range = fits ? current : getDefaultDateRange(dataLatest);
+    const range = fits ? current : getDefaultDateRange(latestPeriod);
     if (!fits) setRangeAnchor(DEFAULT_RANGE_KEY);
     updatePeriodImmediately(range.startMonth, range.startYear, range.endMonth, range.endYear);
     invalidateCache();

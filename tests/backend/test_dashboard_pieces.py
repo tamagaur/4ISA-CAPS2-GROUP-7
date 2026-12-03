@@ -206,3 +206,19 @@ def test_beverages_are_food_that_expires():
     assert (out["expiring"]["products"], out["expiring"]["pieces"]) == (1, 100.0)
     assert [r["sku_id"] for r in out["at_risk"]] == ["B1"]
     assert out["expiring_categories"].count("Beverages") == 1 and "Beverage" not in out["expiring_categories"]
+
+
+def test_money_tied_up_lists_every_valued_product_most_value_first():
+    """The card's "See all" list (2026-12-03, adviser F1): every product above its need that has a price, most value
+    first; the first five are still `top`, and the rest's totals still match `others`. An unpriced product is counted,
+    never valued at 0."""
+    f = 10
+    items = [_item(str(k), 400 + 10 * k, 10, 50, f) for k in range(1, 8)] + [_item("U", 900, 10, 50, f)]
+    prices = {str(k): float(k) for k in range(1, 8)}
+    tied = dashboard_pieces.plan_gaps(items, prices=prices)["tied_up"]
+    assert [r["sku_id"] for r in tied["items"]] == ["7", "6", "5", "4", "3", "2", "1"]
+    assert tied["top"] == tied["items"][:5]
+    assert tied["others"]["products"] == 2
+    assert tied["others"]["value"] == round(sum(r["value"] for r in tied["items"][5:]), 2)
+    assert tied["total"] == round(sum(r["value"] for r in tied["items"]), 2)
+    assert tied["unpriced_products"] == 1 and all(r["sku_id"] != "U" for r in tied["items"])

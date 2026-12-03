@@ -34,8 +34,10 @@
   --radius-nested: 12px;
   --radius-card: 16px;
   --radius-pill: 999px;
-  /* Lifted (2026-11-25, Audrey: "3D, not flat"): a light top edge, a tight contact shadow, then two soft drop shadows. */
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 1px rgba(17, 26, 53, 0.08), 0 3px 6px -1px rgba(17, 26, 53, 0.08), 0 12px 24px -8px rgba(17, 26, 53, 0.18), 0 30px 54px -22px rgba(17, 26, 53, 0.34);
+  /* Lifted (2026-11-25, Audrey: "3D, not flat"; deepened 2026-12-03, Kelvin:
+     cards read flat against the warm canvas — a light top edge, a tight contact
+     shadow, then deeper soft drop shadows so every card floats off the page. */
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(17, 26, 53, 0.10), 0 5px 10px -2px rgba(17, 26, 53, 0.13), 0 16px 30px -10px rgba(17, 26, 53, 0.26), 0 38px 64px -24px rgba(17, 26, 53, 0.44);
   --shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 3px rgba(17, 26, 53, 0.09), 0 6px 12px -2px rgba(17, 26, 53, 0.10), 0 18px 32px -10px rgba(17, 26, 53, 0.22), 0 40px 64px -24px rgba(17, 26, 53, 0.40);
   --shadow-nested: 0 1px 2px rgba(17, 26, 53, 0.05), 0 4px 10px -4px rgba(17, 26, 53, 0.10);
   --shadow-control: 0 1px 2px rgba(17, 26, 53, 0.08), 0 3px 8px -2px rgba(17, 26, 53, 0.10);

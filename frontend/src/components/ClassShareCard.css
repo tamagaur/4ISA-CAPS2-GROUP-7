@@ -1,0 +1,16 @@
+/* Share by ABC class beside Changes in the top sellers, on the Dashboard's Top products tab (2026-12-03, Kelvin: the
+   same layout on a laptop and on a large monitor).
+
+   Side by side only when each card gets at least 780px. Measured 2026-12-03 in headless Chrome with this CSS and the
+   longest product names on screen that day: below 780px a card's product names wrap onto two lines, its rows grow from
+   two lines to three, and this card is left 142-224px short; from 780px no row reaches three lines and the gap is
+   107px or less (88px at 844px, 36px at 1100px), re-measured the same day with the headline in pieces and pesos, which
+   added one line (23-24px) at 780-844px. The shared .dash-pair rule (Dashboard.css) puts two cards side by side from 380px each.
+   Below 780px each the two cards stack, both at full width, with no gap. Only the pair that holds this card. */
+.dash-pair:has(> .class-share-card):not(.is-single) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 780px), 1fr));
+}
+
+/* Side by side the row makes both cards one height, so any room left in this card sits above its "How this is
+   measured" line, which lines up with the Changes card's at the bottom, instead of an empty block under it. */
+.class-share-card > .how-measured:last-child { margin-top: auto; }

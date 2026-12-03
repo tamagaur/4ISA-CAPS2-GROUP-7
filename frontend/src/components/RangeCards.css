@@ -113,6 +113,28 @@
   border-top: 1px solid var(--color-border);
 }
 
+/* The Dashboard's "Changes in the top sellers" rows, the same on a laptop and a large monitor (2026-12-03, Kelvin).
+   Every row is two lines: the product name on its own line, then its tag and SKU code together under it (Sir Catubag,
+   2026-10-02: name first, code underneath). Before, a short name pulled its tag up beside it and the code took a third
+   line, so row heights changed with the screen width. */
+.range-change-block .diverging-rows.has-cells .diverging-name > :first-child { flex-basis: 100%; }
+.range-change-block .diverging-rows.has-cells .diverging-detail { flex: 0 1 auto; min-width: 0; }
+/* One column grid for the whole table (subgrid), so the bars' zero line and the Pieces / Pesos / Price/pc columns line
+   up on every row: the shared rule in ui/cardParts.css gives each row its own grid, sized by that row's own figures.
+   The name takes two parts of the room left after the figures and the bar one (it stopped at 300px, which wrapped the
+   long product names onto two lines and made every row three lines tall). Both keep a readable minimum that gives way
+   only on a very small screen. */
+.range-change-block .diverging-rows.has-cells {
+  display: grid;
+  grid-template-columns: minmax(min(160px, 28%), 2fr) minmax(min(100px, 18%), 1fr) repeat(var(--diverging-cells, 3), max-content);
+  column-gap: 14px;
+  row-gap: 7px;
+}
+.range-change-block .diverging-rows.has-cells .diverging-row {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
 .range-list-status {
   margin: 16px 0;
   font-size: 0.95rem;

@@ -737,7 +737,7 @@ test('Act Now notes and the grey line, from the rows own figures and reasons', (
 
 test('one label for a product missing from the stock count, wherever it is shown', () => {
   ['ReorderRecommendations.jsx', 'ReorderNotPlanned.jsx', 'ReorderTableControls.jsx', 'ReorderReviewDrawer.jsx',
-    'SKUForecast.jsx', 'Charts.jsx', 'DataDictionary.jsx'].forEach((name) => {
+    'SKUForecast.jsx', 'OrderCards.jsx', 'DataDictionary.jsx'].forEach((name) => {
     const text = source(name);
     assert.ok(text.includes('OUT_OF_STOCK_NOT_COUNTED'), name);
     assert.ok(!/Not in (the )?stock count['<]|>Not in count<|LIKELY_OUT_OF_STOCK|ikely out of stock['<`]/.test(text), name);

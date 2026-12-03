@@ -4,12 +4,17 @@
 // Technical Adviser, 2 Oct 2026: "the story is in the changes", and a
 // comparison must never change meaning silently (a month against the month
 // before, shown as if it were the range). So there is one comparison for the
-// whole app, named on screen wherever it is used:
-//   year     — the same months a year earlier (default: FMCG sales are
-//              seasonal, so this is the like-for-like one; it is also his
+// whole app, named on screen wherever it is used (labels renamed 2026-12-03,
+// Kelvin; the values, which links carry as ?compare=, are unchanged):
+//   both     — "Month-over-month and year-over-year" (default): the summary
+//              tiles show the range's last month against the month before AND
+//              the same month a year earlier; whole ranges compare like year
+//   year     — "Year-over-year": the same months a year earlier (FMCG sales
+//              are seasonal, so this is the like-for-like one; it is also his
 //              own question, "2025 vs 2024?")
-//   previous — the same number of months just before the range
-//   none     — no comparison
+//   previous — "Prior period (same duration)": the same number of months
+//              just before the range
+//   none     — "No comparison"
 import { FIRST_DATA_YEAR } from './dataCoverage.js';
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -19,11 +24,13 @@ export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 export const COMPARE_MODES = { BOTH: 'both', YEAR: 'year', PREVIOUS: 'previous', NONE: 'none' };
 export const COMPARE_STORAGE_KEY = 'san2_compare_v1';
 export const COMPARE_OPTIONS = [
-  { value: COMPARE_MODES.BOTH, label: 'Previous month and same month last year' },
-  { value: COMPARE_MODES.YEAR, label: 'Same months last year' },
-  { value: COMPARE_MODES.PREVIOUS, label: 'Previous period' },
+  { value: COMPARE_MODES.BOTH, label: 'Month-over-month and year-over-year' },
+  { value: COMPARE_MODES.YEAR, label: 'Year-over-year' },
+  { value: COMPARE_MODES.PREVIOUS, label: 'Prior period (same duration)' },
   { value: COMPARE_MODES.NONE, label: 'No comparison' },
 ];
+// The option's label by value, for text that tells the user which one to pick.
+export const compareOptionLabel = (value) => COMPARE_OPTIONS.find((o) => o.value === value)?.label || '';
 export const isValidCompare = (value) => Object.values(COMPARE_MODES).includes(value);
 
 const ordinal = (month, year) => Number(year) * 12 + MONTHS.indexOf(month);

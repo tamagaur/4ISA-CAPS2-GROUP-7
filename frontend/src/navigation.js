@@ -20,18 +20,21 @@ export const navSections = [
     ],
   },
   {
-    label: 'Inventory Operations',
+    // Analytics before Operations: the page tells its story as the Dashboard
+    // does (what's happening -> what matters -> what's next -> what to do), so
+    // the reader meets the analysis before the order it leads to (2026-12-03).
+    label: 'Analytics & Forecasting',
     items: [
-      { name: 'Reorder Recommendations', icon: RotateCcw, path: '/reorder' },
-      { name: 'SKU Management', icon: Package, path: '/sku-management' },
-      { name: 'ABC Classification', icon: Layers, path: '/abc' },
+      { name: 'Category Trends', icon: ChartLine, path: '/category-trends' },
+      { name: 'SKU Forecast', icon: TrendingUp, path: '/forecast' },
     ],
   },
   {
-    label: 'Analytics & Forecasting',
+    label: 'Inventory Operations',
     items: [
-      { name: 'SKU Forecast', icon: TrendingUp, path: '/forecast' },
-      { name: 'Category Trends', icon: ChartLine, path: '/category-trends' },
+      { name: 'ABC Classification', icon: Layers, path: '/abc' },
+      { name: 'Reorder Recommendations', icon: RotateCcw, path: '/reorder' },
+      { name: 'SKU Management', icon: Package, path: '/sku-management' },
     ],
   },
   {

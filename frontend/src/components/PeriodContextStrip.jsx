@@ -53,7 +53,8 @@ const PeriodContextStrip = ({ pathname, principal, range, compare, floor }) => {
     ? 'no comparison'
     : versus.beforeData
       ? `no comparison: there is no data for ${versus.label}`
-      : `compared with ${compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH ? 'the same months last year' : 'the previous period'} (${versus.label})`;
+      // Worded as the Compare options are (2026-12-03): this strip's pages have no month tiles, so "both" reads year-over-year.
+      : `compared ${compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH ? 'year-over-year' : 'with the prior period of the same duration'} (${versus.label})`;
   const look = rule.look ?? rule.follows;
   const tone = look === true || look === 'follows' ? 'is-follows' : look === 'partly' ? 'is-partly' : 'is-fixed';
   return (

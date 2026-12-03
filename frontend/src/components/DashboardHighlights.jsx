@@ -1,6 +1,7 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Minus } from 'lucide-react';
 import { CHART_COLORS } from '../theme/colors';
+import { changeTone } from '../utils/changeVerdict';
 import { straightPath } from '../utils/smoothPath';
 import './DashboardHighlights.css';
 
@@ -16,7 +17,7 @@ export const SectionHighlights = ({ items = [] }) => (
   <div className="dash-hl-grid">
     {items.map((it) => (
       <article key={it.key} className="dash-hl" aria-labelledby={`dash-hl-${it.key}`}>
-        <span className="dash-hl-eyebrow">{it.eyebrow}</span>
+        {it.eyebrow && <span className="dash-hl-eyebrow">{it.eyebrow}</span>}
         <h3 className="dash-hl-title" id={`dash-hl-${it.key}`}>{it.section}</h3>
         {it.num != null ? (
           <p className="dash-hl-lede">
@@ -114,6 +115,72 @@ export const MiniForecast = ({ series = [], label }) => {
     </svg>
   );
 };
+
+// Changes as small labels (2026-12-03, Kelvin; adviser A5 and principle 3): each
+// change's size, the month it is against, and whether it is better or worse,
+// with an arrow and the word so the verdict is never colour alone.
+// items: [{ key, change (a signed percent), against (a month label), better
+// ('up' | 'down') }]; an item with no change to judge is left out.
+const signedPctText = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`;
+export const MiniChanges = ({ items = [] }) => {
+  const shown = items
+    .map((it) => ({ ...it, tone: changeTone(it.change, it.better) }))
+    .filter((it) => it.tone && it.against);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="dash-hl-changes">
+      {shown.map((it) => {
+        const Icon = it.tone === 'same' ? Minus : it.change > 0 ? ArrowUp : ArrowDown;
+        return (
+          <li key={it.key} className={`dash-hl-change is-${it.tone}`}>
+            <Icon size={12} strokeWidth={2.5} aria-hidden="true" />
+            <span className="dash-hl-change-pct">{signedPctText(it.change)}</span>
+            <span>vs {it.against} · {it.tone}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+// The stock half of Sales & stock (2026-12-03, Kelvin; adviser A3: near the
+// rule is the goal): the count's pieces and how far its total sits from SSM's
+// rule, in the stock card's own words. No rule (no sales that month) gives the
+// count alone. stock and rule are the same served figures as that card's.
+const pcsText = (v) => `${Math.round(v).toLocaleString()} pcs`;
+export const MiniStockLine = ({ label, stock, rule = null, weeks = null, flagged = false }) => {
+  if (typeof stock !== 'number' || !label) return null;
+  const ruleName = `SSM’s ${weeks ? `${weeks}-week ` : ''}rule`;
+  const gap = typeof rule === 'number' && rule > 0 ? Math.round(stock - rule) : null;
+  const vsRule = gap == null ? null
+    : gap === 0 ? `on ${ruleName}`
+      : `${gap > 0 ? '+' : '−'}${pcsText(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} than ${ruleName} needs`;
+  return (
+    <p className="dash-hl-stock">
+      <span className="dash-hl-stock-label">Stock</span>
+      <span>
+        <strong>{pcsText(stock)}</strong> in the {label} count{vsRule ? ` · ${vsRule}` : ''}{flagged ? ' · count flagged' : ''}
+      </span>
+    </p>
+  );
+};
+
+// The largest forecasts (2026-12-03, Kelvin; adviser D1 "pieces of what?" and
+// I1, units per product on the summary): the first rows of the Forecast
+// section's own by-product list (portfolio_forecast.by_product), in pieces.
+export const MiniForecastList = ({ rows = [] }) => (
+  rows.length === 0 ? null : (
+    <ol className="dash-hl-orders">
+      {rows.map((r) => (
+        <li key={r.product_key ?? r.sku_id}>
+          <span className="dash-hl-dot is-forecast" aria-hidden="true" />
+          <span className="dash-hl-order-name" title={r.product_name || r.sku_id}>{r.product_name || r.sku_id}</span>
+          <span className="dash-hl-order-qty">{typeof r.pieces === 'number' ? pcsText(r.pieces) : '—'}</span>
+        </li>
+      ))}
+    </ol>
+  )
+);
 
 // The first few suggested orders: the product and its order in pieces, a red
 // dot on the critical ones.

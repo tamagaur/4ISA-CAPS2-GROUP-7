@@ -23,7 +23,7 @@ import datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import auth_utils, marts
+from backend import auth_utils, marts, model_comparison
 from tests.backend.accuracy_fake import accuracy_summary_rows
 from backend.deps import get_current_user, get_db
 from backend.main import app
@@ -1085,6 +1085,8 @@ def test_portfolio_forecast_empty_when_nothing_passes_the_gate():
         "calendar_adjustment": {"applied": False, "signed_off": False, "products": 0, "of_products": 0},
         # Nothing gated, so nothing to open up by product or step (2026-11-30, forecast_breakdown).
         "by_product": {"available": False, "rows": [], "others": None, "total": None},
+        # Adviser E3 (2026-12-03): the pinned per-route comparison, the same answer whatever passes the gate.
+        "model_comparison": model_comparison.per_route(),
         "movement": {"available": False},
         # The months of actual sales beside the forecast: the range itself, since it reaches the latest sales month.
         "actual_window": {"start_period": "2023-03", "end_period": "2024-02", "label": "Mar 2023 – Feb 2024",
@@ -1104,6 +1106,8 @@ def test_portfolio_forecast_delmonte_says_no_forecasts_exist_not_failed_gate():
     assert pf["series"] == []
     assert pf["gated_sku_count"] == 0
     assert pf["scope_label"].startswith("No SKU-level forecasts exist for Del Monte")
+    # No product-level models to compare for Del Monte: a reason, never Unilever's figures.
+    assert pf["model_comparison"]["available"] is False and "Del Monte" in pf["model_comparison"]["blocked_reason"]
 
 
 def test_portfolio_forecast_empty_when_forecast_result_has_no_rows_at_all():
@@ -1469,6 +1473,34 @@ def test_policy_comparison_headline_is_target_stock_vs_rule():
     assert pc["skus_above_rule"] == 1  # 120 > 3 weeks of 100; 30 < 3 weeks of 50
     assert pc["window_business_days"] == 8.0
     assert pc["inputs_are_placeholders"] is True
+
+
+def test_policy_comparison_by_class_adds_up_to_the_totals():
+    """What to order's plan vs rule by class (2026-12-04): the same rows as the headline, grouped by each product's
+    class in the cycle month's ABC run (backend/plan_vs_rule.py); a product with no class there is its own group."""
+    session = FakeSession(policy_rows=[
+        {"planning_cycle_date": datetime.date(2024, 3, 1), "ss_i": 40.0, "rop_i": 120.0, "forecast_value": 100.0, "tier": "A"},
+        {"planning_cycle_date": datetime.date(2024, 3, 1), "ss_i": 10.0, "rop_i": 30.0, "forecast_value": 50.0, "tier": "B"},
+        {"planning_cycle_date": datetime.date(2024, 3, 1), "ss_i": 1.0, "rop_i": 5.0, "forecast_value": 4.0},
+    ])
+    with make_client(session) as c:
+        pc = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"}).json()["policy_comparison"]
+    groups = pc["by_class"]
+    assert [g["class"] for g in groups] == ["A", "B", None]
+    assert sum(g["sku_count"] for g in groups) == pc["sku_count"] == 3
+    assert sum(g["lp_target_stock_units"] for g in groups) == pytest.approx(pc["lp_target_stock_units"])
+    assert sum(g["rule_stock_units"] for g in groups) == pytest.approx(pc["rule_stock_units"], abs=0.05)
+    assert groups[0]["target_vs_rule_pct"] < 0 < groups[1]["target_vs_rule_pct"]  # A above its rule, B below
+    assert isinstance(pc["class_periods"], dict)
+    # The tier join reads the cycle's own ABC run, as every cohort does (not the carried-forward display tier).
+    sql = next(s for s, _ in session.calls if "fr.forecast_date = lr.planning_cycle_date" in s and "abc.tier" in s)
+    assert "LEFT JOIN (" in sql and "abc_classification" in sql
+    # The same rows split by the rule itself (plan_vs_rule.by_rule): A (120 > 3 weeks of 100) and the unclassified
+    # product (5 > 3 weeks of 4) are above it, B is not; the sides add up to the headline too.
+    sides = {g["key"]: g for g in pc["by_rule"]}
+    assert (sides["above"]["sku_count"], sides["at_or_below"]["sku_count"]) == (2, 1) == (pc["skus_above_rule"], 1)
+    assert sum(g["lp_target_stock_units"] for g in sides.values()) == pytest.approx(pc["lp_target_stock_units"])
+    assert "pd.sku_code AS sku_id" in sql and "pd.product_name" in sql
 
 
 def test_principal_echoes_the_requested_scope():
