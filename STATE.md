@@ -62,7 +62,9 @@ BATCH 2 OF 2026-12-03 (Kelvin's brief: SKU Forecast crash first, then items 0b-7
     110 of 110 on the loaded copy (item 0). Month load RE-REHEARSED on the final code (closure 106 files: + scripts/compute_review_flags.py,
     its edits to review_flag.py, run_month.py, recommendations.py): EVERY STEP EXACT, plans unchanged (Windows: April 126 / 987,558, May
     126 / 940,272); the review-flag step ran in all 6 loads, 0 failed (179 flags for 2026-04, 176 for 2026-05); 16 tables change per first
-    load (was 15: + review_flag). local/rehearsal_2026-12-03b/. check.sh --full: see the line below.
+    load (was 15: + review_flag). local/rehearsal_2026-12-03b/. check.sh --full on the LOCAL COPY: 13 of 14, the one failure the
+    pytest totals (+22 tests: collected 3,131 to 3,153); re-pinned with chapter_figures --write --junit from that fenced run (3,135 passed,
+    18 opt-in skips, 0 failed; --verify-junit OK); only the four test-count figures changed, no data figure.
   Side finding: this VS Code bash hands child processes a lowercase c:\ working directory; the error card's render test then loads two
     Reacts and fails (3 of 4). From a C:\ directory it passes 4 of 4. check.sh was run from PowerShell at C:\.
 LIVE MARCH LOAD RESUMED (2026-12-03 12:07-12:09 UTC, read on live read only afterwards). 5101b15 deployed by Yuan (/health 5101b1582d23);
