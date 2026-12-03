@@ -539,6 +539,13 @@ iv_grpconf (no method passes the interval bar on TEST; iv_grpconf is still the n
 | Extra stock the rule needs for the plan's fill rate, PHP M/month, 12 months | 3.17 [0.76, 7.88] | 2.63 [0.68, 7.30] |
 | Extra stock the rule needs for the plan's fill rate, PHP M/month, held out | 7.50 [0.53, 11.27] | 5.95 [0.02, 10.40] |
 
+**Which figure the headline is, and whether "about equal stock" holds (2026-12-03).** The manuscript's "+3.2% stock (interval
+crossing zero), -40% lost sales" is Figure r's 12-month window (Mar 2025-Feb 2026): +3.2 [-1.5, +7.7] -> +2.7 [-1.7, +7.3] stock,
+-39.9 [-58.3, -24.4] -> -40.3 [-59.2, -23.9] lost sales. On that basis "about equal stock" still holds after the merge: the interval
+still crosses zero. On the held-out months (Sep 2025-Feb 2026) Figure r was +8.9 [+1.5, +17.5] before and is +9.1 [+1.9, +17.7]
+after: the plan holds significantly MORE stock there, before and after alike, so the merge changes neither reading. A sentence that
+quotes the held-out window must not say "about equal stock".
+
 ### 9.3 Supply-shortage scenarios, review 5 days, held out (Figure t; lost sales at cost, PHP M over 6 months)
 
 | Ceiling | Served LP lost, before -> after | Proportional rationing minus LP | Equal weeks of cover minus LP | Greedy lost-at-cost minus LP |
