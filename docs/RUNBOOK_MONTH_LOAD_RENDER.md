@@ -72,7 +72,7 @@ If 1b is skipped, everything below still works; files uploaded before a Render r
 | 4.2 | Read the panel's top | No orange "Loading is switched off on this server" note. That note means the month-load attestation does not match the deployed code: stop (see stop signs) |
 | 4.3 | Look at the processing month and Loaded months | Processing month **March 2026**; Loaded months: none |
 | 4.3b | Look at step 1, **Upload files** | No orange note "Uploaded files are kept on this server only until it restarts" (that note means 1b was not applied: fine, but upload and run on the same day). An orange reminder at the top, "March 2026 closed on 31 March 2026: 0 of 1 files uploaded", is expected until the file is in |
-| 4.4 | Open Reorder in another tab | Cycle Mar 2026, 115 rows, 330,212 pieces (the plan before the load) |
+| 4.4 | Open Reorder in another tab | Cycle Mar 2026, 108 rows, 323,868 pieces (the plan before the load; the merged re-codes, live since 2026-12-03. It was 115 / 330,212 before that) |
 
 ## 5. The live load, step by step
 
@@ -85,11 +85,11 @@ separately: uploading never loads anything; only Run analytics does.
 |---|---|---|
 | 5.1 | Step 1 > **Upload files** > pick the file of step 0.2 (one file, or several files that together make the month, in one go or in several uploads) | Within about 30 s per file the list under the button shows each file: its name, when and by whom it was uploaded, and its check: **Passed**, "709 products for March 2026" (for one whole file). Under the list: "Every required file for March 2026 is uploaded (1 of 1)". The reminder at the top disappears. A refusal shows "<file> was not accepted." and the reason in words (wrong month, already loaded, a product already in another uploaded file, a malformed file): nothing was changed |
 | 5.1b | (Only if a file was wrong) Upload the corrected file **under the same name** (it replaces the old one), or press **Remove** beside the wrong file | The list shows the right files only |
-| 5.2 | (Optional) Step 2 > **Check the Files Again** | Every file is read and checked against the database again; each row's check is updated. The checklist turns green except the step that needs decisions; it names "64 orders of the 2026-03 plan still await a decision" |
-| 5.3 | Step 3: choose Calendar factor **On** (the only choice live accepts), then **Run analytics**. In the dialog, check it reads "Calendar factor: On (as the live forecast)", tick **Accept the 64 orders that still wait for a decision, at the recommended quantity.**, then **Confirm and Run** | The dialog closes; the steps start and show elapsed time; a "Stage timing so far" table appears under the step and grows as stages finish. If **Run analytics** is greyed out, the lines under it say why: a required file still missing (named), the month not closed yet (with the date it becomes available, Asia/Manila time), the calendar factor not chosen |
+| 5.2 | (Optional) Step 2 > **Check the Files Again** | Every file is read and checked against the database again; each row's check is updated. The checklist turns green except the step that needs decisions; it names "61 orders of the 2026-03 plan still await a decision" (64 before the merged re-codes of 2026-12-03) |
+| 5.3 | Step 3: choose Calendar factor **On** (the only choice live accepts), then **Run analytics**. In the dialog, check it reads "Calendar factor: On (as the live forecast)", tick **Accept the 61 orders that still wait for a decision, at the recommended quantity.**, then **Confirm and Run** | The dialog closes; the steps start and show elapsed time; a "Stage timing so far" table appears under the step and grows as stages finish. If **Run analytics** is greyed out, the lines under it say why: a required file still missing (named), the month not closed yet (with the date it becomes available, Asia/Manila time), the calendar factor not chosen |
 | 5.4 | Wait. Do not reload or click anything else. Watch Render > the service > **Logs** and **Metrics** | See "What normal looks like" below |
 | 5.5 | When the steps finish | The panel says the month is loaded; Loaded months lists **March 2026** with a Roll back button; a banner appears on every page: "Generated sales. Sales for March 2026 is generated: SSM has not sent that month..." |
-| 5.6 | Reorder page | Cycle **Apr 2026**. On Render (Linux) expect **132 rows / 1,031,430 pieces** (the Windows rehearsal gave 131 / 1,016,754; the one-row difference is XGBoost's sampling, STATE.md MEMORY AND PLATFORM). Anything else: report it before using it |
+| 5.6 | Reorder page | Cycle **Apr 2026**. The Windows rehearsal on the merged data (2026-12-03) gave **126 rows / 987,558 pieces**. On Render (Linux) the merged data has NOT been rehearsed: UNTRACEABLE (settle: a Linux run of `python -m scripts.month_load_rehearsal` on the merged copy, or read Render's result); before the merge Linux gave one row more than Windows (132 / 1,031,430 vs 131 / 1,016,754, XGBoost's sampling, STATE.md MEMORY AND PLATFORM), so a small difference from 126 / 987,558 is possible. Report the figure before using it |
 
 **What normal looks like.**
 - Duration: 1 to 4 minutes on a local copy (2026-11-30: the HTTP rehearsal, 100 to 230 s per load on Windows; the 512 MB / 0.5 CPU Linux container, 72 to 196 s).
@@ -98,7 +98,7 @@ separately: uploading never loads anything; only Run analytics does.
   job file, not to Render's log. The page shows its stages in this order:
   1. `[load] running: 2026-03 (709 products ...)`
   2. `rollback point saved`
-  3. `64 waiting orders ... accepted`
+  3. `61 waiting orders ... accepted`
   4. `709 sales rows ... written`
   5. `[abc] running`, `[forecast] running`, `[lp] running`, `[marts] refreshed`
   6. `[load] 2026-03 is loaded: the 2026-04 plan is ... rows, ... pieces`
@@ -113,7 +113,7 @@ separately: uploading never loads anything; only Run analytics does.
 |---|---|---|
 | 6.1 | Data Management > Loaded months > **Roll back March 2026** > **Yes, roll back** | The steps run; about 30 s on the copy |
 | 6.2 | When it ends | Loaded months: none; no banner; the processing month is March 2026 again |
-| 6.3 | Reorder page | Cycle Mar 2026, **115 rows, 330,212 pieces**: exactly the plan before the load (proven on the copy, 11 of 11 steps exact) |
+| 6.3 | Reorder page | Cycle Mar 2026, **108 rows, 323,868 pieces**: exactly the plan before the load (proven on the merged copy 2026-12-03, 11 of 11 steps exact) |
 
 Rolling back March also removes any month loaded after it (the dialog says so). Decisions made on the Reorder page after the load are put back too;
 the Audit Log keeps their entries.
@@ -165,8 +165,8 @@ Supabase.
 | An upload worked yesterday and today the list is empty | Render restarted, and 1b was not applied (files were on its disk) | Upload again; apply 1b when Yuan can |
 | Steps stop with a red failed stage | The load stopped partway; the month reads "started, not finished" | Do not load another month. Roll back March (6.1); it returns to the state before the load. Keep the screen text for Kelvin |
 | No stage change for 20 minutes, or an "Out of memory" event on Render, or Render restarts the service (Events: "Instance failed" / a new "Deploy live" during the load) | Stalled or killed | Wait 2 minutes, reload Data Management. If it shows March "started, not finished": Roll back March. If the page cannot roll back, stop and call Kelvin; the full backup of step 1 is the last resort (restoring it is a destructive step: never without Yuan and Kelvin agreeing) |
-| After the load, the Reorder page shows neither 132 / 1,031,430 nor 131 / 1,016,754 | A different result from any rehearsal | Do not present it. Roll back and report |
-| After the rollback, the Reorder page is not 115 / 330,212 | The rollback did not restore the plan | Stop. Do not load again. Call Kelvin with the backup folder name from 1.2 |
+| After the load, the Reorder page is not 126 / 987,558 (the merged Windows rehearsal, 2026-12-03) | A different result from the rehearsal, or Linux's XGBoost sampling (not rehearsed on the merged data) | Do not present it yet. Report the figure to Kelvin; a difference of a row or two on Linux is not by itself a failure |
+| After the rollback, the Reorder page is not 108 / 323,868 | The rollback did not restore the plan | Stop. Do not load again. Call Kelvin with the backup folder name from 1.2 |
 
 ## What this runbook does not prove
 

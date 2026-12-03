@@ -4,7 +4,8 @@
 plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   (THE MERGED PLAN, on the check copy ssm_check since 2026-12-02 Phase 2a (restored from local/recode_merge_2026-12-02/backup/
    full_backup_20261202T133946Z: live's backup full_backup_20261130T163346Z + migration 0083 + the 38 merged re-codes, built by
-   scripts/apply_recode_merge.py); LIVE STILL HOLDS lp_run 10 (115 / 330,212) until Phase 3 applies the merge there.
+   scripts/apply_recode_merge.py); LIVE SINCE 2026-12-03 07:59 UTC (Phase 3b, `python -m scripts.apply_recode_merge --target-public`
+   from 201c419); before that live held lp_run 10 (115 / 330,212) from 2026-11-13.
    Unilever, t12m_new Tier A as of 2026-02; 61 rows order >0; safety stock 463,050.97; total = sum of plan_q_i. lp_run 10 below:
    115 rows, 64 order >0, safety stock 466,158.59; nothing decided except
    legacy row 4. LIVE since 2026-11-13 08:05 UTC: `python -m scripts.apply_calendar_grain --target-public` from 163b42f (the calendar
@@ -17,13 +18,30 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
    110 / 381,484, lp_run 7 110 / 419,344, lp_run 6 109 / 435,988. A re-plan rewrites the cycle's rows in place: lp_run 9's row values
    are in backups/full_backup_20261113T075729Z, its three products that left in reports/lp_runs/retired_2026-03-01_20261113T080859Z.csv
    (git-ignored).)
-  Next migration: 0084 (ledger ends at 0083, 84 rows on the merged check copy ssm_check; on live the ledger ends at 0082, 83 rows,
-  and 0083_product_recode_merge (the merged re-codes R1, 2026-12-02) is applied there in Phase 3 of that brief, after a backup; 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
+  Next migration: 0084 (ledger ends at 0083, 84 rows, on live and on the merged check copy ssm_check: 0083_product_recode_merge (the merged
+  re-codes R1) applied to live 2026-12-03 15:29 Manila by apply_recode_merge after backup full_backup_20261203T072437Z (RESULT: PASS); 0082_month_upload_and_batch_run live 2026-12-01 00:10 Manila (applied_at 2026-11-30
   16:10:06 UTC), applied by a session on Yuan's authorisation exactly as docs/RUNBOOK_MONTH_LOAD_RENDER.md 1b (1b.1 rehearsal rolled back, then 1b.2)
   after backup full_backup_20261130T160701Z (RESULT: PASS): public.month_upload and public.batch_run, row-level security on, 0 rows each; nothing
   else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was then
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
   branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+MERGED RE-CODES: PHASE 3b, LIVE (2026-12-03). Render deployed by Yuan, /health 201c419377fc (15:22 Manila); Vercel deploys
+  thea-dashboardedits by itself. `python -m scripts.apply_recode_merge --check` passed, then `--target-public` 15:24-16:04: backup
+  full_backup_20261203T072437Z (RESULT: PASS), rollback point, 0083, 38 pairs synced, ABC, segments, forecast, review flags, backtests,
+  re-plan, marts. Live: lp_run 11, 108 rows / 323,868 pieces, 61 ordering, Critical 12 and Urgent 5 (all ordering), Tier A as of
+  2026-02 177; 13 March forecast rows deleted (the 13 codes below). Every measure equals the rehearsal; the one flagged difference
+  was list ORDER of the 4 merged backtest runs (ORDER BY label: live collation en_US.UTF-8, local English_Philippines.1252; run ids
+  25-28, labels, counts and sums identical), so no rollback. API, live vs check copy, 15 GET routes in-process with the cache
+  bypassed (no data version on the request; cache counters stayed 0): equal except timestamps, code_version, 2 surrogate
+  recommendation keys and FSN row order (same 1,068 rows, same values; that route does not sort). check.sh --fast --live GREEN
+  (8 of 8, 41 invariant tests). Response cache: the data version moved (mart.refresh_status refreshed_at 2026-11-13T08:09Z ->
+  2026-12-03T08:01Z), so every server's cache drops all entries on its next request; backend/recode_state's 60 s cache had
+  expired; the frontend keeps no responses (api/cache.js TTL 0). Unfenced test run of Phase 2b: live's app/demo/mart/public
+  tables compared row by row, backup 20261130T163346Z vs 20261203T063744Z: public, mart, demo identical; app has 1 failed
+  sign-in (2026-12-01) and 3 admin sessions (2026-12-01, 2026-12-02 04:58Z, 2026-12-03 06:15Z), none in the 2b window. Rollback
+  point dropped after the checks; rollback now = restore full_backup_20261203T072437Z (`python -m scripts.local_pg` cannot
+  target live: ask before any restore of public). The live March month load is safe to run from here (pairs in sync 38/38).
 
 MERGED RE-CODES: PHASE 3a (2026-12-03 afternoon; live READ ONLY so far, nothing written to live). team/thea-dashboardedits and
   team/kelvin-be were both still 18e0237 (fetched 14:36 Manila): no merge needed. Live backup full_backup_20261203T063744Z
@@ -92,7 +110,7 @@ MERGED RE-CODES: PHASE 2a (2026-12-02, night; Yuan's option 2; committed locally
   CHECK COPY: ssm_check is now the MERGED state, restored from local/recode_merge_2026-12-02/backup/full_backup_20261202T133946Z (a backup
      of ssm_recode_v2 = live's backup full_backup_20261130T163346Z + 0083 + `scripts/apply_recode_merge.py --local`, final 2a code, its
      stored segmentation runs rebuilt too). The
-     plan line above, CLAUDE.md's constants and every pin describe that copy; live matches them only after Phase 3.
+     plan line above, CLAUDE.md's constants and every pin describe that copy; live matches them since Phase 3b (2026-12-03).
   FIXES: the SKU list leaves out merged old codes (backend/routers/sku.py); accuracy_mart leaves them out, so runs 20-23 no longer score
      an old code against 0 (0083); the root tests/conftest.py registers real_permission_store (no unknown-mark warning; its 102 tests run);
      the practice copy is not used by the month-load rehearsal (it widens its own copy's view through analytics/demo_session), so it is
@@ -1203,7 +1221,7 @@ CALENDAR GRAIN (2026-11-12 build, branch kelvin/calendar-grain 163b42f, fast-for
   definitions and privileges unchanged on live before -> after (they differ live-vs-copy by restore formatting, as on 2026-11-11).
   NOT restored, against the brief's literal rule: the rule is for a result that differs from the rehearsal and this one does not. Fixed:
   _md5 and table_fingerprints order by COLLATE "C" (22c4cae). The script is spent (its preflight refuses).
-  MERGED (check copy since 2026-12-02 Phase 2a; live after Phase 3): March forecast 1,837,349.64 over 167 'ok' (factor 0.7103 to 1.2605 per product),
+  MERGED (check copy since 2026-12-02 Phase 2a; live since 2026-12-03 Phase 3b): March forecast 1,837,349.64 over 167 'ok' (factor 0.7103 to 1.2605 per product),
   MASE < 1 108 of 167, review flags 32 of 177. ON LIVE 2026-11-13 to Phase 3 (measured): March forecast 1,837,120.87 over
   175 ok (factor 0.7103 to 1.2608 per product; was 1,952,313.32 at 1.0762);
   MASE gate 115 / 175 (110); flagged for review 40 / 189 (63); mart runs 19 (forecast_result snapshot), 20-23 (product calendar: plain twin,
