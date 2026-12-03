@@ -7,7 +7,7 @@ const pct1 = (v) => `${(v * 100).toFixed(1)}%`;
 // The lines the switch adds: every model except the one chosen by history length (the default line already shows it).
 export const otherModelLines = (block) => (block?.available ? (block.lines || []).filter((l) => !l.chosen_by_history) : []);
 
-// "WAPE 17.2% · MASE 0.55"; a score the server withheld or could not compute says so.
+// "WAPE x% · MASE y"; a score the server withheld or could not compute says so.
 export const scoreText = (s, scale) => {
   if (!s) return '';
   const wape = s.wape != null ? `WAPE ${pct1(s.wape)}` : (s.accuracy_withheld ? 'WAPE withheld' : 'WAPE —');

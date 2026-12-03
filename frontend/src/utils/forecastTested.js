@@ -10,7 +10,7 @@ export const testedRows = (tested) => (tested?.available ? tested.months : []).m
   gap: [Math.min(m.forecast_pieces, m.actual_pieces), Math.max(m.forecast_pieces, m.actual_pieces)],
 }));
 
-// "Forecast above sales in 6 of 11 months, below in 5 · largest miss −373,701 pcs (Jan 2026)".
+// "Forecast above sales in A of N months, below in B · largest miss −X pcs (month)".
 export const testedStrip = (tested) => {
   const months = tested?.available ? tested.months : [];
   if (!months.length) return null;
@@ -22,7 +22,7 @@ export const testedStrip = (tested) => {
     + `${Math.round(Math.abs(worst.net_miss_pieces)).toLocaleString('en-US')} pcs (${monthName(worst.month)})`;
 };
 
-// "92 of 126 had a past forecast that month", only where fewer than the card's products did.
+// "K of N had a past forecast that month", only where fewer than the card's products did.
 export const coverageNote = (m) => (m && m.products_scored < m.products_in_card
   ? `${m.products_scored.toLocaleString('en-US')} of ${m.products_in_card.toLocaleString('en-US')} had a past forecast that month`
   : null);
