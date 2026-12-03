@@ -1,0 +1,5 @@
+/* The Dashboard Forecast card's tested months (ForecastTestedChart.jsx, 2026-12-03). Its own file, so Dashboard.css is untouched. */
+.pf-tested { margin-top: 18px; padding-top: 14px; border-top: 1px solid #E9EDF3; }
+.pf-tested-title { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #1E293B; }
+.pf-tested-strip { margin: 0 0 6px; }
+.pf-tested-note { margin: 6px 0 0; }

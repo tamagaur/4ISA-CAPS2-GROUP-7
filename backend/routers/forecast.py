@@ -46,7 +46,7 @@ from backend.permissions import require_permission
 from backend.principals import PrincipalQuery, normalize_principal, principal_clause
 from backend import demo_data
 from backend.schemas.forecast import ActualPoint, ForecastPoint, ForecastResponse
-from backend import recode_candidates, recode_state
+from backend import other_models, recode_candidates, recode_state
 from backend.series_gaps import gap_note, unilever_points
 from backend.response_cache import cached
 
@@ -214,6 +214,8 @@ def get_forecast(
         calendar_signed_off=CALENDAR_FACTOR_SIGNED_OFF,
         recode_candidate=recode_candidates.as_old_code(sku_id, in_force) or recode_candidates.as_new_code(sku_id, in_force),
         recode_merged=recode_candidates.merged_pair(sku_id, in_force),
+        other_models=(other_models.block(db, product_key, dict(forecast_rows[-1])) if forecast_rows else
+                      other_models.block(db, product_key, None)) if mode != PREVIEW and product_row["principal"] == "unilever" else None,
     )
     if mode != PREVIEW:
         return response

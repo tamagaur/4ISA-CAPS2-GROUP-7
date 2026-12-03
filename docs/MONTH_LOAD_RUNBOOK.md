@@ -43,6 +43,12 @@ has not sent that month…"). Forecast error is not shown for a period that rest
     python -m scripts.data_management_app --live                                                           # the app on .env's database, your own password
     python -m scripts.make_demo_sales_file --month 2026-03        # a generated file (writes local/demo/, git-ignored: hard rule 9)
 
+After a load or a rollback, SKU Forecast's "Show the other models" (2026-12-04) needs its rows for the new forecast month: each
+writes only forecast_challenger rows with challenger model_* (never the plan or the served forecast), and refuses if it cannot
+reproduce the served forecast.
+    python -m scripts.store_other_models --write --target-public              # each model's forecast for the newest month
+    python -m scripts.store_other_models backtest --write --target-public     # each model over the 12 tested months
+
 ## What is not proven
 Render and Vercel were not touched and were not run: whether the hosted API has what the child processes need (ABC, the forecast and the LP import the analytics packages) is
 unverified. The hosted site shows a loaded month to everyone reading the same database, labelled, until it is rolled back.

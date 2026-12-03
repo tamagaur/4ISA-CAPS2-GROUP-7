@@ -2656,6 +2656,7 @@ const Dashboard = () => {
                     <ShieldCheck size={13} aria-hidden="true" /> Validation evidence
                   </Link>
                 ) : null}
+                tested={pagePrincipal !== 'delmonte' ? portfolioForecast.tested ?? null : null}
               />
               {/* The card opened up (2026-11-30, adviser D1/D2/I1): what moves the forecast, and each product's forecast. */}
               <ForecastDetails

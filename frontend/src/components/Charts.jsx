@@ -36,6 +36,7 @@ import { reviewReasonsSentence } from '../utils/reviewReasons';
 import MonthTick, { monthName } from './MonthTick';
 import { Callout, CalloutLine, Callouts } from './ui/ChartParts';
 import { CardLede, HowMeasured } from './ui/cardParts';
+import ForecastTestedChart from './ForecastTestedChart';
 import { COMPARISON_LINE, FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import {
   CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarFactorText, calendarSignoffText, calendarYearsText,
@@ -2750,6 +2751,8 @@ export const PortfolioForecastWidget = ({
   // mase_scored, mase_passed, mase_gate, median_mase, measure), for the
   // mockup's evidence boxes (2026-11-25). Null: the boxes are not drawn.
   entryTest = null,
+  // GET /dashboard portfolio_forecast.tested (2026-12-03): forecast vs actual over the tested months, in the chart body.
+  tested = null,
 }) => {
   const hasData = series.length > 0;
   const tierACount = reliability?.total_count ?? null;
@@ -3181,6 +3184,7 @@ export const PortfolioForecastWidget = ({
                   </>
                 )}
               </ul>
+              <ForecastTestedChart tested={tested} />
             </>
           )}
         </div>

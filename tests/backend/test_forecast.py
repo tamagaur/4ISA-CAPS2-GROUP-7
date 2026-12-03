@@ -62,6 +62,8 @@ class FakeSession:
             return FakeResult([row] if row else [])
         if "FROM forecast_result" in sql:
             return FakeResult(self.forecasts.get(params["product_key"], []))
+        if "FROM forecast_challenger" in sql:   # the other models (backend/other_models.py): none stored in these tests
+            return FakeResult([])
         if "FROM unilever_sku_demand_fact_real" in sql:
             return FakeResult(self.actuals.get(params["product_key"], []))
         raise AssertionError(f"Unexpected query in FakeSession: {sql}")

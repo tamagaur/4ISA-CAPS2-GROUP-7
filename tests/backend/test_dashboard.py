@@ -472,6 +472,10 @@ class FakeSession:
             return FakeResult(getattr(self, "forecast_name_rows", []))
         if "split_part(category_path, '/', 1) AS category" in sql:              # dashboard_pieces shelf-life categories
             return FakeResult(getattr(self, "category_rows", []))
+        # 2026-12-03, portfolio_forecast.tested (backend/forecast_tested.py; its own tests: test_forecast_tested.py).
+        if "_src_file = :tag" in sql or "FROM mart.forecast_run_value v" in sql or (
+                "unilever_sku_demand_fact_real WHERE NOT COALESCE(is_demo, false)" in sql and "keys" in params):
+            return FakeResult([])
 
         raise AssertionError(f"Unexpected query in FakeSession: {sql}")
 
@@ -1085,6 +1089,7 @@ def test_portfolio_forecast_empty_when_nothing_passes_the_gate():
         # The months of actual sales beside the forecast: the range itself, since it reaches the latest sales month.
         "actual_window": {"start_period": "2023-03", "end_period": "2024-02", "label": "Mar 2023 – Feb 2024",
                           "follows_range": True},
+        "tested": None,   # no product passes the gate: no tested months (backend/forecast_tested.py)
     }
 
 

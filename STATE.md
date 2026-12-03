@@ -71,6 +71,25 @@ LAST FIXES BEFORE THE DEFENCE (2026-12-03 night, master prompt; Dated record (20
     3,156); re-pinned with chapter_figures --write --junit from the same suite re-run inside the fence (local/check_runs/junit_20261203:
     3,138 passed, 18 opt-in skips, 0 failed; --verify-junit OK); only the four test-count figures changed, no data figure.
   4 PENDING: Yuan's re-run of the March load on live; to be read (expect Apr 2026, 126 / 96 / 1,004,464, "Finished") with its stage timings.
+OTHER MODELS SWITCH + FORECAST CARD TESTED MONTHS (2026-12-04, local only; Dated record (2026-12-04)). Nothing written to live yet.
+  B "Show the other models" on SKU Forecast's Forecast vs actual card (frontend PagePieces.ForecastVsActualCard, utils/otherModels.js):
+    default line "Model used for this product's history length (MA3 / TSB / XGBoost+MA3)"; switched on, the two other models' stored
+    one-step lines over the same tested months, WAPE and MASE in the legend, a note per line (below its minimum history / not enough
+    history to run), and the line "Across all N forecast products, the model chosen by history length had the lower error in X of N".
+    Served by GET /forecast/{sku} other_models (backend/other_models.py) from forecast_challenger rows challenger model_* (migration
+    0076, no new migration), written by scripts/store_other_models.py (cycle: each model for the forecast month; backtest: the 12
+    tested months ending two months before it, reproduced against the default as-served run). On ssm_resume_test (April cycle):
+    cycle 528 rows 8.8 s, backtest 5,941 rows 33.8 s, reproduce gap 0 on 1,990 rows; "62 of 164", 12 with no tested months.
+    Score objects carry first_month/last_month so the generated-month label keeps real months' scores.
+    Fixed with it: the card's tested range ended on the generated month after a load, so the whole answer was withheld and the card
+    vanished (SKUForecast.jsx vsActualEnd now stops before the first generated month).
+    Re-run after a month load (live needs --target-public): `python -m scripts.store_other_models --write` then
+    `python -m scripts.store_other_models backtest --write`. Live run waits for Yuan's re-run (it must match April's forecasts).
+  C2 GET /dashboard portfolio_forecast.tested (backend/forecast_tested.py, read only): per tested month, the card's current products with
+    a row in the default backtest run; forecast/actual sums, products_scored, net miss, direction; generated months left out; no %.
+    Chart in the widget's chart body (ForecastTestedChart.jsx). On ssm_resume_test: 11 months, 89 to 112 of 126 products a month.
+  C screens (local/screens_2026-12-03/): turnover card shows its formula (yes); no one-line problem statement at the Summary top (a
+    question headline and a two-line lede on the 3-week rule).
 BATCH 2 OF 2026-12-03 (Kelvin's brief: SKU Forecast crash first, then items 0b-7; Dated record (2026-12-03)). Nothing written to live.
   0 SKU FORECAST CRASH "Cannot read properties of null (reading 'toLocaleString')". Cause: backend/practice_copy.PracticeBodyLabel withholds
     entry_test.mase_passed / mase_scored as null (with accuracy_withheld) while live holds generated March sales; SKUForecast.jsx (HEAD lines

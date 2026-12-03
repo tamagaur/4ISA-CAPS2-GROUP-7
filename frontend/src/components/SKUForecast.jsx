@@ -816,7 +816,14 @@ const SKUForecast = () => {
     const d = latestForecastRow(forecastResult)?.forecast_date;
     return d ? String(d).slice(0, 7) : null;
   })();
-  const vsActualEnd = latestForecastMonth ? periodMinusMonths(latestForecastMonth, 2) : null;
+  // The tested months end the month before the forecast month, and never on a generated month (2026-12-03): a range that
+  // reaches one is withheld whole, which hid this card after every load. It then ends the month before the first one.
+  const firstGeneratedMonth = [...(forecastResult?.practice_copy?.generated_months || [])].sort()[0] || null;
+  const vsActualEnd = (() => {
+    if (!latestForecastMonth) return null;
+    const end = periodMinusMonths(latestForecastMonth, 2);
+    return firstGeneratedMonth && end >= firstGeneratedMonth ? periodMinusMonths(firstGeneratedMonth, 2) : end;
+  })();
   const vsActualStart = vsActualEnd ? periodMinusMonths(vsActualEnd, 12) : null;
   const vsActualKey = `${principal ?? ''}|${vsActualStart ?? ''}|${vsActualEnd ?? ''}`;
   const [vsActual, setVsActual] = useState({ key: null, rows: [] });
@@ -2588,7 +2595,7 @@ const SKUForecast = () => {
                   period={storedForecastPeriod}
                 />
                 {productAccuracyRows.length > 0 && (
-                  <ForecastVsActualCard id="fc-vs-actual" rows={productAccuracyRows} actuals={forecastResult?.actuals} />
+                  <ForecastVsActualCard id="fc-vs-actual" rows={productAccuracyRows} actuals={forecastResult?.actuals} otherModels={forecastResult?.other_models} />
                 )}
                 <ModelCompareCard id="fc-models" params={storedForecast.model_params} period={storedForecastPeriod} />
               </div>

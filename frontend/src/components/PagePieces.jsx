@@ -19,6 +19,7 @@ import { MODEL_TONE, MonthsTrack } from './ui/ModelTrack';
 import { COMPARISON_LINE, FORECAST_LINE, SOLID_LINE, lineDots, lineHoverDot } from './ui/lineDesign';
 import { GRID_PROPS } from './ChartZoom';
 import { chartAnim } from '../theme/motion';
+import { OTHER_MODELS_DEFAULT_LABEL, lineNote, otherModelLines, scoreText } from '../utils/otherModels';
 import './ui/viz.css';
 import './PagePieces.css';
 
@@ -280,8 +281,13 @@ export const ProductForecastRecipe = ({ params, forecast, period, id }) => {
 // ── SKU Forecast: forecast against what sold in the tested months (adviser T115) ────────────────────────────────
 // rows: this product's GET /dashboard/accuracy rows (month, forecast_pieces, actual_pieces, forecast_source), oldest
 // first; actuals: GET /forecast's actual points ({ period, quantity }), for the month before each one.
-export const ForecastVsActualCard = ({ rows = [], actuals = [], id }) => {
+// otherModels: GET /forecast's other_models block (backend/other_models.py, stored by scripts/store_other_models.py): each
+// model's own stored one-step forecast over the same tested months, with its WAPE and MASE. Shown only on the switch.
+const OTHER_MODEL_TONE = { ma3: '#2E9E5B', tsb: '#B45309', xgb_ma3_avg: '#DB2777' };
+export const ForecastVsActualCard = ({ rows = [], actuals = [], id, otherModels = null }) => {
   const [showNaive, setShowNaive] = useState(false);
+  const [showOthers, setShowOthers] = useState(false);
+  const others = useMemo(() => otherModelLines(otherModels), [otherModels]);
   const data = useMemo(() => {
     const sold = new Map((actuals || []).map((p) => [p.period, p.quantity]));
     rows.forEach((r) => sold.set(r.month, r.actual_pieces));
@@ -291,9 +297,10 @@ export const ForecastVsActualCard = ({ rows = [], actuals = [], id }) => {
         month: r.month, label: shortMonthOf(r.month),
         actual: r.actual_pieces, forecast: r.forecast_pieces, miss: r.forecast_pieces - r.actual_pieces,
         naive: before == null ? null : before,
+        ...Object.fromEntries(others.map((l) => [`m_${l.model}`, (l.points || []).find((p) => p.month === r.month)?.value ?? null])),
       };
     });
-  }, [rows, actuals]);
+  }, [rows, actuals, others]);
   if (data.length === 0) return null;
   // WAPE as the error card pools it (backend/marts.py POOLED_WAPE_RULE): a month with net returns counts as 0 sold.
   const wapeOf = (list, key) => {
@@ -315,7 +322,14 @@ export const ForecastVsActualCard = ({ rows = [], actuals = [], id }) => {
           <input type="checkbox" checked={showNaive} onChange={(e) => setShowNaive(e.target.checked)} />
           Show &ldquo;repeat last month&rdquo;
         </label>
+        {otherModels && (
+          <label className="pp-toggle">
+            <input type="checkbox" checked={showOthers} onChange={(e) => setShowOthers(e.target.checked)} />
+            Show the other models
+          </label>
+        )}
       </div>
+      {otherModels?.overall_line && <p className="range-note pp-other-models-overall">{otherModels.overall_line}</p>}
       {wape != null && (
         <CardLede num={pct1(wape)}>
           test error (WAPE) · forecast above sales in <strong>{above} of {data.length}</strong> months
@@ -332,7 +346,10 @@ export const ForecastVsActualCard = ({ rows = [], actuals = [], id }) => {
           <YAxis tickFormatter={(v) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : v)} tickLine={false} axisLine={false} width={44} tick={AXIS_TICK} />
           <Tooltip formatter={(v, name) => [`${pcs(v)} pcs`, name]} />
           <Line {...SOLID_LINE} dataKey="actual" name="Actual sales" stroke={SOLD} dot={lineDots(SOLD)} activeDot={lineHoverDot} {...chartAnim(0)} />
-          <Line {...FORECAST_LINE} dataKey="forecast" name="Forecast, made before each month" stroke={FORECAST} dot={false} activeDot={lineHoverDot} {...chartAnim(1)} />
+          <Line {...FORECAST_LINE} dataKey="forecast" name={otherModels ? OTHER_MODELS_DEFAULT_LABEL : 'Forecast, made before each month'} stroke={FORECAST} dot={false} activeDot={lineHoverDot} {...chartAnim(1)} />
+          {showOthers && others.map((l, i) => (
+            <Line key={l.model} {...COMPARISON_LINE} dataKey={`m_${l.model}`} name={l.label} stroke={OTHER_MODEL_TONE[l.model]} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2 + i)} />
+          ))}
           {showNaive && (
             <Line {...COMPARISON_LINE} dataKey="naive" name="Repeat last month" stroke={NAIVE} dot={false} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(2)} />
           )}
@@ -353,11 +370,16 @@ export const ForecastVsActualCard = ({ rows = [], actuals = [], id }) => {
       </ResponsiveContainer>
       <div className="viz-legend">
         <span><i style={{ background: SOLD }} />Actual sales</span>
-        <span><i style={{ background: FORECAST }} />Forecast, made before each month</span>
+        <span><i style={{ background: FORECAST }} />{otherModels ? OTHER_MODELS_DEFAULT_LABEL : 'Forecast, made before each month'}
+          {showOthers && otherModels?.served ? ` (${scoreText(otherModels.served, otherModels.mase_scale)})` : ''}</span>
         {showNaive && <span><i style={{ background: NAIVE }} />Repeat last month</span>}
+        {showOthers && others.map((l) => (
+          <span key={l.model}><i style={{ background: OTHER_MODEL_TONE[l.model] }} />{l.label} ({scoreText(l, otherModels.mase_scale)})</span>
+        ))}
         <span><i style={{ background: ABOVE }} />Forecast above sales</span>
         <span><i style={{ background: BELOW }} />Forecast below sales</span>
       </div>
+      {showOthers && <OtherModelsNotes block={otherModels} />}
       <HowMeasured>
         <p>
           {range}, {source}. Each month&apos;s forecast was made using only the months before it, so these months were
@@ -367,6 +389,33 @@ export const ForecastVsActualCard = ({ rows = [], actuals = [], id }) => {
         </p>
       </HowMeasured>
     </section>
+  );
+};
+
+// Under the chart when the switch is on: every model's scores and why a line is short or missing. Never a silently missing line.
+const OtherModelsNotes = ({ block }) => {
+  if (!block) return null;
+  if (!block.available) return <p className="range-note">{block.reason}</p>;
+  return (
+    <div className="pp-other-models">
+      <p className="range-note">
+        This product: {block.sales_months != null ? `${block.sales_months} months of sales` : 'months of sales not recorded'}
+        {block.band_text ? ` (the band of ${block.band_text})` : ''}, so the model chosen by history length is {block.chosen_label || '—'}
+        {block.fallback ? '; this month the 3-month average was served instead, as a fallback' : ''}.
+        {block.tested_note ? ` ${block.tested_note}` : ''}
+      </p>
+      <ul className="pp-other-models-list">
+        {(block.lines || []).map((l) => (
+          <li key={l.model}>
+            <strong>{l.label}</strong>{l.chosen_by_history ? ' (chosen by history length)' : ''}: {scoreText(l, block.mase_scale)}
+            {l.months_scored != null ? `, ${l.months_scored} months scored` : ''}
+            {lineNote(l) ? ` — ${lineNote(l)}` : ''}
+          </li>
+        ))}
+      </ul>
+      {block.note && <p className="range-note">{block.note}</p>}
+      <p className="range-note">{block.basis}</p>
+    </div>
   );
 };
 

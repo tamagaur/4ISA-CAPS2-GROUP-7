@@ -412,6 +412,7 @@ from analytics.params import POLICY_COVER_WEEKS as POLICY_WEEKS
 # AVG_WEEKS_PER_MONTH stays importable from here for older tests; the rule itself is backend/three_week_rule.
 from analytics.params import WEEKS_PER_MONTH as AVG_WEEKS_PER_MONTH  # noqa: F401
 from backend.chart_insights import kpi_trend, portfolio_forecast_insight, sales_vs_stock_insight
+from backend import forecast_tested
 from backend import dashboard_pieces, forecast_breakdown, three_week_rule
 from backend.data_notes import COVER_CAVEATS, flagged_count_note, partial_stock_counts, unusual_stock_snapshots
 from backend.periods import PERIOD_PATTERN
@@ -2381,6 +2382,9 @@ def get_dashboard(
                                                       if forecast_anchor else forecast_card_periods[-1]),
                            "follows_range": forecast_card_periods is periods}
                           if forecast_card_periods else None),
+        # Forecast against what sold over the card's tested months (2026-12-03, Audrey's option A; backend/forecast_tested.py).
+        "tested": (forecast_tested.tested(db, sorted({r["product_key"] for r in gated_rows}), forecast_card_periods)
+                   if gated_rows and mode != PREVIEW else None),
     }
 
     # ---- reorder_preview -------------------------------------------------

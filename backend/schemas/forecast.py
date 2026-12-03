@@ -66,3 +66,6 @@ class ForecastResponse(BaseModel):
     # A MERGED re-code (Yuan's R1, 2026-12-02, analytics/recode_pairs.py): role 'new' = this code's history includes the old
     # code's sales and stock counts ("merged from <old code>"); role 'old' = this code's history is counted under the new code.
     recode_merged: dict | None = None
+    # SKU Forecast's "Show the other models" (backend/other_models.py, 2026-12-03): every candidate model's stored forecast for the
+    # newest month beside the served one, the model in use labelled by history length, and the overall "X of N" count.
+    other_models: dict | None = None
