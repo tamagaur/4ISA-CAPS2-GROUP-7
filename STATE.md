@@ -27,6 +27,13 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   branch to write Chapter 4 from; Render and Vercel deploy "Main-Front-&-Back" since the rename of 2026-12-03 (kelvin-be kept
   identical to it): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+LIVE MARCH LOAD RESUMED (2026-12-03 12:07-12:09 UTC, read on live read only afterwards). 5101b15 deployed by Yuan (/health 5101b1582d23);
+  Run analytics pressed: batch_run 20261203T120758Z done, exit 0, 106.6 s (summary tables 67.0 s: mart.refresh() 51.6 s, refresh_log 86;
+  planning 9.2 s, refresh_log 87; decomposition stamped 12:09:11, 104 rows). Plan 2026-04 still lp_run 12, 126 / 96 / 1,004,464; 2026-03
+  108 / 323,868. refresh_status.stale false (refreshed 12:08:09); planning_mart holds 2026-04 (126 rows); forecast history run 30 captured
+  (source 10:54:19 = forecast_result); checkpoint demo_revert_m202603 'loaded' (126 / 1,004,464); 709 March rows, none rewritten.
+  planning_stale true (the side finding below). No timeout in this run by its outcome (exit 0, every step committed); the Supabase log was not
+  read from here. The plan: line above still names the 2026-03 cycle; live's newest plan is now 2026-04 (lp_run 12) on generated March sales.
 LIVE MARCH LOAD STOPPED AT THE DASHBOARD TABLES; RESUME AND REFRESH FIX (2026-12-03 night, Kelvin's brief). Live job 20261203T105152Z
   (started 10:51 UTC by Audrey's account, exit 1 at 11:01, 581 s): sales written (709 rows), ABC, forecast and the 2026-04 plan written
   (lp_run 12: 126 rows / 96 ordering / 1,004,464 pieces = the Linux rehearsal), then all three summary refreshes (the forecast step's, run_lp's,
