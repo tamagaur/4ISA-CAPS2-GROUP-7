@@ -21,11 +21,6 @@ def _att() -> dict:
     return json.loads(s.ATTESTATION.read_text(encoding="utf-8"))
 
 
-def _state() -> dict:
-    line = next(ln for ln in (REPO / "STATE.md").read_text(encoding="utf-8").splitlines() if ln.startswith("plan:"))
-    return dict(re.findall(r"(\w+)=(\S+)", line))
-
-
 def test_the_switches_it_applies_are_on():
     assert params.CALENDAR_GRAIN == "product" and params.DECEMBER_DIP_RULE is True
 
@@ -61,7 +56,13 @@ LP_RUN_10 = {"rows": 115, "pieces": 330212, "run_key": 10, "cycle": "2026-03-01"
 def test_the_rehearsed_result_is_the_plan_state_md_names():
     exp = _att()["expected"]
     assert {k: exp["plan"][k] for k in LP_RUN_10} == LP_RUN_10
-    assert "LIVE STILL HOLDS lp_run 10 (115 / 330,212)" in (REPO / "STATE.md").read_text(encoding="utf-8") or _state()["lp_run"] == "10"
+    # STATE.md as it stood when this apply was made (APPLIED_AT): since Phase 3b (2026-12-03) live holds lp_run 11 and the working
+    # STATE.md no longer says lp_run 10 is live, so it is read at that commit, as tests/test_final_bundle.py does for its own apply.
+    import subprocess
+    text = subprocess.run(["git", "-C", str(REPO), "show", f"{APPLIED_AT}:STATE.md"], capture_output=True, check=True,
+                          text=True, encoding="utf-8").stdout
+    st = dict(re.findall(r"(\w+)=(\S+)", next(ln for ln in text.splitlines() if ln.startswith("plan:"))))
+    assert {"rows": int(st["rows"]), "pieces": int(st["pieces"]), "run_key": int(st["lp_run"]), "cycle": st["cycle"]} == LP_RUN_10
 
 
 def test_the_rehearsal_started_from_live_and_changed_only_what_its_steps_write():

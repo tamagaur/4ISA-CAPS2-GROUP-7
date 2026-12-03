@@ -24,7 +24,22 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   after backup full_backup_20261130T160701Z (RESULT: PASS): public.month_upload and public.batch_run, row-level security on, 0 rows each; nothing
   else applied, plan read on live afterwards 115 / 330,212, tables in app, mart, demo and public 64 to 66; the local copy ssm_check was then
   restored from the post-apply backup full_backup_20261130T163346Z (66 tables, 650,820 rows; check.sh --fast GREEN on it, 9 of 9, plan 115 / 330,212); 0081_lock_down_every_schema live 2026-11-16 after backup full_backup_20261115T192811Z: the 8 functions with EXECUTE for PUBLIC, 1 in app and 7 in mart, now 0 in app, mart, demo and public; row-level security on 64 of 64 tables there; no data row touched). kelvin-be is the
-  branch to write Chapter 4 from AND the branch to deploy (Render and Vercel): docs/DEPLOY_AND_TEST_2026-11-13.md.
+  branch to write Chapter 4 from; Render and Vercel deploy "Main-Front-&-Back" since the rename of 2026-12-03 (kelvin-be kept
+  identical to it): docs/DEPLOY_AND_TEST_2026-11-13.md.
+
+DASHBOARD ITEMS AND LINUX REHEARSAL (2026-12-03 evening, Kelvin's run-through brief; local only until pushed). 17057de: lines
+  straight (lineDesign.LINE_TYPE 'linear', reverses the smooth lines of e1319f9, 2026-11-30); the counted March stock drawn outside
+  the not-yet shading; pieces axis says "Pieces" once; product names wrap at 1366 (Money tied up, Stock with no sale); the ₱1.4M card
+  says "inventory value, last purchase price"; /dashboard reorder_preview.order_by_urgency and the Suggested orders card split by
+  urgency (Critical 12 of 12 ordering 51,088; Urgent 5 of 5 35,004; Planned 44 of 91 237,776; = 61 / 108 / 323,868); Reference Guide
+  technical text in short paragraphs (same words). SKU Forecast vs actual checked for 3 products (36 of 36 months equal the backtest
+  run and the demand view); top-seller changes already has the pieces/pesos switch; class share shows both rows (adviser C1, no switch
+  added). backend/routers/dashboard.py and dashboard_range.py changed; neither is in the month-load import closure (105 files), the
+  attestation test passes, so no re-rehearsal. Control grid 211 of 211 PASS (local/grid_items_2026-12-03/GRID.md, ssm_fe_items).
+  Linux rehearsal of the March load on the merged copy (restore of full_backup_20261202T133946Z, code 17057de, 512 MB / 0.5 CPU
+  container, cold cache, API polled): April plan 126 rows / 96 ordering / 1,004,464 pieces, forecasts 176 ok / 2 insufficient data /
+  1 dead, load 193 s, no out-of-memory kill (local/infra_capacity_2026-11-29/linux_1203/). Windows gave 126 / 987,558 (97 ordering).
+  This is what Render should show after the live March load (docs/RUNBOOK_MONTH_LOAD_RENDER.md 5.6).
 
 BRANCH RENAMED (2026-12-03, the team on GitHub, 08:35 UTC by tamagaur): thea-dashboardedits -> "Main-Front-&-Back", now the
   repo's default branch; Vercel Production and Render deploy it. Same commits (f2b6fed at the rename); local branch renamed, upstream
