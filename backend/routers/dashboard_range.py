@@ -403,7 +403,7 @@ def _stamped(db: Session, body: dict) -> dict:
 
 def _range_entry_test(db: Session) -> dict | None:
     """MASE beside the two WAPEs (backend/routers/dashboard._entry_test): the plan's entry test on Unilever's latest
-    real forecast. The error card reads this route since it moved to SKU Forecast (thea-dashboardedits ba0396d), so
+    real forecast. The error card reads this route since it moved to SKU Forecast (Main-Front-&-Back ba0396d), so
     GET /dashboard's copy alone no longer reached the screen (2026-11-11)."""
     return _entry_test(batch.first(db, *_forecast_counts_query("unilever", "real")))
 

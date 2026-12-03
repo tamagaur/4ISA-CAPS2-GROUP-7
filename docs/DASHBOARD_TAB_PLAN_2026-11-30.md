@@ -2,7 +2,7 @@
 
 Turns the revised mockup into the running system, one Dashboard tab at a time.
 - **Mockup:** https://claude.ai/artifact/UrmaD8zA8kwSixSxqXnaRo, version 26, second row ("Revised after the adviser's consultation"). The Dashboard board is `Dashboard-v2`, and Reorder's rules come from `Reorder-v2`. The mockup uses sample figures; the app shows only what the API serves.
-- **Code read:** `thea-dashboardedits` at 29e9fa1 (2026-11-30). Every file:line below was read that day.
+- **Code read:** `Main-Front-&-Back` at 29e9fa1 (2026-11-30). Every file:line below was read that day.
 - **Adviser items:** A1–K1, in `Downloads\Documents\CAPS\CONSULTATION_2026-11-29_ADVISER_FEEDBACK.md`.
 - **Relation to the earlier plan:** for the Dashboard, this replaces Phase 1 of Part 3 in `ADVISER_FEEDBACK_PLAN.md`. Its decisions D1–D8 still apply.
 
