@@ -44,7 +44,9 @@ def test_no_page_says_ssm_or_the_app_splits_the_order():
 
 
 def test_the_policy_card_says_weekly_ordering_is_unverified():
-    text = " ".join((REPO / "frontend/src/components/Charts.jsx").read_text(encoding="utf-8").split())
+    # The card moved to OrderCards.jsx (PlanVsRuleCard, Audrey's redesign of 2026-12-04); its assumption line went with it.
+    text = " ".join(" ".join((REPO / f"frontend/src/components/{name}").read_text(encoding="utf-8").split())
+                    for name in ("Charts.jsx", "OrderCards.jsx"))
     assert "neither implements nor verifies" in text
 
 
