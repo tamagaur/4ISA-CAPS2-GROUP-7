@@ -1,10 +1,7 @@
 // The headline and row tags of the Dashboard's "Changes in the top sellers" card.
 //
-// 2026-12-03, Kelvin, on the adviser's comments of 2026-11-29: the headline is in pieces or pesos, the unit the card's
-// View by drop-down names, never a percent (B2: "peso and quantity should always come together"; A1: quantity first;
-// principle 1: the unit matches the narrative; A5: a percent can mislead, and one on a small base did: +3,474% on 606
-// pieces a year earlier). It is the list's first row in the order picked, so it is always a row the reader can see, and
-// it says whether the change came from quantity or from price (B1: "price-driven or quantity-driven?").
+// 2026-12-05, Maica: the headline names the selected measure's largest eligible change and product, without a
+// narrative verdict or cause. The rows below carry the other measures and price-per-piece status.
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -18,14 +15,12 @@ export function pickLead(rows, sort = 'size') {
   return pool.reduce((m, r) => (!m || Math.abs(r.value) > Math.abs(m.value) ? r : m), null);
 }
 
-// How many excluded rows the list puts above the lead, in the same order, so the headline can say why it is not the
-// first row on screen.
+// How many excluded rows sort above the lead, in the same order.
 export function excludedAhead(rows, lead, sort = 'size') {
   return excludedAheadRows(rows, lead, sort).length;
 }
 
-// The excluded rows themselves, so the headline can name the tag each carries ("Possible code change", "Replaced by a
-// new size") rather than call them all one thing (2026-12-04).
+// The excluded rows themselves, retaining each row's own tag ("Possible code change", "Replaced by a new size").
 export function excludedAheadRows(rows, lead, sort = 'size') {
   if (!lead) return [];
   const above = {
@@ -37,8 +32,7 @@ export function excludedAheadRows(rows, lead, sort = 'size') {
   return (rows || []).filter((r) => r && r.excluded && finite(r.value) && above(r));
 }
 
-// "the 3 rows above it are marked "Possible code change" or "Replaced by a new size"": the tags of the rows the
-// headline skips, in the words their labels use. Empty when it skips none.
+// A concise description of excluded rows sorted ahead of the lead.
 export function skippedRowsText(skipped) {
   const n = (skipped || []).length;
   if (!n) return '';

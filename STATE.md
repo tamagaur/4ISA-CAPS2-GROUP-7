@@ -131,13 +131,17 @@ HOW FAR OFF STATUS TAGS (2026-12-04; Dated record (2026-12-04)). Product rows an
   shared status badge style for above requirement, below requirement, below safety stock, and SSM-rule comparisons.
   These tags describe each product's measured status, not its cause.
 
-DASHBOARD VISUALS (2026-12-04; Dated record (2026-12-04)). The Summary's weeks-of-cover card now adds a per-product
-  distribution around the 3-week rule, using the existing stock-detail response; products without usable cover are
-  counted separately and generated-sales months are labelled. The excess-stock card shows the top-five share of pieces
-  and priced value, with unpriced products excluded from the value share. (Count quality's Feb:Jan ratio
-  distribution was removed the same day with its thresholds: COUNT QUALITY.) The stock bridge remains worked-out-receipts-only because no
-  SKU-level Unilever receipt source is recorded. The order waterfall and plan funnel are not added while Yuan's
-  prescriptive-claims hold remains open. No plan, forecast, migration, or database figure changed.
+DASHBOARD VISUALS (2026-12-05; Dated record (2026-12-05), Maica; frontend only). The Summary's weeks-of-cover card uses
+  compact tiles for the latest month, last reliable month, year-ago comparison, and SSM rule, with the existing chart and
+  concise calculation panels. Question-mark tips retain the formula definitions, location caveat, flagged-count reason,
+  turnover exclusion, and missing-comparison explanation. The per-product distribution stays in its closed toggle.
+  Changes in the top sellers now shows a neutral change label and product name only; measure details remain in the row
+  columns and measurement disclosure. Products without usable cover are counted separately and generated-sales months are
+  labelled. The excess-stock card shows the top-five share of pieces and priced value, with unpriced products excluded
+  from the value share. (Count quality's Feb:Jan ratio distribution was removed the same day with its thresholds: COUNT
+  QUALITY.) The stock bridge remains worked-out-receipts-only because no SKU-level Unilever receipt source is recorded.
+  The order waterfall and plan funnel are not added while Yuan's prescriptive-claims hold remains open. No plan, forecast,
+  migration, or database figure changed.
 
 plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   (THE MERGED PLAN, on the check copy ssm_check since 2026-12-02 Phase 2a (restored from local/recode_merge_2026-12-02/backup/

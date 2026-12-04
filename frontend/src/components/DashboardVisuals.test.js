@@ -9,16 +9,19 @@ let renderCover;
 let renderTiedUp;
 let renderShelfLife;
 let renderOrderRecipe;
+let renderClassChanges;
 
 const ENTRY = 'virtual:dashboard-visuals-render';
 const ENTRY_SOURCE = [
   "import React from 'react';",
   "import { renderToStaticMarkup } from 'react-dom/server';",
   "import { OrderRecipe, ProductCoverDistribution, ShelfLifeCard, TiedUpCard } from '/src/components/DashboardPieces.jsx';",
+  "import { ClassChanges } from '/src/components/RangeCards.jsx';",
   'export const renderCover = (props) => renderToStaticMarkup(React.createElement(ProductCoverDistribution, props));',
   'export const renderTiedUp = (props) => renderToStaticMarkup(React.createElement(TiedUpCard, props));',
   'export const renderShelfLife = (props) => renderToStaticMarkup(React.createElement(ShelfLifeCard, props));',
   'export const renderOrderRecipe = (props) => renderToStaticMarkup(React.createElement(OrderRecipe, props));',
+  'export const renderClassChanges = (props) => renderToStaticMarkup(React.createElement(ClassChanges, props));',
 ].join(String.fromCharCode(10));
 const entryPlugin = {
   name: 'dashboard-visuals-render',
@@ -32,7 +35,7 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
-  ({ renderCover, renderTiedUp, renderShelfLife, renderOrderRecipe } = await server.ssrLoadModule(ENTRY));
+  ({ renderCover, renderTiedUp, renderShelfLife, renderOrderRecipe, renderClassChanges } = await server.ssrLoadModule(ENTRY));
 });
 after(async () => { await server?.close(); });
 
@@ -157,4 +160,39 @@ test('order layers are explained by the legend instead of repeated labels inside
   assert.match(text, /Safety stock 50/);
   assert.match(text, /Rest of target 150/);
   assert.doesNotMatch(html, /viz-layer is-(?:demand|ss|rest)[^>]*>[^<]+/);
+});
+
+test('top-sellers headline is a neutral label and product, not generated narrative', () => {
+  const html = renderClassChanges({
+    compact: true,
+    changes: {
+      label: 'Feb 2026',
+      compare_label: 'Feb 2025',
+      principals: [{
+        principal: 'unilever',
+        grain: 'sku',
+        pieces_basis: 'Sales quantities net of returns.',
+        class_a_count: 2,
+        compare_class_a_count: 2,
+        stayed_count: 1,
+        revenue_rule: 'Revenue basis.',
+        entered: [],
+        left: [{
+          sku_id: 'sku-1',
+          product_name: 'Sample product',
+          change_pieces: -254961,
+          change_pesos: -1300000,
+          change_price_pct: null,
+          change_price_reason: 'returns met or exceeded sales',
+          pieces: -22,
+          compare_pieces: 254939,
+        }],
+      }],
+    },
+  });
+  const lede = html.match(/<p class="card-lede">([\s\S]*?)<\/p>/)?.[1];
+  assert.ok(lede, 'the selected change has a headline');
+  const headline = textOf(lede);
+  assert.match(headline, /−254,961 pcs Largest decrease: Sample product/);
+  assert.doesNotMatch(headline, /worse|returns|price per piece|possible code change|the biggest/i);
 });

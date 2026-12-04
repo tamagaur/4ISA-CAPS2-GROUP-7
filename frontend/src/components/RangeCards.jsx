@@ -23,8 +23,7 @@ import { ChartTable, ChartViewToggle } from './ChartTable';
 import { GRID_PROPS } from './ChartZoom';
 import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
-import { changeCause, excludedAheadRows, moveTag, netPiecesText as netPcs, pesoPrice, pickLead, skippedRowsText } from '../utils/changeHeadline';
-import { changeTone } from '../utils/changeVerdict';
+import { moveTag, pickLead } from '../utils/changeHeadline';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
 import { FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, endDot, lineHoverDot, useLineShadeId } from './ui/lineDesign';
@@ -1066,8 +1065,8 @@ const crossesRegroup = (changes, p) => p.principal === 'delmonte'
 
 const byChange = (items) => [...items].sort((a, b) => Math.abs(b.change_pesos ?? 0) - Math.abs(a.change_pesos ?? 0));
 
-// Both sides of a change list as one set of diverging bars, with the biggest
-// drop and rise as the headline. Only rows with a served change_pesos are
+// Both sides of a change list as one set of diverging bars. The headline above
+// names the largest eligible row in the selected order. Only rows with a served change_pesos are
 // drawn (DivergingBars drops the rest); their count is said under the bars.
 // A change in pieces, signed, or "—" when a side has no pieces (never 0).
 const signedPiecesPcs = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+' : '−'}${Math.round(Math.abs(value)).toLocaleString()} pcs`);
@@ -1086,7 +1085,7 @@ const noDataSide = (item) => [item.pieces_note, item.compare_pieces_note].some((
 const NO_DATA_NOTES = new Set(['not_collected', 'category_absent']);
 const hasNoDataSide = (item) => NO_DATA_NOTES.has(item.class_note) || NO_DATA_NOTES.has(item.compare_class_note) || noDataSide(item);
 
-const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this period', compareLabel = 'a year earlier' }) => {
+const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
   const byPieces = view === VIEW_BY.PIECES;
   const format = byPieces ? signedPiecesPcs : signedPesos;
   // The mockup's columns (2026-11-30): Pieces · Pesos · Price/pc on the row's own line, the measure the bars
@@ -1120,8 +1119,6 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
     detail: [item.sku_id, item.recode_candidate?.merged ? `merged from ${item.recode_candidate.old_code}`
       : item.recode_candidate?.merged_from ? `merged from ${item.recode_candidate.merged_from}` : null]
       .filter(Boolean).join(' · ') || undefined,
-    // The served item, for the headline's figures (both periods' pieces and pesos, the price per piece in each).
-    raw: item,
     noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
   });
@@ -1139,55 +1136,23 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
     setSorted(false);
   }
   if (items.length === 0) return <p className="pending-change-empty">None joined or left.</p>;
-  // The headline is the list's first row in the order picked (2026-12-03, Kelvin), so it is always a row on screen.
-  // A possible code change never leads it (D5): until Yuan confirms a pair, an old code's "drop" may be the same
-  // product sold under its new code. Those it skips are counted, so the reader knows why the lead is not row one.
+  // The headline reports the first eligible row in the selected order; possible code changes stay tagged in the list.
   const lead = pickLead(items, sort);
-  const skipped = excludedAheadRows(items, lead, sort);
-  const leadWords = {
-    size: lead && lead.value < 0 ? 'the biggest change, a drop' : 'the biggest change, a rise',
-    up: 'the biggest rise',
-    down: 'the biggest drop',
-  }[sort];
-  // Good or bad (adviser 2026-11-29: "is it good or bad?"): more sold is better, in pieces or pesos (utils/changeVerdict).
-  const tone = lead ? changeTone(lead.value, 'up') : null;
-  const toneText = tone === 'better' || tone === 'worse' ? `, ${tone}` : '';
-  // Named with the rows' own labels (2026-12-04): a "Replaced by a new size" row is not called a code change here.
-  const aheadText = skipped.length > 0 ? ` · ${skippedRowsText(skipped)}` : '';
-  // Pieces and pesos together, in figures, never a percent (adviser 2026-11-29: B2 "peso and quantity should always
-  // come together", A1 quantity first, A5 a percent can mislead: +3,474% was 606 pieces growing to 21,659). The
-  // measure View by names leads, with both periods' figures; the other measure follows; then whether the change came
-  // from the number of pieces or from the price (B1), from the price per piece in each period (utils/changeHeadline).
-  const r = lead?.raw;
-  const sides = !r ? null : byPieces
-    ? (isMissing(r.compare_pieces) || isMissing(r.pieces) ? null
-      : `${netPcs(r.compare_pieces)} → ${netPcs(r.pieces)}`)
-    : (isMissing(r.compare_revenue) || isMissing(r.revenue) ? null
-      : `${formatCompactPesos(r.compare_revenue)} → ${formatCompactPesos(r.revenue)}`);
-  const other = !r ? null : byPieces
-    ? (isMissing(r.change_pesos) ? null : `pesos ${signedPesos(r.change_pesos)}`)
-    : (isMissing(r.change_pieces) ? null : `pieces ${signedPiecesPcs(r.change_pieces)}`);
-  const cause = withPieces ? changeCause(r) : null;
-  const driverText = { quantity: 'quantity moved more than price', price: 'price moved more than quantity', both: 'quantity and price moved as much' };
-  const causeText = !cause ? null : {
-    price: () => `price per piece ${pesoPrice(cause.before)} → ${pesoPrice(cause.now)} (${signedPctText(cause.pct)}), so ${driverText[cause.driver]}`,
-    no_sale_now: () => `no sale in ${label}, so all of the change is quantity`,
-    no_sale_before: () => `no sale in ${compareLabel}, so all of the change is quantity`,
-    returns: () => 'no price per piece: returns met or exceeded sales in one of the periods',
-  }[cause.kind]();
-  const tail = [other, causeText].filter(Boolean).map((t) => ` · ${t}`).join('');
+  const leadLabel = sort === 'up' ? 'Largest increase'
+    : sort === 'down' ? 'Largest decrease'
+      : lead?.value < 0 ? 'Largest decrease' : lead?.value > 0 ? 'Largest increase' : 'No net change';
   return (
     <>
       {lead ? (
         <CardLede num={format(lead.value)}>
-          <strong>{lead.name}</strong> ({sides ? `${sides}${toneText}` : `${lead.side === 'entered' ? 'joined' : 'left'} the top sellers${toneText}`}), {leadWords}
-          {tail}{aheadText}
+          {leadLabel}:{' '}
+          <strong>{lead.name}</strong>
         </CardLede>
       ) : valued.length > 0 && (
         <CardLede num="—">
           {valued.every((it) => it.excluded)
-            ? `Every change here is marked ${[...new Set(valued.map((it) => `“${it.tag}”`))].join(' or ')}, so none leads this headline.`
-            : sort === 'up' ? 'None of these products sold more than a year earlier.' : 'None of these products sold less than a year earlier.'}
+            ? <><strong>No eligible change to report.</strong> Flagged rows remain listed below.</>
+            : sort === 'up' ? 'No increases in this view.' : 'No decreases in this view.'}
         </CardLede>
       )}
       <DivergingBars
@@ -1367,8 +1332,6 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                       left={shownLeft}
                       onOpen={openRow}
                       view={p.pieces_basis ? shownView : VIEW_BY.PESOS}
-                      label={changes.label}
-                      compareLabel={changes.compare_label}
                     />
                   </>
                 ) : (
