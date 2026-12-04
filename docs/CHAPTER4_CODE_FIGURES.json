@@ -34,9 +34,9 @@
   },
   {
    "id": "cached_get_routes",
-   "what": "GET routes behind the response cache",
-   "value": 24,
-   "command": "grep -rhE '^@cached\\(\"GET ' backend/routers | wc -l"
+   "what": "GET routes that really cache: @cached on the route and a handler that takes current_user. Decorated but not cached, so not counted: GET /dashboard/count-quality and GET /dashboard/stock-bridge (24 decorated, 2026-12-05)",
+   "value": 22,
+   "command": "python -m scripts.chapter_figures --measure cached_get_routes  (@cached decorators less tests/backend/test_response_cache.py DECORATED_NOT_CACHED, which that test checks against the handlers)"
   },
   {
    "id": "opt_in_list_size",
@@ -47,13 +47,13 @@
   {
    "id": "tests_collected_clean_clone",
    "what": "Tests in the whole run on a clean clone (invariants plus suite)",
-   "value": 3203,
+   "value": 3206,
    "command": "DERIVED, not run: tests_collected_with_real_data minus real_corpus_cases (scripts/chapter_figures.derived). Confirmed by a run of scripts/check.sh --full on a clean clone at fb2ff86 (STATE.md); no step of check.sh re-confirms it"
   },
   {
    "id": "tests_collected_with_real_data",
    "what": "Tests in the whole run where data/raw exists (adds the real_corpus cases)",
-   "value": 3209,
+   "value": 3212,
    "command": "python -m pytest --collect-only -q tests | tail -1  (where data/raw exists)"
   },
   {
@@ -83,13 +83,13 @@
   {
    "id": "tests_passed_clean_clone",
    "what": "Passed tests on a clean clone (collected minus skipped)",
-   "value": 3182,
+   "value": 3185,
    "command": "DERIVED, not run: tests_collected_clean_clone minus tests_skipped_clean_clone minus tests_failed (scripts/chapter_figures.derived). Confirmed by a run of scripts/check.sh --full on a clean clone at fb2ff86 (STATE.md); no step of check.sh re-confirms it"
   },
   {
    "id": "tests_passed_with_real_data",
    "what": "Passed tests with SSM's real files present (collected minus skipped)",
-   "value": 3191,
+   "value": 3194,
    "command": "scripts/check.sh --full there"
   },
   {

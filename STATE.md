@@ -1,6 +1,18 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+TEST PINS MADE TO MATCH THE DEPLOYED BUILD (Dated record (2026-12-05), Kelvin's brief; tests and pins only, no backend or frontend
+  source change, no database write, no Render deploy; branch kelvin/test-pins from 6813846). GET /dashboard/count-quality and
+  /dashboard/stock-bridge are now in invariant I's asked list; ROUTE_COUNT 102. NOT CACHED, ON RECORD: both carry @cached but neither
+  handler takes current_user, so backend/response_cache stores nothing for them (measured 2026-12-05 on ssm_check: no miss, hit or entry;
+  medians 0.232 s and 0.248 s over 5 calls each). tests/backend/test_response_cache.py DECORATED_NOT_CACHED names them ("fix after the
+  defense") and fails if any other route stops caching or if either is fixed. Pins: cached GET routes 24 -> 22 (scripts/chapter_figures now
+  counts only routes that cache), tests collected 3,203 -> 3,206, passed 3,182 -> 3,185 on a clean clone (run 2026-12-05); the with-data
+  totals 3,212 / 3,194 are derived by the script's arithmetic, not run.
+  SIDE FINDING, NOT FIXED (frontend source was out of scope): on 6813846, Dashboard > Del Monte > Forecast shows "Something went wrong"
+  (ReferenceError: nextForecast is not defined, frontend/src/components/Dashboard.jsx:2805; the name was defined at line 2300 at
+  afdd2dd), reproduced on a local run 2026-12-05; the live site was not opened signed in.
+
 MAICA AUDIT FIXES (Dated record (2026-12-04), Audrey: fix the four findings of the audit of Maica's push against Sir Catubag's notes;
   committed locally in 73f7592 with the rest of that day's dashboard work, then Main-Front-&-Back (Kelvin's afdd2dd, charts a-v)
   merged in, STATE.md the only conflict (both records kept); no database write, the plan and every pin untouched).

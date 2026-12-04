@@ -78,9 +78,14 @@ def route_split() -> dict:
 
 
 def cached_get_routes() -> int:
-    """@cached("GET /path") decorators on the routers; each is one cached GET route."""
-    pat = re.compile(r'^@cached\(\s*"GET ', re.M)
-    return sum(len(pat.findall(p.read_text(encoding="utf-8"))) for p in sorted(ROUTERS.glob("*.py")))
+    """GET routes that really cache: @cached("GET /path") decorators on the routers, less the ones
+    tests/backend/test_response_cache.py records as decorated but not cached (that test checks the record against
+    the handlers, so a route that stops caching fails there)."""
+    _permissions_module()   # the same environment set-up before a test module is imported
+    from tests.backend.test_response_cache import DECORATED_NOT_CACHED
+    pat = re.compile(r'^@cached\(\s*"GET ([^"]*)"', re.M)
+    return sum(path not in DECORATED_NOT_CACHED
+               for p in sorted(ROUTERS.glob("*.py")) for path in pat.findall(p.read_text(encoding="utf-8")))
 
 
 def opt_in_list_size() -> int:
@@ -345,7 +350,7 @@ FIGURES = [  # id, what the chapter says, equivalent plain command
     ("routes_named_permission", "...of which gated by a named permission key", "python -m scripts.chapter_figures --measure routes_named_permission"),
     ("routes_sign_in_only", "...of which sign-in only, no permission key", "python -m scripts.chapter_figures --measure routes_sign_in_only"),
     ("routes_public", "Routes that need no sign-in (test_permissions.PUBLIC)", "python -m scripts.chapter_figures --measure routes_public"),
-    ("cached_get_routes", "GET routes behind the response cache", "grep -rhE '^@cached\\(\"GET ' backend/routers | wc -l"),
+    ("cached_get_routes", "GET routes that really cache: @cached on the route and a handler that takes current_user. Decorated but not cached, so not counted: GET /dashboard/count-quality and GET /dashboard/stock-bridge (24 decorated, 2026-12-05)", "python -m scripts.chapter_figures --measure cached_get_routes  (@cached decorators less tests/backend/test_response_cache.py DECORATED_NOT_CACHED, which that test checks against the handlers)"),
     ("opt_in_list_size", "Tests allowed to skip in the whole suite (scripts/known_opt_in_skips.txt)", "grep -vc '^#' scripts/known_opt_in_skips.txt"),
     ("tests_collected_clean_clone", "Tests in the whole run on a clean clone (invariants plus suite)", "DERIVED, not run: tests_collected_with_real_data minus real_corpus_cases (scripts/chapter_figures.derived). Confirmed by a run of scripts/check.sh --full on a clean clone at fb2ff86 (STATE.md); no step of check.sh re-confirms it"),
     ("tests_collected_with_real_data", "Tests in the whole run where data/raw exists (adds the real_corpus cases)", "python -m pytest --collect-only -q tests | tail -1  (where data/raw exists)"),
