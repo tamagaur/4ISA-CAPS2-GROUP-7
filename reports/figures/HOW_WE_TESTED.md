@@ -48,7 +48,7 @@ All a–q scripts: `scripts/manuscript_figures.py` (function `fig_<letter>`), dr
 - Pass rule: none. Check: Table 4.2.7, exact. HELD.
 - Sample: 1,068 classed products (A 177, B 226, C 665); March 2025 – February 2026.
 - Script: `fig_e`; rule in `analytics/classification/fsn.py`.
-- Does not show: the 1,030 unclassed products (none sold a piece in the period); quantities.
+- Does not show: the 1,030 products with no class (no positive revenue in the 12 months; 329 never sold, 624 none in 12 months, 77 no positive revenue); quantities.
 
 ### f. Del Monte monthly sales
 - Question: what Del Monte history do we actually have?
@@ -137,7 +137,7 @@ All a–q scripts: `scripts/manuscript_figures.py` (function `fig_<letter>`), dr
 - Procedure: range = forecast ± 1.645 × holdout error; count how often the actual falls inside.
 - Pass rule: a replacement method had to be within 3 points of 50, 80 and 90%. The chart shows the stored range.
 - Sample: planned 108 (576 held-out product-months); scored 206 (965 held out, 1,727 over the year).
-- Script: `local/.../sweep_m/g2_intervals/calib.py` (not in git).
+- Script: `reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/g2_intervals/calib.py` (its inputs are not in git).
 - Does not show: ranges more than one month ahead; April 2026 actuals (none).
 
 ## Prescriptive
@@ -171,7 +171,7 @@ All a–q scripts: `scripts/manuscript_figures.py` (function `fig_<letter>`), dr
 - Procedure: simulate stock month by month under each; paired difference, 10,000 resamples.
 - Pass rule: none. A difference counts only if its interval excludes 0.
 - Sample: 94 products; 1,015 product-months (March 2025 – February 2026), 526 held out (September 2025 on).
-- Script: `local/.../sweep_m/inventory/inv.py` (not in git).
+- Script: `reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/inventory/inv.py` (its test harness and inputs are not in git).
 - Does not show: real outcomes; demand lost in real life is not recorded.
 
 ### t. Supply shortage scenarios (from stored output, 2026-12-03)
@@ -179,7 +179,7 @@ All a–q scripts: `scripts/manuscript_figures.py` (function `fig_<letter>`), dr
 - Procedure: cap supply at 10–25% of prior-year monthly pieces; compare three rules with the served LP.
 - Win: held out, lost sales lower (whole interval below 0), stock not significantly higher, and the 12-month window agrees. None won.
 - Sample: 526 product-months, 94 products; September 2025 – February 2026; 2,000 resamples.
-- Script: `local/.../sweep_m/f1_supply/run_f1.py` (not in git).
+- Script: `reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/f1_supply/run_f1.py` (its test harness and inputs are not in git).
 - Does not show: how often such a cap happens. The LP line has no interval: it is the reference.
 
 ### v. All 127 alternatives, Holm-corrected (from stored output, 2026-12-03)
@@ -187,7 +187,7 @@ All a–q scripts: `scripts/manuscript_figures.py` (function `fig_<letter>`), dr
 - Procedure: each has a two-sided p value; Holm raises the bar because 127 were tried.
 - Pass: meet the win rule set in advance AND survive the correction. Result: none; 71 differ significantly but are not wins.
 - Sample: 108 planned or 206 scored products; settings chosen July 2024 – August 2025, tested September 2025 – February 2026.
-- Script: `local/.../sweep_m/holm3.py --with-addendum5` (not in git).
+- Script: `reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/holm3.py --with-addendum5` (its harness and inputs are not in git).
 - Does not show: direction or size of each difference; untried alternatives.
 
 ## Why each model is on charts g and l

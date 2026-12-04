@@ -220,9 +220,9 @@ PLAIN = {
     "o": (f"{UL}, the stock count of 2 March 2026 and purchase prices", "planning cycle March 2026"),
     "p": (f"{UL}, 4,370 Tier A product-months, each forecast from the months before it", "January 2024 to February 2026"),
     "q": (f"{UL}, Tier A products, each month forecast from the months before it", "January 2024 to February 2026"),
-    "r": ("SSM's Unilever sales and stock records, {planned} planned products, plan and rule simulated", f"{YR}; {HO}"),
+    "r": ("SSM's Unilever sales and stock records, {simulated} simulated of the {planned} planned products", f"{YR}; {HO}"),
     "s": (f"{UL}, every scored product, each month forecast from the months before it", YR),
-    "t": ("SSM's Unilever sales and stock records, {planned} planned products, supply shortages simulated", HO),
+    "t": ("SSM's Unilever sales and stock records, {simulated} simulated of the {planned} planned products", HO),
     "u": (UL + ", {planned} planned and {scored_card} scored products, forecast ranges against actual sales", f"{YR}; {HO}"),
     "v": ("SSM's Unilever sales and stock records, {planned} planned or {scored_card} scored products, {n} alternatives tested",
           "settings chosen July 2024 to August 2025; tested September 2025 to February 2026"),
@@ -261,6 +261,7 @@ def fig_r(plt):
     """Plan vs SSM's 3-week rule: stock held, lost sales, and the stock the rule needs for the plan's fill rate."""
     inv = inv_blocks()
     b, eq = inv["blocks"], inv["equal_service_a"]
+    FOOT_EXTRA["simulated"] = inv["counts"][("rule_x", "TEST")][1]      # products with simulated rows
     fig, axes = plt.subplots(1, 3, figsize=(6.5, 3.3))
     wins = [("AUDIT", "12 months"), ("TEST", "Held out,\n6 months")]      # months in the footer's Period
     panels = [("avg_stock_pct", "Stock held at cost\nplan minus rule, %", None),
@@ -366,6 +367,7 @@ def fig_t(plt):
     """Shortage scenarios: lost sales and stock under a supplier ceiling, production LP against three rationing rules."""
     cells = [c for c in f1_cells() if c["R"] == 5]
     held = inv_blocks()["counts"][("rule_x", "TEST")]      # the same bar population (backtest row, >= 6 earlier errors)
+    FOOT_EXTRA["simulated"] = held[1]
     names = [("production staged LP", None, OI["blue"], "o", "-"), ("proportional rationing", "proportional rationing", OI["orange"], "s", "--"),
              ("equal weeks of cover", "equal weeks of cover", OI["green"], "D", ":"),
              ("greedy lost-at-cost per piece", "greedy lost-at-cost per piece", OI["vermillion"], "^", "-.")]

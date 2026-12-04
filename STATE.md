@@ -13,6 +13,9 @@ CHARTS a-v REGENERATED (Dated record (2026-12-04), Kelvin's brief; live read-onl
   LATER SAME DAY: fig_k title now counts its rows (167); scripts, manifests and HOW_WE_TESTED.md committed; the changed chart images and
   the workbook were not. Chapter .docx of 18:02 re-checked: charts differ only in fig_i's Sep and Dec WAPE and in the product counts
   stated for fig_r (94 of 108) and fig_u (106 of 108); Table 4.2.9 still pre-merge. local/figures_run_2026-12-04/HELD_LIST_DOCX.md.
+  THEN: chart images committed; fig_r and fig_t footers read '94 simulated of the 108 planned products'. The scripts behind r, t, u, v are
+  tracked, verbatim, in reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/; their harness (simx.py, bar.py, policies.py,
+  build.py) and inputs stay under local/, so they do not run from a clone.
 
 MARCH ROLLED BACK ON LIVE WITH ACCOUNTS KEPT (Dated record (2026-12-04), later than the record below; it supersedes its LIVE NOW and
   AFTER DEPLOY lines). d051bee deployed on Render; Kelvin rolled March back from Data Management (batch_run: rollback done, exit 0, 79.9 s).
