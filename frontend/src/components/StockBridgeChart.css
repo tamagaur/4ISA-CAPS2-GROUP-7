@@ -1,0 +1,161 @@
+.stock-bridge-card {
+  grid-column: 1 / -1;
+}
+
+.stock-bridge-month-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-muted);
+  font-size: .78rem;
+  font-weight: 600;
+}
+
+.stock-bridge-month-select select {
+  max-width: 190px;
+  min-height: 34px;
+  padding: 5px 28px 5px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-heading);
+  font: inherit;
+}
+
+.stock-bridge-waterfall {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.stock-bridge-waterfall svg {
+  display: block;
+  width: 100%;
+  min-width: 520px;
+  max-height: 230px;
+}
+
+.stock-bridge-gridline {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.stock-bridge-connector {
+  stroke: #778398;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.stock-bridge-tick,
+.stock-bridge-axis-title {
+  fill: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.stock-bridge-value {
+  fill: var(--color-text-heading);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.stock-bridge-label {
+  fill: var(--color-text-body);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.stock-bridge-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 4px 0 10px;
+  color: var(--color-text-muted);
+  font-size: .76rem;
+}
+
+.stock-bridge-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stock-bridge-key {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #3478B8;
+}
+
+.stock-bridge-key.is-receipt { background: #3A8D68; }
+.stock-bridge-key.is-sales { background: #C45151; }
+.stock-bridge-key.is-sample {
+  border: 1px solid #536274;
+  background: repeating-linear-gradient(135deg, #fff 0 3px, #64748b 3px 4px);
+}
+
+.stock-bridge-sample-note {
+  margin: 4px 0 0;
+  color: #76520A;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.stock-bridge-note {
+  margin: 7px 0;
+  color: var(--color-text-muted);
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+.stock-bridge-error { color: var(--color-danger); }
+
+.stock-bridge-products {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.stock-bridge-products-heading h5 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .92rem;
+}
+
+.stock-bridge-products-heading p {
+  margin: 4px 0 10px;
+  color: var(--color-text-muted);
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.stock-bridge-product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stock-bridge-product {
+  min-width: 0;
+  padding: 10px 8px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+}
+
+.stock-bridge-product h6 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-heading);
+  font-size: .8rem;
+}
+
+.stock-bridge-change {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .stock-bridge-product-grid { grid-template-columns: 1fr; }
+  .stock-bridge-month-select select { max-width: 145px; }
+}

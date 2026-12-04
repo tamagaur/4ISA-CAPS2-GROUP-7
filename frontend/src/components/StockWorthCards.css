@@ -3,6 +3,7 @@
 
 /* The headline's figure on its own line and its sentence under it, as the mockup draws them. */
 .pieces-card.is-worth .card-lede { flex-direction: column; align-items: flex-start; gap: 4px; }
+.stock-concentration-callout { margin: 10px 0; padding: 9px 11px; border-left: 3px solid #5B5FEF; border-radius: 0 8px 8px 0; background: #F5F6FF; color: #334155; font-size: 12px; line-height: 1.5; }
 
 /* Side by side the row makes both cards one height: the method line, See all and How this is measured sit at the
    bottom of each, so the two cards end on one line. */

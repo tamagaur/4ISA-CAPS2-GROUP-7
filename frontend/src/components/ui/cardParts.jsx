@@ -233,7 +233,7 @@ export const DivergingBars = ({
           </>
         )}
         {rows.length > preview && (onSeeAll ? (
-          <button type="button" className="diverging-more" onClick={onSeeAll}>See all</button>
+          <button type="button" className="diverging-more" aria-haspopup="dialog" onClick={onSeeAll}>See all</button>
         ) : (
           <button type="button" className="diverging-more" onClick={() => setShowAll((v) => !v)}>
             {showAll ? 'Show fewer' : `See all ${rows.length}`}

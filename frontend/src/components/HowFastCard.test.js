@@ -52,7 +52,7 @@ const point = (period, label, sold, stock, extra = {}) => ({ period, label, sold
 // Weeks of cover = stock / (sold / (days in month / 7)).
 //   Dec 2025 (31 days): 280,000 / (310,000 / 4.4286) = 4.0 weeks, above
 //   Jan 2026 (31 days): 296,000 / (443,000 / 4.4286) = 2.96, shown 3.0: ON the rule, not under it
-//   Feb 2026 (28 days): 860,000 / (400,000 / 4) = 8.6 weeks, flagged; turnover 400,000 / ((296,000 + 860,000) / 2) = 0.69
+//   Feb 2026 (28 days): 860,000 / (400,000 / 4) = 8.6 weeks, flagged; turnover is excluded
 //   Mar 2026: a count but no sales, so no value and not drawn
 //   Feb 2025 (the comparison request's point): 500,000 / (400,000 / 4) = 5.0 weeks
 const series = () => ({
@@ -71,7 +71,7 @@ const earlier = [point('2025-02', 'Feb 2025', 400_000, 500_000)];
 test('the headline says good or bad, with the flag behind a chip', () => {
   const text = textOf(render({ series: series(), earlier }));
   assert.match(text, /8\.6 weeks of sales in stock in Feb 2026/);
-  assert.match(text, /stock sold through 0\.69 times that month/);
+  assert.doesNotMatch(text, /stock sold through/);
   assert.match(text, /Above the rule by 5\.6 weeks/);
   assert.match(text, /If the flagged count is right, more stock than the rule asks: money tied up/);
   assert.match(text, /Count flagged/);
@@ -96,12 +96,55 @@ test('the legend names both sides of the rule, always, and the flagged count', (
   assert.match(text, /Count flagged \(Feb 2026\)/);
 });
 
-test('turnover is shown as times and as days to sell out, with the figures it uses', () => {
+test('turnover is excluded when either count is flagged, while weeks of cover remains', () => {
   const text = textOf(render({ series: series(), earlier }));
-  assert.match(text, /Turnover · days to sell out/);
-  assert.match(text, /Feb 2026: 400,000 ÷ 578,000 = 0\.69 times that month/);
-  assert.match(text, /Days to sell out: 28 days ÷ 0\.69 = 40 days of stock on hand/);
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Feb 2026 count is flagged/);
+  assert.doesNotMatch(text, /400,000 ÷ 578,000|Days to sell out: 28 days ÷/);
   assert.match(text, /Feb 2026: 860,000 ÷ 100,000 = 8\.6 weeks/);
+});
+
+test('turnover remains available when both counts are unflagged', () => {
+  const data = series();
+  data.points = data.points.slice(0, 2);
+  const text = textOf(render({ series: data, earlier }));
+  assert.match(text, /Jan 2026: 443,000 ÷ 288,000 = 1\.54 times that month/);
+  assert.match(text, /Days to sell out: 31 days ÷ 1\.54 = 20 days of stock on hand/);
+});
+
+test('a flagged opening count also excludes turnover for the following month', () => {
+  const data = series();
+  data.points = [
+    ...data.points.slice(0, 3),
+    point('2026-03', 'Mar 2026', 100_000, 300_000),
+  ];
+  const text = textOf(render({ series: data, earlier }));
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Feb 2026 count is flagged/);
+  assert.doesNotMatch(text, /Mar 2026: 100,000 ÷/);
+});
+
+test('a partial count is excluded from turnover too', () => {
+  const data = series();
+  data.points[2] = point('2026-02', 'Feb 2026', 400_000, 860_000, { partial: 'Partial count for test' });
+  const text = textOf(render({ series: data, earlier }));
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Feb 2026 count is flagged/);
+});
+
+test('a flagged count before the visible range is excluded from its first-month turnover', () => {
+  const data = {
+    available: true,
+    policy_weeks: 3,
+    count_before_range: {
+      period: '2026-01', label: 'Jan 2026', stock: 296_000, partial: 'Partial opening count',
+    },
+    points: [point('2026-02', 'Feb 2026', 400_000, 860_000)],
+  };
+  const text = textOf(render({ series: data, earlier }));
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Jan 2026 count is flagged/);
+  assert.doesNotMatch(text, /400,000 ÷/);
 });
 
 test('the axis stops at the last month with a value', () => {

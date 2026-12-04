@@ -76,11 +76,12 @@ const useCountUp = (text) => {
 export const KpiTile = ({
   label, tooltip = null, Icon = null, iconTone = null, value, unit = null, valueTone = null,
   visual = null, pill = null, pills = null, second = null, verdict = null, context = null, reason = null,
-  onOpen = null, to = null, accent = null, link = null, compact = false,
+  onOpen = null, to = null, accent = null, link = null, compact = false, qualityAction = null,
 }) => {
   const shownPills = (pills || (pill ? [pill] : [])).filter((p) => p?.text);
   const tipExtra = compact ? [context, verdict].filter(Boolean) : [];
   const lines = [...(Array.isArray(tooltip) ? tooltip : [tooltip]).filter(Boolean), ...tipExtra];
+  const QualityIcon = qualityAction?.Icon;
   // The label's last word and the "i" never part across a line break.
   const words = String(label).split(' ');
   const lastWord = words.pop();
@@ -143,6 +144,17 @@ export const KpiTile = ({
           <span className="kpi-tile-pills">
             {shownPills.map((p) => <span key={p.text} className={`kpi-tile-pill is-${p.tone || 'neutral'}`}>{p.text}</span>)}
           </span>
+        )}
+        {hasValue && qualityAction?.label && qualityAction?.onClick && (
+          <button
+            type="button"
+            className="kpi-tile-quality"
+            onClick={qualityAction.onClick}
+            aria-haspopup="dialog"
+          >
+            {QualityIcon && <QualityIcon size={13} strokeWidth={2.2} aria-hidden="true" />}
+            {qualityAction.label}
+          </button>
         )}
         {hasValue && link?.to && link?.text && (
           <Link to={link.to} className="kpi-tile-link">

@@ -73,6 +73,15 @@ export function getStockDetail(args = {}) {
   return getRange('stock-detail', args, 'Failed to load the stock by product');
 }
 
+// Jan/Feb 2026 count-quality evidence shown from the Stock on hand card.
+export function getStockCountQuality(args = {}) {
+  return getRange('count-quality', args, 'Failed to load stock count quality');
+}
+
+export function getStockBridge(args = {}) {
+  return getRange('stock-bridge', args, 'Failed to load stock bridge');
+}
+
 // Products that entered or left Class A against the same months a year before.
 export function getClassChanges(args = {}) {
   return getRange('class-changes', args, 'Failed to load Class A changes');

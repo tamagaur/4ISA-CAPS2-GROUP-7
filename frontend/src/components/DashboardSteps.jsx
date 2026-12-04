@@ -10,7 +10,7 @@ import './DashboardSteps.css';
 // descriptive sections only (2026-11-26). `rows` are the anchors each section
 // holds, so a link to one of them opens its section first.
 export const DASH_STEPS = [
-  { key: 'summary', kind: 'summary', label: 'Summary', hint: 'The headline numbers, and each section at a glance', rows: ['dash-summary', 'dash-stock-need', 'idle-stock', 'dash-glance'] },
+  { key: 'summary', kind: 'summary', label: 'Summary', hint: 'The headline numbers and stock context', rows: ['dash-summary', 'dash-stock-need', 'idle-stock'] },
   { key: 'sales', kind: 'descriptive', label: 'Sales & stock', hint: 'How sales and the value of stock changed over time', rows: ['dash-sales'] },
   { key: 'products', kind: 'descriptive', label: 'Top products', hint: 'The products that bring in most of the sales, and which joined or left them', rows: ['dash-abc'] },
   { key: 'forecast', kind: 'predictive', label: 'Forecast', hint: 'How much the top sellers will sell next', rows: ['dash-forecast'] },

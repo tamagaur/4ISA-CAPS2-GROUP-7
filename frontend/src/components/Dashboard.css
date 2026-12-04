@@ -714,6 +714,40 @@
   }
 }
 
+.dash-confidence-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-warning-border, #f0d38a);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg, #fdf6e3);
+  color: var(--color-text-strong, #3f3a2e);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.dash-confidence-strip > svg {
+  flex: none;
+  color: var(--color-warning-fg, #a87b1a);
+}
+
+.dash-confidence-title {
+  white-space: nowrap;
+}
+
+.dash-confidence-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.dash-confidence-trigger {
+  color: var(--color-warning-fg, #7a4b0b);
+  font-size: inherit;
+}
+
 .band-link {
   display: inline-flex;
   align-items: center;
@@ -839,27 +873,6 @@
 
 .dash-kind-row .dash-basis + .dash-kind {
   margin-left: 0;
-}
-
-/* The selected range has months with no sales on record. */
-.dash-gap-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 16px;
-  padding: 10px 14px;
-  border: 1px solid #F6E1B8;
-  border-radius: var(--radius-md);
-  background: #FFF8EB;
-  box-shadow: var(--shadow-nested);
-  font-size: 13px;
-  line-height: 1.45;
-  color: #7A4B0B;
-}
-
-.dash-gap-note svg {
-  flex: none;
-  margin-top: 2px;
 }
 
 /* "What happened?": the Annual View bars beside the Sales vs Inventory
@@ -1299,10 +1312,6 @@
   gap: 12px;
 }
 
-.dash-top .dash-gap-note {
-  margin: 0;
-}
-
 /* The Summary section's context: which top sellers, and which stock count. */
 .dash-context-row {
   display: flex;
@@ -1428,13 +1437,6 @@
   margin: 6px 0 0;
   font-size: 0.85rem;
   line-height: 1.5;
-}
-
-/* Spacing: the page's 28px gap does the work between blocks, so the stale
-   note drops its own bottom margin, and the Class A caption sits close
-   above the KPI cards it describes (it is their caption, not a section). */
-.dashboard-body > .dash-stale-note {
-  margin-bottom: 0;
 }
 
 .dashboard-body > .tier-basis-label {
@@ -1960,6 +1962,20 @@
 .fast-layout { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px 24px; }
 .fast-main { flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .fast-chart { min-width: 0; }
+.fast-cover-distribution { margin-top: 6px; padding-top: 12px; border-top: 1px solid #E7EBF0; }
+.fast-cover-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fast-cover-heading h3 { margin: 0; color: #334155; font-size: 13px; font-weight: 700; }
+.fast-cover-heading > span { color: #64748B; font-size: 11px; }
+.fast-cover-chart { position: relative; height: 174px; margin-top: 8px; }
+.fast-cover-bars { position: absolute; inset: 25px 4px 28px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.fast-cover-column { position: relative; min-width: 0; height: 100%; }
+.fast-cover-count { position: absolute; z-index: 2; left: 50%; color: #475569; font-size: 10px; line-height: 1; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.fast-cover-bar { position: absolute; right: 20%; bottom: 0; left: 20%; min-height: 2px; border-radius: 4px 4px 0 0; background: #94A3B8; }
+.fast-cover-bar.is-above { background: #5B5FEF; }
+.fast-cover-bar.is-empty { min-height: 0; }
+.fast-cover-rule { position: absolute; z-index: 1; top: 24px; bottom: 28px; border-left: 2px dashed #D97706; pointer-events: none; }
+.fast-cover-rule span { position: absolute; top: -19px; left: 0; padding: 1px 4px; background: var(--color-surface, #fff); color: #92400E; font-size: 10px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+.fast-cover-labels { position: absolute; right: 4px; bottom: 0; left: 4px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; color: #64748B; font-size: 9px; text-align: center; }
 .fast-formulas { flex: 2 1 300px; }
 .fast-formulas > div { flex: 1 1 auto; justify-content: center; }
 .fast-formulas > .pieces-formula-note { flex: none; }
@@ -1982,11 +1998,6 @@
 .pf-selective { font-size: 13px; color: #475569; margin: 4px 0 0; }
 
 /* Could the extra stock spoil? and the inputs boxes (2026-11-30, the adviser's 0:24-0:27 and 0:52 / 0:03 comments). */
-.pieces-shelf-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
-.pieces-shelf-split > div { border: 1px solid; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #475569; }
-.pieces-shelf-split b { font-size: 13.5px; }
-.pieces-shelf-split .is-expiring { border-color: #F2D49B; background: #FFFBF2; } .pieces-shelf-split .is-expiring b { color: #8A5300; }
-.pieces-shelf-split .is-keeping { border-color: #BFD3EA; background: #F4F8FD; } .pieces-shelf-split .is-keeping b { color: #1E4E8C; }
 .pieces-table.is-shelf { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .pieces-table-name small { font-size: 12px; color: #64748B; }
 /* Money tied up and Stock with no sale (2026-12-03): the full product name reads without hovering at 1366 px. The name

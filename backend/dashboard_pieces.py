@@ -212,6 +212,8 @@ def stock_rule_series(db: Session, scope: str, periods: list[str], mode: str, po
         points.append(point)
     before = marts.month_add(start, -1)
     before_count = before if marts.stock_period_at_or_before(db, before, PIECES_PRINCIPAL) == before else None
+    before_unusual = unusual_stock_snapshots(PIECES_PRINCIPAL, [before_count]).get(before_count) if before_count else None
+    before_partial = partial_stock_counts(PIECES_PRINCIPAL, [before_count]).get(before_count) if before_count else None
     return {"available": True, "policy_weeks": rule.RULE_WEEKS, "products": len(keys), "points": points,
             "rule_definition": rule.DEFINITIONS["sales"],
             "rule_basis": f"{rule.LABEL_SALES}: {rule.FORMULA_SALES}, for each product, summed product by product; above "
@@ -220,7 +222,7 @@ def stock_rule_series(db: Session, scope: str, periods: list[str], mode: str, po
             # The count just before the range, for turnover's average stock in the range's first month.
             "count_before_range": ({"period": before_count, "label": marts.month_label(before_count),
                                     "stock": marts.stock_pieces_at(db, before_count, PIECES_PRINCIPAL),
-                                    "unusual": unusual_stock_snapshots(PIECES_PRINCIPAL, [before_count]).get(before_count)}
+                                    "unusual": before_unusual, "partial": before_partial}
                                    if before_count else None)}
 
 

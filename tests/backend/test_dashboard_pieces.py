@@ -154,6 +154,23 @@ def test_a_month_with_no_sales_recorded_has_no_rule_never_zero(monkeypatch):
     assert pt["above_rule"] is None and pt["below_rule"] is None
 
 
+def test_count_before_range_carries_its_partial_count_flag(monkeypatch):
+    monkeypatch.setattr(marts, "product_sales", lambda db, start, end, who, mode="real": [])
+    monkeypatch.setattr(marts, "pieces_by_period", lambda db, periods, who, mode="real": {p: None for p in periods})
+    monkeypatch.setattr(marts, "stock_period_at_or_before", lambda db, end, scope: end)
+    monkeypatch.setattr(marts, "stock_pieces_at", lambda db, period, who: 100.0)
+    monkeypatch.setattr(dashboard_pieces, "unusual_stock_snapshots", lambda who, periods: {})
+    monkeypatch.setattr(
+        dashboard_pieces,
+        "partial_stock_counts",
+        lambda who, periods: {"2026-01": "Partial opening count"} if "2026-01" in periods else {},
+    )
+
+    out = dashboard_pieces.stock_rule_series(None, "unilever", ["2026-02"], "real")
+
+    assert out["count_before_range"]["partial"] == "Partial opening count"
+
+
 class _CatSession:
     """Answers dashboard_pieces._categories_query with fixed categories."""
     def __init__(self, cats):
