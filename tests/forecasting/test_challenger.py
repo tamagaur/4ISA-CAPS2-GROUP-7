@@ -102,7 +102,12 @@ def test_nothing_served_imports_the_challenger_or_the_rule():
     import sys
     env = {**os.environ, "SUPABASE_DB_URL": "postgresql://nobody@127.0.0.1:1/none", "JWT_SECRET_KEY": "x" * 48, "PYTHONUTF8": "1"}
     env.pop("OPENBLAS_NUM_THREADS", None)
-    code = ("import importlib, json, os, sys; [importlib.import_module(m) for m in sys.argv[1:]]; print(json.dumps({'mods': sorted(m for m in sys.modules "
+    # The deploy installs requirements.txt and nothing else. xgboost (analytics/forecasting/global_model.py) imports scikit-learn
+    # whenever it is installed, and scikit-learn loads scipy.stats; requirements.txt leaves scikit-learn out, so on a machine that has
+    # it for another package (2026-12-04: mlxtend) the child would count an import the deployed server never makes. The child hides
+    # scikit-learn then, as the deploy does; listed in requirements.txt, it stays visible and is counted.
+    hide = "" if re.search(r"^\s*scikit-learn\b", (REPO / "requirements.txt").read_text(encoding="utf-8"), re.M) else "sys.modules['sklearn'] = None; "
+    code = ("import importlib, json, os, sys; " + hide + "[importlib.import_module(m) for m in sys.argv[1:]]; print(json.dumps({'mods': sorted(m for m in sys.modules "
             "if m.split('.')[0] == 'statsmodels' or m == 'scipy.stats'), 'blas': os.environ.get('OPENBLAS_NUM_THREADS')}))")
     for modules, blas in ((["backend.main"], "1"), (["scripts.run_baseline_forecast", "backend.routers.recommendations",
                                                     "analytics.classification.orchestrate_abc"], None)):

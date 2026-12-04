@@ -38,8 +38,8 @@ const textOf = (html) => html
 const data = (generated) => ({
   available: true,
   receipts_source: 'implied',
-  receipts_note: 'Implied receipts are not confirmed deliveries.',
-  territory_note: 'Stock is Ilocos Sur; sales are La Union only. Unexplained may include returns.',
+  receipts_label: 'Receipts, worked out',
+  receipts_note: 'Receipts here are not recorded: they are worked out as closing count − opening count + pieces sold.',
   product_ranking_basis: 'Ranked by absolute month-to-month stock change.',
   months: [{
     period: '2026-03',
@@ -69,7 +69,7 @@ test('the selected sample-data month hatches its waterfall and shows the top fiv
 
   assert.match(text, /Mar 2026 · sample data/);
   assert.match(text, /Sample-data sales are included for Mar 2026; the bars are hatched/);
-  assert.match(text, /Implied receipts are not confirmed deliveries/);
+  assert.match(text, /Receipts here are not recorded/);
   assert.match(text, /Top products by stock change/);
   assert.match(text, /SKU-5 · Product 5/);
   assert.match(html, /patternTransform="rotate\(45\)"/);
@@ -80,4 +80,23 @@ test('a real-sales month has no sample-data hatch', () => {
   const html = render({ data: data(false) });
   assert.doesNotMatch(textOf(html), /Sample-data sales are included/);
   assert.doesNotMatch(html, /fill="url\(#stock-bridge-hatch-/);
+});
+
+test('receipts read as worked out, not recorded, and no cause is guessed', () => {
+  // 2026-12-04: the receipts bar is closing − opening + sold, so the bridge adds up by construction and says so.
+  const html = render({ data: data(false) });
+  const text = textOf(html);
+  assert.match(text, /Receipts \(worked out\)/);
+  assert.match(text, /Receipts, worked out: closing − opening \+ sold/);
+  assert.match(text, /Opening and closing stock \(counted\)/);
+  assert.match(text, /Pieces sold \(recorded\)/);
+  assert.match(html, /stroke-dasharray="4 3"/);
+  assert.doesNotMatch(text, /Implied receipts|Unexplained|returns|bad orders/);
+});
+
+test('a range with no bridge shows the needs-data card with the served reason', () => {
+  const html = render({ data: { available: false, reason: 'No months are available for this range.' } });
+  const text = textOf(html);
+  assert.match(html, /needs-data-card/);
+  assert.match(text, /Why it is not drawn: No months are available for this range\./);
 });

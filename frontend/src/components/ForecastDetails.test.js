@@ -102,3 +102,40 @@ test('the By product table is no longer in the details; the table lists the rows
   assert.match(table, /Total, the sum of 3 products' forecasts 300,000/);
   assert.equal(render('ForecastByProductTable', { byProduct: { available: false } }), '');
 });
+
+// 2026-12-04: a generated month (the served generated_sales_month label) is named as generated where the steps start, so
+// the forecast's first step is never read as SSM's own figure.
+test('a generated latest month is labelled generated in the steps and the driver line', () => {
+  const generated = { ...movement, latest_month: { ...movement.latest_month, generated_sales_month: true } };
+  const text = textOf(render('ForecastDetails', { byProduct, movement: generated, forecastPeriod: '2026-03' }));
+  assert.match(text, /February's sales \(generated\) 250k/);
+  assert.match(text, /February's sales are generated: SSM has not sent that month\./);
+  assert.doesNotMatch(textOf(render('ForecastDetails', { byProduct, movement, forecastPeriod: '2026-03' })), /generated/);
+});
+
+// 2026-12-04 (adviser A1, the mockup): the spoilage card leads with pieces, pesos second, and its category tip (Maica's
+// layout, merged 2026-12-04) states facts (which goods expire, what stock above the rule is), not advice. FIXTURES.
+const risk = {
+  available: true,
+  policy_weeks: 3,
+  expiring: { products: 4, pieces: 20_000, value: 1_000_000, categories: ['Condiments'] },
+  keeping: { products: 6, pieces: 300_000, value: 2_000_000, categories: ['Hair Care'] },
+  unknown: { products: 0, pieces: 0, value: null, categories: [] },
+  at_risk: [],
+  at_risk_more: 0,
+  expiring_categories: ['Condiments'],
+  keeping_categories: ['Hair Care'],
+  product_set: 'The 10 products in the current plan.',
+  basis: 'Shelf life assumed from category.',
+};
+
+test('the spoilage card leads with pieces, then pesos, and states facts, not advice', () => {
+  const text = textOf(render('ShelfLifeCard', { risk, planLabel: 'Apr 2026' }));
+  assert.match(text, /20,000 pcs above SSM's rule \(3 weeks of forecast demand\) in 4 food products ?, which expire \(₱1M at the last purchase price\)/);
+  assert.match(text, /6 household, personal-care and fabric products are over the rule too \(300,000 pcs, ₱2M\)/);
+  assert.match(text, /View category assumptions/);
+  assert.match(text, /Food, these goods expire: Condiments\./);
+  assert.match(text, /Longer shelf life: Hair Care\. Stock above the rule here is money tied up\./);
+  assert.match(text, /Products: The 10 products in the current plan\. Apr 2026 plan · fixed\./);
+  assert.doesNotMatch(text, /watch these first|risks expiry|costs cash|little spoilage risk/);
+});

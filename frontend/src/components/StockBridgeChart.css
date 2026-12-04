@@ -85,7 +85,11 @@
   background: #3478B8;
 }
 
-.stock-bridge-key.is-receipt { background: #3A8D68; }
+/* Worked out, not recorded: the key matches the bar, pale with a dashed edge (2026-12-04). */
+.stock-bridge-key.is-receipt {
+  border: 1.5px dashed #3A8D68;
+  background: rgba(58, 141, 104, 0.22);
+}
 .stock-bridge-key.is-sales { background: #C45151; }
 .stock-bridge-key.is-sample {
   border: 1px solid #536274;

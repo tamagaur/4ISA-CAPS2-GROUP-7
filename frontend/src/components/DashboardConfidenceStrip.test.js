@@ -30,16 +30,18 @@ before(async () => {
 });
 after(async () => { await server?.close(); });
 
-test('confidence notices share one compact strip and keep details available', () => {
+test('every data note shows its text on the page, with no click-to-open trigger', () => {
+  // 2026-12-04: adviser 9 Nov asked that generated data be labelled where it is seen ("Para makita").
   const html = render([
     { key: 'sales', label: 'Sales coverage', title: 'Sales data coverage', detail: 'Some months are missing or generated.' },
     { key: 'plan', label: 'Plan freshness', title: 'Plan freshness', detail: 'The plan predates the latest forecast.' },
   ]);
   assert.equal((html.match(/class="dash-confidence-strip"/g) || []).length, 1);
-  assert.match(html, /Data confidence/);
-  assert.match(html, /Sales coverage/);
-  assert.match(html, /Some months are missing or generated\./);
-  assert.match(html, /Plan freshness/);
+  assert.match(html, /Data notes/);
+  assert.equal((html.match(/class="dash-confidence-item"/g) || []).length, 2);
+  assert.match(html, /Sales coverage<\/strong><div class="dash-confidence-detail">Some months are missing or generated\.<\/div>/);
+  assert.match(html, /Plan freshness<\/strong><div class="dash-confidence-detail">The plan predates the latest forecast\.<\/div>/);
+  assert.doesNotMatch(html, /info-tip|aria-expanded|<button/);
 });
 
 test('the confidence strip is omitted when there are no notices', () => {

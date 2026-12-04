@@ -17,7 +17,7 @@ the `mart` schema (migration 0041, backend/marts.py).
                                   6 sales months up to it
     GET /dashboard/stock-detail   every product in the count at the range's end: stock value,
                                   weekly sales, weeks of cover, pesos above SSM's 3-week rule
-    GET /dashboard/count-quality the Jan/Feb 2026 Unilever count audit and implied receipts
+    GET /dashboard/count-quality the headline month's Unilever count against the one before it, and implied receipts
     GET /dashboard/stock-bridge  month-selectable Unilever stock waterfalls and top SKU changes
     GET /dashboard/product-sales  product x month sales, real and filled, each labelled (Del
                                   Monte's product split, DEC-31, is served here: hole H4)
@@ -65,11 +65,19 @@ StartQuery = Query(None, pattern=PERIOD, description="'YYYY-MM': the range's fir
 @router.get("/count-quality", dependencies=[Depends(require_permission("dashboard.view"))])
 @cached("GET /dashboard/count-quality")
 def get_stock_count_quality(
+    period: str | None = PeriodQuery,
+    start_period: str | None = StartQuery,
     principal: str | None = PrincipalQuery,
     db: Session = Depends(get_db),
 ) -> dict:
-    """The read-only count-quality detail behind the Dashboard's Stock on hand card."""
-    return stock_count_quality(db, normalize_principal(principal) or "all")
+    """The read-only count check behind the Dashboard's Stock on hand card: the headline month's count (D1, the card's
+    own) against the count before it, and the estimated receipts over the picked range (2026-12-04: it followed no
+    range before and always compared Jan with Feb 2026)."""
+    scope = normalize_principal(principal) or "all"
+    if scope != "unilever":
+        return stock_count_quality(db, scope)
+    start, end = resolve_range(db, period, start_period, scope)
+    return stock_count_quality(db, scope, headline_month(db, scope, end), start)
 
 
 @router.get("/stock-bridge", dependencies=[Depends(require_permission("dashboard.view"))])

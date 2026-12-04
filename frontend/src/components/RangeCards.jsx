@@ -23,7 +23,7 @@ import { ChartTable, ChartViewToggle } from './ChartTable';
 import { GRID_PROPS } from './ChartZoom';
 import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
-import { changeCause, excludedAhead, moveTag, pesoPrice, pickLead } from '../utils/changeHeadline';
+import { changeCause, excludedAheadRows, moveTag, netPiecesText as netPcs, pesoPrice, pickLead, skippedRowsText } from '../utils/changeHeadline';
 import { changeTone } from '../utils/changeVerdict';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
@@ -1143,7 +1143,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
   // A possible code change never leads it (D5): until Yuan confirms a pair, an old code's "drop" may be the same
   // product sold under its new code. Those it skips are counted, so the reader knows why the lead is not row one.
   const lead = pickLead(items, sort);
-  const ahead = excludedAhead(items, lead, sort);
+  const skipped = excludedAheadRows(items, lead, sort);
   const leadWords = {
     size: lead && lead.value < 0 ? 'the biggest change, a drop' : 'the biggest change, a rise',
     up: 'the biggest rise',
@@ -1152,9 +1152,8 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
   // Good or bad (adviser 2026-11-29: "is it good or bad?"): more sold is better, in pieces or pesos (utils/changeVerdict).
   const tone = lead ? changeTone(lead.value, 'up') : null;
   const toneText = tone === 'better' || tone === 'worse' ? `, ${tone}` : '';
-  const aheadText = ahead > 0
-    ? ` · ${ahead === 1 ? 'the row above it is a possible code change' : `the ${ahead} rows above it are possible code changes`}`
-    : '';
+  // Named with the rows' own labels (2026-12-04): a "Replaced by a new size" row is not called a code change here.
+  const aheadText = skipped.length > 0 ? ` · ${skippedRowsText(skipped)}` : '';
   // Pieces and pesos together, in figures, never a percent (adviser 2026-11-29: B2 "peso and quantity should always
   // come together", A1 quantity first, A5 a percent can mislead: +3,474% was 606 pieces growing to 21,659). The
   // measure View by names leads, with both periods' figures; the other measure follows; then whether the change came
@@ -1162,7 +1161,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
   const r = lead?.raw;
   const sides = !r ? null : byPieces
     ? (isMissing(r.compare_pieces) || isMissing(r.pieces) ? null
-      : `${Math.round(r.compare_pieces).toLocaleString()} → ${Math.round(r.pieces).toLocaleString()} pcs`)
+      : `${netPcs(r.compare_pieces)} → ${netPcs(r.pieces)}`)
     : (isMissing(r.compare_revenue) || isMissing(r.revenue) ? null
       : `${formatCompactPesos(r.compare_revenue)} → ${formatCompactPesos(r.revenue)}`);
   const other = !r ? null : byPieces
@@ -1187,7 +1186,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
       ) : valued.length > 0 && (
         <CardLede num="—">
           {valued.every((it) => it.excluded)
-            ? 'Every change here is a possible code change, so none leads this headline.'
+            ? `Every change here is marked ${[...new Set(valued.map((it) => `“${it.tag}”`))].join(' or ')}, so none leads this headline.`
             : sort === 'up' ? 'None of these products sold more than a year earlier.' : 'None of these products sold less than a year earlier.'}
         </CardLede>
       )}

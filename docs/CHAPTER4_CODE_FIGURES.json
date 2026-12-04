@@ -5,19 +5,19 @@
   {
    "id": "routes_total",
    "what": "Method/path pairs the API serves",
-   "value": 100,
+   "value": 102,
    "command": "python -m scripts.chapter_figures --measure routes_total  (= tests/backend/test_permissions.py ROUTE_COUNT)"
   },
   {
    "id": "routes_require_sign_in",
    "what": "Routes that need a signed-in user (every route but the public ones)",
-   "value": 90,
+   "value": 92,
    "command": "python -m scripts.chapter_figures --measure routes_require_sign_in"
   },
   {
    "id": "routes_named_permission",
    "what": "...of which gated by a named permission key",
-   "value": 75,
+   "value": 77,
    "command": "python -m scripts.chapter_figures --measure routes_named_permission"
   },
   {
@@ -35,7 +35,7 @@
   {
    "id": "cached_get_routes",
    "what": "GET routes behind the response cache",
-   "value": 22,
+   "value": 24,
    "command": "grep -rhE '^@cached\\(\"GET ' backend/routers | wc -l"
   },
   {
@@ -47,13 +47,13 @@
   {
    "id": "tests_collected_clean_clone",
    "what": "Tests in the whole run on a clean clone (invariants plus suite)",
-   "value": 3179,
+   "value": 3203,
    "command": "DERIVED, not run: tests_collected_with_real_data minus real_corpus_cases (scripts/chapter_figures.derived). Confirmed by a run of scripts/check.sh --full on a clean clone at fb2ff86 (STATE.md); no step of check.sh re-confirms it"
   },
   {
    "id": "tests_collected_with_real_data",
    "what": "Tests in the whole run where data/raw exists (adds the real_corpus cases)",
-   "value": 3185,
+   "value": 3209,
    "command": "python -m pytest --collect-only -q tests | tail -1  (where data/raw exists)"
   },
   {
@@ -83,13 +83,13 @@
   {
    "id": "tests_passed_clean_clone",
    "what": "Passed tests on a clean clone (collected minus skipped)",
-   "value": 3158,
+   "value": 3182,
    "command": "DERIVED, not run: tests_collected_clean_clone minus tests_skipped_clean_clone minus tests_failed (scripts/chapter_figures.derived). Confirmed by a run of scripts/check.sh --full on a clean clone at fb2ff86 (STATE.md); no step of check.sh re-confirms it"
   },
   {
    "id": "tests_passed_with_real_data",
    "what": "Passed tests with SSM's real files present (collected minus skipped)",
-   "value": 3167,
+   "value": 3191,
    "command": "scripts/check.sh --full there"
   },
   {

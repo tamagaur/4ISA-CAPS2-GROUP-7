@@ -803,6 +803,18 @@
   color: var(--badge-info-fg);
 }
 
+/* What this account can't do here, with a lock (2026-12-04): one look for
+   every page's "view only" message, set where the missing button would be.
+   Quiet, not a warning: nothing is wrong. */
+.ui-note.is-locked svg {
+  color: var(--color-text-muted);
+}
+
+.ui-note.is-locked strong {
+  font-weight: 600;
+  color: var(--color-text-heading);
+}
+
 /* A lede with no title above it (a KPI row, a table): it stands in as the
    section's caption, so it gets room below instead of above. */
 .section-lede.is-standalone {

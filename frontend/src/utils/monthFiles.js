@@ -65,18 +65,26 @@ export function timingRows(timing) {
 }
 
 // The columns of the comparison table: one per top-level stage any listed load reached, in the order they run, then the two totals.
-const ORDER = ['check_before_run', 'validation', 'rollback_point', 'accept_orders', 'sales_rows', 'abc', 'forecast', 'lp', 'summary_tables', 'review'];
+// The order follows backend/batch_timing.TOP_LEVEL. other_models (SKU Forecast's other models, written by every load since d051bee)
+// was missing, so its time was in the total but in no column. A top-level stage not listed here still gets a column, after the
+// listed ones, under the label the server sent, so a stage added on the server is never left out of the table.
+const ORDER = ['check_before_run', 'validation', 'rollback_point', 'accept_orders', 'sales_rows', 'load', 'abc', 'forecast', 'other_models', 'lp',
+  'summary_tables', 'review'];
 const SHORT = {
   check_before_run: 'Checks', validation: 'Validation', rollback_point: 'Rollback point', accept_orders: 'Orders accepted', sales_rows: 'Sales rows',
-  abc: 'Classification', forecast: 'Forecast', lp: 'LP', summary_tables: 'Summary tables', review: 'Review',
+  load: 'Loading the files', abc: 'Classification', forecast: 'Forecast', other_models: 'Other models', lp: 'LP', summary_tables: 'Summary tables',
+  review: 'Review',
 };
 
 export function runComparison(runs) {
   const loads = (runs || []).filter((r) => r.kind === 'plan');
-  const seen = new Set();
-  loads.forEach((r) => (r.timing?.rows || []).forEach((row) => { if (row.level === 0) seen.add(row.key); }));
-  const keys = ORDER.filter((k) => seen.has(k));
-  const columns = [...keys.map((k) => ({ key: k, label: SHORT[k] })), { key: 'xgboost', label: 'XGBoost' }, { key: 'writes', label: 'Database writes' }];
+  const seen = new Map();
+  loads.forEach((r) => (r.timing?.rows || []).forEach((row) => {
+    if (row.level === 0 && !seen.has(row.key)) seen.set(row.key, row.label || row.key);
+  }));
+  // xgboost has its own column below; a run recorded it at the top level once (live, 2026-12-03), and it must not get two.
+  const keys = [...ORDER.filter((k) => seen.has(k)), ...[...seen.keys()].filter((k) => !ORDER.includes(k) && k !== 'xgboost')];
+  const columns = [...keys.map((k) => ({ key: k, label: SHORT[k] || seen.get(k) })), { key: 'xgboost', label: 'XGBoost' }, { key: 'writes', label: 'Database writes' }];
   const table = loads.map((r) => {
     const rows = r.timing?.rows || [];
     // A stage the run never reached (a load that stopped) is blank, never 0 s.

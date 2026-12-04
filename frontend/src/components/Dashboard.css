@@ -714,38 +714,58 @@
   }
 }
 
+/* The data notes, every note's text on the page (2026-12-04; adviser 9 Nov "Para makita"). A plain bordered box,
+   not a coloured warning strip (Kelvin, 3 Dec). */
 .dash-confidence-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-warning-border, #f0d38a);
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-strong, #cbd5e1);
   border-radius: var(--radius-md);
-  background: var(--color-warning-bg, #fdf6e3);
-  color: var(--color-text-strong, #3f3a2e);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text-strong, #1f2937);
   font-size: 0.82rem;
-  line-height: 1.4;
-}
-
-.dash-confidence-strip > svg {
-  flex: none;
-  color: var(--color-warning-fg, #a87b1a);
+  line-height: 1.45;
 }
 
 .dash-confidence-title {
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.dash-confidence-title > svg {
+  flex: none;
+  color: var(--color-text-muted, #5F6B7D);
 }
 
 .dash-confidence-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.dash-confidence-trigger {
-  color: var(--color-warning-fg, #7a4b0b);
-  font-size: inherit;
+.dash-confidence-item {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: 2px 12px;
+}
+
+.dash-confidence-label {
+  font-weight: 600;
+}
+
+.dash-confidence-detail .chart-tip-line + .chart-tip-line {
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .dash-confidence-item {
+    grid-template-columns: 1fr;
+  }
 }
 
 .band-link {
@@ -1949,36 +1969,46 @@
 .fast-verdict.is-below .fast-status { background: #FDECEA; color: #B42318; }
 .fast-verdict.is-on .fast-status { background: #E3F4F6; color: #0B5F6A; }
 .fast-verdict-text { flex: 1 1 280px; min-width: 0; }
-.fast-flag-btn { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
-.fast-flag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 700; color: #8A5300; background: #FFF4E0; box-shadow: inset 0 0 0 1px #F3D9A4; }
-.fast-flag-btn:focus-visible .fast-flag { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+/* The flagged count's reason, said once on the face (2026-12-04; it was behind a chip). Plain text, not a strip. */
+.fast-flag-note { display: flex; align-items: flex-start; gap: 6px; margin: -4px 0 0; font-size: 12.5px; line-height: 1.5; color: #475569; }
+.fast-flag-note > svg { flex: none; margin-top: 3px; color: #B45309; }
+.fast-flag-note strong { color: #8A5300; }
 .fast-compare { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 20px; font-size: 13.5px; color: #334155; }
 .fast-compare li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .fast-compare-name { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
 .fast-compare-missing { color: #64748B; }
 .fast-change { font-weight: 600; }
-/* Two columns (2026-12-03, Kelvin): the reading and its graph on the left; the weeks-of-cover and turnover boxes fill
-   the right from top to bottom, sharing its height. Narrower than the two minimums, the boxes drop under the graph. */
-.fast-layout { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px 24px; }
-.fast-main { flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.fast-chart { min-width: 0; }
+/* Two columns, as the mockup (2026-12-04, Audrey: the card took too much space): the graph on the left, the formula
+   boxes on the right at their own height; the graph fills the row's height, never under 200px. Narrower than the two
+   minimums, the boxes drop under the graph. The reading (figure, verdict, comparisons) sits above both, full width. */
+.fast-layout { display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px 24px; }
+.fast-chart { flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.fast-chart-plot { position: relative; flex: 1 1 auto; min-height: 200px; }
+.fast-chart-fill { position: absolute; inset: 0; }
+.pieces-card.is-fast { gap: 10px; }
+.pieces-card.is-fast .fast-compare { gap: 6px 24px; }
+.pieces-card.is-fast .how-measured + .how-measured { margin-top: 0; }
+.fast-cover-distribution.is-bare { margin-top: 0; padding-top: 4px; border-top: 0; }
 .fast-cover-distribution { margin-top: 6px; padding-top: 12px; border-top: 1px solid #E7EBF0; }
 .fast-cover-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .fast-cover-heading h3 { margin: 0; color: #334155; font-size: 13px; font-weight: 700; }
 .fast-cover-heading > span { color: #64748B; font-size: 11px; }
 .fast-cover-chart { position: relative; height: 174px; margin-top: 8px; }
-.fast-cover-bars { position: absolute; inset: 25px 4px 28px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.fast-cover-bars { position: absolute; inset: 25px 4px 28px 22px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .fast-cover-column { position: relative; min-width: 0; height: 100%; }
 .fast-cover-count { position: absolute; z-index: 2; left: 50%; color: #475569; font-size: 10px; line-height: 1; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
 .fast-cover-bar { position: absolute; right: 20%; bottom: 0; left: 20%; min-height: 2px; border-radius: 4px 4px 0 0; background: #94A3B8; }
-.fast-cover-bar.is-above { background: #5B5FEF; }
 .fast-cover-bar.is-empty { min-height: 0; }
-.fast-cover-rule { position: absolute; z-index: 1; top: 24px; bottom: 28px; border-left: 2px dashed #D97706; pointer-events: none; }
+.fast-cover-rule { position: absolute; z-index: 1; top: 24px; bottom: 28px; left: calc(22px + (100% - 26px) / 2); border-left: 2px dashed #D97706; pointer-events: none; }
 .fast-cover-rule span { position: absolute; top: -19px; left: 0; padding: 1px 4px; background: var(--color-surface, #fff); color: #92400E; font-size: 10px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
-.fast-cover-labels { position: absolute; right: 4px; bottom: 0; left: 4px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; color: #64748B; font-size: 9px; text-align: center; }
-.fast-formulas { flex: 2 1 300px; }
-.fast-formulas > div { flex: 1 1 auto; justify-content: center; }
-.fast-formulas > .pieces-formula-note { flex: none; }
+.fast-cover-labels { position: absolute; right: 4px; bottom: 0; left: 22px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; color: #64748B; font-size: 9px; text-align: center; }
+/* The histogram's axis titles and legend (2026-12-04; adviser 2026-11-29 principle 1 and A3: both sides of the rule). */
+.fast-cover-axis-y { position: absolute; top: 25px; bottom: 28px; left: 0; display: flex; align-items: center; justify-content: center; width: 14px; color: #64748B; font-size: 10px; writing-mode: vertical-rl; transform: rotate(180deg); }
+.fast-cover-axis-x { margin: 2px 0 0 22px; color: #64748B; font-size: 10px; text-align: center; }
+.fast-cover-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; color: #475569; font-size: 11px; }
+.fast-cover-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+.fast-formulas { flex: 2 1 300px; align-self: flex-start; }
+.fast-formulas > div { flex: none; }
 .fast-change.is-closer { color: #15803D; }
 .fast-change.is-further { color: #B42318; }
 

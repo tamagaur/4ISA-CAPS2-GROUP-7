@@ -41,6 +41,7 @@
 .viz-track-zone.is-none { background: #F1F5F9; color: #94A3B8; }
 .viz-track-marker { position: absolute; top: -22px; bottom: -4px; width: 0; border-left: 2.5px solid #0F172A; }
 .viz-track-marker b { position: absolute; top: 0; left: 6px; font-size: 12.5px; white-space: nowrap; color: #0F172A; }
+.viz-track-marker.is-end b { left: auto; right: 6px; }
 .viz-track-scale { position: relative; height: 16px; font-size: 11.5px; color: #64748B; }
 .viz-track-scale span { position: absolute; transform: translateX(-50%); } .viz-track-scale span:first-child { transform: none; }
 .viz-hist { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; height: 150px; align-items: end; padding-bottom: 18px; }

@@ -21,14 +21,30 @@ export function pickLead(rows, sort = 'size') {
 // How many excluded rows the list puts above the lead, in the same order, so the headline can say why it is not the
 // first row on screen.
 export function excludedAhead(rows, lead, sort = 'size') {
-  if (!lead) return 0;
+  return excludedAheadRows(rows, lead, sort).length;
+}
+
+// The excluded rows themselves, so the headline can name the tag each carries ("Possible code change", "Replaced by a
+// new size") rather than call them all one thing (2026-12-04).
+export function excludedAheadRows(rows, lead, sort = 'size') {
+  if (!lead) return [];
   const above = {
     size: (r) => Math.abs(r.value) > Math.abs(lead.value),
     up: (r) => r.value > lead.value,
     down: (r) => r.value < lead.value,
   }[sort];
-  if (!above) return 0;
-  return (rows || []).filter((r) => r && r.excluded && finite(r.value) && above(r)).length;
+  if (!above) return [];
+  return (rows || []).filter((r) => r && r.excluded && finite(r.value) && above(r));
+}
+
+// "the 3 rows above it are marked "Possible code change" or "Replaced by a new size"": the tags of the rows the
+// headline skips, in the words their labels use. Empty when it skips none.
+export function skippedRowsText(skipped) {
+  const n = (skipped || []).length;
+  if (!n) return '';
+  const tags = [...new Set(skipped.map((r) => r.tag).filter(Boolean))].map((t) => `“${t}”`);
+  const marked = tags.length ? ` marked ${tags.join(' or ')}` : ' possible code changes';
+  return n === 1 ? `the row above it is${marked}` : `the ${n} rows above it are${marked}`;
 }
 
 // marts._unranked_side's reason for a Unilever product with no sales row in a period.
@@ -79,4 +95,12 @@ export function moveTag(item, side) {
   }
   if (item?.class) return `Left for Class ${item.class}`;
   return item?.class_note === NO_SALES_NOTE ? 'Left · no sale this period' : 'Left';
+}
+
+// One period's net pieces (sales minus returns) in the headline's "before → now" (2026-12-04): below 0 means returns
+// exceeded sales, said in words, since "-18 pcs" sold reads as an error.
+export function netPiecesText(v) {
+  if (v == null || !finite(Number(v))) return '—';
+  const n = Math.round(Number(v));
+  return n < 0 ? `returns ${Math.abs(n).toLocaleString()} pcs above sales` : `${n.toLocaleString()} pcs`;
 }

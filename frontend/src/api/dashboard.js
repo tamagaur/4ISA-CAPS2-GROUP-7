@@ -73,7 +73,7 @@ export function getStockDetail(args = {}) {
   return getRange('stock-detail', args, 'Failed to load the stock by product');
 }
 
-// Jan/Feb 2026 count-quality evidence shown from the Stock on hand card.
+// The Stock on hand card's count check: the range's headline count against the one before it (follows the range).
 export function getStockCountQuality(args = {}) {
   return getRange('count-quality', args, 'Failed to load stock count quality');
 }

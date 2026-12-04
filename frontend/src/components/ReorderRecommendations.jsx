@@ -1776,7 +1776,7 @@ const ReorderRecommendations = () => {
             where an admin has "Accept all in view", so both roles find the plan's decision in one place (2026-12-04;
             it sat above the table before). */}
         {!canDecide && !meta?.whatIf && (
-          <p className="reorder-view-only-note" role="note">
+          <p className="ui-note is-locked reorder-view-only-note" role="note">
             <Lock size={14} aria-hidden="true" />
             <span>
               {/* The reason in the permission catalog's own words (lp.decide: "Changes what SSM orders"). */}

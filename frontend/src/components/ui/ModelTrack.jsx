@@ -22,7 +22,9 @@ export const MonthsTrack = ({ months = null }) => {
         {MODEL_BINS.map((b) => (
           <span key={b.label} className="viz-track-zone" style={{ flex: `${b.to - b.from} 1 0`, background: `${b.tone}22`, color: b.tone }}>{b.label}</span>
         ))}
-        {at != null && <span className="viz-track-marker" style={{ left: `${(at / 37) * 100}%` }}><b>{months} months</b></span>}
+        {/* Past three-quarters of the track the label sits left of the mark, so it stays inside the card (2026-12-04:
+            "39 months" ran past the card's edge). */}
+        {at != null && <span className={`viz-track-marker${at / 37 > 0.75 ? ' is-end' : ''}`} style={{ left: `${(at / 37) * 100}%` }}><b>{months} months</b></span>}
       </div>
       <div className="viz-track-scale"><span>0</span><span style={{ left: `${(3 / 37) * 100}%` }}>3</span><span style={{ left: `${(12 / 37) * 100}%` }}>12</span><span style={{ left: `${(24 / 37) * 100}%` }}>24</span><span style={{ left: '100%' }}>36+</span></div>
     </div>

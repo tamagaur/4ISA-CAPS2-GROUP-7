@@ -178,10 +178,11 @@ test('the staff footer note names exactly what the row menu offers, with the men
 test('the staff note sits in the footer where an admin has Accept all, not above the table', () => {
   const page = source('ReorderRecommendations.jsx');
   const footer = page.indexOf('className="reorder-table-footer"');
-  const note = page.indexOf('className="reorder-view-only-note"');
+  const tag = 'className="ui-note is-locked reorder-view-only-note"';
+  const note = page.indexOf(tag);
   const bulk = page.indexOf('className="btn btn-primary reorder-bulk-btn"');
   assert.ok(footer > 0 && bulk > footer && note > bulk, 'the note follows the Accept-all button inside the footer');
-  assert.equal(page.indexOf('className="reorder-view-only-note"', note + 1), -1, 'one note only');
+  assert.equal(page.indexOf('reorder-view-only-note', note + tag.length), -1, 'one note only');
 });
 
 test('view only: Review order and nothing that writes', () => {

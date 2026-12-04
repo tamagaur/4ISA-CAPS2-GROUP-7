@@ -64,6 +64,30 @@ test('the comparison lists loads only, one column per stage they reached, with X
     [['r2', '1 min 20 s', '30 s', '2 min 30 s'], ['rs', null, null, '15 s'], ['r1', '1 min 14 s', '30 s', '2 min 30 s']]);
 });
 
+// 2026-12-04: every load runs other_models after the forecast since d051bee (backend/batch_timing.TOP_LEVEL). Its time must have a
+// column, in run order, and a top-level stage the page does not know yet still gets one, under the server's label.
+test('the other-models stage has its own column after the forecast, and an unknown stage is not dropped', () => {
+  const run = { run_id: 'r1', kind: 'plan', status: 'done', total_seconds: 200, timing: { totals: {}, rows: [
+    { key: 'forecast', level: 0, seconds: 90 }, { key: 'other_models', level: 0, label: 'Other models (SKU Forecast switch)', seconds: 40 },
+    { key: 'lp', level: 0, seconds: 20 }, { key: 'new_stage', level: 0, label: 'A stage added later', seconds: 5 }] } };
+  const { columns, table } = runComparison([run]);
+  assert.deepEqual(columns.map((c) => c.key), ['forecast', 'other_models', 'lp', 'new_stage', 'xgboost', 'writes']);
+  assert.deepEqual(columns.map((c) => c.label).slice(0, 4), ['Forecast', 'Other models', 'LP', 'A stage added later']);
+  assert.equal(table[0].cells.other_models, '40 s');
+  assert.equal(table[0].cells.new_stage, '5.0 s');
+});
+
+// A load recorded on live on 2026-12-03 has xgboost and review_flags among its top-level rows. XGBoost keeps its one column
+// (two gave React a duplicate key and the same seconds twice); review_flags gets its own under the server's label.
+test('a top-level xgboost row does not make a second XGBoost column', () => {
+  const run = { run_id: 'r1', kind: 'plan', status: 'done', total_seconds: 200, timing: { totals: {}, rows: [
+    { key: 'forecast', level: 0, seconds: 90 }, { key: 'review_flags', level: 0, label: 'Review flags', seconds: 3 },
+    { key: 'xgboost', level: 0, label: 'XGBoost', seconds: 30 }] } };
+  const { columns, table } = runComparison([run]);
+  assert.deepEqual(columns.map((c) => c.key), ['forecast', 'review_flags', 'xgboost', 'writes']);
+  assert.equal(table[0].cells.xgboost, '30 s');
+});
+
 test('a resume is carried as one, so Earlier loads can say so (2026-12-03)', () => {
   const resume = { run_id: 'rr', kind: 'plan', status: 'done', total_seconds: 106.6, resumed: true,
     timing: { rows: [{ key: 'summary_tables', level: 0, seconds: 105 }], totals: {} } };

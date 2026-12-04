@@ -1,6 +1,22 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+MAICA AUDIT FIXES (Dated record (2026-12-04), Audrey: fix the four findings of the audit of Maica's push against Sir Catubag's notes;
+  uncommitted, not pushed, no database write, the plan and every pin untouched).
+  (1) Count check: follows the picked range (headline count against the one before it), the team's reviewed note is its only
+  judgement, no "unresolved" verdict or unsourced ratio limits, and it lists what it cannot check (COUNT QUALITY below).
+  (2) Weeks-of-cover histogram: axis titles (Products; Weeks of cover = stock on hand ÷ pieces sold per week), both sides of the
+  rule coloured and named (adviser 2026-11-29, A3), products that sold nothing counted apart from products with no pieces.
+  (3) Data notes: every note's text is on the page (generated sales, range gaps, partial counts, plan freshness, Del Monte scope),
+  not behind click-to-open chips (adviser 9 Nov, "Para makita"); a plain bordered box, not an amber strip. This goes against
+  Kelvin's 3 Dec "no warning strips" as far as visible text does; Audrey chose visible.
+  (4) Stock bridge: receipts shown as worked out, no guessed causes (STOCK BRIDGE below). Moved to Sales & stock, then back to
+  Summary the same day: Audrey's "why" question guide (Downloads\ssm-why-question-guide.pdf, not in the repo) puts it in chapter 1,
+  "Can we trust the numbers?" (Q3), after the count check (Q1), and second in its build order.
+  Verified once at the end: frontend 438 of 438 tests, build, oxlint (no errors; 21 old unused-variable warnings in Dashboard.jsx);
+  backend stock-bridge, count-quality, demo-rehearsal attestation and Chapter 4 tests 34 passed; figure_provenance GREEN.
+  Not checked against live or in a browser: the count check reads live only after a deploy (Render has no such route yet).
+
 MARCH ROLLED BACK ON LIVE WITH ACCOUNTS KEPT (Dated record (2026-12-04), later than the record below; it supersedes its LIVE NOW and
   AFTER DEPLOY lines). d051bee deployed on Render; Kelvin rolled March back from Data Management (batch_run: rollback done, exit 0, 79.9 s).
   Read afterwards: no demo_revert schema, 0 labelled rows, plan 2026-03 108 / 61 ordering / 323,868, 5 users and the users counter 72 kept.
@@ -53,11 +69,12 @@ MARCH ROLLED BACK ON LIVE (reported by Kelvin 2026-12-03 late evening: "the marc
   by the session (blocked by its permission check); Kelvin ran it later that evening (above).
   Live's statement_timeout is 2 min (read 2026-12-03); the rollback lifts it per transaction, the Render summary refresh does not.
 
-COUNT QUALITY (2026-12-04; Dated record (2026-12-04)). The dashboard now computes a read-only Jan/Feb Unilever count audit
-  from the real inventory view and normalized-piece mart. Implied receipts are explicitly estimates from the signed
-  closing-stock − opening-stock + pieces-sold formula, not delivery records. The Stock on hand card links to the ratio
-  buckets and monthly evidence; its verdict stays unresolved when count pairs or location/unit evidence are incomplete.
-  Turnover is excluded when either endpoint count is flagged unusual or partial; weeks of cover is unchanged. No plan,
+COUNT QUALITY (2026-12-04; Dated record (2026-12-04)). Rewritten the same day (MAICA AUDIT FIXES above). The Stock on hand
+  card's count check compares the range's headline Unilever count with the count before it (GET /dashboard/count-quality takes
+  period and start_period; it was fixed to Jan/Feb 2026). Its one judgement is the team's reviewed note on either count
+  (backend/data_notes); then what it measured (rose/fell/same, median ratio, duplicate codes, regions) and what the source cannot
+  show (location, unit). No verdict and no ratio limits: they had no recorded source. Implied receipts stay estimates
+  (closing − opening + pieces sold), not delivery records. Turnover is excluded when either endpoint count is flagged unusual or partial; weeks of cover is unchanged. No plan,
   forecast, migration, or other card changed.
 
 COUNT QUALITY LOCAL SERVING (2026-12-04; Dated record (2026-12-04)). The local frontend still points to Render, where
@@ -68,11 +85,11 @@ COUNT QUALITY LOCAL SERVING (2026-12-04; Dated record (2026-12-04)). The local f
   local database source or a separately scoped read-only live connection. Dashboard visual simplifications were
   implemented locally on 2026-12-04 and do not depend on the unavailable count-quality route.
 
-STOCK BRIDGE (2026-12-04; Dated record (2026-12-04)). The Dashboard has a read-only, month-selectable Unilever stock
-  waterfall in normalized pieces and up to five products ranked by absolute monthly stock change. No
-  SKU-level Unilever receipt source is recorded; receipts are implied as closing stock − opening stock + pieces sold,
-  so an unexplained remainder cannot be isolated. The chart notes the Ilocos Sur stock / La Union sales mismatch and hatches
-  months whose sales include generated sample data. The plan, forecast, and database schema are unchanged.
+STOCK BRIDGE (2026-12-04; Dated record (2026-12-04)). A read-only, month-selectable Unilever stock waterfall in normalized
+  pieces and up to five products ranked by absolute monthly stock change, on Summary (MAICA AUDIT FIXES above). No SKU-level Unilever receipt source is recorded, so the receipts bar is worked out
+  (closing count − opening count + pieces sold), drawn pale and dashed, and the bridge adds up by construction; the card says
+  that and guesses no cause (the territory note and the always-null `unexplained` field are gone; the location caveat is on
+  the tab's face). It hatches months whose sales include generated sample data. The plan, forecast, and database schema are unchanged.
 
 HOW FAR OFF STATUS TAGS (2026-12-04; Dated record (2026-12-04)). Product rows and the full product list use the
   shared status badge style for above requirement, below requirement, below safety stock, and SSM-rule comparisons.
@@ -81,8 +98,8 @@ HOW FAR OFF STATUS TAGS (2026-12-04; Dated record (2026-12-04)). Product rows an
 DASHBOARD VISUALS (2026-12-04; Dated record (2026-12-04)). The Summary's weeks-of-cover card now adds a per-product
   distribution around the 3-week rule, using the existing stock-detail response; products without usable cover are
   counted separately and generated-sales months are labelled. The excess-stock card shows the top-five share of pieces
-  and priced value, with unpriced products excluded from the value share. Count quality adds a Feb:Jan ratio
-  distribution using its existing audit thresholds. The stock bridge remains implied-receipts-only because no
+  and priced value, with unpriced products excluded from the value share. (Count quality's Feb:Jan ratio
+  distribution was removed the same day with its thresholds: COUNT QUALITY.) The stock bridge remains worked-out-receipts-only because no
   SKU-level Unilever receipt source is recorded. The order waterfall and plan funnel are not added while Yuan's
   prescriptive-claims hold remains open. No plan, forecast, migration, or database figure changed.
 
@@ -120,7 +137,93 @@ INVITE EMAIL LINK AND PICTURE (Dated record (2026-12-04), Audrey's screenshot of
   local backend: the live site's bundle calls https://fourisa-caps2-group-7.onrender.com, which answers email_enabled false on
   GET /auth/forgot-password (read that day), and that service is not in Audrey's Render workspace (hers holds only LoginCred,
   failed deploy, and SSM-DSD, suspended, both last updated about 2 months before). Its FRONTEND_URL was not read. The logo and icons are inline cid parts (backend/mailer.py
-  add_related) and were blank because the message sat in Spam (Gmail shows no pictures there), not confirmed by a resend.
+  add_related) and were blank because the message sat in Spam (Gmail shows no pictures there): CONFIRMED the same day, Audrey
+  marked the resent invite Not spam and in the Inbox the pictures show in the card.
+  The resent invite (same day) linked to ssm-dsd.vercel.app and Gmail listed the 4 pictures as attachments, again in Spam; the
+  MIME tree built offline is alternative > related > html + 4 inline parts, every Content-ID referenced. EMAIL ON THE LIVE SITE:
+  Render's free web services block outbound SMTP ports 25, 465 and 587 since 2025-09-26 (render.com changelog), and mailer.py
+  sends to smtp.gmail.com:587; the plan of fourisa-caps2-group-7 was not read, so whether SMTP settings there would send is
+  UNRESOLVED (settle: its plan in Render, or one invite after the five SMTP_* keys are set).
+
+DASHBOARD REVIEW FIXES (Dated record (2026-12-04), Audrey: "fix 6 and the rest of the list", aligned with the adviser's notes of
+  2026-11-29; frontend only, NOT committed; no database write; the plan was read through the read-only preview API, not changed).
+  Orders card: Could run out also gives the tile's total (the counted ones plus the not-counted inside it), and Act now names the
+  plan products it leaves out (already decided or ordering 0 pieces); the D-P1 sentence itself is unchanged. Pieces sold: with the
+  headline month generated (D-P3 kept, no pill on it), the pills compare SSM's latest real month, named on each pill. Generated
+  month marked on the heatmap (stripe; the inline background had hidden the existing stripe style), the forecast steps and the
+  Sales chart's change strip; the pesos lede judges the latest real month (size and better/worse). Rule basis named where the
+  forecast-based rule is used; spoilage card pieces first, advice lines replaced by facts; top-seller headline uses the rows' own
+  labels and words negative net pieces; partial-count note without double brackets or its measured date (utils/partialCount.js);
+  the comparison's file path moved into How this is measured; strip figures past a million read M; "39 months" kept inside its card.
+  Tests: npm test 416 of 416 pass (new ones included); oxlint no errors; build OK; figure_provenance GREEN; checked once on live through the preview.
+  Default range unchanged: it ends on the latest month with data (DashboardLayout.jsx lastNRange), so it ends on Feb 2026 by
+  itself once the generated March is rolled back. Kelvin's plan (relayed by Audrey, 2026-12-04): March was loaded to time the
+  recalculation and test it, then roll back. Live still held generated 2026-03 on a read-only read that day: rolled back 12-03,
+  reloaded 2026-12-04 00:49, then rolled back again later on 2026-12-04 (Kelvin's entry MARCH ROLLED BACK ON LIVE WITH ACCOUNTS
+  KEPT at the top). After that rollback the preview opened on 2025-03 to 2026-02 by itself (read-only, 2026-12-04).
+
+PESOS CHART, ADVISER'S TWO BARS AND VERDICT (Dated record (2026-12-04), Audrey: "add his verdict and make it two side-by-side
+  bars"; frontend only, NOT committed; no database write). Sales & stock's pesos chart (and the Pesos view of Summary's pieces
+  card) draws each month as two bars on one peso axis, sales and inventory value, as Sir Catubag asked (consultation of
+  2026-11-29, 35:13-36:26). A row under it gives his test per month: sales above inventory value good, below bad
+  (utils/salesStockVerdict.js); a generated, sample, flagged or partial month is not judged and says why. A note states his own
+  limit (38:23: it does not show the allocation is right; the pieces cards do) and that the gap is not profit. The year-earlier
+  comparison left the plot (it was Audrey's design of 2026-11-03) and stays in the change row, the hover and the table.
+  Checked once on live through the preview: 12 months, 7 good, 2 bad (Jul 2025, Dec 2025), 3 not judged (May 2025 partial,
+  Feb 2026 flagged, Mar 2026 generated); latest judged month Jan 2026.
+
+MAICA-CURRENT-EDIT MERGED (Dated record (2026-12-04), Audrey: "pull the changes in the maica-current-edit branch"; local merge
+  commit e74515a on thea-dashboardedits, NOT pushed; no database write). Maica's 5 commits (a5e108c..7d40695, base bc512a2) merged with
+  git merge onto f6743d5. Three committed conflicts, a5e108c against 3e46df1 in DashboardPieces.jsx, RangeCards.jsx, ui/cardParts.jsx:
+  3e46df1's "See all" list kept, as Kelvin's note says, with Maica's later status badges (rows and list) and aria-haspopup; her
+  duplicate list code, a second onSeeAll prop and a duplicate Pagination import dropped; the gap list's signedPcs renamed
+  signedGapPcs (her stock bridge declares its own). Then the uncommitted work on top, four choices: (1) Maica's 7d40695 removed the
+  Summary's "Each section at a glance" cards: her removal kept, the uncommitted edits to them are in the scratchpad backup patch;
+  (2) turnover: her rule (excluded when either count is flagged or partial) replaces the uncommitted "count alone" rule; the
+  month-over-month skip of a flagged month kept; (3) shelf life: her layout (categories in a tip, five food rows) with facts, not
+  advice, in the tip, and the plan's own month in place of a typed-in "Mar 2026"; (4) the shelf-life test follows. Checked:
+  frontend 439 of 439, build, oxlint 0 errors (no new warnings in Dashboard.jsx), her backend tests and the attestation check 41 of 41,
+  figure_provenance GREEN. Her backend files are outside the month-load closure.
+  FOLLOW-UP, the same day (Audrey, with a reviewer's note: the block closing Summary "repeats the top cards. Either use it as the
+  navigation to your tabs and rename it 'Go deeper,' or delete it"; "do what is best", also for turnover, by Sir Catubag's way of
+  thinking; frontend only, NOT committed, no database write). (1) Summary now ends with "Go deeper" (DashboardSteps.jsx GoDeeper):
+  one button per other tab, its name and DASH_STEPS' hint, no figure; a click opens the tab and lands on its first card. Test:
+  frontend/src/components/GoDeeper.test.js. DashboardHighlights.jsx (the old cards), imported by nothing but its own test
+  since 7d40695, DELETED with its CSS and test (Audrey: "yes delete it"); its last version is in the scratchpad backup patch. (2) Turnover keeps Maica's rule (not worked out when either count is flagged or partial) but is never hidden:
+  the card names the count and its reason, then the latest month with two unflagged counts, in times and days to sell out,
+  beside SSM's rule in days (policy_weeks x 7). On live (Mar 2025 - Feb 2026, Unilever) it reads Feb 2026 flagged, Jan 2026
+  0.97 times, 32 days against 21. Checked: frontend 441 of 441, build, oxlint 0 errors (24 warnings, as before), figure_provenance
+  GREEN, screenshots on live data through the GET-only preview server (stopped, files removed).
+  (3) How fast is stock moving? made compact (Audrey, with the mockup: "taking up way too much space"; frontend only, NOT
+  committed, no database write): the mockup's two columns (graph left, filling the row; the two formula boxes right at their
+  own height, no longer stretched), the reading above at full width (figure, good/bad badge, the flagged count's reason said
+  once on the face instead of behind a chip, month over month and same month last year). The verdict text drops what the badge
+  says (keeps "money tied up, not optimized": adviser 29 Nov 0:25-0:26); turnover points to the reason instead of repeating it;
+  "Last unflagged month" shows only when month over month cannot; the bands are named on the graph and the legend keeps the
+  rest; Maica's spread across products is in a closed toggle. Card height on live, Summary, Unilever, Mar 2025 - Feb 2026:
+  752 px at a 1440 px window, 694 px at 1920 (headless Chrome, GET-only preview server, stopped). Checked: frontend 440 of
+  440, build, oxlint 0 on the two files. Side finding: run from a lowercase "c:\" folder, the SSR tests load React twice
+  (c:\ vs C:\ paths) and every hook-using card test fails; from "C:\" all pass.
+
+ROLLBACK DIALOG WORDING (Dated record (2026-12-04), Audrey: "fix the rollback dialog wording to satisfy also sir catubag's
+  comments"; frontend only, NOT committed; no database read or write). Data Management, Monthly Data Processing, Roll back: the
+  dialog said accounts, passwords, two-step set-ups, permissions and invitations go back, which d051bee made untrue. It now gives
+  two plain lists from scripts/demo_revert.py EXCLUDED_TABLES, "Goes back to before <month>" (the month's sales and what was made
+  from them; what Reorder Recommendations and SKU Management saved since; notifications) and "Stays as it is" (accounts, passwords,
+  profiles, sign-ins; invitations, reset links, two-step; permissions; the Audit Log, which records the rollback; uploaded files and
+  run records), then why they stay and the all-or-nothing check in plain words. Test: frontend/src/components/RollbackDialog.test.js.
+  MERGED with Kelvin's 02dc46b (same day, one sentence on the same line): the two lists kept, and the paragraph under them opens
+  with his sentence "Accounts, passwords, two-step sign-in, permissions and invitations stay as they are.", which his test in
+  tests/test_demo_revert.py reads (passes on the merged file). Also: Data Management's load-timing comparison
+  (utils/monthFiles.js runComparison) had no column for d051bee's other_models stage, so its seconds were in the total and in no
+  column; it now has one, and a top-level stage it does not know gets a column under the server's label.
+  Fixed the same day: a load recorded with xgboost at the top level gave XGBoost two columns (React duplicate key); it keeps one.
+  ADMIN vs STAFF UAT (Dated record (2026-12-04), Audrey, for Chapter 4; read only, no write): the real frontend walked as an admin
+  and as the one staff account (preset only) against live after Kelvin's rollback, through a GET-only local server copy: 20 cases
+  passed (17 in the browser, 3 backend permission tests: those test files 400 of 400), 23 of 26 shared answers identical (3 are
+  the account's own), 7 headline figures equal read-only queries. Written up as a Claude Doc (link in the session report).
+  Side finding, not investigated: lp_recommendation holds one accepted row for cycle 2026-03 with no lp_run_key (1,331 pcs);
+  the pages count lp_run 11's 108 rows only.
 
 HOW FAR OFF "SEE ALL" LIST (2026-12-04, Audrey's screenshot; Dated record (2026-12-04); frontend only, pushed 2026-12-04; no database read
   or write; plan not read). "See all" on How far off opens a pop-up "All N products" in the card's current sort and view (plan or rule),
@@ -154,6 +257,29 @@ CATEGORY TRENDS: "GROWING OR SLOWING" LABELS (2026-12-04, Audrey; Dated record (
   reaches Render only when Yuan presses Deploy; until then only users.manage accounts see that list (ProfilePage reads
   /admin/permissions/catalog when /auth/me has no catalog). kelvin-be then held a5e108c ("Paginate product gap
   list"), not on Main-Front-&-Back, so the two branches differ; not merged here.
+
+CHECK RUN, NOT OF ONE COMMIT (Audrey: "run everything"; Dated record (2026-12-04); read-only on live, no write; report only).
+  It started about 18:18 with the branch at f6743d5; another session merged maica-current-edit (e74515a, 18:26) and staged 26 files
+  while pytest ran, so these results are of a tree that changed during the run. scripts/check.sh --full --live: 10 of 13 PASS (lint, pinned figures, six metrics, Chapter 4 code figures, provenance, invariants 42,
+  manuscript 148 agree / 117 on record, frontend 439/439). RED, none in a file 3e46df1 touched: pytest 3 failed, 3,124 passed, 21
+  skipped (the allow-listed opt-ins), 5 errors. The 5 errors were tests/test_recode_merge.py with the local server down: 11/11 pass with
+  it up. The 3 failures: tests/backend/test_entry_test.py (get_range_accuracy no longer holds `summary["entry_test"] =
+  _range_entry_test(db)` twice; dashboard_range.py last changed in acaa547, Maica, 2026-12-04); tests/forecasting/test_challenger.py
+  (scipy.stats loaded at import by one of run_baseline_forecast / recommendations / orchestrate_abc); tests/test_chapter_figures.py
+  (cached_get_routes pinned 22, measured 24, though check.sh's own Chapter 4 step passed). Chapter 4 pytest totals: collected 3,195 vs
+  pinned 3,179, failed 8 vs 0. Frontend build failed only for VITE_API_URL unset in the shell; with it set, built. --optin (seeded from
+  full_backup_20261106T061510Z, the pinned 2026-11-02 seed is not on this machine): 16/18. FAIL test_fills_db's assumed-zero test
+  expects POSSIBLY_PARTIAL_COUNTS ("2025-05",), params holds 2024-03, 2024-04, 2025-05 since 7d4096f (R2, 2026-12-02); FAIL the
+  rollover test, the seed's plan is not the pinned seed's (a different backup, not a code finding).
+  FIXED the same day (Audrey: "fix the four failures"; not committed). Entry test: none needed, it passes on the settled tree (it read
+  dashboard_range.py's lines after the merge rewrote the file mid-run). Challenger: scipy.stats came from xgboost importing scikit-learn,
+  installed on this machine for mlxtend and absent from requirements.txt; the test's child now hides scikit-learn unless requirements.txt
+  lists it (global_model.py is in the month-load closure, so the code was not touched). Chapter 4: the code-measured pins only, by
+  hand (--write would also recompute the live-read pins): routes 100 -> 102, sign-in 90 -> 92, named permission 75 -> 77, cached GETs
+  22 -> 24 (GET /dashboard/count-quality and /dashboard/stock-bridge, Maica), tests 3,179 -> 3,203 clean clone (pytest --collect-only;
+  3,209 with the real corpus, passed 3,182 / 3,191 by the script's own arithmetic); chapter_figures --verify OK, every live-read pin equal.
+  Partial counts: test_fills_db expects R2's three months, flagged in 2024-04, 2024-05, 2025-06. Checks: those tests plus
+  test_demo_rehearsal 47 passed; --optin 17/18 (rollover: seed). Not run since: the whole --full (the other session was still editing).
 
 TWO PLANS, KEPT APART (decided by Kelvin, 2026-12-03 brief 2; Dated record (2026-12-03)).
   MANUSCRIPT PLAN: cycle 2026-03, lp_run 11, 108 rows / 323,868 pieces, on real sales only. The plan: line above, every manuscript check

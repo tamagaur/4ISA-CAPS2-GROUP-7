@@ -14,7 +14,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Check } from 'lucide-react';
 import InfoTip from './InfoTip';
 import MonthTick, { MONTH_TICK_EXTRA_HEIGHT, monthName } from './MonthTick';
 import { CHART_COLORS } from '../theme/colors';
-import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
+import { CardLede, DivergingBars, HowMeasured, NeedsDataCard } from './ui/cardParts';
 import StatusBadge from './ui/StatusBadge';
 import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
 // The one line design every graph in the app wears (ui/lineDesign.jsx, ChartZoom's GRID_PROPS), 2026-11-30.
@@ -26,6 +26,7 @@ import { ProductListModal } from './RangeCards';
 import { MODEL_TONE, MonthsTrack } from './ui/ModelTrack';
 import { FORECAST_WEEKS_PER_MONTH, LABEL_FORECAST, LABEL_SALES, NO_SALES, coverWeeks, weeksInMonth, weeklyFromSales } from '../utils/threeWeekRule';
 import { CHANGE_WORDS, coverChange, coverStatus, monthsBack, weeksFromRule } from '../utils/coverVerdict';
+import { partialCountText } from '../utils/partialCount';
 import './ui/viz.css';
 import './StockWorthCards.css';
 import './StockBridgeChart.css';
@@ -143,7 +144,6 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null, lates
   const last = head && head.stock != null && head.rule != null ? head : null;
   const clean = [...points].reverse().find((p) => p.stock != null && p.rule != null && !p.unusual) || null;
   const pctVs = (p) => (p && p.rule > 0 ? ((p.stock - p.rule) / p.rule) * 100 : null);
-  const signedPctText = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0)}%`;
   const vsRule = pctVs(last);
   // Option B (2026-12-03, Kelvin): a range running past the latest month with data (a calendar year in progress) keeps
   // every month on the axis. Months after it are shaded "not yet loaded" and draw only the year-earlier bar, SSM's real
@@ -196,17 +196,25 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null, lates
           on hand vs the rule are in each month's tooltip, above / below product by product in the strip under the chart,
           and a flagged count's reason in the tooltip and on the Stock on hand card's "i". */}
       {/* In pieces, the unit the View by names (2026-12-03, Kelvin: "the toggle is by quantity why is it in percentage";
-          adviser A1, lead with quantity, and principle 3, "of what?"): the gap in pieces leads, the two pieces it is the
-          difference of follow, and the percentage, the same gap over the rule, comes last. */}
-      {vsRule != null ? (
-        <CardLede num={`${signedQty(last.stock - last.rule)} pcs`}>
-          {vsRule >= 0 ? 'more' : 'less'} stock than SSM&apos;s {series.policy_weeks}-week rule needs ({last.label}): {qty(last.stock)} on hand against {qty(last.rule)} · {signedPctText(vsRule)}{last.unusual ? ' · count flagged' : ''}
+          adviser A1, lead with quantity, and principle 3, "of what?"). Above and below the rule, each in its own right,
+          never one net figure (2026-12-04; adviser A3: distance from the line is bad both ways, and the strip under the
+          chart says one product's extra never hides another's shortfall). The whole stock against the whole rule stays
+          in each month's tooltip. */}
+      {last && last.above_rule != null && last.below_rule != null ? (
+        <CardLede num={`+${qty(last.above_rule)} pcs`}>
+          above SSM&apos;s {series.policy_weeks}-week rule (money tied up) and <strong>−{qty(last.below_rule)} pcs</strong> below it (could run out) in {last.label}, counted product by product{last.unusual ? ' · count flagged' : ''}
+        </CardLede>
+      ) : vsRule != null ? (
+        <CardLede num={`${qty(last.stock)} pcs`}>
+          on hand in {last.label} against {qty(last.rule)} for SSM&apos;s {series.policy_weeks}-week rule{last.unusual ? ' · count flagged' : ''}
         </CardLede>
       ) : head && (
         <p className="pieces-foot">{head.label}: {head.stock == null ? 'no stock count for this month' : NO_SALES}, so it has no comparison with the rule.</p>
       )}
       {last?.unusual && clean && clean.period !== last.period && (
-        <p className="pieces-foot">Last unflagged month, {clean.label}: {signedQty(clean.stock - clean.rule)} pcs ({signedPctText(pctVs(clean))}).</p>
+        <p className="pieces-foot">Last unflagged month, {clean.label}: {clean.above_rule != null && clean.below_rule != null
+          ? `+${qty(clean.above_rule)} pcs above the rule and −${qty(clean.below_rule)} pcs below it.`
+          : `${qty(clean.stock)} pcs on hand against ${qty(clean.rule)} for the rule.`}</p>
       )}
       {/* Bars for pieces sold and the year before, lines for stock and SSM's rule (the approved mockup), on Category
           Trends' axes (2026-12-03, Kelvin): axis titles (Sir Catubag, 2 Oct 2026), month over year on the ticks, round
@@ -263,10 +271,10 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null, lates
         </ResponsiveContainer>
       </div>
       <div className="pieces-strip">
-        <span className="cell-label">Against SSM&apos;s rule ({LABEL_SALES}), counted product by product (thousand pieces)</span>
+        <span className="cell-label">Against SSM&apos;s rule ({LABEL_SALES}), counted product by product (pieces: k = thousand, M = million)</span>
         {/* A month not yet loaded has an empty cell, not "n/s": nothing was recorded because nothing is loaded yet. */}
-        <div className="pieces-strip-row is-above">{points.map((p) => <span key={p.period} title={notLoaded(p) ? `${p.label}: not yet loaded` : p.rule_reason ? `${p.label}: ${NO_SALES}` : undefined}>{notLoaded(p) ? '' : p.above_rule != null ? `+${kPcs(p.above_rule)}` : p.rule_reason ? 'n/s' : '—'}</span>)}</div>
-        <div className="pieces-strip-row is-below">{points.map((p) => <span key={p.period} title={notLoaded(p) ? `${p.label}: not yet loaded` : p.rule_reason ? `${p.label}: ${NO_SALES}` : undefined}>{notLoaded(p) ? '' : p.below_rule != null ? `−${kPcs(p.below_rule)}` : p.rule_reason ? 'n/s' : '—'}</span>)}</div>
+        <div className="pieces-strip-row is-above">{points.map((p) => <span key={p.period} title={notLoaded(p) ? `${p.label}: not yet loaded` : p.rule_reason ? `${p.label}: ${NO_SALES}` : undefined}>{notLoaded(p) ? '' : p.above_rule != null ? `+${qty(p.above_rule)}` : p.rule_reason ? 'n/s' : '—'}</span>)}</div>
+        <div className="pieces-strip-row is-below">{points.map((p) => <span key={p.period} title={notLoaded(p) ? `${p.label}: not yet loaded` : p.rule_reason ? `${p.label}: ${NO_SALES}` : undefined}>{notLoaded(p) ? '' : p.below_rule != null ? `−${qty(p.below_rule)}` : p.rule_reason ? 'n/s' : '—'}</span>)}</div>
         <span className="pieces-strip-note">One product&apos;s extra stock never hides another&apos;s shortfall.
           {noSalesMonths.length > 0 && ` n/s: ${noSalesMonths.map((p) => p.label).join(', ')}: ${NO_SALES}, so there is no rule value (counted stock only).`}
           {recon && ` In ${last.label}, above minus below differs from stock minus the rule by ${recon.products} counted products outside this set: ${pcs(recon.pieces)} pcs.`}
@@ -281,7 +289,7 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null, lates
         {ahead.length > 0 && <span><i style={{ background: '#F1F5F9', boxShadow: 'inset 0 0 0 1px #CBD5E1' }} />Not yet loaded</span>}
       </div>
       {points.some((p) => p.partial) && (
-        <p className="pieces-foot">Partial count: {points.filter((p) => p.partial).map((p) => `${p.label} (${p.partial.replace(/^Partial count: /, '')})`).join(' · ')}</p>
+        <p className="pieces-foot">Partial count: {points.filter((p) => p.partial).map((p) => partialCountText(p.label, p.partial)).join(' · ')}.</p>
       )}
       <HowMeasured>
         <p>Pieces sold: each month&apos;s net pieces (sales minus returns), Unilever products. Stock on hand: the month-end count in pieces; a product missing from the count reads 0, as the plan reads it. A month with no count has no stock point.</p>
@@ -393,7 +401,7 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
   const ledeNum = `${pcs(byPlan ? gaps.more_than_needed.pieces : gaps.above_rule.pieces)} pcs`;
   const lede = byPlan
     ? <>above the required on hand in <strong>{gaps.more_than_needed.products} of {viewRows.length} products</strong> · {gaps.could_run_out.products} products are {pcs(gaps.could_run_out.pieces_short)} pcs short of safety stock</>
-    : <>more than SSM&apos;s rule asks in <strong>{gaps.above_rule.products} of {viewRows.length} products</strong> · {gaps.below_rule.products} products hold {pcs(gaps.below_rule.pieces)} pcs less than it asks</>;
+    : <>more than SSM&apos;s rule ({LABEL_FORECAST}) asks in <strong>{gaps.above_rule.products} of {viewRows.length} products</strong> · {gaps.below_rule.products} products hold {pcs(gaps.below_rule.pieces)} pcs less than it asks</>;
   // One line over the bars (2026-12-03, adviser principle 2, narrative first): which plan, that it is fixed, which count.
   const planLine = [`${planLabel ? `${planLabel} plan` : 'Current plan'} · fixed, does not follow the range`,
     countOn ? `on the ${countOn} count` : null, countOn && countFlag ? countFlag : null].filter(Boolean).join(' · ');
@@ -496,11 +504,6 @@ const COVER_BANDS = {
   above: { label: 'More than SSM’s rule asks: money tied up', fill: '#EEF3FA', ink: '#1E4E8C' },
   below: { label: 'Less than SSM’s rule asks: could run out', fill: '#FDF1F0', ink: '#B42318' },
 };
-const BandKey = ({ side }) => (
-  <svg className="pieces-line-key" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-    <rect x="1" y="1" width="12" height="12" rx="3" fill={COVER_BANDS[side].fill} stroke={COVER_BANDS[side].ink} strokeOpacity={0.35} />
-  </svg>
-);
 // The grey dot sayingDots draws on a month whose count is flagged unusual, for the legend.
 const FlagKey = () => (
   <svg className="pieces-line-key" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -508,7 +511,8 @@ const FlagKey = () => (
   </svg>
 );
 
-export const ProductCoverDistribution = ({ detail, loading = false, error = null }) => {
+// `heading`: off inside How fast's toggle (2026-12-04), whose label already names the chart and its month.
+export const ProductCoverDistribution = ({ detail, loading = false, error = null, heading = true }) => {
   if (loading) return <p className="pieces-foot" role="status">Loading product weeks of cover…</p>;
   if (error) return <p className="pieces-foot pieces-formula-missing" role="alert">Could not load product weeks of cover: {error}</p>;
   const reason = detail?.blocked_reason || detail?.cover_blocked_reason;
@@ -532,11 +536,15 @@ export const ProductCoverDistribution = ({ detail, loading = false, error = null
     return {
       label: index === 5 ? `≥${formatWeeks(lower)}` : `${formatWeeks(lower)}–<${formatWeeks(upper)}`,
       count,
-      aboveRule: lower >= policyWeeks,
+      // Both sides of the rule carry meaning (adviser 2026-11-29, A3): below it could run out, above it ties up money.
+      // The bins split exactly at the rule (step = rule ÷ 3), so every bin is on one side; colours are COVER_BANDS'.
+      side: lower >= policyWeeks ? 'above' : 'below',
     };
   });
   const maxCount = Math.max(1, ...bins.map((bin) => bin.count));
-  const unavailableCount = items.length - usable.length;
+  const unusableItems = items.filter((item) => !usable.includes(item));
+  const noSale = unusableItems.filter((item) => item.no_sale_in_window).length;
+  const noPieces = unusableItems.length - noSale;
   const periodLabel = detail.count_period ? monthOf(detail.count_period) : 'selected count';
   const binDescription = bins.map((bin) => `${bin.label} weeks: ${bin.count} products`).join('; ');
   const generatedSales = detail.generated_sales_month || detail.rests_on_generated_sales
@@ -544,19 +552,26 @@ export const ProductCoverDistribution = ({ detail, loading = false, error = null
   const salesStatusUnknown = detail.practice_copy?.generated_months === null;
 
   return (
-    <section className="fast-cover-distribution" aria-labelledby="product-cover-distribution-title">
-      <div className="fast-cover-heading">
-        <h3 id="product-cover-distribution-title">Weeks of cover across products</h3>
-        <span>{periodLabel}</span>
-        {generatedSales && <StatusBadge tone="warning">Sample data</StatusBadge>}
-        {!generatedSales && salesStatusUnknown && <StatusBadge tone="warning">Data status unknown</StatusBadge>}
-      </div>
+    <section
+      className={`fast-cover-distribution${heading ? '' : ' is-bare'}`}
+      {...(heading ? { 'aria-labelledby': 'product-cover-distribution-title' } : { 'aria-label': `Weeks of cover across products, ${periodLabel}` })}
+    >
+      {(heading || generatedSales || salesStatusUnknown) && (
+        <div className="fast-cover-heading">
+          {heading && <h3 id="product-cover-distribution-title">Weeks of cover across products</h3>}
+          {heading && <span>{periodLabel}</span>}
+          {generatedSales && <StatusBadge tone="warning">Sample data</StatusBadge>}
+          {!generatedSales && salesStatusUnknown && <StatusBadge tone="warning">Data status unknown</StatusBadge>}
+        </div>
+      )}
       <div
         className="fast-cover-chart"
         role="img"
         aria-label={`Weeks of cover for ${usable.length} products in ${periodLabel}; dashed line marks SSM's ${policyWeeks}-week rule; ${binDescription}.`}
       >
-        <div className="fast-cover-rule" style={{ left: '50%' }} aria-hidden="true">
+        {/* Axis titles on both axes, naming the unit (2026-12-04; adviser 2026-11-29 principle 1, 2026-10-02 axis rule). */}
+        <span className="fast-cover-axis-y" aria-hidden="true">Products</span>
+        <div className="fast-cover-rule" aria-hidden="true">
           <span>SSM&apos;s {policyWeeks}-week rule</span>
         </div>
         <div className="fast-cover-bars" aria-hidden="true">
@@ -564,8 +579,8 @@ export const ProductCoverDistribution = ({ detail, loading = false, error = null
             <div className="fast-cover-column" key={bin.label} title={`${bin.label} weeks: ${bin.count} products`}>
               <span className="fast-cover-count" style={{ bottom: `${(bin.count / maxCount) * 100}%` }}>{bin.count}</span>
               <i
-                className={`fast-cover-bar${bin.aboveRule ? ' is-above' : ''}${bin.count === 0 ? ' is-empty' : ''}`}
-                style={{ height: `${(bin.count / maxCount) * 100}%` }}
+                className={`fast-cover-bar is-${bin.side}${bin.count === 0 ? ' is-empty' : ''}`}
+                style={{ height: `${(bin.count / maxCount) * 100}%`, background: COVER_BANDS[bin.side].ink }}
               />
             </div>
           ))}
@@ -574,9 +589,16 @@ export const ProductCoverDistribution = ({ detail, loading = false, error = null
           {bins.map((bin) => <span key={bin.label}>{bin.label}</span>)}
         </div>
       </div>
+      <p className="fast-cover-axis-x" aria-hidden="true">Weeks of cover (stock on hand ÷ pieces sold per week)</p>
+      <div className="fast-cover-legend">
+        {['below', 'above'].map((side) => (
+          <span key={side}><i style={{ background: COVER_BANDS[side].ink }} aria-hidden="true" />{COVER_BANDS[side].label}</span>
+        ))}
+      </div>
       <p className="pieces-foot">
         {usable.length} of {items.length} counted products have usable cover.
-        {unavailableCount > 0 ? ` Cover is unavailable for ${unavailableCount} products (missing stock or no usable sales).` : ''}
+        {noSale > 0 ? ` ${noSale} ${noSale === 1 ? 'product' : 'products'} sold nothing in ${periodLabel}, so ${noSale === 1 ? 'its' : 'their'} weeks of cover cannot be worked out.` : ''}
+        {noPieces > 0 ? ` ${noPieces} ${noPieces === 1 ? 'product has' : 'products have'} no pieces recorded in the count.` : ''}
       </p>
     </section>
   );
@@ -624,29 +646,48 @@ export const HowFastCard = ({
       </Card>
     );
   }
-  const turnover = last.avgStock ? last.sold / last.avgStock : null;
-  const turnoverText = turnover != null ? turnover.toFixed(2) : null;
-  const times = turnoverText === '1.00' ? 'time' : 'times';
-  const daysInMonth = Math.round(weeksInMonth(last.period) * 7);
-  const daysOfStock = turnover ? daysInMonth / turnover : null;
+  // Turnover (A6: times, and days to sell out) for one month, from its two counts; null when either is missing or flagged.
+  const turnoverAt = (p) => {
+    if (!p?.avgStock || !p.sold) return null;
+    const t = p.sold / p.avgStock;
+    const text = t.toFixed(2);
+    const days = Math.round(weeksInMonth(p.period) * 7);
+    return { label: p.label, sold: p.sold, avgStock: p.avgStock, text, times: text === '1.00' ? 'time' : 'times', days, daysOfStock: days / t };
+  };
+  const turnover = turnoverAt(last);
   const flagged = points.filter((p) => (p.unusual || p.partial) && p.cover != null);
   const turnoverBlockedBy = last.turnoverFlaggedCounts || [];
+  // Not worked out on a flagged count (Maica, 2026-12-04: it averages two counts, so one doubtful count makes it
+  // wrong), and never left out silently (2026-12-04, adviser: a missing figure says why): the card names the count and
+  // its reason, then shows the latest month whose two counts are both unflagged, as weeks of cover shows its last
+  // unflagged month. The headline month's own reason is on the card's face, under the verdict (flagNote), so here it is
+  // pointed to, not repeated (2026-12-04, Audrey: the card took too much space); the opening count's is said in full.
+  // The served reason ends with its own full stop (live, 2026-12-04), dropped so the sentence reads once.
+  const reasonOf = (text) => String(text).replace(/\.\s*$/, '');
+  const flagNote = last.unusual || last.partial ? reasonOf(last.unusual || last.partial) : null;
   const turnoverMissingReason = turnoverBlockedBy.length
-    ? `Turnover excluded because the ${turnoverBlockedBy.map((count) => count.label).join(' and ')} count${turnoverBlockedBy.length > 1 ? 's are' : ' is'} flagged: ${turnoverBlockedBy.map((count) => count.reason).join('; ')}`
+    ? `Not worked out for ${last.label}: turnover averages two counts, and ${turnoverBlockedBy.map((count) => (count.label === last.label && flagNote
+      ? `the ${count.label} count is flagged (why: above)`
+      : `the ${count.label} count is flagged: ${reasonOf(count.reason)}`)).join('; ')}.`
     : last.stock == null || last.prevStock == null
       ? `No stock count for ${last.prevLabel || monthOf(monthsBack(last.period, 1))}, the month before, so turnover cannot be worked out.`
       : 'Average stock is zero, so turnover cannot be worked out.';
+  const cleanTurnover = turnover ? null
+    : turnoverAt([...all].reverse().find((p) => p.period < last.period && turnoverAt(p)));
+  const ruleDays = Math.round(w * 7);
 
   // Good or bad (A3), on the headline month. A flagged count keeps its verdict, said conditionally.
   const gap = weeksFromRule(last.cover, w) ?? 0;
   const VERDICT = {
-    above: { Icon: ArrowUp, label: `Above the rule by ${gap.toFixed(1)} weeks`, text: 'more stock than the rule asks: money tied up, not optimized unless it was bought ahead on purpose (December demand, long-life products).' },
-    below: { Icon: ArrowDown, label: `Below the rule by ${gap.toFixed(1)} weeks`, text: 'less stock than the rule asks: some products may run out.' },
+    // The badge says which side and by how much, so the text says only what that means (2026-12-04, compact; the
+    // adviser, 29 Nov 0:25-0:26: above the line ties up the money, "necessarily bad because ... you're not optimized").
+    above: { Icon: ArrowUp, label: `Above the rule by ${gap.toFixed(1)} weeks`, text: 'money tied up, not optimized unless it was bought ahead on purpose (December demand, long-life products).' },
+    below: { Icon: ArrowDown, label: `Below the rule by ${gap.toFixed(1)} weeks`, text: 'some products may run out.' },
     on: { Icon: Check, label: 'On the rule', text: `about ${w} weeks of sales in stock, where the rule aims.` },
   };
   const verdict = VERDICT[last.status] || null;
   const verdictText = !verdict ? null : last.unusual || last.partial
-    ? `If the flagged count is right, ${verdict.text}`
+    ? `If the flagged count is right: ${verdict.text}`
     : `${verdict.text.charAt(0).toUpperCase()}${verdict.text.slice(1)}`;
 
   // The month before and the same month a year earlier (A5): from this range's points, then the comparison request's.
@@ -662,6 +703,19 @@ export const HowFastCard = ({
     if (cover == null) return { period, label, missing: 'no_sales' };
     return { period, label, cover, unusual: p.unusual || null, partial: p.partial || null };
   };
+  // Month over month skips a flagged count back to the last unflagged month, as the Stock on hand tile does (its pill
+  // reads "vs <month> (<flagged month> count flagged, skipped)"; 2026-12-04), so a doubtful count is never the basis of
+  // "better" or "worse". Up to 11 months back; with none, the flagged month stays, marked. The same month last year is
+  // never moved.
+  const coverBefore = (period) => {
+    const then = coverAt(period);
+    if (!then.unusual) return then;
+    for (let k = 1; k < 12; k += 1) {
+      const earlierMonth = coverAt(monthsBack(period, k));
+      if (earlierMonth.cover != null && !earlierMonth.unusual) return { ...earlierMonth, skipped: then.label };
+    }
+    return then;
+  };
   const compareRow = (name, then) => {
     if (then.missing) {
       return (
@@ -676,7 +730,7 @@ export const HowFastCard = ({
       <li key={name}>
         <span className="fast-compare-name">{name}</span>
         <span>
-          {then.label} {change.then.toFixed(1)}{then.unusual || then.partial ? ' (flagged count)' : ''} → {last.label} {change.now.toFixed(1)} weeks · <b>{signedWeeks(change.delta)}</b> · <span className={`fast-change is-${change.direction}`}>{CHANGE_WORDS[change.direction]}</span>
+          {then.label} {change.then.toFixed(1)}{then.unusual || then.partial ? ' (flagged count)' : ''}{then.skipped ? ` (${then.skipped} count flagged, skipped)` : ''} → {last.label} {change.now.toFixed(1)} weeks · <b>{signedWeeks(change.delta)}</b> · <span className={`fast-change is-${change.direction}`}>{CHANGE_WORDS[change.direction]}</span>
         </span>
       </li>
     );
@@ -715,126 +769,139 @@ export const HowFastCard = ({
     );
   };
 
-  // Two columns (2026-12-03, Kelvin: "hiwalay mo na yung view nung graph (left) tapos yung weeks of cover and turnover
-  // sakop niya na yung space sa right"): the reading and its graph on the left (figure, verdict, comparisons, chart,
-  // legend), the two formulas filling the right from top to bottom. Below a laptop's width the formulas drop under it.
+  // Compact (2026-12-04, Audrey: "taking up way too much space ... in the mock up it was only designed like this"): the
+  // mockup's two columns, the graph on the left filling the row and the two formula boxes on the right at their own
+  // height (they were stretched to the left column's, mostly empty). Above both, at full width so each reads on one
+  // line: the figure, good or bad (A3), the flagged count's reason said once (adviser 9 Nov, "Para makita"), and the
+  // month before and the same month a year earlier (A5). The bands name the rule's two sides on the graph itself, so the
+  // legend keeps only what the graph does not label. The spread across products (Maica) is behind a toggle.
+  const chartSummary = `Weeks of cover by month, ${points[0].label} to ${lastPoint.label}, against SSM's ${w}-week rule. `
+    + `Shaded above the rule: ${COVER_BANDS.above.label}. Shaded below it: ${COVER_BANDS.below.label}.`;
   return (
-    <Card title="How fast is stock moving?" tag="Supporting: speed, not amount">
-      <div className="fast-layout">
-      <div className="fast-main">
+    <Card title="How fast is stock moving?" tag="Supporting: speed, not amount" className="is-fast">
       <CardLede num={`${last.cover.toFixed(1)} weeks`}>
         of sales in stock in {last.label} · SSM&apos;s rule is <strong>{w} weeks</strong>
-        {turnover != null && <> · stock sold through <strong>{turnoverText} {times}</strong> that month</>}
+        {turnover && <> · stock sold through <strong>{turnover.text} {turnover.times}</strong> that month</>}
       </CardLede>
-      <div className={`fast-verdict is-${last.status || 'none'}`}>
-        {verdict && <span className="fast-status"><verdict.Icon size={14} strokeWidth={2.5} aria-hidden="true" />{verdict.label}</span>}
-        {verdict && <span className="fast-verdict-text">{verdictText}</span>}
-        {(last.unusual || last.partial) && (
-          <InfoTip
-            label={`Why the ${last.label} count is flagged`}
-            trigger={<span className="fast-flag"><AlertTriangle size={12} strokeWidth={2.5} aria-hidden="true" />Count flagged</span>}
-            triggerClassName="fast-flag-btn"
-            className="dash-tip-wrap"
-          >
-            <span className="chart-tip-line">The {last.label} count is flagged: {last.unusual || last.partial}</span>
-          </InfoTip>
-        )}
-      </div>
+      {verdict && (
+        <div className={`fast-verdict is-${last.status}`}>
+          <span className="fast-status"><verdict.Icon size={14} strokeWidth={2.5} aria-hidden="true" />{verdict.label}</span>
+          <span className="fast-verdict-text">{verdictText}</span>
+        </div>
+      )}
+      {flagNote && (
+        <p className="fast-flag-note">
+          <AlertTriangle size={13} strokeWidth={2.5} aria-hidden="true" />
+          <span><strong>{last.label} count flagged:</strong> {flagNote}.</span>
+        </p>
+      )}
       <ul className="fast-compare">
-        {compareRow('Month over month', coverAt(monthsBack(last.period, 1)))}
+        {compareRow('Month over month', coverBefore(monthsBack(last.period, 1)))}
         {compareRow('Same month last year', coverAt(monthsBack(last.period, 12)))}
-        {(last.unusual || last.partial) && clean && clean.period !== last.period && (
+        {/* Not when month over month already compares with that month (2026-12-04, compact: the same figure twice). */}
+        {(last.unusual || last.partial) && clean && clean.period !== last.period && clean.period !== coverBefore(monthsBack(last.period, 1)).period && (
           <li>
             <span className="fast-compare-name">Last unflagged month</span>
             <span>{clean.label}: {clean.cover.toFixed(1)} weeks · {statusWords(clean)}</span>
           </li>
         )}
       </ul>
+      <div className="fast-layout">
         <div className="fast-chart">
           <span className="pieces-axis">Weeks of cover · {shortRange(points[0].period, lastPoint.period)}</span>
-          <ResponsiveContainer width="100%" height={220}>
-            <ComposedChart data={points} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
-              <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
-              <XAxis
-                dataKey="period"
-                axisLine={{ stroke: '#E2E8F0' }}
-                tickLine={false}
-                tickFormatter={monthName}
-                minTickGap={16}
-                padding={{ left: 14, right: 14 }}
-                tick={<MonthTick fill="#64748B" fontSize={11.5} />}
-                height={40 + MONTH_TICK_EXTRA_HEIGHT}
-                label={{ value: 'Month', position: 'insideBottom', offset: 0, fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }}
-              />
-              <YAxis
-                tickFormatter={(v) => `${v} wk`}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-                tick={AXIS_TICK}
-                allowDecimals={false}
-                domain={[0, axisTop]}
-              />
-              <Tooltip content={tip} cursor={{ stroke: '#CBD5E1', strokeWidth: 1 }} />
-              {/* Above the rule to the top of the axis, and 0 to the rule; each labelled on the left, away from the
-                  rule's own label on the right (rulePosition). */}
-              {[['above', w, axisTop, 'insideTopLeft'], ['below', 0, w, 'insideBottomLeft']].map(([side, y1, y2, position]) => (
-                <ReferenceArea
-                  key={side}
-                  y1={y1}
-                  y2={y2}
-                  fill={COVER_BANDS[side].fill}
-                  fillOpacity={1}
-                  stroke="none"
-                  zIndex={ZONE_Z_INDEX}
-                  ifOverflow="hidden"
-                  label={{ value: COVER_BANDS[side].label.toUpperCase(), position, offset: 6, fontSize: 10.5, fontWeight: 700, letterSpacing: 0.8, fill: COVER_BANDS[side].ink }}
-                />
-              ))}
-              <ReferenceLine y={w} stroke={RULE} strokeWidth={1.5} strokeDasharray="5 4" label={{ value: `SSM's rule · ${w} weeks`, position: rulePosition, fontSize: 11, fontWeight: 700, fill: RULE }} />
-              {/* The line's dots as on Category Trends (its last month, a month standing alone), grey on a flagged count. */}
-              <Line {...SOLID_LINE} dataKey="cover" name="Weeks of cover" stroke={SOLD} dot={sayingDots(SOLD, { key: 'cover' })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(0)} />
-            </ComposedChart>
-          </ResponsiveContainer>
+          <p className="visually-hidden">{chartSummary}</p>
+          <div className="fast-chart-plot">
+            <div className="fast-chart-fill">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={points} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
+                  <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
+                  <XAxis
+                    dataKey="period"
+                    axisLine={{ stroke: '#E2E8F0' }}
+                    tickLine={false}
+                    tickFormatter={monthName}
+                    minTickGap={16}
+                    padding={{ left: 14, right: 14 }}
+                    tick={<MonthTick fill="#64748B" fontSize={11.5} />}
+                    height={40 + MONTH_TICK_EXTRA_HEIGHT}
+                    label={{ value: 'Month', position: 'insideBottom', offset: 0, fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }}
+                  />
+                  <YAxis
+                    tickFormatter={(v) => `${v} wk`}
+                    tickLine={false}
+                    axisLine={false}
+                    width={44}
+                    tick={AXIS_TICK}
+                    allowDecimals={false}
+                    domain={[0, axisTop]}
+                  />
+                  <Tooltip content={tip} cursor={{ stroke: '#CBD5E1', strokeWidth: 1 }} />
+                  {/* Above the rule to the top of the axis, and 0 to the rule; each labelled on the left, away from the
+                      rule's own label on the right (rulePosition). */}
+                  {[['above', w, axisTop, 'insideTopLeft'], ['below', 0, w, 'insideBottomLeft']].map(([side, y1, y2, position]) => (
+                    <ReferenceArea
+                      key={side}
+                      y1={y1}
+                      y2={y2}
+                      fill={COVER_BANDS[side].fill}
+                      fillOpacity={1}
+                      stroke="none"
+                      zIndex={ZONE_Z_INDEX}
+                      ifOverflow="hidden"
+                      label={{ value: COVER_BANDS[side].label.toUpperCase(), position, offset: 6, fontSize: 10.5, fontWeight: 700, letterSpacing: 0.8, fill: COVER_BANDS[side].ink }}
+                    />
+                  ))}
+                  <ReferenceLine y={w} stroke={RULE} strokeWidth={1.5} strokeDasharray="5 4" label={{ value: `SSM's rule · ${w} weeks`, position: rulePosition, fontSize: 11, fontWeight: 700, fill: RULE }} />
+                  {/* The line's dots as on Category Trends (its last month, a month standing alone), grey on a flagged count. */}
+                  <Line {...SOLID_LINE} dataKey="cover" name="Weeks of cover" stroke={SOLD} dot={sayingDots(SOLD, { key: 'cover' })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(0)} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
           <div className="legend pieces-legend">
             <span><LineKey color={SOLD} />Weeks of cover</span>
-            {/* Both sides always: they define what above and below the line mean (A3), whatever the months drawn. */}
-            <span><BandKey side="above" />{COVER_BANDS.above.label}</span>
-            <span><BandKey side="below" />{COVER_BANDS.below.label}</span>
             {flagged.length > 0 && <span><FlagKey />Count flagged ({flagged.map((p) => p.label).join(', ')})</span>}
             <span><LineKey color={RULE} dash />SSM&apos;s {w}-week rule (aim: stock near this line)</span>
           </div>
         </div>
-        <ProductCoverDistribution detail={productDetail} loading={productDetailLoading} error={productDetailError} />
-      </div>
         <div className="pieces-formulas fast-formulas">
           <div>
             <span className="cell-label">Weeks of cover</span>
             <code>stock on hand (pcs) ÷ pieces sold per week</code>
             <span>{last.label}: {pcs(last.stock)} ÷ {pcs(last.weekly)} = <b>{last.cover.toFixed(1)} weeks</b></span>
           </div>
-          {turnoverBlockedBy.length === 0 && (
-            <div>
-              <span className="cell-label">Turnover · days to sell out</span>
-              <code>pieces sold ÷ average stock on hand</code>
-              {turnover != null ? (
-                <>
-                  <span>{last.label}: {pcs(last.sold)} ÷ {pcs(last.avgStock)} = <b>{turnoverText} {times}</b> that month</span>
-                  <span>Days to sell out: {daysInMonth} days ÷ {turnoverText} = <b>{Math.round(daysOfStock)} days</b> of stock on hand</span>
-                </>
-              ) : (
+          {/* Always shown: the month's turnover, or why it is not worked out and the last month that has one. Days to
+              sell out sits beside SSM's rule in days (its weeks × 7), so it reads good or bad like weeks of cover. */}
+          <div>
+            <span className="cell-label">Turnover · days to sell out</span>
+            <code>pieces sold ÷ average stock on hand</code>
+            {turnover ? (
+              <>
+                <span>{last.label}: {pcs(turnover.sold)} ÷ {pcs(turnover.avgStock)} = <b>{turnover.text} {turnover.times}</b> that month</span>
+                <span>Days to sell out: {turnover.days} days ÷ {turnover.text} = <b>{Math.round(turnover.daysOfStock)} days</b> of stock on hand · SSM&apos;s rule: {ruleDays} days</span>
+              </>
+            ) : (
+              <>
                 <span className="pieces-formula-missing">{turnoverMissingReason}</span>
-              )}
-            </div>
-          )}
+                {cleanTurnover && (
+                  <>
+                    <span>Last month with both counts unflagged, {cleanTurnover.label}: {pcs(cleanTurnover.sold)} ÷ {pcs(cleanTurnover.avgStock)} = <b>{cleanTurnover.text} {cleanTurnover.times}</b> that month</span>
+                    <span>Days to sell out: {cleanTurnover.days} days ÷ {cleanTurnover.text} = <b>{Math.round(cleanTurnover.daysOfStock)} days</b> of stock on hand · SSM&apos;s rule: {ruleDays} days</span>
+                  </>
+                )}
+              </>
+            )}
+          </div>
           <span className="pieces-formula-note">Shown in weeks because SSM&apos;s rule is written in weeks: keep about {w === 3 ? 'three' : w} weeks of sales in stock.</span>
         </div>
       </div>
+      <HowMeasured label={`Weeks of cover across products${productDetail?.count_period ? ` · ${monthOf(productDetail.count_period)}` : ''}`}>
+        <ProductCoverDistribution detail={productDetail} loading={productDetailLoading} error={productDetailError} heading={false} />
+      </HowMeasured>
       <HowMeasured>
-        <p>Weeks of cover: stock on hand at month end ÷ that month&apos;s pieces sold per week, where pieces sold per week = the month&apos;s pieces sold ÷ (days in that month ÷ 7), the rule&apos;s own definition (SSM&apos;s rule: {LABEL_SALES}). Turnover: pieces sold ÷ average stock on hand, the average of the counts at the end of the month before and of this month. Days to sell out: days in the month ÷ turnover. Turnover is excluded if either count is flagged unusual or partial; weeks of cover still uses the month&apos;s count.</p>
+        <p>Weeks of cover: stock on hand at month end ÷ that month&apos;s pieces sold per week, where pieces sold per week = the month&apos;s pieces sold ÷ (days in that month ÷ 7), the rule&apos;s own definition (SSM&apos;s rule: {LABEL_SALES}). Turnover: pieces sold ÷ average stock on hand, the average of the counts at the end of the month before and of this month. Days to sell out: days in the month ÷ turnover, beside SSM&apos;s rule in days ({w} weeks × 7 = {ruleDays} days). Turnover is not worked out when either of its two counts is flagged unusual or partial: the card names the count and why, and shows the latest month whose two counts are both unflagged. Weeks of cover still uses the month&apos;s count, marked flagged. Month over month compares with the last unflagged month when the month before has a flagged count, as the Stock on hand card does.</p>
         <p>Good or bad: the aim is stock near the {w}-week line; the shaded bands mark its two sides. Above it is more stock than the rule asks, money tied up, unless it was bought ahead on purpose (December demand, long-life products); below it, some products may run out. A month counts as on the rule when its weeks, shown to one decimal, equal {w}.0. A change is better when it moves closer to the line and worse when it moves away. The same month last year is read from the &quot;Compare with&quot; period&apos;s own counts.</p>
         <p>These are the whole principal&apos;s totals, every product sold and every product counted, so one product&apos;s extra stock offsets another&apos;s shortfall here. &quot;How far off is each product?&quot; and the pieces chart count product by product.</p>
-        {(last.unusual || last.partial) && <p>The {last.label} count is flagged: {last.unusual || last.partial}</p>}
         {caveat && <p>Stock and sales come from different places: {caveat}.</p>}
       </HowMeasured>
     </Card>
@@ -859,9 +926,10 @@ const StockBridgeWaterfall = ({ bridge, title, generated = false }) => {
   const barWidth = 52;
   const bars = [
     { key: 'opening', label: 'Opening stock', base: 0, end: opening, color: '#3478B8', amount: opening },
+    // Worked out, not recorded (closing − opening + sold): drawn pale and dashed so it never reads as a measured bar.
     {
-      key: 'receipts', label: 'Implied receipts', base: Math.min(opening, afterReceipts), end: Math.max(opening, afterReceipts),
-      color: receipts >= 0 ? '#3A8D68' : '#C45151', amount: receipts,
+      key: 'receipts', label: 'Receipts (worked out)', base: Math.min(opening, afterReceipts), end: Math.max(opening, afterReceipts),
+      color: receipts >= 0 ? '#3A8D68' : '#C45151', amount: receipts, workedOut: true,
     },
     {
       key: 'sold', label: 'Pieces sold', base: Math.min(afterReceipts, afterSales), end: Math.max(afterReceipts, afterSales),
@@ -911,7 +979,10 @@ const StockBridgeWaterfall = ({ bridge, title, generated = false }) => {
             <g key={bar.key}>
               {height > 0 && (
                 <>
-                  <rect x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={bar.color} />
+                  <rect
+                    x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={bar.color}
+                    {...(bar.workedOut ? { fillOpacity: 0.22, stroke: bar.color, strokeWidth: 1.5, strokeDasharray: '4 3' } : {})}
+                  />
                   {generated && <rect x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={`url(#${hatchId})`} />}
                 </>
               )}
@@ -947,13 +1018,20 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
     </label>
   ) : null;
 
+  if (!loading && !error && data && !data.available) {
+    return (
+      <NeedsDataCard
+        title="Stock bridge"
+        shows="Each month's opening count, the receipts worked out from the counts and sales, the pieces sold and the closing count."
+        reason={data.reason || 'The range has no month with both counts and sales.'}
+      />
+    );
+  }
+
   return (
     <Card title="Stock bridge" tag="Unilever · pieces" controls={controls} className="stock-bridge-card">
       {loading && <p className="dashboard-empty-note" role="status">Loading monthly stock bridge…</p>}
       {!loading && error && <p className="stock-bridge-error" role="alert">Could not load stock bridge: {error}</p>}
-      {!loading && !error && !data?.available && (
-        <p className="dashboard-empty-note" role="status">{data?.reason || 'Stock bridge is unavailable.'}</p>
-      )}
       {!loading && !error && data?.available && selected && (
         <>
           {!selected.available ? (
@@ -969,13 +1047,12 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
                 generated={selected.generated_sales_month}
               />
               <div className="stock-bridge-legend" aria-label="Chart legend">
-                <span><i className="stock-bridge-key is-stock" />Opening and closing stock</span>
-                <span><i className="stock-bridge-key is-receipt" />Implied receipts</span>
-                <span><i className="stock-bridge-key is-sales" />Pieces sold</span>
+                <span><i className="stock-bridge-key is-stock" />Opening and closing stock (counted)</span>
+                <span><i className="stock-bridge-key is-receipt" />{data.receipts_label || 'Receipts, worked out'}: closing − opening + sold</span>
+                <span><i className="stock-bridge-key is-sales" />Pieces sold (recorded)</span>
                 {selected.generated_sales_month && <span><i className="stock-bridge-key is-sample" />Generated sample sales</span>}
               </div>
               <p className="stock-bridge-note">{data.receipts_note}</p>
-              <p className="stock-bridge-note">{data.territory_note}</p>
               <section className="stock-bridge-products" aria-labelledby="stock-bridge-products-title">
                 <div className="stock-bridge-products-heading">
                   <h5 id="stock-bridge-products-title">Top products by stock change</h5>
@@ -1219,11 +1296,13 @@ export const ForecastDetails = ({ byProduct, movement, forecastPeriod = null, co
   if (!byProduct?.available) return null;
   const from = movement?.available ? movement.latest_month || null : null;
   const fromName = from ? fullMonth(from.period) || from.label : '';
+  // The served label (PracticeBodyLabel: generated_sales_month) says when that month's sales are generated (2026-12-04).
+  const fromGenerated = Boolean(from?.generated_sales_month);
   const toName = fullMonth(forecastPeriod);
   const levelChange = from?.pieces != null && movement.level != null ? movement.level - from.pieces : null;
   const totalChange = from?.pieces != null && movement.forecast != null ? movement.forecast - from.pieces : null;
   const steps = movement?.available ? [
-    from ? { label: `${fromName}'s sales`, value: qty(from.pieces) } : null,
+    from ? { label: `${fromName}'s sales${fromGenerated ? ' (generated)' : ''}`, value: qty(from.pieces) } : null,
     { label: toName ? `Models' level for ${toName}` : "Models' level", value: qty(movement.level), change: levelChange },
     { label: 'Calendar adjustment', value: signedStep(movement.calendar) },
     { label: 'Fading and succession rules', value: signedStep(movement.rules) },
@@ -1233,6 +1312,7 @@ export const ForecastDetails = ({ byProduct, movement, forecastPeriod = null, co
     ? `From ${fromName}'s sales to ${toName ? `${toName}'s` : 'the'} forecast: ${signedStep(totalChange)} pieces `
       + `(${signedStep(levelChange)} from the models' level, ${signedStep(movement.calendar)} from the calendar adjustment, `
       + `${signedStep(movement.rules)} from fading and succession).`
+      + (fromGenerated ? ` ${fromName}'s sales are generated: SSM has not sent that month.` : '')
     : null;
   return (
     <div className="pieces-forecast-details">
@@ -1265,7 +1345,9 @@ export const ForecastDetails = ({ byProduct, movement, forecastPeriod = null, co
 // ── Could the extra stock spoil? (adviser 0:24:27 "risk, spoilage … anong produkto?", 0:26:14 "goods kung non-perishable")
 // GET /dashboard shelf_life_risk: SSM sends no spoilage figure per product, so the risk is derived: the plan's products
 // above SSM's rule, split by whether their goods expire (the team's grouping by category, stated on the card).
-export const ShelfLifeCard = ({ risk }) => {
+// `planLabel` is the plan's own cycle month (Dashboard lpCycleLabel), as the cards above it read it; the month was
+// written into this line before (2026-12-04) and went stale when the next plan was run.
+export const ShelfLifeCard = ({ risk, planLabel = null }) => {
   if (!risk?.available) return null;
   const { expiring, keeping } = risk;
   const unknown = risk.unknown || null;
@@ -1273,20 +1355,23 @@ export const ShelfLifeCard = ({ risk }) => {
   const additionalProducts = Math.max(0, risk.at_risk_more || 0) + Math.max(0, (risk.at_risk || []).length - visibleProducts.length);
   return (
     <Card title="Could the extra stock spoil?" tag="Shelf life assumed from category">
-      <CardLede num={expiring.value != null ? formatCompactPesos(expiring.value) : `${pcs(expiring.pieces)} pcs`}>
-        of stock above SSM&apos;s rule ({LABEL_FORECAST}) is in <strong>{expiring.products} food products</strong>, which expire ·
+      {/* Pieces first, pesos second (2026-12-04, adviser A1 and the mockup's card): the pieces above the rule, then their
+          value at the last purchase price. */}
+      <CardLede num={`${pcs(expiring.pieces)} pcs`}>
+        above SSM&apos;s rule ({LABEL_FORECAST}) in <strong>{expiring.products} food products</strong>, which expire
+        {expiring.value != null ? ` (${formatCompactPesos(expiring.value)} at the last purchase price)` : ''} ·
         {' '}{keeping.products} household, personal-care and fabric products are over the rule too
-        {keeping.value != null ? ` (${formatCompactPesos(keeping.value)})` : ''}, with a longer shelf life
+        ({pcs(keeping.pieces)} pcs{keeping.value != null ? `, ${formatCompactPesos(keeping.value)}` : ''}), with a longer shelf life
       </CardLede>
-      <p className="pieces-foot">Products: {risk.product_set} Mar 2026 plan · fixed.{unknown?.products > 0
+      <p className="pieces-foot">Products: {risk.product_set} {planLabel ? `${planLabel} plan` : 'Current plan'} · fixed.{unknown?.products > 0
         ? ` Unknown shelf life: ${unknown.products} products, ${unknown.value != null ? formatCompactPesos(unknown.value) : `${pcs(unknown.pieces)} pcs`} above the rule, not counted in either group.`
         : ' Unknown shelf life (Unclassified): no plan product above the rule.'}</p>
       <InfoTip label="Shelf-life category assumptions" trigger="View category assumptions">
         <span className="chart-tip-line">
-          Expires: food categories {risk.expiring_categories.join(', ') || 'none listed'}. Holding much more than {risk.policy_weeks} weeks risks expiry.
+          Food, these goods expire: {risk.expiring_categories.join(', ') || 'none listed'}.
         </span>
         <span className="chart-tip-line">
-          Longer shelf life: {(risk.keeping_categories || []).join(', ') || 'household, personal care and fabric'}. Over-cover here costs cash, not spoilage.
+          Longer shelf life: {(risk.keeping_categories || []).join(', ') || 'household, personal care and fabric'}. Stock above the rule here is money tied up.
         </span>
         {unknown?.categories?.length > 0 && (
           <span className="chart-tip-line">Unknown shelf life: {unknown.categories.join(', ')}.</span>
@@ -1400,10 +1485,13 @@ export const ModelComparison = ({ comparison }) => {
         {routes.map((r) => {
           const ma3Only = r.models.length === 1 && r.models[0].method === 'ma3';
           const used = r.models.map((m) => METHOD_NAME[m.method] || m.method).join(', ');
+          // Both labels say whether the calendar factor is in (2026-12-04): the model used is scored as the live forecast
+          // runs it, with the factor; the 3-month average without it (docs/ACCURACY_AS_SERVED.md, the per-route table's
+          // own note), so each gap holds the factor's effect too, and the labels must not credit it to the model.
           const bars = [
-            { key: 'used', label: ma3Only ? '3-month average + calendar factor (used)' : `${used} (used)`, value: r.miss_used_pct,
+            { key: 'used', label: ma3Only ? '3-month average + calendar factor (used)' : `${used} + calendar factor (used)`, value: r.miss_used_pct,
               tone: MODEL_TONE[used] || '#5B5FEF', used: true },
-            { key: 'ma3', label: '3-month average alone', value: r.miss_ma3_pct, tone: MA3_ALONE },
+            { key: 'ma3', label: '3-month average alone, no calendar factor', value: r.miss_ma3_pct, tone: MA3_ALONE },
           ];
           return (
             <div key={r.route} className="viz-compare-group" role="listitem">
@@ -1416,12 +1504,20 @@ export const ModelComparison = ({ comparison }) => {
                 </div>
               ))}
               <span className="viz-compare-note">
-                Pass the accuracy test (MASE under 1): {r.passes_used} of {r.products} with the model used · {r.passes_ma3} of {r.products} with the 3-month average
+                Passed the accuracy test (MASE under 1) in these tested months: {r.passes_used} of {r.products} with the model used · {r.passes_ma3} of {r.products} with the 3-month average
               </span>
             </div>
           );
         })}
       </div>
+      {/* What the bars do not show (2026-12-04, adviser E3: the comparison as it is, not as it looks): part of each gap
+          is the calendar factor, and the longer-history models are not served for a lower score
+          (analytics/forecasting/router.py docstring: they tie with MA3 and are served because they use the full history). */}
+      <p className="pieces-foot">
+        Part of each gap is the calendar factor: the model used is scored with it, as the live forecast runs, and the 3-month average without it
+        {w ? ' (the typical-product figures below also give the model used without it)' : ''}.
+        {' '}TSB and the XGBoost + 3-month average are used for longer histories because they learn from each product&apos;s full history, not because they score lower.
+      </p>
       {w && (
         <p className="pieces-foot">
           Over every month from {monthOf(w.start_period)} to {monthOf(w.end_period)} ({w.products} products, {w.product_months.toLocaleString()} product-months),
@@ -1430,9 +1526,11 @@ export const ModelComparison = ({ comparison }) => {
         </p>
       )}
       <p className="pieces-foot">
-        Computed {dayOf(comparison.computed_on)} on sales through {monthOf(comparison.sales_through)} ({comparison.source}); it does not follow the date range.
+        Computed {dayOf(comparison.computed_on)} on sales through {monthOf(comparison.sales_through)}, for that month&apos;s top sellers; it does not follow the date range.
+        {' '}The forecast card&apos;s &quot;passed the accuracy check&quot; count is the same test run for the current plan, on its later sales and its own top sellers, so the two counts differ.
       </p>
       <HowMeasured>
+        {comparison.source && <p>Source: {comparison.source}{comparison.code_version ? `, code version ${comparison.code_version}` : ''}.</p>}
         <p>Tested months: each product&apos;s last fifth of months was held back and forecast one month at a time, with the model it uses (calendar factor on, as the live forecast runs) and with the plain 3-month average on the same months.</p>
         <p>Miss (WAPE): the misses added up, ignoring direction, divided by the pieces sold in those months, over all of the group&apos;s products.</p>
         <p>Accuracy test (MASE): a product&apos;s average miss divided by its average month-to-month change in the months before the tested ones; under 1 passes. It is the plan&apos;s entry test.</p>

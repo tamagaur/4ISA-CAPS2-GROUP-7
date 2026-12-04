@@ -103,6 +103,11 @@ export const RunConfirmDialog = ({ month, nextMonth, calendarFactor, warnings, w
 };
 
 // A rollback undoes everything after its rollback point, so it is said in full and needs a deliberate click.
+// What goes back and what stays follows scripts/demo_revert.py EXCLUDED_TABLES (accounts, sign-ins, one-time links,
+// two-step set-ups, permission overrides and direct-apply grants stay since d051bee; so do app.audit_log,
+// public.month_upload and public.batch_run). Everything else is put back, including what the Reorder Recommendations
+// and SKU Management pages save and the notifications. Said in two plain lists with the reason (adviser consultation of 2026-11-29:
+// say of what, and why), in place of one sentence that still said accounts and passwords go back.
 export const RollbackDialog = ({ month, alsoRemoves, restoresTo, onConfirm, onClose }) => (
   <Shell
     title={`Roll back ${monthName(month)}?`}
@@ -116,7 +121,7 @@ export const RollbackDialog = ({ month, alsoRemoves, restoresTo, onConfirm, onCl
     )}
   >
     <p>
-      This puts the system back to how it was before {monthName(month)} was loaded: its sales, forecasts, classification, plan and dashboard figures.
+      This puts the system back to how it was before {monthName(month)} was loaded.
       {alsoRemoves.length > 0 && ` ${alsoRemoves.map(monthName).join(' and ')} ${alsoRemoves.length === 1 ? 'was' : 'were'} loaded after it, so ${alsoRemoves.length === 1 ? 'it goes' : 'they go'} too.`}
     </p>
     {restoresTo?.rows != null && (
@@ -126,7 +131,29 @@ export const RollbackDialog = ({ month, alsoRemoves, restoresTo, onConfirm, onCl
         </Fact>
       </dl>
     )}
-    <p className="mb-small">Anything decided on the Reorder page since then is undone too, and so are other changes saved since then, notifications included. Accounts, passwords, two-step sign-in, permissions and invitations stay as they are. So do the audit log, the sign-in records, uploaded files and run records. Every other table is checked against the saved state, and nothing changes unless all of them match.</p>
+    <div className="mb-rollback-scope is-undone">
+      <h4>Goes back to before {monthName(month)}</h4>
+      <ul>
+        <li>{monthName(month)}&apos;s sales, and the forecasts, ABC classes, order plan and dashboard figures made from them</li>
+        <li>Everything saved on Reorder Recommendations since then: decisions, quantity changes, staff requests and stock counts reported</li>
+        <li>Products added or edited on SKU Management since then</li>
+        <li>Notifications since then</li>
+      </ul>
+    </div>
+    <div className="mb-rollback-scope is-kept">
+      <h4>Stays as it is</h4>
+      <ul>
+        <li>User accounts, passwords, profiles and sign-ins</li>
+        <li>Invitations, password reset links and two-step sign-in</li>
+        <li>What each person is allowed to do</li>
+        <li>The Audit Log, which records this rollback too</li>
+        <li>The uploaded files and the record of each run</li>
+      </ul>
+    </div>
+    <p className="mb-small">
+      Accounts, passwords, two-step sign-in, permissions and invitations stay as they are. They are not part of a month&apos;s data, and the Audit Log, the files and the run records are the history of what was done.
+      After putting things back, the system checks every part against the copy saved before {monthName(month)} was loaded. If any part differs, the rollback is cancelled and nothing changes.
+    </p>
   </Shell>
 );
 
