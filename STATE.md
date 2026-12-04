@@ -30,6 +30,14 @@ COUNT QUALITY (2026-12-04; Dated record (2026-12-04)). The dashboard now compute
   Turnover is excluded when either endpoint count is flagged unusual or partial; weeks of cover is unchanged. No plan,
   forecast, migration, or other card changed.
 
+COUNT QUALITY LOCAL SERVING (2026-12-04; Dated record (2026-12-04)). The local frontend still points to Render, where
+  `GET /dashboard/count-quality` returned 404 in the earlier check. No local API or PostgreSQL server is running; the
+  expected throwaway data directory, copy record, and local backup were not found, and PostgreSQL 17 tools are absent.
+  Do not start the API with the repository `.env`: `backend/deps.py` uses an autocommit GET pool, not a transaction-scoped
+  READ ONLY transaction. No env files were changed and no server was started. Local serving is blocked pending an approved
+  local database source or a separately scoped read-only live connection. The screenshot's dashboard simplifications are
+  deferred until this is resolved.
+
 STOCK BRIDGE (2026-12-04; Dated record (2026-12-04)). The Dashboard has a read-only, month-selectable Unilever stock
   waterfall in normalized pieces and up to five products ranked by absolute monthly stock change. No
   SKU-level Unilever receipt source is recorded; receipts are implied as closing stock − opening stock + pieces sold,
