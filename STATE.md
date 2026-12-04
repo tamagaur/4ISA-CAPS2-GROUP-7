@@ -27,8 +27,8 @@ COUNT QUALITY (2026-12-04; Dated record (2026-12-04)). The dashboard now compute
   from the real inventory view and normalized-piece mart. Implied receipts are explicitly estimates from the signed
   closing-stock − opening-stock + pieces-sold formula, not delivery records. The Stock on hand card links to the ratio
   buckets and monthly evidence; its verdict stays unresolved when count pairs or location/unit evidence are incomplete.
-  Turnover is excluded when either endpoint count is flagged unusual or partial; weeks of cover is unchanged. No plan,
-  forecast, migration, or other card changed.
+  Turnover is excluded when either endpoint count is flagged unusual or partial, with the turnover card naming the
+  flagged count and reason; weeks of cover is unchanged. No plan, forecast, migration, or other card changed.
 
 COUNT QUALITY LOCAL SERVING (2026-12-04; Dated record (2026-12-04)). The local frontend still points to Render, where
   `GET /dashboard/count-quality` returned 404 in the earlier check. No local API or PostgreSQL server is running; the

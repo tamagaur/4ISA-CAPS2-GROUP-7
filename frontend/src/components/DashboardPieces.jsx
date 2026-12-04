@@ -811,20 +811,18 @@ export const HowFastCard = ({
             <code>stock on hand (pcs) ÷ pieces sold per week</code>
             <span>{last.label}: {pcs(last.stock)} ÷ {pcs(last.weekly)} = <b>{last.cover.toFixed(1)} weeks</b></span>
           </div>
-          {turnoverBlockedBy.length === 0 && (
-            <div>
-              <span className="cell-label">Turnover · days to sell out</span>
-              <code>pieces sold ÷ average stock on hand</code>
-              {turnover != null ? (
-                <>
-                  <span>{last.label}: {pcs(last.sold)} ÷ {pcs(last.avgStock)} = <b>{turnoverText} {times}</b> that month</span>
-                  <span>Days to sell out: {daysInMonth} days ÷ {turnoverText} = <b>{Math.round(daysOfStock)} days</b> of stock on hand</span>
-                </>
-              ) : (
-                <span className="pieces-formula-missing">{turnoverMissingReason}</span>
-              )}
-            </div>
-          )}
+          <div>
+            <span className="cell-label">Turnover · days to sell out</span>
+            <code>pieces sold ÷ average stock on hand</code>
+            {turnover != null ? (
+              <>
+                <span>{last.label}: {pcs(last.sold)} ÷ {pcs(last.avgStock)} = <b>{turnoverText} {times}</b> that month</span>
+                <span>Days to sell out: {daysInMonth} days ÷ {turnoverText} = <b>{Math.round(daysOfStock)} days</b> of stock on hand</span>
+              </>
+            ) : (
+              <span className="pieces-formula-missing">{turnoverMissingReason}</span>
+            )}
+          </div>
           <span className="pieces-formula-note">Shown in weeks because SSM&apos;s rule is written in weeks: keep about {w === 3 ? 'three' : w} weeks of sales in stock.</span>
         </div>
       </div>
