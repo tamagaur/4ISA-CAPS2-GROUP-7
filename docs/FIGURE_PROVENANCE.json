@@ -47,6 +47,7 @@
    "generator": "scripts/chapter_figures.py --write",
    "verifier": "scripts.chapter_figures --verify"
   },
+  {"globs": ["reports/figures/HOW_WE_TESTED.md"], "class": "record"},
   {
    "globs": [
     "docs/MANUSCRIPT_HELD_CHECKS.json",

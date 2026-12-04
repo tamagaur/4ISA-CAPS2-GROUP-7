@@ -4,103 +4,120 @@
    "title": "Monthly Pieces Sold and Stock on Hand, Unilever",
    "source": "mart.sales_month (real rows, pieces sold); GET /dashboard sales_vs_stock (stock on hand at the count taken after each month, last purchase price)",
    "period": "March 2025 – February 2026",
-   "not_shown": "stock in pieces; peso sales (Table 4.2.2); the 2 March 2026 count (₱46.6 M) is flagged as unusually high and SSM has not confirmed it; stock is counted at the Ilocos Sur warehouse while sales are La Union's"
+   "not_shown": "stock in pieces; peso sales (Table 4.2.2); the 2 March 2026 count (₱46.6 M) is flagged as unusually high and SSM has not confirmed it; stock is counted at the Ilocos Sur warehouse while sales are La Union's",
+   "extra": ""
   },
   "fig_b_annual_value_volume.png": {
    "title": "Annual Sales Value and Volume, Unilever (Index, 2023 = 100)",
    "source": "mart.sales_month (real rows), the same totals as GET /dashboard annual_sales",
    "period": "2023 – 2025 (complete years)",
-   "not_shown": "January–February 2026 (two months only, not a comparable year); prices and product mix behind the value-volume gap; pesos are selling price, VAT-inclusive"
+   "not_shown": "January–February 2026 (two months only, not a comparable year); prices and product mix behind the value-volume gap; pesos are selling price, VAT-inclusive",
+   "extra": ""
   },
   "fig_c_sales_by_category.png": {
    "title": "Sales by Category, Unilever",
    "source": "GET /category-trends (revenue over the last 12 observed months; a negative month counts as 0)",
    "period": "March 2025 – February 2026",
-   "not_shown": "year-over-year change and trend (Table 4.2.4); categories under 0.1% of revenue have bars too short to see and are read from their labels; Other Nutrition sold nothing in the window"
+   "not_shown": "year-over-year change and trend (Table 4.2.4); categories under 0.1% of revenue have bars too short to see and are read from their labels; Other Nutrition sold nothing in the window",
+   "extra": ""
   },
   "fig_d_abc_pareto.png": {
    "title": "ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new)",
    "source": "unilever_sku_demand_fact_real, revenue by the classifier's rule (analytics/classification/orchestrate_abc._window_revenue); class from GET /abc (abc_classification, method t12m_new)",
    "period": "2025-03 – 2026-02 (12 months to the classification period 2026-02)",
-   "not_shown": "products with no positive revenue in the window (not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 10 Class A products sit beyond the 80% line because the new-product rule added them"
+   "not_shown": "products with no class (1,030, not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 10 Class A products sit beyond the 80% line because the new-product rule added them",
+   "extra": "1,068 products are ranked. 1,030 of the 2,098 Unilever products on file have no class: 329 have no real sales row in any month; 624 have none in these 12 months; 77 have rows in them but no positive revenue."
   },
   "fig_e_fsn_by_abc.png": {
    "title": "FSN Movement by ABC Class, Unilever (Tier A as of 2026-02)",
    "source": "GET /fsn (movement over the latest 12 observed months) joined to GET /abc (class, t12m_new)",
    "period": "March 2025 – February 2026",
-   "not_shown": "products with no ABC class (none in this period); movement in pieces or pesos; the ADI value behind each label"
+   "not_shown": "products with no ABC class (1,030); movement in pieces or pesos; the ADI value behind each label",
+   "extra": "1,068 products are ranked. 1,030 of the 2,098 Unilever products on file have no class: 329 have no real sales row in any month; 624 have none in these 12 months; 77 have rows in them but no positive revenue. None of the products with no class sold a piece in these 12 months, so none has a movement class either, and every ranked product has one."
   },
   "fig_f_delmonte_monthly.png": {
    "title": "Monthly Sales, Del Monte (months not collected shown as gaps)",
    "source": "mart.sales_month (Del Monte, real rows; from SellOut_Fact_Real)",
    "period": "January 2023 – December 2025",
-   "not_shown": "the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before and after the January 2025 taxonomy change use different category lists"
+   "not_shown": "the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before and after the January 2025 taxonomy change use different category lists",
+   "extra": ""
   },
   "fig_g_bakeoff_mase.png": {
    "title": "Forecasting Model Bake-off: Median MASE of 17 Candidates, Unilever Tier A",
    "source": "reports/model_bakeoff_unilever_tierA_allmetrics.csv (reports/MODEL_BAKEOFF_UNILEVER.md, 1 September 2026; rolling one step ahead, last 6 months, 89 evaluable products)",
    "period": "last 6 months of history at the bake-off",
-   "not_shown": "a like-for-like ranking: Holt-Winters ran on 62 products and SARIMA on 49 (they need 24 and 28 months), so their medians are over different, easier product sets; spread across products; MAPE and sMAPE; any significance test (no candidate beat MA3 at p < 0.05)"
+   "not_shown": "a like-for-like ranking: Holt-Winters ran on 62 products and SARIMA on 49 (they need 24 and 28 months), so their medians are over different, easier product sets; spread across products; MAPE and sMAPE; any significance test (no candidate beat MA3 at p < 0.05)",
+   "extra": "Stored output, not live (file dated 2026-09-02). Other versions tested on the bake-off and not drawn here: 2. auto-ARIMA: median MASE 0.936 on 89 products against MA3's 0.819 on 89 in the same file (reports/arima_bakeoff_unilever_tierA.csv, dated 2026-09-02). XGBoost: median MASE 0.856 on 86 products against MA3's 0.805 on 89 in the same file (reports/xgboost_bakeoff_unilever_tierA.csv, dated 2026-09-02). The bake-off has no Win rule; neither has a lower median MASE than MA3 in its own file."
   },
   "fig_h_forecast_vs_actual.png": {
    "title": "Forecast against Actual Pieces by Month, Unilever (as-served backtest)",
    "source": "the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17",
    "period": "March 2025 – February 2026",
-   "not_shown": "live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 32.7% over 208 products); products not forecast that month"
+   "not_shown": "live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 32.7% over 208 products); products not forecast that month",
+   "extra": "Covers forecast products only (152 to 178 products a month), net of returns (a month whose pieces are negative stays negative). Its actuals are 25,493,137 pieces, 90.8% of the 28,081,480 in the Monthly Pieces Sold chart, so they sit below it: that chart counts every product. The gap comes from the products left out; both charts are net."
   },
   "fig_i_monthly_wape.png": {
    "title": "Monthly WAPE in Pieces, Unilever (as-served backtest)",
    "source": "the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17",
    "period": "March 2025 – February 2026",
-   "not_shown": "live performance (a backtest); the median product WAPE (32.7% over 208 products for this window, a different measure); error in pesos; months before March 2025"
+   "not_shown": "live performance (a backtest); the median product WAPE (32.7% over 208 products for this window, a different measure); error in pesos; months before March 2025",
+   "extra": ""
   },
   "fig_j_surplus_shortage.png": {
    "title": "Surplus against Shortage by Month, Unilever (as-served backtest, pesos)",
    "source": "the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17",
    "period": "March 2025 – February 2026",
-   "not_shown": "observed stockouts or overstock (these are forecast misses valued at each product's average selling price, not stock outcomes); live performance; products with no price (net pesos or pieces not positive)"
+   "not_shown": "observed stockouts or overstock (these are forecast misses valued at each product's average selling price, not stock outcomes); live performance; products with no price (net pesos or pieces not positive)",
+   "extra": ""
   },
   "fig_k_mase_distribution.png": {
-   "title": "MASE Distribution of the 175 Forecast Products, Unilever Tier A (as of 2026-02)",
+   "title": "MASE Distribution of the 167 Forecast Products, Unilever Tier A (as of 2026-02)",
    "source": "Forecast_Result of the latest Unilever forecast date, status ok, read from live (scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for 108 of 167'",
    "period": "forecast month March 2026 (served model's rolling one-step holdout, DEC-25)",
-   "not_shown": "the 3 dead sku and 7 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales"
+   "not_shown": "the 3 dead sku and 7 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales",
+   "extra": ""
   },
   "fig_l_block_results.png": {
-   "title": "Half-Year Block Results of 36 Challengers against MA3, by History Bin",
-   "source": "reports/experiment_artifacts/cells_all.csv (scripts/candidate_followup_2026-09-22/cells_all.py: rolling one step ahead, per-product WAPE, bootstrap 95% interval over 1,000 resamples, two-condition rule)",
+   "title": "Half-Year Block Results of 19 of 36 Challengers against MA3, by History Bin",
+   "source": "reports/experiment_artifacts/cells_all.csv (reports/experiment_artifacts/scripts/candidate_followup_2026-09-22/cells_all.py: rolling one step ahead, per-product WAPE, bootstrap 95% interval over 1,000 resamples, two-condition rule); stored output dated 2026-09-22",
    "period": "five half-year blocks, October 2023 – February 2026",
-   "not_shown": "the size of any win or loss; blocks where a bin had fewer than 5 products to compare (not testable, drawn as outlined); the 17-model bake-off (a separate test); MA3 itself (the baseline every bar is measured against)"
+   "not_shown": "the size of any win or loss; blocks where a bin had fewer than 5 products to compare (not testable, drawn as outlined); the 17-model bake-off (a separate test); MA3 itself (the baseline every bar is measured against); 17 of the 36 tested versions (none had a block Win)",
+   "extra": "Stored output, not live. Drawn: the 15 bake-off challengers run in this test (its seasonal SARIMA was not), the served XGBoost + MA3 average, and the 3 other versions with a block Win (ens_xgb_ma3@ABC, xgb_abs@A, xgb_sq@A). Left out: 17 of 36, reported in reports/experiment_artifacts/cells_all.csv: ens_4global@A, ens_4global@ABC, ets_auto, ma12, ma2, ma4, ma_trained, mlp@A, mlp@ABC, rf@A, rf@ABC, ridge@A, ridge@ABC, xgb_abs@ABC, xgb_raw@A, xgb_raw@ABC, xgb_sq@ABC. None of them had a block Win; 3 had a Win on the whole window pooled, long histories: ens_4global@ABC, rf@A, xgb_abs@ABC. A block Win is one version in one history group in one half-year (95% bootstrap interval of the difference in median product WAPE below zero, and more products better than worse), with no correction for the number of tests; the Holm chart's test is stricter: a held-out win rule and then a correction over every alternative tested."
   },
   "fig_m_plan_by_urgency.png": {
    "title": "Order Plan by Urgency, Unilever (cycle March 2026)",
    "source": "GET /recommendations (lp_recommendation, lp_run 11; rows outside the plan excluded)",
    "period": "planning cycle March 2026 (stock count 2 March 2026; Tier A as of 2026-02)",
-   "not_shown": "safety stock and forecast per urgency (Table 4.2.19); peso value of the orders; whether SSM placed them (no decision is recorded in this cycle); cost inputs are set from SSM's records and not confirmed by SSM"
+   "not_shown": "safety stock and forecast per urgency (Table 4.2.19); peso value of the orders; whether SSM placed them (no decision is recorded in this cycle); cost inputs are set from SSM's records and not confirmed by SSM",
+   "extra": ""
   },
   "fig_n_plan_by_category.png": {
    "title": "Order Plan by Category, Unilever (cycle March 2026)",
    "source": "GET /recommendations (lp_run 11) joined to product_dimension.category_path on sku_code",
    "period": "planning cycle March 2026",
-   "not_shown": "categories with no planned product (Skin Care and the other 9 Unilever categories have none this cycle); peso value of the orders; products with a zero order (in the labels only)"
+   "not_shown": "categories with no planned product (Skin Care and the other 9 Unilever categories have none this cycle); peso value of the orders; products with a zero order (in the labels only)",
+   "extra": ""
   },
   "fig_o_plan_vs_rule.png": {
    "title": "Per-Product Plan against the 3-Week Rule (108 products, cycle March 2026)",
    "source": "GET /policy-comparison (portfolio and pesos blocks; lp_recommendation ss_i, rop_i, forecast; prices are the last purchase price per piece from the stock file)",
    "period": "planning cycle March 2026",
-   "not_shown": "the safety-stock comparison (the rule has no separate safety stock, so it is not comparable: edit list item 13); capital freed (none is claimed). The peso panel's bars are one row of GET /policy-comparison, the rule read as a peak: 3 weeks is the stock right after a delivery, and its average is half a weekly order lower. On the other reading, the rule read as an average, the plan's average is -25.7% and its peak -4.9%. Weekly ordering is assumed, not implemented; SSM has not confirmed the prices, its weekly ordering or which reading applies"
+   "not_shown": "the safety-stock comparison (the rule has no separate safety stock, so it is not comparable: edit list item 13); capital freed (none is claimed). The peso panel's bars are one row of GET /policy-comparison, the rule read as a peak: 3 weeks is the stock right after a delivery, and its average is half a weekly order lower. On the other reading, the rule read as an average, the plan's average is -25.7% and its peak -4.9%. Weekly ordering is assumed, not implemented; SSM has not confirmed the prices, its weekly ordering or which reading applies",
+   "extra": ""
   },
   "fig_p_error_decomposition.png": {
    "title": "Forecast Error Decomposition by Month, Unilever Tier A (pieces)",
    "source": "mart.error_decomposition_row on live (Tier A, calendar-adjusted as-served backtest; read by scripts.snapshot_published_figures.live_inputs since 2026-11-17, the frozen CSV before; its pinned figures are compared to live by scripts.snapshot_published_figures --verify)",
    "period": "January 2024 – February 2026 (26 scored months), 4,260 Tier A product-months",
-   "not_shown": "Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, ₱44,356,954, are a separate figure); observed stockouts (a miss beyond safety stock is potential exposure, not a recorded stockout); live performance (a backtest)"
+   "not_shown": "Tier B and C products (Tier A only); pesos (the split is in pieces; the pesos beyond safety stock, ₱44,356,954, are a separate figure); observed stockouts (a miss beyond safety stock is potential exposure, not a recorded stockout); live performance (a backtest)",
+   "extra": ""
   },
   "fig_q_exposure_concentration.png": {
    "title": "Concentration of Exposure beyond Safety Stock, Unilever Tier A",
    "source": "mart.error_decomposition_row on live (Tier A, calendar-adjusted as-served backtest; read by scripts.snapshot_published_figures.live_inputs since 2026-11-17, the frozen CSV before; its pinned figures are compared to live by scripts.snapshot_published_figures --verify)",
    "period": "January 2024 – February 2026 (26 scored months)",
-   "not_shown": "Tier B and C products; products with no miss beyond safety stock (not ranked); observed stockouts (exposure is potential, not recorded); pieces"
+   "not_shown": "Tier B and C products; products with no miss beyond safety stock (not ranked); observed stockouts (exposure is potential, not recorded); pieces",
+   "extra": ""
   }
  },
  "r_to_v": {
@@ -145,7 +162,8 @@
       10.397
      ]
     }
-   }
+   },
+   "stored_not_live": "local/recode_merge_2026-12-02/holm/sweep_m/inventory/inv.out (dated 2026-12-03)"
   },
   "fig_s_accuracy_by_population": {
    "title": "Forecast Accuracy as Served by Population: Median MAPE with Intervals, Pooled WAPE and Median MASE",
@@ -224,13 +242,14 @@
       206
      ]
     }
-   }
+   },
+   "stored_not_live": "docs/EVALUATION_METRICS.json (dated 2026-12-03); local/recode_merge_2026-12-02/holm/sweep_m/h1_final/final_values.json (dated 2026-12-03); local/recode_merge_2026-12-02/holm/sweep_m/h1_final/mape_ci.json (dated 2026-12-03)"
   },
   "fig_t_shortage_scenarios": {
    "title": "Supply-Shortage Scenarios: Lost Sales and Stock of the Served LP against Three Rationing Rules",
    "population": "Unilever, 108 planned products; 526 product-months (94 products) with a backtest row and at least six earlier errors",
    "window": "Held out Sep 2025-Feb 2026; ceilings 10/15/20/25% of the active products' prior-year pieces / 12; review 5 days (21 days gives the same LP values)",
-   "interval": "95% product bootstrap of the paired difference, 2,000 resamples",
+   "interval": "95% product bootstrap of the paired difference, 2,000 resamples. The served LP line has no interval because it is the reference: each interval is a rule's difference from the served LP, drawn around the rule's own value, so one that does not reach the served point is a difference the data can tell from zero",
    "source": "local/recode_merge_2026-12-02/holm/sweep_m/f1_supply/results_f1.out",
    "values": [
     {
@@ -433,7 +452,8 @@
      "ref_stock": 1.02,
      "ref_lost": 25.299
     }
-   ]
+   ],
+   "stored_not_live": "local/recode_merge_2026-12-02/holm/sweep_m/f1_supply/results_f1.out (dated 2026-12-03); local/recode_merge_2026-12-02/holm/sweep_m/inventory/inv.out (dated 2026-12-03)"
   },
   "fig_u_band_coverage": {
    "title": "Calibration of the Forecast Range: Stated against Actual Coverage",
@@ -526,7 +546,8 @@
      1727,
      191
     ]
-   }
+   },
+   "stored_not_live": "local/recode_merge_2026-12-02/holm/sweep_m/g2_intervals/calib.csv (dated 2026-12-03); local/recode_merge_2026-12-02/holm/sweep_m/g2_intervals/fig10.out (dated 2026-12-03)"
   },
   "fig_v_holm_127_alternatives": {
    "title": "One Hundred Twenty-Seven Alternatives Tested against the Served Method, with Holm Thresholds",
@@ -540,7 +561,8 @@
     "wins_surviving_holm": 0,
     "nominal_wins": [],
     "inert": 9
-   }
+   },
+   "stored_not_live": "local/recode_merge_2026-12-02/holm/sweep_m/holm4.json (dated 2026-12-03)"
   }
  }
 }

@@ -2,7 +2,8 @@
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
 MAICA AUDIT FIXES (Dated record (2026-12-04), Audrey: fix the four findings of the audit of Maica's push against Sir Catubag's notes;
-  uncommitted, not pushed, no database write, the plan and every pin untouched).
+  committed locally in 73f7592 with the rest of that day's dashboard work, then Main-Front-&-Back (Kelvin's afdd2dd, charts a-v)
+  merged in, STATE.md the only conflict (both records kept); no database write, the plan and every pin untouched).
   (1) Count check: follows the picked range (headline count against the one before it), the team's reviewed note is its only
   judgement, no "unresolved" verdict or unsourced ratio limits, and it lists what it cannot check (COUNT QUALITY below).
   (2) Weeks-of-cover histogram: axis titles (Products; Weeks of cover = stock on hand ÷ pieces sold per week), both sides of the
@@ -16,6 +17,28 @@ MAICA AUDIT FIXES (Dated record (2026-12-04), Audrey: fix the four findings of t
   Verified once at the end: frontend 438 of 438 tests, build, oxlint (no errors; 21 old unused-variable warnings in Dashboard.jsx);
   backend stock-bridge, count-quality, demo-rehearsal attestation and Chapter 4 tests 34 passed; figure_provenance GREEN.
   Not checked against live or in a browser: the count check reads live only after a deploy (Render has no such route yet).
+
+CHARTS a-v REGENERATED (Dated record (2026-12-04), Kelvin's brief; live read-only; NOT COMMITTED). reports/figures/colour/ (22 PNGs) and
+  FIGURES_COLOUR_MANIFEST.md come from one run on lp_run 11, 108 / 323,868; manifest marks g, l, r-v "from stored output, not live".
+  Gate: 265 checks, 117 disagree, as pinned. The colour manifest and TABLES_FROM_LIVE.md had stayed at the pre-merge plan since 2026-11-29.
+  New: reports/figures/HOW_WE_TESTED.md. fig_l draws 19 of 36 versions (team decision); fig_g/d/e/h/l/t captions rewritten.
+  OPEN: the newest Chapter 4 PDF read (17:22 that day) still prints the pre-merge plan and tables; held list in
+  local/figures_run_2026-12-04/HELD_LIST.md. fig_k's manifest title still says 175 (chart holds 167). No manuscript file was edited.
+  CHECK: check.sh --full on the local copy: 3,141 passed, 18 opt-in skipped, 0 failed; RED only on the pytest totals pin (not re-pinned).
+  ALSO (same day): reports/MODEL_SELECTION_EVIDENCE.xlsx, built from stored files only (builder local/model_selection_2026-12-04/).
+  Open: DEC-26 says the challengers tie with MA3; experiment_log.csv records a whole-period Win for the long-history average.
+  LATER SAME DAY: fig_k title now counts its rows (167); scripts, manifests and HOW_WE_TESTED.md committed; the changed chart images and
+  the workbook were not. Chapter .docx of 18:02 re-checked: charts differ only in fig_i's Sep and Dec WAPE and in the product counts
+  stated for fig_r (94 of 108) and fig_u (106 of 108); Table 4.2.9 still pre-merge. local/figures_run_2026-12-04/HELD_LIST_DOCX.md.
+  THEN: chart images committed; fig_r and fig_t footers read '94 simulated of the 108 planned products'. The scripts behind r, t, u, v are
+  tracked, verbatim, in reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/; their harness (simx.py, bar.py, policies.py,
+  build.py) and inputs stay under local/, so they do not run from a clone.
+
+RESULTS TABLE (Dated record (2026-12-04), Kelvin's brief; live read-only). Served system and the 21 models of
+  figs g and l backtested on the 176 forecastable and 97 order-plan products, Mar 2025 - Feb 2026; sheet "Results table" in
+  reports/MODEL_SELECTION_EVIDENCE.xlsx; per-product files reports/results_table_forecasts_*.csv (git-ignored); code in
+  local/results_table_2026-12-04/. Served reproduces fig_s exactly. Only the served row has the calendar factor and serving rules:
+  without them (stored run 25) its median MAPE is 35.4% and 32.3%, not 32.0% and 27.4%. So the table compares systems, not algorithms.
 
 MARCH ROLLED BACK ON LIVE WITH ACCOUNTS KEPT (Dated record (2026-12-04), later than the record below; it supersedes its LIVE NOW and
   AFTER DEPLOY lines). d051bee deployed on Render; Kelvin rolled March back from Data Management (batch_run: rollback done, exit 0, 79.9 s).
