@@ -78,6 +78,10 @@ export function getStockCountQuality(args = {}) {
   return getRange('count-quality', args, 'Failed to load stock count quality');
 }
 
+export function getStockBridge(args = {}) {
+  return getRange('stock-bridge', args, 'Failed to load stock bridge');
+}
+
 // Products that entered or left Class A against the same months a year before.
 export function getClassChanges(args = {}) {
   return getRange('class-changes', args, 'Failed to load Class A changes');

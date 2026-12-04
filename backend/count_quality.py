@@ -96,6 +96,13 @@ def _summarize(count_rows: list[dict], pieces_rows: list[dict], receipt_rows: li
         "below_1_2": sum(ratio < 1.2 for ratio in ratios),
         "above_3": sum(ratio > 3 for ratio in ratios),
     }
+    ratio_distribution = [
+        {"key": "below_1_2", "label": "<1.2x", "count": bands["below_1_2"]},
+        {"key": "1_2_to_1_8", "label": "1.2x–<1.8x", "count": sum(1.2 <= ratio < 1.8 for ratio in ratios)},
+        {"key": "1_8_to_2_2", "label": "1.8x–2.2x", "count": bands["1_8_to_2_2"]},
+        {"key": "2_2_to_3", "label": ">2.2x–3x", "count": sum(2.2 < ratio <= 3 for ratio in ratios)},
+        {"key": "above_3", "label": ">3x", "count": bands["above_3"]},
+    ]
 
     rows_by_period: dict[str, list[dict]] = defaultdict(list)
     for row in count_rows:
@@ -186,6 +193,7 @@ def _summarize(count_rows: list[dict], pieces_rows: list[dict], receipt_rows: li
             "excluded_nonpositive_or_missing_pieces": excluded,
             "median_ratio": median_ratio,
             "ratio_bands": bands,
+            "ratio_distribution": ratio_distribution,
         },
         "duplicate_codes": duplicate_codes,
         "location": location,

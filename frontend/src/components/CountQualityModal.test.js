@@ -55,6 +55,13 @@ const data = {
     excluded_nonpositive_or_missing_pieces: 0,
     median_ratio: 1.25,
     ratio_bands: { '1_8_to_2_2': 1, below_1_2: 1, above_3: 0 },
+    ratio_distribution: [
+      { key: 'below_1_2', label: '<1.2x', count: 1 },
+      { key: '1_2_to_1_8', label: '1.2x–<1.8x', count: 0 },
+      { key: '1_8_to_2_2', label: '1.8x–2.2x', count: 1 },
+      { key: '2_2_to_3', label: '>2.2x–3x', count: 0 },
+      { key: 'above_3', label: '>3x', count: 0 },
+    ],
   },
   duplicate_codes: [{ sku_code: 'SKU-1', rows: 2 }],
   location: {
@@ -90,6 +97,8 @@ test('the dialog shows ratio checks, data limitations, and signed receipt months
   const text = textOf(renderModal({ isOpen: true, onClose: () => {}, data }));
   assert.match(text, /Feb 2026 ÷ Jan 2026|x1\.25/);
   assert.match(text, /1\.8x–2\.2x/);
+  assert.match(text, /Feb ÷ Jan ratio distribution/);
+  assert.match(text, /1\.2x–&lt;1\.8x|1\.2x–<1\.8x/);
   assert.match(text, /SKU-1 · 2 rows/);
   assert.match(text, /Could not verify physical locations: The source records region, not a physical count-location identifier\. 3 of 3 February count rows have no region recorded/);
   assert.match(text, /No unit is recorded for each count row/);

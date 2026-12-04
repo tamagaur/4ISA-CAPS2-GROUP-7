@@ -17,7 +17,7 @@ import {
 import { PlanOrdersCard, PlanVsRuleCard } from './OrderCards';
 import { formatCompactPesos } from '../utils/formatters';
 import {
-  getClassChanges, getDashboardData, getIdleStock, getStockCountQuality, getStockDetail, peekDashboardData,
+  getClassChanges, getDashboardData, getIdleStock, getStockBridge, getStockCountQuality, getStockDetail, peekDashboardData,
 } from '../api/dashboard';
 import { CHART_COLORS } from '../theme/colors';
 import { ALL_PRINCIPALS, DEFAULT_PRINCIPAL, labelForPrincipal } from '../principals';
@@ -51,7 +51,7 @@ import ClassShareCard from './ClassShareCard';
 import { KpiBar, KpiSpark, KpiSplit, KpiTile, changePill } from './KpiTiles';
 import { changeVerdict } from '../utils/changeVerdict';
 import LocationCaveat from './ui/LocationCaveat';
-import { ForecastByProductTable, ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ShelfLifeCard, TiedUpCard } from './DashboardPieces';
+import { ForecastByProductTable, ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ShelfLifeCard, StockBridgeCard, TiedUpCard } from './DashboardPieces';
 import { MiniChanges, MiniForecastList, MiniOrderList, MiniShareBar, MiniStockLine, SectionHighlights } from './DashboardHighlights';
 import { formatCompactQty } from '../utils/formatters';
 import { demandHighlights } from '../utils/forecastHighlights';
@@ -721,6 +721,8 @@ const Dashboard = () => {
   const [showCountQuality, setShowCountQuality] = useState(false);
   const countQualityPrincipal = principal ?? DEFAULT_PRINCIPAL;
   const [countQualityState, setCountQualityState] = useState({ principal: null, data: null, loading: false, error: null });
+  const [stockDetailState, setStockDetailState] = useState({ key: null, data: null, loading: false, error: null });
+  const [stockBridgeState, setStockBridgeState] = useState({ key: null, data: null, loading: false, error: null });
   // The SSM target picked on the Summary card (103/105/108%), shared with the
   // Sales per year chart's dashed line and "to go" bar (2026-10-19). Null
   // until a level is picked: both then read the allocation's default_pct.
@@ -746,6 +748,8 @@ const Dashboard = () => {
   // separate GET /dashboard it fetched for that scope, are on branch
   // parked/all-principals-filter.
   const pagePrincipal = principal ?? DEFAULT_PRINCIPAL;
+  const stockBridgeRequestKey = `${pagePrincipal}|${startPeriod ?? ''}|${period ?? ''}`;
+  const stockDetailRequestKey = stockBridgeRequestKey;
 
   useEffect(() => {
     if (loadedKey === requestKey) return undefined;
@@ -779,6 +783,40 @@ const Dashboard = () => {
       });
     return () => { cancelled = true; };
   }, [countQualityPrincipal]);
+
+  useEffect(() => {
+    if (pagePrincipal !== 'unilever') {
+      setStockBridgeState({ key: stockBridgeRequestKey, data: null, loading: false, error: null });
+      return undefined;
+    }
+    let cancelled = false;
+    setStockBridgeState({ key: stockBridgeRequestKey, data: null, loading: true, error: null });
+    getStockBridge({ period, startPeriod, principal: pagePrincipal })
+      .then((res) => {
+        if (!cancelled) setStockBridgeState({ key: stockBridgeRequestKey, data: res, loading: false, error: null });
+      })
+      .catch((err) => {
+        if (!cancelled) setStockBridgeState({ key: stockBridgeRequestKey, data: null, loading: false, error: err.message });
+      });
+    return () => { cancelled = true; };
+  }, [stockBridgeRequestKey, pagePrincipal, period, startPeriod]);
+
+  useEffect(() => {
+    if (pagePrincipal !== 'unilever') {
+      setStockDetailState({ key: stockDetailRequestKey, data: null, loading: false, error: null });
+      return undefined;
+    }
+    let cancelled = false;
+    setStockDetailState({ key: stockDetailRequestKey, data: null, loading: true, error: null });
+    getStockDetail({ period, startPeriod, principal: pagePrincipal })
+      .then((res) => {
+        if (!cancelled) setStockDetailState({ key: stockDetailRequestKey, data: res, loading: false, error: null });
+      })
+      .catch((err) => {
+        if (!cancelled) setStockDetailState({ key: stockDetailRequestKey, data: null, loading: false, error: err.message });
+      });
+    return () => { cancelled = true; };
+  }, [stockDetailRequestKey, pagePrincipal, period, startPeriod]);
 
   useEffect(() => {
     if (!versusKey || loadedKey !== requestKey) return undefined;
@@ -2030,6 +2068,12 @@ const Dashboard = () => {
   const piecesSummary = data.pieces_summary || {};
   const soldPcs = piecesSummary.sold?.available ? piecesSummary.sold : null;
   const stockPcs = piecesSummary.stock?.available ? piecesSummary.stock : null;
+  const stockBridge = stockBridgeState.key === stockBridgeRequestKey
+    ? stockBridgeState
+    : { key: stockBridgeRequestKey, data: null, loading: pagePrincipal === 'unilever', error: null };
+  const stockDetail = stockDetailState.key === stockDetailRequestKey
+    ? stockDetailState
+    : { key: stockDetailRequestKey, data: null, loading: pagePrincipal === 'unilever', error: null };
   const countQuality = countQualityState.principal === countQualityPrincipal
     ? countQualityState
     : { principal: countQualityPrincipal, data: null, loading: countQualityPrincipal === 'unilever', error: null };
@@ -2604,7 +2648,21 @@ const Dashboard = () => {
                     countOn={planCount ? (planCount.counted_on ? dayLabel(planCount.counted_on) : periodLabel(planCount.period)) : null}
                     countFlag={planCount?.flag || null} />
                 )}
-                <HowFastCard series={data.pieces_series} caveat={data.location_caveat} earlier={prior?.data?.pieces_series?.points || []} />
+                <HowFastCard
+                  series={data.pieces_series}
+                  caveat={data.location_caveat}
+                  earlier={prior?.data?.pieces_series?.points || []}
+                  productDetail={stockDetail.data}
+                  productDetailLoading={stockDetail.loading}
+                  productDetailError={stockDetail.error}
+                />
+                {pagePrincipal === 'unilever' && (
+                  <StockBridgeCard
+                    data={stockBridge.data}
+                    loading={stockBridge.loading}
+                    error={stockBridge.error}
+                  />
+                )}
                 {/* The mockup's "In pesos · What is that stock worth?" (2026-11-30): the money above the plan's need beside
                     the stock with no sale, side by side, one height. */}
                 {(data.plan_gaps?.available || data.idle_stock) && (

@@ -30,6 +30,24 @@ COUNT QUALITY (2026-12-04; Dated record (2026-12-04)). The dashboard now compute
   Turnover is excluded when either endpoint count is flagged unusual or partial; weeks of cover is unchanged. No plan,
   forecast, migration, or other card changed.
 
+STOCK BRIDGE (2026-12-04; Dated record (2026-12-04)). The Dashboard has a read-only, month-selectable Unilever stock
+  waterfall in normalized pieces and up to five products ranked by absolute monthly stock change. No
+  SKU-level Unilever receipt source is recorded; receipts are implied as closing stock − opening stock + pieces sold,
+  so an unexplained remainder cannot be isolated. The chart notes the Ilocos Sur stock / La Union sales mismatch and hatches
+  months whose sales include generated sample data. The plan, forecast, and database schema are unchanged.
+
+HOW FAR OFF STATUS TAGS (2026-12-04; Dated record (2026-12-04)). Product rows and the full product list use the
+  shared status badge style for above requirement, below requirement, below safety stock, and SSM-rule comparisons.
+  These tags describe each product's measured status, not its cause.
+
+DASHBOARD VISUALS (2026-12-04; Dated record (2026-12-04)). The Summary's weeks-of-cover card now adds a per-product
+  distribution around the 3-week rule, using the existing stock-detail response; products without usable cover are
+  counted separately and generated-sales months are labelled. The excess-stock card shows the top-five share of pieces
+  and priced value, with unpriced products excluded from the value share. Count quality adds a Feb:Jan ratio
+  distribution using its existing audit thresholds. The stock bridge remains implied-receipts-only because no
+  SKU-level Unilever receipt source is recorded. The order waterfall and plan funnel are not added while Yuan's
+  prescriptive-claims hold remains open. No plan, forecast, migration, or database figure changed.
+
 plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   (THE MERGED PLAN, on the check copy ssm_check since 2026-12-02 Phase 2a (restored from local/recode_merge_2026-12-02/backup/
    full_backup_20261202T133946Z: live's backup full_backup_20261130T163346Z + migration 0083 + the 38 merged re-codes, built by

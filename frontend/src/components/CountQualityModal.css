@@ -73,6 +73,13 @@
 .count-quality-metrics > div { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; border-radius: 9px; background: var(--color-surface-sunken); }
 .count-quality-metrics span { color: var(--color-text-muted); font-size: .77rem; }
 .count-quality-metrics strong { color: var(--color-text-heading); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.count-quality-distribution { display: grid; gap: 7px; margin-top: 14px; }
+.count-quality-distribution h4 { margin: 0 0 2px; color: var(--color-text-heading); font-size: .84rem; }
+.count-quality-distribution-row { display: grid; grid-template-columns: minmax(88px, 120px) minmax(80px, 1fr) 42px; align-items: center; gap: 10px; font-size: .8rem; }
+.count-quality-distribution-row > span:first-child { color: var(--color-text-body); }
+.count-quality-distribution-row > strong { color: var(--color-text-heading); text-align: right; font-variant-numeric: tabular-nums; }
+.count-quality-distribution-track { height: 9px; overflow: hidden; border-radius: 999px; background: var(--color-surface-sunken); }
+.count-quality-distribution-track i { display: block; height: 100%; border-radius: inherit; background: var(--color-brand-primary); }
 .count-quality-muted { color: var(--color-text-muted) !important; }
 .count-quality-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .count-quality-checks h3 { grid-column: 1 / -1; }

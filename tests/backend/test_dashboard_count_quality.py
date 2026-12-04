@@ -115,6 +115,13 @@ def test_ratio_bands_use_the_requested_inclusive_and_exclusive_edges():
         "below_1_2": 1,
         "above_3": 1,
     }
+    assert result["comparison"]["ratio_distribution"] == [
+        {"key": "below_1_2", "label": "<1.2x", "count": 1},
+        {"key": "1_2_to_1_8", "label": "1.2x–<1.8x", "count": 1},
+        {"key": "1_8_to_2_2", "label": "1.8x–2.2x", "count": 2},
+        {"key": "2_2_to_3", "label": ">2.2x–3x", "count": 1},
+        {"key": "above_3", "label": ">3x", "count": 1},
+    ]
 
 
 def test_non_unilever_scope_is_explicitly_unavailable_without_database_reads():

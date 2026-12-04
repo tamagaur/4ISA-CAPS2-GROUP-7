@@ -15,6 +15,7 @@ import InfoTip from './InfoTip';
 import MonthTick, { MONTH_TICK_EXTRA_HEIGHT, monthName } from './MonthTick';
 import { CHART_COLORS } from '../theme/colors';
 import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
+import StatusBadge from './ui/StatusBadge';
 import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
 // The one line design every graph in the app wears (ui/lineDesign.jsx, ChartZoom's GRID_PROPS), 2026-11-30.
 import { COMPARISON_LINE, SOLID_LINE, ZONE_Z_INDEX, lineDots, lineHoverDot } from './ui/lineDesign';
@@ -27,6 +28,7 @@ import { FORECAST_WEEKS_PER_MONTH, LABEL_FORECAST, LABEL_SALES, NO_SALES, coverW
 import { CHANGE_WORDS, coverChange, coverStatus, monthsBack, weeksFromRule } from '../utils/coverVerdict';
 import './ui/viz.css';
 import './StockWorthCards.css';
+import './StockBridgeChart.css';
 import { localeOrDash } from '../utils/formatNumber';
 
 const pcs = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
@@ -302,6 +304,19 @@ const GAP_SORTS = [
   { key: 'up', label: 'Most above' },
   { key: 'down', label: 'Most short' },
 ];
+const GAP_STATUS = {
+  plan: {
+    more_than_needed: { label: 'Above requirement', tone: 'info' },
+    below_required: { label: 'Below requirement', tone: 'warning' },
+    could_run_out: { label: 'Below safety stock', tone: 'critical' },
+  },
+  rule: {
+    above_rule: { label: 'Above rule', tone: 'info' },
+    below_rule: { label: 'Below rule', tone: 'warning' },
+    at_rule: { label: 'At rule', tone: 'neutral' },
+  },
+};
+const gapStatus = (row, byPlan) => GAP_STATUS[byPlan ? 'plan' : 'rule'][byPlan ? row.status : row.status_rule] || null;
 export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel = null, planLabel = null, countOn = null, countFlag = null }) => {
   const [against, setAgainst] = useState('plan');
   const [listOpen, setListOpen] = useState(false);
@@ -343,9 +358,10 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
     {
       key: 'status',
       label: 'Status',
-      render: (row) => (byPlan
-        ? ({ more_than_needed: 'Above requirement', below_required: 'Below requirement', could_run_out: 'Below safety stock' }[row.status] || '—')
-        : ({ above_rule: 'Above rule', below_rule: 'Below rule', at_rule: 'At rule' }[row.status_rule] || '—')),
+      render: (row) => {
+        const status = gapStatus(row, byPlan);
+        return status ? <StatusBadge tone={status.tone}>{status.label}</StatusBadge> : '—';
+      },
     },
   ];
   const rows = viewRows.map((r) => {
@@ -353,6 +369,7 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
     const need = byPlan ? r.need : r.rule;
     const tone = byPlan ? STATUS_TONE[r.status] : RULE_TONE[r.status_rule] ?? null;
     const cls = r.class && ['A', 'B', 'C'].includes(r.class) ? r.class : null;
+    const status = gapStatus(r, byPlan);
     return {
       // The mockup's rows (2026-12-03): the ABC class as a coloured badge before the name; on hand and the baseline
       // on a second line under it, each figure labelled (adviser principle 3, "of what?"); the gap alone on the
@@ -361,6 +378,7 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
       tag: r.class || null, tagTone: cls ? `abc-${cls.toLowerCase()}` : null, tagTitle: r.class ? `Class ${r.class}` : null,
       detail: (
         <>
+          {status && <><StatusBadge tone={status.tone}>{status.label}</StatusBadge>{' '}</>}
           on hand {pcs(r.on_hand)} · {byPlan ? 'required' : 'rule'} {pcs(need)}
           {/* Adviser F6 (2026-11-09): a product missing from the count is marked, in red, where its 0 is shown. */}
           {r.in_count === false && <span className="diverging-detail-alert"> · not in the count · read as 0</span>}
@@ -488,7 +506,83 @@ const FlagKey = () => (
   </svg>
 );
 
-export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
+export const ProductCoverDistribution = ({ detail, loading = false, error = null }) => {
+  if (loading) return <p className="pieces-foot" role="status">Loading product weeks of cover…</p>;
+  if (error) return <p className="pieces-foot pieces-formula-missing" role="alert">Could not load product weeks of cover: {error}</p>;
+  const reason = detail?.blocked_reason || detail?.cover_blocked_reason;
+  if (reason) return <p className="pieces-foot">{reason}</p>;
+
+  const policyWeeks = detail?.policy_weeks;
+  const items = Array.isArray(detail?.items) ? detail.items : [];
+  const usable = items.filter((item) => typeof item.weeks_of_cover === 'number'
+    && Number.isFinite(item.weeks_of_cover) && item.weeks_of_cover >= 0);
+  if (!(typeof policyWeeks === 'number' && Number.isFinite(policyWeeks) && policyWeeks > 0) || usable.length === 0) {
+    return <p className="pieces-foot">No products have measurable weeks of cover for this stock count.</p>;
+  }
+
+  const step = policyWeeks / 3;
+  const formatWeeks = (value) => Number.isInteger(value) ? String(value) : value.toFixed(1);
+  const bins = Array.from({ length: 6 }, (_, index) => {
+    const lower = index * step;
+    const upper = (index + 1) * step;
+    const count = usable.filter((item) => item.weeks_of_cover >= lower
+      && (index === 5 || item.weeks_of_cover < upper)).length;
+    return {
+      label: index === 5 ? `≥${formatWeeks(lower)}` : `${formatWeeks(lower)}–<${formatWeeks(upper)}`,
+      count,
+      aboveRule: lower >= policyWeeks,
+    };
+  });
+  const maxCount = Math.max(1, ...bins.map((bin) => bin.count));
+  const unavailableCount = items.length - usable.length;
+  const periodLabel = detail.count_period ? monthOf(detail.count_period) : 'selected count';
+  const binDescription = bins.map((bin) => `${bin.label} weeks: ${bin.count} products`).join('; ');
+  const generatedSales = detail.generated_sales_month || detail.rests_on_generated_sales
+    || detail.practice_copy?.generated_months?.includes(detail.count_period);
+  const salesStatusUnknown = detail.practice_copy?.generated_months === null;
+
+  return (
+    <section className="fast-cover-distribution" aria-labelledby="product-cover-distribution-title">
+      <div className="fast-cover-heading">
+        <h3 id="product-cover-distribution-title">Weeks of cover across products</h3>
+        <span>{periodLabel}</span>
+        {generatedSales && <StatusBadge tone="warning">Sample data</StatusBadge>}
+        {!generatedSales && salesStatusUnknown && <StatusBadge tone="warning">Data status unknown</StatusBadge>}
+      </div>
+      <div
+        className="fast-cover-chart"
+        role="img"
+        aria-label={`Weeks of cover for ${usable.length} products in ${periodLabel}; dashed line marks SSM's ${policyWeeks}-week rule; ${binDescription}.`}
+      >
+        <div className="fast-cover-rule" style={{ left: '50%' }} aria-hidden="true">
+          <span>SSM&apos;s {policyWeeks}-week rule</span>
+        </div>
+        <div className="fast-cover-bars" aria-hidden="true">
+          {bins.map((bin) => (
+            <div className="fast-cover-column" key={bin.label} title={`${bin.label} weeks: ${bin.count} products`}>
+              <span className="fast-cover-count" style={{ bottom: `${(bin.count / maxCount) * 100}%` }}>{bin.count}</span>
+              <i
+                className={`fast-cover-bar${bin.aboveRule ? ' is-above' : ''}${bin.count === 0 ? ' is-empty' : ''}`}
+                style={{ height: `${(bin.count / maxCount) * 100}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="fast-cover-labels" aria-hidden="true">
+          {bins.map((bin) => <span key={bin.label}>{bin.label}</span>)}
+        </div>
+      </div>
+      <p className="pieces-foot">
+        {usable.length} of {items.length} counted products have usable cover.
+        {unavailableCount > 0 ? ` Cover is unavailable for ${unavailableCount} products (missing stock or no usable sales).` : ''}
+      </p>
+    </section>
+  );
+};
+
+export const HowFastCard = ({
+  series, caveat = null, earlier = [], productDetail = null, productDetailLoading = false, productDetailError = null,
+}) => {
   if (!series?.available) return null;
   const w = series.policy_weeks;
   // The count before the range's first month (served), so the first month has an average stock too.
@@ -709,6 +803,7 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
             <span><LineKey color={RULE} dash />SSM&apos;s {w}-week rule (aim: stock near this line)</span>
           </div>
         </div>
+        <ProductCoverDistribution detail={productDetail} loading={productDetailLoading} error={productDetailError} />
       </div>
         <div className="pieces-formulas fast-formulas">
           <div>
@@ -738,6 +833,172 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
         {(last.unusual || last.partial) && <p>The {last.label} count is flagged: {last.unusual || last.partial}</p>}
         {caveat && <p>Stock and sales come from different places: {caveat}.</p>}
       </HowMeasured>
+    </Card>
+  );
+};
+
+const signedPcs = (value) => (value == null ? '—' : `${value > 0 ? '+' : ''}${pcs(value)} pcs`);
+
+const StockBridgeWaterfall = ({ bridge, title, generated = false }) => {
+  const opening = bridge.opening_stock;
+  const receipts = bridge.implied_receipts;
+  const sold = bridge.pieces_sold;
+  const closing = bridge.closing_stock;
+  const afterReceipts = opening + receipts;
+  const afterSales = afterReceipts - sold;
+  const maxValue = Math.max(opening, afterReceipts, afterSales, closing, 1) * 1.12;
+  const top = 24;
+  const bottom = 158;
+  const plotHeight = bottom - top;
+  const y = (value) => bottom - (value / maxValue) * plotHeight;
+  const x = [92, 224, 356, 488];
+  const barWidth = 52;
+  const bars = [
+    { key: 'opening', label: 'Opening stock', base: 0, end: opening, color: '#3478B8', amount: opening },
+    {
+      key: 'receipts', label: 'Implied receipts', base: Math.min(opening, afterReceipts), end: Math.max(opening, afterReceipts),
+      color: receipts >= 0 ? '#3A8D68' : '#C45151', amount: receipts,
+    },
+    {
+      key: 'sold', label: 'Pieces sold', base: Math.min(afterReceipts, afterSales), end: Math.max(afterReceipts, afterSales),
+      color: sold >= 0 ? '#C45151' : '#3A8D68', amount: -sold,
+    },
+    { key: 'closing', label: 'Closing stock', base: 0, end: closing, color: '#3478B8', amount: closing },
+  ];
+  const running = [opening, afterReceipts, afterSales];
+  const hatchId = `stock-bridge-hatch-${String(title).replace(/[^a-zA-Z0-9]/g, '-')}`;
+
+  return (
+    <div className="stock-bridge-waterfall">
+      <svg viewBox="0 0 620 208" role="img" aria-label={title}>
+        <title>{title}</title>
+        <defs>
+          <pattern id={hatchId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="7" height="7" fill="#FFFFFF" fillOpacity="0.24" />
+            <rect width="2" height="7" fill="#27364B" fillOpacity="0.55" />
+          </pattern>
+        </defs>
+        {[0, 0.5, 1].map((fraction) => {
+          const value = maxValue * fraction;
+          const yAt = y(value);
+          return (
+            <g key={fraction}>
+              <line x1="62" x2="568" y1={yAt} y2={yAt} className="stock-bridge-gridline" />
+              <text x="54" y={yAt + 4} textAnchor="end" className="stock-bridge-tick">{pcs(value)}</text>
+            </g>
+          );
+        })}
+        <text x="8" y="17" className="stock-bridge-axis-title">Pieces</text>
+        {running.map((value, index) => (
+          <line
+            key={`connector-${index}`}
+            x1={x[index] + barWidth}
+            x2={x[index + 1]}
+            y1={y(value)}
+            y2={y(value)}
+            className="stock-bridge-connector"
+          />
+        ))}
+        {bars.map((bar, index) => {
+          const barY = y(bar.end);
+          const barBottom = y(bar.base);
+          const height = Math.max(0, barBottom - barY);
+          return (
+            <g key={bar.key}>
+              {height > 0 && (
+                <>
+                  <rect x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={bar.color} />
+                  {generated && <rect x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={`url(#${hatchId})`} />}
+                </>
+              )}
+              <text x={x[index] + barWidth / 2} y={Math.max(14, barY - 5)} textAnchor="middle" className="stock-bridge-value">
+                {signedPcs(bar.amount)}
+              </text>
+              <text x={x[index] + barWidth / 2} y="180" textAnchor="middle" className="stock-bridge-label">{bar.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+};
+
+export const StockBridgeCard = ({ data = null, loading = false, error = null }) => {
+  const months = data?.months || [];
+  const [selectedPeriod, setSelectedPeriod] = useState(null);
+  const selected = months.find((month) => month.period === selectedPeriod)
+    || [...months].reverse().find((month) => month.available)
+    || months[months.length - 1]
+    || null;
+  const controls = months.length > 0 ? (
+    <label className="stock-bridge-month-select">
+      <span>Month</span>
+      <select value={selected?.period || ''} onChange={(event) => setSelectedPeriod(event.target.value)} aria-label="Stock bridge month">
+        {months.map((month) => (
+          <option key={month.period} value={month.period}>
+            {month.label}{month.generated_sales_month ? ' · sample data' : ''}{!month.available ? ' · no bridge' : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  ) : null;
+
+  return (
+    <Card title="Stock bridge" tag="Unilever · pieces" controls={controls} className="stock-bridge-card">
+      {loading && <p className="dashboard-empty-note" role="status">Loading monthly stock bridge…</p>}
+      {!loading && error && <p className="stock-bridge-error" role="alert">Could not load stock bridge: {error}</p>}
+      {!loading && !error && !data?.available && (
+        <p className="dashboard-empty-note" role="status">{data?.reason || 'Stock bridge is unavailable.'}</p>
+      )}
+      {!loading && !error && data?.available && selected && (
+        <>
+          {!selected.available ? (
+            <p className="dashboard-empty-note" role="status">{selected.reason}</p>
+          ) : (
+            <>
+              {selected.generated_sales_month && (
+                <p className="stock-bridge-sample-note">Sample-data sales are included for {selected.label}; the bars are hatched.</p>
+              )}
+              <StockBridgeWaterfall
+                bridge={selected}
+                title={`${selected.label} stock bridge`}
+                generated={selected.generated_sales_month}
+              />
+              <div className="stock-bridge-legend" aria-label="Chart legend">
+                <span><i className="stock-bridge-key is-stock" />Opening and closing stock</span>
+                <span><i className="stock-bridge-key is-receipt" />Implied receipts</span>
+                <span><i className="stock-bridge-key is-sales" />Pieces sold</span>
+                {selected.generated_sales_month && <span><i className="stock-bridge-key is-sample" />Generated sample sales</span>}
+              </div>
+              <p className="stock-bridge-note">{data.receipts_note}</p>
+              <p className="stock-bridge-note">{data.territory_note}</p>
+              <section className="stock-bridge-products" aria-labelledby="stock-bridge-products-title">
+                <div className="stock-bridge-products-heading">
+                  <h5 id="stock-bridge-products-title">Top products by stock change</h5>
+                  <p>{data.product_ranking_basis}</p>
+                </div>
+                {selected.top_products?.length ? (
+                  <div className="stock-bridge-product-grid">
+                    {selected.top_products.map((product) => (
+                      <article key={product.product_key} className="stock-bridge-product">
+                        <h6>{product.sku_id || 'Product'}{product.product_name ? ` · ${product.product_name}` : ''}</h6>
+                        <p className="stock-bridge-change">Stock change: {signedPcs(product.stock_change)}</p>
+                        <StockBridgeWaterfall
+                          bridge={product}
+                          title={`${product.sku_id || 'Product'} ${selected.label} stock bridge`}
+                          generated={selected.generated_sales_month}
+                        />
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="dashboard-empty-note">No products have both counts and a usable sales quantity for this month.</p>
+                )}
+              </section>
+            </>
+          )}
+        </>
+      )}
     </Card>
   );
 };
@@ -788,6 +1049,17 @@ export const TiedUpCard = ({ gaps, countLabel = null, planLabel = null, countOn 
     return <Unavailable title="Money tied up above the plan's need" reason="No priced stock above the plan's need for this scope." />;
   }
   const over = gaps.more_than_needed;
+  const topPieceRows = [...(gaps.rows_all || [])]
+    .filter((row) => row.gap_plan > 0)
+    .sort((a, b) => b.gap_plan - a.gap_plan)
+    .slice(0, 5);
+  const topValueRows = (Array.isArray(tied.items) ? tied.items : tied.top || []).slice(0, 5);
+  const pieceShare = over.pieces > 0 && topPieceRows.length > 0
+    ? topPieceRows.reduce((total, row) => total + row.gap_plan, 0) / over.pieces * 100
+    : null;
+  const valueShare = tied.total > 0 && topValueRows.length > 0
+    ? topValueRows.reduce((total, row) => total + row.value, 0) / tied.total * 100
+    : null;
   const rows = [
     ...tied.top.map((r, i) => ({ key: r.sku_id, name: r.product_name || r.sku_id, detail: r.product_name ? r.sku_id : null, pieces: r.pieces_above, value: r.value, rank: i + 1 })),
     ...(tied.others?.products ? [{ key: 'others', name: `Others (${tied.others.products} products)`, pieces: tied.others.pieces, value: tied.others.value, muted: true }] : []),
@@ -806,6 +1078,13 @@ export const TiedUpCard = ({ gaps, countLabel = null, planLabel = null, countOn 
         <strong>{over.products} of {gaps.products} products</strong>
       </CardLede>
       <p className="pieces-foot">{line}</p>
+      {(pieceShare != null || valueShare != null) && (
+        <p className="stock-concentration-callout">
+          {pieceShare != null && <>Top {topPieceRows.length} by pieces hold <strong>{pieceShare.toFixed(0)}%</strong> of excess pieces. </>}
+          {valueShare != null && <>Top {topValueRows.length} by priced value hold <strong>{valueShare.toFixed(0)}%</strong> of valued excess.</>}
+          {tied.unpriced_products > 0 && ` Value share excludes ${tied.unpriced_products} unpriced product${tied.unpriced_products === 1 ? '' : 's'}.`}
+        </p>
+      )}
       <WorthTable piecesLabel="Pieces above" rows={rows} />
       <p className="pieces-foot is-method">Value of inventory: pieces above × last purchase price, {VALUE_ESTIMATE}.{unpriced}</p>
       {list && (

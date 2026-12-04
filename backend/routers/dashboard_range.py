@@ -18,6 +18,7 @@ the `mart` schema (migration 0041, backend/marts.py).
     GET /dashboard/stock-detail   every product in the count at the range's end: stock value,
                                   weekly sales, weeks of cover, pesos above SSM's 3-week rule
     GET /dashboard/count-quality the Jan/Feb 2026 Unilever count audit and implied receipts
+    GET /dashboard/stock-bridge  month-selectable Unilever stock waterfalls and top SKU changes
     GET /dashboard/product-sales  product x month sales, real and filled, each labelled (Del
                                   Monte's product split, DEC-31, is served here: hole H4)
     GET /dashboard/forecast-runs  the forecast history the accuracy figures come from
@@ -37,6 +38,7 @@ from analytics.classification.abc import TIER_A_CUTOFF, TIER_B_CUTOFF, pareto_ch
 from analytics.params import DEAD_SKU_MONTHS, REVIEW_OVER_RUN_MONTHS
 from backend import batch, marts
 from backend.count_quality import stock_count_quality
+from backend.stock_bridge import stock_bridge as build_stock_bridge
 from backend.data_mode import PREVIEW, get_data_mode, preview_block
 from backend.periods import PERIOD_PATTERN
 from backend.deps import TokenPayload, get_db
@@ -68,6 +70,23 @@ def get_stock_count_quality(
 ) -> dict:
     """The read-only count-quality detail behind the Dashboard's Stock on hand card."""
     return stock_count_quality(db, normalize_principal(principal) or "all")
+
+
+@router.get("/stock-bridge", dependencies=[Depends(require_permission("dashboard.view"))])
+@cached("GET /dashboard/stock-bridge")
+def get_stock_bridge(
+    period: str | None = PeriodQuery,
+    start_period: str | None = StartQuery,
+    principal: str | None = PrincipalQuery,
+    mode: str = Depends(get_data_mode),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Monthly Unilever stock bridges, with receipts inferred when no SKU receipt source exists."""
+    scope = normalize_principal(principal) or "all"
+    if scope != "unilever":
+        return {"available": False, "reason": "The stock bridge is available for Unilever only."}
+    start, end = resolve_range(db, period, start_period, scope)
+    return build_stock_bridge(db, start, end, mode)
 
 
 def resolve_range(db: Session, period: str | None, start_period: str | None, scope: str) -> tuple[str, str]:

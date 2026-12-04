@@ -16,6 +16,8 @@ const CountQualityModal = ({ isOpen, onClose, loading = false, error = null, dat
 
   const comparison = data?.comparison;
   const bands = comparison?.ratio_bands || {};
+  const distribution = comparison?.ratio_distribution || [];
+  const maxDistributionCount = Math.max(1, ...distribution.map((band) => Number(band.count) || 0));
   const receipts = data?.implied_receipts || [];
   const negativeMonths = receipts.filter((row) => row.negative_month);
 
@@ -66,6 +68,20 @@ const CountQualityModal = ({ isOpen, onClose, loading = false, error = null, dat
                 <div><span>Below 1.2x</span><strong>{number(bands.below_1_2)}</strong></div>
                 <div><span>Above 3x</span><strong>{number(bands.above_3)}</strong></div>
               </div>
+              {distribution.length > 0 && (
+                <div className="count-quality-distribution" aria-label="Feb to Jan count ratio distribution">
+                  <h4>Feb ÷ Jan ratio distribution</h4>
+                  {distribution.map((band) => (
+                    <div className="count-quality-distribution-row" key={band.key}>
+                      <span>{band.label}</span>
+                      <span className="count-quality-distribution-track" aria-hidden="true">
+                        <i style={{ width: `${(Number(band.count || 0) / maxDistributionCount) * 100}%` }} />
+                      </span>
+                      <strong>{number(band.count)}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
               <p className="count-quality-muted">
                 Products counted: {monthLabel(data.previous_period)} {number(data.counts?.previous_products)} · {monthLabel(data.current_period)} {number(data.counts?.current_products)}.
                 Missing Jan: {number(comparison.missing_previous_count)} · missing Feb: {number(comparison.missing_current_count)}.

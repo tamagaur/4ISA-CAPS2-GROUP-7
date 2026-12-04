@@ -1960,6 +1960,20 @@
 .fast-layout { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px 24px; }
 .fast-main { flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .fast-chart { min-width: 0; }
+.fast-cover-distribution { margin-top: 6px; padding-top: 12px; border-top: 1px solid #E7EBF0; }
+.fast-cover-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fast-cover-heading h3 { margin: 0; color: #334155; font-size: 13px; font-weight: 700; }
+.fast-cover-heading > span { color: #64748B; font-size: 11px; }
+.fast-cover-chart { position: relative; height: 174px; margin-top: 8px; }
+.fast-cover-bars { position: absolute; inset: 25px 4px 28px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.fast-cover-column { position: relative; min-width: 0; height: 100%; }
+.fast-cover-count { position: absolute; z-index: 2; left: 50%; color: #475569; font-size: 10px; line-height: 1; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.fast-cover-bar { position: absolute; right: 20%; bottom: 0; left: 20%; min-height: 2px; border-radius: 4px 4px 0 0; background: #94A3B8; }
+.fast-cover-bar.is-above { background: #5B5FEF; }
+.fast-cover-bar.is-empty { min-height: 0; }
+.fast-cover-rule { position: absolute; z-index: 1; top: 24px; bottom: 28px; border-left: 2px dashed #D97706; pointer-events: none; }
+.fast-cover-rule span { position: absolute; top: -19px; left: 0; padding: 1px 4px; background: var(--color-surface, #fff); color: #92400E; font-size: 10px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+.fast-cover-labels { position: absolute; right: 4px; bottom: 0; left: 4px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; color: #64748B; font-size: 9px; text-align: center; }
 .fast-formulas { flex: 2 1 300px; }
 .fast-formulas > div { flex: 1 1 auto; justify-content: center; }
 .fast-formulas > .pieces-formula-note { flex: none; }
