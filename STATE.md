@@ -6,7 +6,7 @@ MARCH ROLLED BACK ON LIVE WITH ACCOUNTS KEPT (Dated record (2026-12-04), later t
   Read afterwards: no demo_revert schema, 0 labelled rows, plan 2026-03 108 / 61 ordering / 323,868, 5 users and the users counter 72 kept.
   Then, approved by Kelvin, two live writes from this laptop at d051bee: forecast_challenger backtest 2025-03..2026-02 5,941 rows and cycle
   2026-03 501 rows, gap 0 on both reproduce checks. scripts/check.sh --fast --live: GREEN, 8 of 8. Render restart: Kelvin's to do.
-  Rollback dialog text corrected (accounts stay): committed, not pushed. lp_direct_apply_grant stays excluded (Kelvin). kelvin-be merge
+  Rollback dialog text corrected (accounts stay): pushed the same day. lp_direct_apply_grant stays excluded (Kelvin). kelvin-be merge
   still waits for Maica.
 
 ROLLBACK KEEPS ACCOUNTS; A LOAD WRITES THE OTHER MODELS (Dated record (2026-12-04), Kelvin's brief; no write to live, no rollback run).
