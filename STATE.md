@@ -17,7 +17,7 @@ CHARTS a-v REGENERATED (Dated record (2026-12-04), Kelvin's brief; live read-onl
   tracked, verbatim, in reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/; their harness (simx.py, bar.py, policies.py,
   build.py) and inputs stay under local/, so they do not run from a clone.
 
-RESULTS TABLE (Dated record (2026-12-04), Kelvin's brief; live read-only; STATE.md edit NOT COMMITTED). Served system and the 21 models of
+RESULTS TABLE (Dated record (2026-12-04), Kelvin's brief; live read-only). Served system and the 21 models of
   figs g and l backtested on the 176 forecastable and 97 order-plan products, Mar 2025 - Feb 2026; sheet "Results table" in
   reports/MODEL_SELECTION_EVIDENCE.xlsx; per-product files reports/results_table_forecasts_*.csv (git-ignored); code in
   local/results_table_2026-12-04/. Served reproduces fig_s exactly. Only the served row has the calendar factor and serving rules:
