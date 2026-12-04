@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import Modal from './Modal';
 import ProductName from './ProductName';
+import Pagination from './Pagination';
 import InfoTip from './InfoTip';
 import { ClassBadge } from './ui/StatusBadge';
 import MonthTick, { MONTH_TICK_EXTRA_HEIGHT, monthName } from './MonthTick';
@@ -49,8 +50,25 @@ const signedPesos = (value) => (isMissing(value) ? NOT_COLLECTED : `${value >= 0
 export const ProductListModal = ({
   isOpen, onClose, title, lede, subtitle, columns, rows, loading, error, footnote, onOpenProduct, openLabel,
   firstColumnLabel = 'Product',
+  pageSize: initialPageSize = null,
+  pageSizeOptions = [10, 25, 50],
+  paginationIdPrefix,
 }) => {
+  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPageSize, setCurrentPageSize] = useState(initialPageSize);
+
+  useEffect(() => {
+    if (isOpen) setCurrentPage(1);
+  }, [isOpen]);
+
   if (!isOpen) return null;
+  const paginationEnabled = Number.isInteger(currentPageSize) && currentPageSize > 0;
+  const totalPages = paginationEnabled ? Math.max(1, Math.ceil(rows.length / currentPageSize)) : 1;
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const visibleRows = paginationEnabled
+    ? rows.slice((safeCurrentPage - 1) * currentPageSize, safeCurrentPage * currentPageSize)
+    : rows;
+
   return (
     <Modal
       isOpen={isOpen}
@@ -86,7 +104,7 @@ export const ProductListModal = ({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {visibleRows.map((row) => (
                 <tr key={row.sku_id || row.product_key || row.product_name}>
                   <td className="at-risk-col-product">
                     <ProductName
@@ -102,6 +120,21 @@ export const ProductListModal = ({
             </tbody>
           </table>
         </div>
+      )}
+      {paginationEnabled && rows.length > currentPageSize && (
+        <Pagination
+          currentPage={safeCurrentPage}
+          totalPages={totalPages}
+          totalItems={rows.length}
+          pageSize={currentPageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setCurrentPageSize(size);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={pageSizeOptions}
+          idPrefix={paginationIdPrefix}
+        />
       )}
       <div className="at-risk-footer">
         {footnote && <p className="at-risk-footnote">{footnote}</p>}

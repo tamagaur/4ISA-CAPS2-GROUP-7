@@ -304,6 +304,8 @@ const GAP_SORTS = [
 ];
 export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel = null, planLabel = null, countOn = null, countFlag = null }) => {
   const [against, setAgainst] = useState('plan');
+  const [listOpen, setListOpen] = useState(false);
+  const [listRows, setListRows] = useState([]);
   if (!gaps?.available) return <Unavailable title="How far off is each product?" reason="No order plan for this scope." />;
   const byPlan = against === 'plan';
   // The colour is read on the same baseline as the gap (Yuan, 2026-12-02): against the plan, above / below the required
@@ -312,6 +314,40 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
   const STATUS_TONE = { more_than_needed: 'over', below_required: 'low', could_run_out: 'out' };
   const RULE_TONE = { above_rule: 'over', below_rule: 'low', at_rule: null };
   const viewRows = byPlan ? gaps.by_plan : gaps.by_rule;
+  const openAll = (sortedRows) => {
+    const sourceRows = new Map(viewRows.map((row) => [row.sku_id, row]));
+    setListRows(sortedRows.map((row) => sourceRows.get(row.key)).filter(Boolean));
+    setListOpen(true);
+  };
+  const listColumns = [
+    { key: 'class', label: 'ABC class', render: (row) => (row.class ? `Class ${row.class}` : '—') },
+    {
+      key: 'on-hand',
+      label: 'On hand',
+      render: (row) => `${pcs(row.on_hand)} pcs${row.in_count === false ? ' · not in count' : ''}`,
+    },
+    {
+      key: 'baseline',
+      label: byPlan ? 'Required on hand' : 'SSM’s rule',
+      sub: byPlan ? 'forecast + target' : `${policyWeeks} weeks of forecast`,
+      render: (row) => `${pcs(byPlan ? row.need : row.rule)} pcs`,
+    },
+    {
+      key: 'difference',
+      label: 'Difference',
+      render: (row) => {
+        const gap = byPlan ? row.gap_plan : row.gap_rule;
+        return `${gap >= 0 ? '+' : '−'}${pcs(Math.abs(gap))} pcs`;
+      },
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (row) => (byPlan
+        ? ({ more_than_needed: 'Above requirement', below_required: 'Below requirement', could_run_out: 'Below safety stock' }[row.status] || '—')
+        : ({ above_rule: 'Above rule', below_rule: 'Below rule', at_rule: 'At rule' }[row.status_rule] || '—')),
+    },
+  ];
   const rows = viewRows.map((r) => {
     const gap = byPlan ? r.gap_plan : r.gap_rule;
     const need = byPlan ? r.need : r.rule;
@@ -370,6 +406,7 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
         // Bars grow out from 0 on every sort and plan / rule switch (2026-12-03, Kelvin); short, and off for reduced motion.
         animate
         animateKey={against}
+        onSeeAll={openAll}
         // The unit and the baseline's definition on the chart itself (adviser principles 1 and 3); one word for each
         // baseline across the headline, rows, axis and legend: "required on hand" and "SSM's rule".
         axisLabel={byPlan ? 'Pieces against required on hand (forecast + target)' : `Pieces against SSM’s ${policyWeeks}-week rule (${LABEL_FORECAST})`}
@@ -397,6 +434,20 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
         <p>{gaps.basis}</p>
         {caveat && <p>Stock and sales come from different places: {caveat}.</p>}
       </HowMeasured>
+      <ProductListModal
+        isOpen={listOpen}
+        onClose={() => setListOpen(false)}
+        title={`All ${listRows.length.toLocaleString()} products`}
+        subtitle={planLine}
+        columns={listColumns}
+        rows={listRows}
+        pageSize={10}
+        pageSizeOptions={[10, 25, 50]}
+        paginationIdPrefix="how-far-off-products"
+        footnote={byPlan
+          ? 'Difference = on hand − required on hand (this month’s forecast + target). Products missing from the count are treated as having 0 stock.'
+          : `Difference = on hand − SSM’s ${policyWeeks}-week forecast cover. Products missing from the count are treated as having 0 stock.`}
+      />
     </Card>
   );
 };
