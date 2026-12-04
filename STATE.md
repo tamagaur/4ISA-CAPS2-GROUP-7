@@ -35,8 +35,8 @@ COUNT QUALITY LOCAL SERVING (2026-12-04; Dated record (2026-12-04)). The local f
   expected throwaway data directory, copy record, and local backup were not found, and PostgreSQL 17 tools are absent.
   Do not start the API with the repository `.env`: `backend/deps.py` uses an autocommit GET pool, not a transaction-scoped
   READ ONLY transaction. No env files were changed and no server was started. Local serving is blocked pending an approved
-  local database source or a separately scoped read-only live connection. The screenshot's dashboard simplifications are
-  deferred until this is resolved.
+  local database source or a separately scoped read-only live connection. Dashboard visual simplifications were
+  implemented locally on 2026-12-04 and do not depend on the unavailable count-quality route.
 
 STOCK BRIDGE (2026-12-04; Dated record (2026-12-04)). The Dashboard has a read-only, month-selectable Unilever stock
   waterfall in normalized pieces and up to five products ranked by absolute monthly stock change. No

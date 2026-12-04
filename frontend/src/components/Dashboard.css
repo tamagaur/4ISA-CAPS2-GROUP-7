@@ -714,6 +714,40 @@
   }
 }
 
+.dash-confidence-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-warning-border, #f0d38a);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg, #fdf6e3);
+  color: var(--color-text-strong, #3f3a2e);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.dash-confidence-strip > svg {
+  flex: none;
+  color: var(--color-warning-fg, #a87b1a);
+}
+
+.dash-confidence-title {
+  white-space: nowrap;
+}
+
+.dash-confidence-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.dash-confidence-trigger {
+  color: var(--color-warning-fg, #7a4b0b);
+  font-size: inherit;
+}
+
 .band-link {
   display: inline-flex;
   align-items: center;
@@ -839,27 +873,6 @@
 
 .dash-kind-row .dash-basis + .dash-kind {
   margin-left: 0;
-}
-
-/* The selected range has months with no sales on record. */
-.dash-gap-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 16px;
-  padding: 10px 14px;
-  border: 1px solid #F6E1B8;
-  border-radius: var(--radius-md);
-  background: #FFF8EB;
-  box-shadow: var(--shadow-nested);
-  font-size: 13px;
-  line-height: 1.45;
-  color: #7A4B0B;
-}
-
-.dash-gap-note svg {
-  flex: none;
-  margin-top: 2px;
 }
 
 /* "What happened?": the Annual View bars beside the Sales vs Inventory
@@ -1299,10 +1312,6 @@
   gap: 12px;
 }
 
-.dash-top .dash-gap-note {
-  margin: 0;
-}
-
 /* The Summary section's context: which top sellers, and which stock count. */
 .dash-context-row {
   display: flex;
@@ -1428,13 +1437,6 @@
   margin: 6px 0 0;
   font-size: 0.85rem;
   line-height: 1.5;
-}
-
-/* Spacing: the page's 28px gap does the work between blocks, so the stale
-   note drops its own bottom margin, and the Class A caption sits close
-   above the KPI cards it describes (it is their caption, not a section). */
-.dashboard-body > .dash-stale-note {
-  margin-bottom: 0;
 }
 
 .dashboard-body > .tier-basis-label {
@@ -1996,11 +1998,6 @@
 .pf-selective { font-size: 13px; color: #475569; margin: 4px 0 0; }
 
 /* Could the extra stock spoil? and the inputs boxes (2026-11-30, the adviser's 0:24-0:27 and 0:52 / 0:03 comments). */
-.pieces-shelf-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
-.pieces-shelf-split > div { border: 1px solid; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #475569; }
-.pieces-shelf-split b { font-size: 13.5px; }
-.pieces-shelf-split .is-expiring { border-color: #F2D49B; background: #FFFBF2; } .pieces-shelf-split .is-expiring b { color: #8A5300; }
-.pieces-shelf-split .is-keeping { border-color: #BFD3EA; background: #F4F8FD; } .pieces-shelf-split .is-keeping b { color: #1E4E8C; }
 .pieces-table.is-shelf { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .pieces-table-name small { font-size: 12px; color: #64748B; }
 /* Money tied up and Stock with no sale (2026-12-03): the full product name reads without hovering at 1366 px. The name

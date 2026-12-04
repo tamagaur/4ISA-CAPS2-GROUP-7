@@ -7,14 +7,18 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 let server;
 let renderCover;
 let renderTiedUp;
+let renderShelfLife;
+let renderOrderRecipe;
 
 const ENTRY = 'virtual:dashboard-visuals-render';
 const ENTRY_SOURCE = [
   "import React from 'react';",
   "import { renderToStaticMarkup } from 'react-dom/server';",
-  "import { ProductCoverDistribution, TiedUpCard } from '/src/components/DashboardPieces.jsx';",
+  "import { OrderRecipe, ProductCoverDistribution, ShelfLifeCard, TiedUpCard } from '/src/components/DashboardPieces.jsx';",
   'export const renderCover = (props) => renderToStaticMarkup(React.createElement(ProductCoverDistribution, props));',
   'export const renderTiedUp = (props) => renderToStaticMarkup(React.createElement(TiedUpCard, props));',
+  'export const renderShelfLife = (props) => renderToStaticMarkup(React.createElement(ShelfLifeCard, props));',
+  'export const renderOrderRecipe = (props) => renderToStaticMarkup(React.createElement(OrderRecipe, props));',
 ].join(String.fromCharCode(10));
 const entryPlugin = {
   name: 'dashboard-visuals-render',
@@ -28,7 +32,7 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
-  ({ renderCover, renderTiedUp } = await server.ssrLoadModule(ENTRY));
+  ({ renderCover, renderTiedUp, renderShelfLife, renderOrderRecipe } = await server.ssrLoadModule(ENTRY));
 });
 after(async () => { await server?.close(); });
 
@@ -90,4 +94,57 @@ test('excess concentration separates piece shares from priced-value shares', () 
   assert.match(text, /Top 5 by pieces hold 80% of excess pieces/);
   assert.match(text, /Top 5 by priced value hold 90% of valued excess/);
   assert.match(text, /Value share excludes 1 unpriced product\./);
+});
+
+test('shelf-life category lists are behind a tooltip and only five food rows are shown', () => {
+  const rows = Array.from({ length: 8 }, (_, i) => ({
+    sku_id: `sku-${i + 1}`,
+    product_name: `Food ${i + 1}`,
+    category: 'Food',
+    weeks_of_cover: 6,
+    pieces_above_rule: 100,
+    value_above_rule: 200,
+  }));
+  const html = renderShelfLife({
+    risk: {
+      available: true,
+      expiring: { products: 8, pieces: 800, value: 1600 },
+      keeping: { products: 2, pieces: 100, value: 200 },
+      unknown: { products: 1, pieces: 50, value: 100, categories: ['MISC'] },
+      product_set: 'current',
+      expiring_categories: ['BISCUITS', 'CANNED FOOD'],
+      keeping_categories: ['DETERGENT', 'SOAP'],
+      policy_weeks: 3,
+      at_risk: rows,
+      at_risk_more: 2,
+      cover_formula: 'stock ÷ forecast',
+      basis: 'Test basis.',
+    },
+  });
+  const text = textOf(html);
+  assert.equal((html.match(/class="pieces-table-name"/g) || []).length, 5);
+  assert.match(text, /View category assumptions/);
+  assert.match(text, /BISCUITS, CANNED FOOD/);
+  assert.match(text, /DETERGENT, SOAP/);
+  assert.match(text, /MISC/);
+  assert.match(text, /And 5 more food products/);
+});
+
+test('order layers are explained by the legend instead of repeated labels inside the bars', () => {
+  const html = renderOrderRecipe({
+    rows: [{
+      sku: 'sku-1',
+      product: 'Test product',
+      forecast: 100,
+      target: 200,
+      safetyStock: 50,
+      stock: 50,
+      orderQty: 150,
+    }],
+  });
+  const text = textOf(html);
+  assert.match(text, /Demand 100/);
+  assert.match(text, /Safety stock 50/);
+  assert.match(text, /Rest of target 150/);
+  assert.doesNotMatch(html, /viz-layer is-(?:demand|ss|rest)[^>]*>[^<]+/);
 });

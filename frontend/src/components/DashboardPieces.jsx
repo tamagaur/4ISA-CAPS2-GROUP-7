@@ -811,18 +811,20 @@ export const HowFastCard = ({
             <code>stock on hand (pcs) ÷ pieces sold per week</code>
             <span>{last.label}: {pcs(last.stock)} ÷ {pcs(last.weekly)} = <b>{last.cover.toFixed(1)} weeks</b></span>
           </div>
-          <div>
-            <span className="cell-label">Turnover · days to sell out</span>
-            <code>pieces sold ÷ average stock on hand</code>
-            {turnover != null ? (
-              <>
-                <span>{last.label}: {pcs(last.sold)} ÷ {pcs(last.avgStock)} = <b>{turnoverText} {times}</b> that month</span>
-                <span>Days to sell out: {daysInMonth} days ÷ {turnoverText} = <b>{Math.round(daysOfStock)} days</b> of stock on hand</span>
-              </>
-            ) : (
-              <span className="pieces-formula-missing">{turnoverMissingReason}</span>
-            )}
-          </div>
+          {turnoverBlockedBy.length === 0 && (
+            <div>
+              <span className="cell-label">Turnover · days to sell out</span>
+              <code>pieces sold ÷ average stock on hand</code>
+              {turnover != null ? (
+                <>
+                  <span>{last.label}: {pcs(last.sold)} ÷ {pcs(last.avgStock)} = <b>{turnoverText} {times}</b> that month</span>
+                  <span>Days to sell out: {daysInMonth} days ÷ {turnoverText} = <b>{Math.round(daysOfStock)} days</b> of stock on hand</span>
+                </>
+              ) : (
+                <span className="pieces-formula-missing">{turnoverMissingReason}</span>
+              )}
+            </div>
+          )}
           <span className="pieces-formula-note">Shown in weeks because SSM&apos;s rule is written in weeks: keep about {w === 3 ? 'three' : w} weeks of sales in stock.</span>
         </div>
       </div>
@@ -1265,6 +1267,8 @@ export const ShelfLifeCard = ({ risk }) => {
   if (!risk?.available) return null;
   const { expiring, keeping } = risk;
   const unknown = risk.unknown || null;
+  const visibleProducts = (risk.at_risk || []).slice(0, 5);
+  const additionalProducts = Math.max(0, risk.at_risk_more || 0) + Math.max(0, (risk.at_risk || []).length - visibleProducts.length);
   return (
     <Card title="Could the extra stock spoil?" tag="Shelf life assumed from category">
       <CardLede num={expiring.value != null ? formatCompactPesos(expiring.value) : `${pcs(expiring.pieces)} pcs`}>
@@ -1273,17 +1277,24 @@ export const ShelfLifeCard = ({ risk }) => {
         {keeping.value != null ? ` (${formatCompactPesos(keeping.value)})` : ''}, with a longer shelf life
       </CardLede>
       <p className="pieces-foot">Products: {risk.product_set} Mar 2026 plan · fixed.{unknown?.products > 0
-        ? ` Unknown shelf life (${unknown.categories.join(', ') || 'Unclassified'}): ${unknown.products} products, ${unknown.value != null ? formatCompactPesos(unknown.value) : `${pcs(unknown.pieces)} pcs`} above the rule, not counted in either group.`
+        ? ` Unknown shelf life: ${unknown.products} products, ${unknown.value != null ? formatCompactPesos(unknown.value) : `${pcs(unknown.pieces)} pcs`} above the rule, not counted in either group.`
         : ' Unknown shelf life (Unclassified): no plan product above the rule.'}</p>
-      <div className="pieces-shelf-split">
-        <div className="is-expiring"><b>Expires: watch these first</b><span>Food: {risk.expiring_categories.join(', ')}. Holding much more than {risk.policy_weeks} weeks risks expiry.</span></div>
-        <div className="is-keeping"><b>Longer shelf life: money tied up, little spoilage risk</b><span>{(risk.keeping_categories || []).join(', ') || 'Household, personal care and fabric'}. Over-cover here costs cash, not spoilage.</span></div>
-      </div>
-      {risk.at_risk.length > 0 && (
+      <InfoTip label="Shelf-life category assumptions" trigger="View category assumptions">
+        <span className="chart-tip-line">
+          Expires: food categories {risk.expiring_categories.join(', ') || 'none listed'}. Holding much more than {risk.policy_weeks} weeks risks expiry.
+        </span>
+        <span className="chart-tip-line">
+          Longer shelf life: {(risk.keeping_categories || []).join(', ') || 'household, personal care and fabric'}. Over-cover here costs cash, not spoilage.
+        </span>
+        {unknown?.categories?.length > 0 && (
+          <span className="chart-tip-line">Unknown shelf life: {unknown.categories.join(', ')}.</span>
+        )}
+      </InfoTip>
+      {visibleProducts.length > 0 && (
         <div className="pieces-table is-shelf">
           <span className="pieces-th">Food product</span><span className="pieces-th is-num">Weeks of cover</span>
           <span className="pieces-th is-num">Pieces above rule</span><span className="pieces-th is-num">Value</span>
-          {risk.at_risk.map((r) => (
+          {visibleProducts.map((r) => (
             <React.Fragment key={r.sku_id}>
               <span className="pieces-table-name"><span title={r.product_name}>{r.product_name}</span><small>{r.category}</small></span>
               <span className="is-num"><b>{r.weeks_of_cover != null ? `${Number(r.weeks_of_cover).toFixed(1)} wk` : '—'}</b></span>
@@ -1293,7 +1304,7 @@ export const ShelfLifeCard = ({ risk }) => {
           ))}
         </div>
       )}
-      {risk.at_risk_more > 0 && <p className="pieces-foot">Listed by value at risk, highest first. And {risk.at_risk_more} more food products above the rule, less value at risk.</p>}
+      {additionalProducts > 0 && <p className="pieces-foot">Listed by value at risk, highest first. And {additionalProducts} more food products above the rule, with less value at risk.</p>}
       <HowMeasured>
         <p>Weeks of cover per product: {risk.cover_formula || `stock on hand ÷ (this month's forecast ÷ ${FORECAST_WEEKS_PER_MONTH.toFixed(6)} weeks)`}. This is the plan&apos;s definition of the rule ({LABEL_FORECAST}), not the monthly chart&apos;s (which uses each month&apos;s actual sales). Pieces above the rule: stock on hand minus {LABEL_FORECAST}. Value: those pieces at the last purchase price in the plan&apos;s own stock count (an estimate).</p>
         <p>{risk.basis}</p>
@@ -1528,9 +1539,9 @@ export const OrderRecipe = ({ rows = [] }) => {
       </div>
       <span className="viz-step-label">What it needs this month</span>
       <div className="viz-layers">
-        <span className="viz-layer is-demand chart-grow-x" style={{ width: w(demand) }}>{demand / scale > 0.14 ? `This month's demand ${pcs(demand)}` : ''}</span>
-        <span className="viz-layer is-ss chart-grow-x" style={{ width: w(ss) }}>{ss / scale > 0.14 ? `Safety stock ${pcs(ss)}` : ''}</span>
-        <span className="viz-layer is-rest chart-grow-x" style={{ width: w(rest) }}>{rest / scale > 0.14 ? `Rest of target ${pcs(rest)}` : ''}</span>
+        <span className="viz-layer is-demand chart-grow-x" style={{ width: w(demand) }} />
+        <span className="viz-layer is-ss chart-grow-x" style={{ width: w(ss) }} />
+        <span className="viz-layer is-rest chart-grow-x" style={{ width: w(rest) }} />
       </div>
       <span className="viz-step-label">What covers it</span>
       <div className="viz-layers">

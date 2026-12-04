@@ -98,8 +98,8 @@ test('the legend names both sides of the rule, always, and the flagged count', (
 
 test('turnover is excluded when either count is flagged, while weeks of cover remains', () => {
   const text = textOf(render({ series: series(), earlier }));
-  assert.match(text, /Turnover · days to sell out/);
-  assert.match(text, /Turnover excluded because the Feb 2026 count is flagged/);
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Feb 2026 count is flagged/);
   assert.doesNotMatch(text, /400,000 ÷ 578,000|Days to sell out: 28 days ÷/);
   assert.match(text, /Feb 2026: 860,000 ÷ 100,000 = 8\.6 weeks/);
 });
@@ -119,7 +119,8 @@ test('a flagged opening count also excludes turnover for the following month', (
     point('2026-03', 'Mar 2026', 100_000, 300_000),
   ];
   const text = textOf(render({ series: data, earlier }));
-  assert.match(text, /Turnover excluded because the Feb 2026 count is flagged/);
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Feb 2026 count is flagged/);
   assert.doesNotMatch(text, /Mar 2026: 100,000 ÷/);
 });
 
@@ -127,7 +128,8 @@ test('a partial count is excluded from turnover too', () => {
   const data = series();
   data.points[2] = point('2026-02', 'Feb 2026', 400_000, 860_000, { partial: 'Partial count for test' });
   const text = textOf(render({ series: data, earlier }));
-  assert.match(text, /Turnover excluded because the Feb 2026 count is flagged: Partial count for test/);
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Feb 2026 count is flagged/);
 });
 
 test('a flagged count before the visible range is excluded from its first-month turnover', () => {
@@ -140,7 +142,8 @@ test('a flagged count before the visible range is excluded from its first-month 
     points: [point('2026-02', 'Feb 2026', 400_000, 860_000)],
   };
   const text = textOf(render({ series: data, earlier }));
-  assert.match(text, /Turnover excluded because the Jan 2026 count is flagged: Partial opening count/);
+  assert.doesNotMatch(text, /Turnover · days to sell out/);
+  assert.doesNotMatch(text, /Turnover excluded because the Jan 2026 count is flagged/);
   assert.doesNotMatch(text, /400,000 ÷/);
 });
 
