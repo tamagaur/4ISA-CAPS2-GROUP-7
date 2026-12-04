@@ -302,8 +302,47 @@ const GAP_SORTS = [
   { key: 'up', label: 'Most above' },
   { key: 'down', label: 'Most short' },
 ];
+// The bars' own three orders, so the "See all" list opens in the order the card shows.
+const GAP_ORDER = {
+  size: (a, b) => Math.abs(b) - Math.abs(a),
+  up: (a, b) => b - a,
+  down: (a, b) => a - b,
+};
+const signedPcs = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${pcs(Math.abs(v))} pcs`);
+// "See all" (2026-12-04, Audrey's screenshot; adviser 2026-10-02: the products behind a figure one click away): every
+// product of the view in one table, its words matching the card's view. Status, in the screenshot's words.
+const GAP_STATUS = {
+  plan: { more_than_needed: 'Above requirement', below_required: 'Below requirement', could_run_out: 'Below safety stock' },
+  rule: { above_rule: 'Above the rule', below_rule: 'Below the rule', at_rule: 'At the rule' },
+};
+// Fixed column shares (the product column takes the rest), the class centred and the status read from the left, so the
+// figures line up down every page (2026-12-04, Audrey: "everything aligned and even").
+const gapColumns = (byPlan, policyWeeks) => [
+  { key: 'class', label: 'ABC class', width: '10%', align: 'center', render: (r) => (r.class ? `Class ${r.class}` : '—') },
+  {
+    key: 'on_hand',
+    label: 'On hand',
+    width: '12%',
+    // Adviser F6 (2026-11-09): a product missing from the count is marked, in red, where its 0 is shown; on its own
+    // line under the 0, so the figure stays in line with the others.
+    render: (r) => (r.in_count === false
+      ? <>{pcs(r.on_hand)} pcs<span className="at-risk-cell-note">not in count</span></>
+      : `${pcs(r.on_hand)} pcs`),
+  },
+  byPlan
+    ? { key: 'need', label: 'Required on hand', sub: 'forecast + target', width: '15%', render: (r) => `${pcs(r.need)} pcs` }
+    : { key: 'rule', label: `SSM’s ${policyWeeks}-week rule`, sub: LABEL_FORECAST, width: '15%', render: (r) => `${pcs(r.rule)} pcs` },
+  { key: 'gap', label: 'Difference', width: '12%', render: (r) => signedPcs(byPlan ? r.gap_plan : r.gap_rule) },
+  {
+    key: 'status', label: 'Status', width: '15%', align: 'left',
+    render: (r) => (byPlan ? GAP_STATUS.plan[r.status] : GAP_STATUS.rule[r.status_rule]) || '—',
+  },
+];
 export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel = null, planLabel = null, countOn = null, countFlag = null }) => {
   const [against, setAgainst] = useState('plan');
+  // Held here, not in the bars, so the "See all" list follows the sort on screen.
+  const [sort, setSort] = useState('size');
+  const [listOpen, setListOpen] = useState(false);
   if (!gaps?.available) return <Unavailable title="How far off is each product?" reason="No order plan for this scope." />;
   const byPlan = against === 'plan';
   // The colour is read on the same baseline as the gap (Yuan, 2026-12-02): against the plan, above / below the required
@@ -367,6 +406,9 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
         scaleTo="shown"
         sorts={GAP_SORTS}
         sortLabel="Show"
+        sort={sort}
+        onSortChange={setSort}
+        onSeeAll={() => setListOpen(true)}
         // Bars grow out from 0 on every sort and plan / rule switch (2026-12-03, Kelvin); short, and off for reduced motion.
         animate
         animateKey={against}
@@ -397,6 +439,18 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
         <p>{gaps.basis}</p>
         {caveat && <p>Stock and sales come from different places: {caveat}.</p>}
       </HowMeasured>
+      <ProductListModal
+        isOpen={listOpen}
+        onClose={() => setListOpen(false)}
+        title={`All ${viewRows.length.toLocaleString()} products`}
+        subtitle={planLine}
+        columns={gapColumns(byPlan, policyWeeks)}
+        rows={[...viewRows].sort((a, b) => GAP_ORDER[sort](byPlan ? a.gap_plan : a.gap_rule, byPlan ? b.gap_plan : b.gap_rule))}
+        pageSize={10}
+        footnote={byPlan
+          ? 'Difference = on hand − required on hand (this month’s forecast + target). Products missing from the count are treated as having 0 stock.'
+          : `Difference = on hand − SSM’s ${policyWeeks}-week rule (${LABEL_FORECAST}). Products missing from the count are treated as having 0 stock.`}
+      />
     </Card>
   );
 };

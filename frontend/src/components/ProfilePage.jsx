@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { usePermissions } from '../permissions/context';
 import { permissionForPath } from '../permissions/keys';
+import { actionAccess } from '../permissions/rules';
 import { navSections } from '../navigation';
 import { getPermissionCatalog } from '../api/permissions';
 import { forgetDevice, getCurrentUser, isDeviceRemembered, REMEMBER_DAYS, signOutEverywhere } from '../auth';
@@ -239,25 +240,27 @@ export default function ProfilePage() {
   };
 
   // What the account can do: every page in the sidebar's order and names
-  // (navigation.js) against the permission that opens it, and, where the
-  // account may read the permission catalog (users.manage), the changes it
-  // allows, in the catalog's own words. Nothing here is typed in.
+  // (navigation.js) against the permission that opens it, and the changes the
+  // permission catalog allows, in its own words (permissions/rules.js
+  // actionAccess). The catalog comes with /auth/me for every account, staff too
+  // (2026-12-04); a backend without it falls back to GET
+  // /admin/permissions/catalog, which only users.manage can read. Nothing here
+  // is typed in.
   const pageAccess = navSections.flatMap((section) => section.items)
     .map((item) => ({ path: item.path, name: item.name, open: hasPermission(permissionForPath(item.path)) }));
   const pageKeys = new Set(pageAccess.map((p) => permissionForPath(p.path)));
-  const [catalog, setCatalog] = useState(null);
-  const canReadCatalog = hasPermission('users.manage');
+  const meCatalog = profile?.catalog || null;
+  const [adminCatalog, setAdminCatalog] = useState(null);
+  const askAdminCatalog = !meCatalog && hasPermission('users.manage');
   useEffect(() => {
-    if (!canReadCatalog) return undefined;
+    if (!askAdminCatalog) return undefined;
     let cancelled = false;
     getPermissionCatalog()
-      .then((res) => { if (!cancelled) setCatalog(res?.permissions || null); })
-      .catch(() => { if (!cancelled) setCatalog(null); });
+      .then((res) => { if (!cancelled) setAdminCatalog(res?.permissions || null); })
+      .catch(() => { if (!cancelled) setAdminCatalog(null); });
     return () => { cancelled = true; };
-  }, [canReadCatalog]);
-  const actionAccess = (catalog || [])
-    .filter((entry) => !pageKeys.has(entry.key))
-    .map((entry) => ({ key: entry.key, label: entry.label, description: entry.description, open: hasPermission(entry.key) }));
+  }, [askAdminCatalog]);
+  const changeAccess = actionAccess(meCatalog || adminCatalog, pageKeys, hasPermission);
 
   const cleanName = name.replace(/\s+/g, ' ').trim();
   const nameChanged = cleanName !== savedName;
@@ -606,11 +609,11 @@ export default function ProfilePage() {
                   ))}
                 </ul>
               </div>
-              {actionAccess.length > 0 && (
+              {changeAccess.length > 0 && (
                 <div>
                   <h3 className="profile-label">What you can change</h3>
                   <ul className="profile-access-list">
-                    {actionAccess.map((a) => (
+                    {changeAccess.map((a) => (
                       <li key={a.key} className={a.open ? 'is-on' : 'is-off'} title={a.description || undefined}>
                         <span className="profile-access-mark" aria-hidden="true">{a.open ? <Check size={12} strokeWidth={3} /> : <Minus size={12} strokeWidth={3} />}</span>
                         <span>{a.label}<span className="visually-hidden">{a.open ? ': yes' : ': no'}</span></span>

@@ -78,11 +78,12 @@ export function useStaffRequests({ enabled, isAdmin, cycle = null }) {
   }, [enabled, isAdmin, attempt]);
 
   // For an admin, everyone's requests waiting for a decision; for staff, their own.
-  // The badge counts only what is waiting on the plan the page shows (`cycle`); requests left on an earlier plan stay
-  // in the list and in the Pending card, and are counted apart in pendingEarlier.
+  // The badge counts only what is waiting on the plan the page shows (`cycle`). A request left waiting on an earlier
+  // plan shows as "Replaced by a newer plan" (2026-12-04): out of the Pending card, under its own filter, and counted
+  // apart in pendingEarlier. `cycle` is returned so the tab labels each request the same way.
   const readyItems = state.status === 'ready' ? state.items : [];
-  const counts = requestCounts(readyItems);
+  const counts = requestCounts(readyItems, cycle);
   const { current, earlier } = pendingByCycle(readyItems, cycle);
-  return { ...state, counts, pendingCount: current, pendingEarlier: earlier, reload };
+  return { ...state, counts, pendingCount: current, pendingEarlier: earlier, cycle, reload };
 }
 

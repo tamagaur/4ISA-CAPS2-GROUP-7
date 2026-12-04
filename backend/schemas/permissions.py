@@ -9,12 +9,25 @@ from pydantic import BaseModel, ConfigDict, computed_field
 from backend import avatar
 
 
+class CatalogEntry(BaseModel):
+    key: str
+    label: str
+    group: str
+    description: str
+    admin_only: bool = False  # never for staff (backend/permissions.ADMIN_ONLY_KEYS)
+
+
 class MeResponse(BaseModel):
     user_id: int
     email: str
     full_name: str
     role: str
     permissions: list[str]  # effective keys, sorted
+    # Every permission in its own words (backend/permissions.CATALOG), so the
+    # My profile page can show any account, staff too, what it can and can't
+    # change (2026-12-04). Labels only, the same for everyone; who holds what
+    # is `permissions`. GET /admin/permissions/catalog stays users.manage only.
+    catalog: list[CatalogEntry] = []
     # The My profile page (backend/profile.py): the account's picture as a
     # Supabase Storage path (never image bytes — migration 0059/0060), and
     # whether this server can store one.
@@ -43,14 +56,6 @@ class ProfileUpdate(BaseModel):
 
     full_name: str | None = None
     avatar_data_url: str | None = None
-
-
-class CatalogEntry(BaseModel):
-    key: str
-    label: str
-    group: str
-    description: str
-    admin_only: bool = False  # never for staff (backend/permissions.ADMIN_ONLY_KEYS)
 
 
 class CatalogResponse(BaseModel):

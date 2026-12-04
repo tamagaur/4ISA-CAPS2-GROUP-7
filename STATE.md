@@ -49,6 +49,49 @@ plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   branch to write Chapter 4 from; Render and Vercel deploy "Main-Front-&-Back" since the rename of 2026-12-03 (kelvin-be kept
   identical to it): docs/DEPLOY_AND_TEST_2026-11-13.md.
 
+INVITE EMAIL LINK AND PICTURE (Dated record (2026-12-04), Audrey's screenshot of an invite in Gmail Spam; no code changed, no
+  database read or write). "Set your password" gave a 404 and the truck picture was broken: both are built on FRONTEND_URL
+  (backend/account_links.py send_link_email), and the local .env named https://ssm-dsd-six.vercel.app, which Vercel answers
+  404 DEPLOYMENT_NOT_FOUND (curl, that day). The local .env now names https://ssm-dsd.vercel.app (the value in
+  docs/DEPLOY_AND_TEST_2026-11-13.md), which serves /set-password and /email/warehouse.png (200). So the invite came from the
+  local backend: the live site's bundle calls https://fourisa-caps2-group-7.onrender.com, which answers email_enabled false on
+  GET /auth/forgot-password (read that day), and that service is not in Audrey's Render workspace (hers holds only LoginCred,
+  failed deploy, and SSM-DSD, suspended, both last updated about 2 months before). Its FRONTEND_URL was not read. The logo and icons are inline cid parts (backend/mailer.py
+  add_related) and were blank because the message sat in Spam (Gmail shows no pictures there), not confirmed by a resend.
+
+HOW FAR OFF "SEE ALL" LIST (2026-12-04, Audrey's screenshot; Dated record (2026-12-04); frontend only, pushed 2026-12-04; no database read
+  or write; plan not read). "See all" on How far off opens a pop-up "All N products" in the card's current sort and view (plan or rule),
+  the card's plan line under its title: Product (SKU code under), ABC class, On hand ("0 pcs · not in count" in red, adviser F6), Required on
+  hand (forecast + target) or SSM's rule, Difference, Status (Above requirement / Below requirement / Below safety stock; rule view Above /
+  Below / At the rule); 10 rows a page, the shared Pagination bar inside the table's frame with rows per page; the screenshot's footnote.
+  DivergingBars gains optional onSeeAll (every other card keeps "See all N" in place); ProductListModal gains optional pageSize (its other
+  lists unchanged). Checks once, from C:\: npm test 398/398, build ok, oxlint no error in the three files, figure_provenance GREEN (the
+  make_demo_sales_file.py:37 line no longer fails on bc512a2); headless Chrome on sample rows (temporary page, deleted). Not seen on live data.
+  Then (same day, Audrey's screenshot on live data: the grey covered only the card): ProductListModal is drawn on document.body through a
+  portal (the card's entrance animation made it the box the fixed overlay sat in), so the overlay covers the window; every list that uses
+  ProductListModal gets it (Money tied up, the plan-vs-rule sides, SKU Forecast's lists). npm test 398/398, build ok, oxlint no error,
+  figure_provenance GREEN. Then ("everything aligned and even"): ProductListModal columns take optional `width` (table-layout fixed, a
+  wider 1100 px pop-up) and `align`; How far off's list only: class centred, status from the left, "not in count" on its own line under
+  the 0. Headless Chrome at 1920 and 1440 on sample rows: one row height, names on one line (temporary page deleted). Same checks, green.
+
+CATEGORY TRENDS: "GROWING OR SLOWING" LABELS (2026-12-04, Audrey; Dated record (2026-12-04); after a diagnosis against the 29 Nov
+  consultation; frontend only, not committed; no database write; plan not read). The page was approved as it is in pesos (J1; transcript
+  1:06:04-1:07:59); the pieces view (J2, optional) is not built and needs a backend field. Two labels changed, each by his principles:
+  the headline now says what its % counts and over which months ("projected change in revenue for X, the fastest growing · Y slows most
+  · next N months against the last N", N from the method block, left out when it is missing; principle 3, "of what?"), and says "the
+  smallest drop" instead of "fastest growing" when every clear trend falls (principle 3, "good or bad?", Audrey's call: keep it); the
+  bars gain the axis row "Projected change in revenue (%)" with both ends and 0 (principle 1; the 2 Oct axis rule), and
+  CategoryTrends.css keeps that row its own height. Checks once, from C:\: npm test 404/404, build ok, oxlint no error,
+  figure_provenance GREEN; headless Chrome on live data through a read-only :8001 copy (page, token and server removed): both labels
+  read as intended, the pair still one height. Side finding, not investigated: that page's revenue window ended Mar 2026 on live
+  while the entry at the top says real sales end 2026-02 after the rollback (settle: the observed months /category-trends returns).
+  PUSHED 2026-12-04 (Audrey asked): one commit with this, the How far off list above, and the same day's My profile "What you can
+  change" (/auth/me gains `catalog`) and Reorder requests changes, fast-forwarded onto Main-Front-&-Back from bc512a2 (branch unprotected,
+  no rulesets, read that day). Before it: tests/backend/test_permissions.py + tests/test_demo_rehearsal.py 140 passed. The backend part
+  reaches Render only when Yuan presses Deploy; until then only users.manage accounts see that list (ProfilePage reads
+  /admin/permissions/catalog when /auth/me has no catalog). kelvin-be then held a5e108c ("Paginate product gap
+  list"), not on Main-Front-&-Back, so the two branches differ; not merged here.
+
 TWO PLANS, KEPT APART (decided by Kelvin, 2026-12-03 brief 2; Dated record (2026-12-03)).
   MANUSCRIPT PLAN: cycle 2026-03, lp_run 11, 108 rows / 323,868 pieces, on real sales only. The plan: line above, every manuscript check
     (scripts/manuscript_figures, the pinned figures, tests/invariants/test_a_plan_agreement.py) and the NUMERIC GATE pin to this one.
@@ -1450,7 +1493,7 @@ MASTER FIX-AND-AUDIT SWEEP (2026-11-18, Kelvin's brief; live read only, READ ONL
   NOT FIXED, with reasons: inside the closure (recommendations.py: accepted quantity 0 or any size, Accept not pinning the quantity seen, naive decided_at; expected_receipts.py:
   expected_on from the UTC date); policy comparison "peak" uses T_i as the stock after a delivery, which flips the "rule read as a peak" sign on another reading (a decision);
   FSN reads a blank capture as 0 and Del Monte FSN rests on 6 observed months (no page calls it; manuscript figure e reads it, so a change would move a verified figure);
-  staff requests are not closed when an LP re-run supersedes their cycle (a decision); abc.py counts every row carried forward under All principals (API only);
+  staff requests are not closed when an LP re-run supersedes their cycle (a decision; since 2026-12-04 the Reorder page's requests tab shows such a request as "Replaced by a newer plan", out of Pending, Approve disabled, frontend only: reorderRequests.madeOnEarlierPlan); abc.py counts every row carried forward under All principals (API only);
   a failed ABC refetch keeps old rows under new labels (not reproduced); weeks-of-stock chart basis (pesos at purchase vs selling price) undisclosed in its tooltip;
   verdict thresholds in kpiMath.js and the Dashboard have no named origin.
 

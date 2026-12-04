@@ -1346,6 +1346,12 @@
     justify-content: center;
     box-shadow: var(--shadow-card-hover);
   }
+  /* The staff note in the bulk button's place: full width under the cards,
+     inset as the cards are, and not sticky (it is not an action). */
+  .reorder-table-footer .reorder-view-only-note {
+    flex: none;
+    margin: 12px 16px 16px;
+  }
 }
 
 .reorder-weights {
@@ -1431,16 +1437,34 @@
   color: var(--color-text-muted);
 }
 
-/* Staff accounts: one note in place of the Accept-all button, and a
-   single-line "Pending" in each row in place of Accept/Dismiss. */
+/* Accounts that can't accept or dismiss (staff): the note sits in the table
+   footer, in the slot where an admin has "Accept all in view", pushed to the
+   right as the button is (2026-12-04; it sat above the table before). Quiet,
+   not a warning: nothing is wrong, the account decides through requests. */
 .reorder-view-only-note {
-  margin: 0;
-  padding: 0.4rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: var(--color-text-body);
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 0 1 460px;
+  margin: 0 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   background-color: var(--color-surface-sunken);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+  color: var(--color-text-body);
+}
+
+.reorder-view-only-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+}
+
+.reorder-view-only-note strong {
+  font-weight: 600;
+  color: var(--color-text-heading);
 }
 
 .reorder-pending-label {

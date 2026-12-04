@@ -491,6 +491,10 @@ def test_me_lists_the_effective_permissions():
     assert body == {
         "user_id": 2, "email": "user2@ssmcapstone.com", "full_name": "User 2", "role": "staff",
         "permissions": sorted((set(PRESETS["staff"]) | {"audit_log.view"}) - {"lp.view"}),
+        # Every permission's label, for the My profile page's "What you can change" (2026-12-04): a staff account
+        # gets the whole list, the same as GET /admin/permissions/catalog (which it can't read), while
+        # `permissions` above says which ones it holds.
+        "catalog": [{**entry, "admin_only": entry.get("admin_only", False)} for entry in CATALOG],
         # The My profile page's fields (backend/profile.py): no picture set,
         # and this fake store has no picture column (migration 0059).
         # avatar_url is a computed field derived from avatar_path (backend/

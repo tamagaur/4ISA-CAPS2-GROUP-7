@@ -5,6 +5,7 @@
 // detail behind every aggregate). The figures are GET /dashboard's (or the
 // range route's) as served; nothing here recomputes one.
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import SectionLede from './ui/SectionLede';
 import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
 import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
@@ -13,6 +14,7 @@ import {
   Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import Modal from './Modal';
+import Pagination from './Pagination';
 import ProductName from './ProductName';
 import InfoTip from './InfoTip';
 import { ClassBadge } from './ui/StatusBadge';
@@ -46,18 +48,77 @@ const signedPesos = (value) => (isMissing(value) ? NOT_COLLECTED : `${value >= 0
 
 // A product list behind a card's figure, in the at-risk list's frame.
 // columns: [{ key, label, sub, render(row) }]; the first column is the product.
+// `pageSize` (optional, 2026-12-04, How far off's list): the rows in pages under the shared Pagination bar, inside
+// the table's frame, with a rows-per-page choice; without it every row is listed, as before.
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 export const ProductListModal = ({
   isOpen, onClose, title, lede, subtitle, columns, rows, loading, error, footnote, onOpenProduct, openLabel,
-  firstColumnLabel = 'Product',
+  firstColumnLabel = 'Product', pageSize = null,
 }) => {
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(pageSize);
+  // Each opening starts on the first page.
+  useEffect(() => {
+    if (isOpen) setPage(1);
+  }, [isOpen]);
   if (!isOpen) return null;
-  return (
+  const paged = Boolean(size) && rows.length > 0;
+  const totalPages = paged ? Math.max(1, Math.ceil(rows.length / size)) : 1;
+  const current = Math.min(page, totalPages);
+  const shown = paged ? rows.slice((current - 1) * size, current * size) : rows;
+  // Optional per column (2026-12-04, How far off's list): `width` fixes the column's share of the table, so every page
+  // of the list lines up the same (the product column takes the rest); `align` 'center' or 'left' (numbers stay right),
+  // for the heading and the cells alike.
+  const fixed = columns.some((col) => col.width);
+  const alignClass = (col) => (col.align ? `is-${col.align}` : undefined);
+  const table = (
+    <div className="at-risk-table-wrap" tabIndex={0}>
+      <table className={`at-risk-table${fixed ? ' is-fixed' : ''}`}>
+        {fixed && (
+          <colgroup>
+            <col />
+            {columns.map((col) => <col key={col.key} style={col.width ? { width: col.width } : undefined} />)}
+          </colgroup>
+        )}
+        <thead>
+          <tr>
+            <th scope="col" className="at-risk-col-product">{firstColumnLabel}</th>
+            {columns.map((col) => (
+              <th scope="col" key={col.key} className={alignClass(col)}>
+                {col.label}
+                {col.sub && <span className="at-risk-th-sub">{col.sub}</span>}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((row) => (
+            <tr key={row.sku_id || row.product_key || row.product_name}>
+              <td className="at-risk-col-product">
+                <ProductName
+                  name={row.product_name}
+                  code={row.sku_id}
+                  onOpen={row.sku_id && onOpenProduct ? () => onOpenProduct(row.sku_id) : undefined}
+                  openLabel={openLabel}
+                />
+              </td>
+              {columns.map((col) => <td key={col.key} className={alignClass(col)}>{col.render(row)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  // Drawn at the top of the page, not inside the card (2026-12-04, Audrey): a card's entrance animation makes it the
+  // box a fixed overlay is placed in, so the grey covered only that card. On the page, it covers the whole window.
+  // A server render (the card tests) has no document, so the pop-up stays in place there.
+  const dialog = (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       labelledBy="range-list-title"
       overlayClassName="at-risk-overlay"
-      containerClassName="at-risk-card"
+      containerClassName={`at-risk-card${fixed ? ' is-wide' : ''}`}
     >
       <div className="at-risk-header">
         <div>
@@ -71,38 +132,21 @@ export const ProductListModal = ({
       </div>
       {loading && <p className="range-list-status">Loading the list…</p>}
       {error && <p className="range-list-status" role="alert">{error}</p>}
-      {!loading && !error && (
-        <div className="at-risk-table-wrap" tabIndex={0}>
-          <table className="at-risk-table">
-            <thead>
-              <tr>
-                <th scope="col" className="at-risk-col-product">{firstColumnLabel}</th>
-                {columns.map((col) => (
-                  <th scope="col" key={col.key}>
-                    {col.label}
-                    {col.sub && <span className="at-risk-th-sub">{col.sub}</span>}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.sku_id || row.product_key || row.product_name}>
-                  <td className="at-risk-col-product">
-                    <ProductName
-                      name={row.product_name}
-                      code={row.sku_id}
-                      onOpen={row.sku_id && onOpenProduct ? () => onOpenProduct(row.sku_id) : undefined}
-                      openLabel={openLabel}
-                    />
-                  </td>
-                  {columns.map((col) => <td key={col.key}>{col.render(row)}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {!loading && !error && (paged ? (
+        <div className="at-risk-paged">
+          {table}
+          <Pagination
+            currentPage={current}
+            totalPages={totalPages}
+            totalItems={rows.length}
+            pageSize={size}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => { setSize(n); setPage(1); }}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
+            idPrefix="product-list"
+          />
         </div>
-      )}
+      ) : table)}
       <div className="at-risk-footer">
         {footnote && <p className="at-risk-footnote">{footnote}</p>}
         <div className="at-risk-actions">
@@ -111,6 +155,7 @@ export const ProductListModal = ({
       </div>
     </Modal>
   );
+  return typeof document === 'undefined' ? dialog : createPortal(dialog, document.body);
 };
 
 // scope: the principals a figure covers when narrower than the page's filter

@@ -519,6 +519,25 @@ export function rowActions(row, ctx) {
   return { state: 'view_only', primary: review, secondary: history };
 }
 
+// ── The footer note for an account that can't accept or dismiss ─────────────
+// What follows "Only an admin can accept or dismiss an order, since that
+// changes what SSM orders." where an admin
+// has "Accept all in view" (2026-12-04). It names only what rowActions offers
+// the same account, with the same labels, so the note and a row's menu (the
+// arrow beside "Review order") can't disagree. `dismissalsReady` is rowActions'
+// requestsReady.
+export function staffNoteText({ canPropose = false, approvalReady = false, appliesDirectly = false, dismissalsReady = false } = {}) {
+  const quantity = canPropose && approvalReady;
+  const dismissal = canPropose && dismissalsReady;
+  if (!quantity && !dismissal) return 'Your account can view the plan. Ask an admin if an order should change.';
+  const where = 'use the arrow beside Review order on its row';
+  if (quantity && appliesDirectly) {
+    return `To change one, ${where}: Change quantity applies at once${dismissal ? ', and Request dismissal waits for an admin' : ''}.`;
+  }
+  const asks = [quantity && 'Request quantity change', dismissal && 'Request dismissal'].filter(Boolean).join(' or ');
+  return `To ask for a change, ${where} and choose ${asks}. An admin approves or rejects it; follow it under My requests.`;
+}
+
 // ── What a bulk accept submits ──────────────────────────────────────────────
 // Splits the rows in view into what "Accept all in view" submits and what it
 // leaves out, and why. The dialog keeps `eligible` and submits that same list,
