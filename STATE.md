@@ -17,6 +17,12 @@ CHARTS a-v REGENERATED (Dated record (2026-12-04), Kelvin's brief; live read-onl
   tracked, verbatim, in reports/experiment_artifacts/scripts/prescriptive_sweep_2026-12-03/; their harness (simx.py, bar.py, policies.py,
   build.py) and inputs stay under local/, so they do not run from a clone.
 
+RESULTS TABLE (Dated record (2026-12-04), Kelvin's brief; live read-only; STATE.md edit NOT COMMITTED). Served system and the 21 models of
+  figs g and l backtested on the 176 forecastable and 97 order-plan products, Mar 2025 - Feb 2026; sheet "Results table" in
+  reports/MODEL_SELECTION_EVIDENCE.xlsx; per-product files reports/results_table_forecasts_*.csv (git-ignored); code in
+  local/results_table_2026-12-04/. Served reproduces fig_s exactly. Only the served row has the calendar factor and serving rules:
+  without them (stored run 25) its median MAPE is 35.4% and 32.3%, not 32.0% and 27.4%. So the table compares systems, not algorithms.
+
 MARCH ROLLED BACK ON LIVE WITH ACCOUNTS KEPT (Dated record (2026-12-04), later than the record below; it supersedes its LIVE NOW and
   AFTER DEPLOY lines). d051bee deployed on Render; Kelvin rolled March back from Data Management (batch_run: rollback done, exit 0, 79.9 s).
   Read afterwards: no demo_revert schema, 0 labelled rows, plan 2026-03 108 / 61 ordering / 323,868, 5 users and the users counter 72 kept.
