@@ -10,10 +10,12 @@ the close) writes into some twenty tables, updates rows in several, and a hand-w
 a published figure moving. This copies ALL base tables of app, public, mart and demo, so nothing has to be remembered, and the
 revert puts back exactly the rows that differ, whichever table they are in.
 
-What it does NOT put back (EXCLUDED_TABLES). Append-only evidence: app.audit_log (a trigger already forbids update and delete) and
-the sign-in records app.user_session and app.auth_token. A person signing in during the demonstration, and the revert's own audit
-entry, stay on record. Since 2026-11-30 also public.month_upload and public.batch_run (migration 0082): the files uploaded for a month
-and the record of each run. Everything else, including etl_load_event and the notifications a run raises, is put back.
+What it does NOT put back (EXCLUDED_TABLES). Accounts, since 2026-12-04 (ACCOUNT_TABLES): who can sign in and what they may do is not
+month data, so a rollback leaves users, sign-in sessions, one-time links, two-step set-ups, permission overrides and direct-apply
+grants as they are, and does not wind their id counters back. Append-only evidence: app.audit_log (a trigger already forbids update
+and delete). Since 2026-11-30 also public.month_upload and public.batch_run (migration 0082): the files uploaded for a month and the
+record of each run. Everything else, including etl_load_event and the notifications a run raises, is put back. The exclusion is applied
+when a snapshot is READ as well as when it is taken, so a snapshot made before it does not bring an old account list back.
 
 The target. A database on 127.0.0.1 is always allowed. Any other host (live) needs --target-public AND a proof file,
 local/demo_revert_proof.json, written by scripts/demo_revert_proof.py after it restored a backup, ran a month, reverted, and
@@ -41,9 +43,12 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 SCHEMAS = ("app", "public", "mart", "demo")
+# Accounts (2026-12-04): not month data. app.user_session and app.auth_token were already left alone; the account rows themselves, two-step
+# set-ups and permissions now are too (a rollback would have deleted an account made that day and revived a deleted one).
+ACCOUNT_TABLES = {"app.users", "app.user_session", "app.auth_token", "app.user_mfa", "app.user_permission_override", "public.lp_direct_apply_grant"}
 # Also left alone (2026-11-30, migration 0082): the files people uploaded for a month and the record of each run, with its stage timing. A
 # rollback undoes what a load computed; it does not take back a file someone uploaded or erase the record that the load ran.
-EXCLUDED_TABLES = {"app.audit_log", "app.user_session", "app.auth_token", "public.month_upload", "public.batch_run"}
+EXCLUDED_TABLES = ACCOUNT_TABLES | {"app.audit_log", "public.month_upload", "public.batch_run"}
 PROOF_FILE = REPO / "local" / "demo_revert_proof.json"
 # Large tables a month of sales never touches. A snapshot FINGERPRINTS them (so a rollback still proves they are as they were) but does not copy
 # them, which halves what a checkpoint costs in storage. Used by scripts/demo_session.py only; the full proof (scripts/demo_revert_proof.py) and
@@ -103,7 +108,7 @@ def fingerprint(cur, schema: str, table: str) -> tuple[int, str]:
 
 
 def sequences(cur) -> list[tuple[str, str, int, bool]]:
-    # A sequence that belongs to an excluded table (audit_log, user_session, auth_token) is left alone: the table keeps its rows through a revert,
+    # A sequence that belongs to an excluded table (audit_log, the account tables) is left alone: the table keeps its rows through a revert,
     # so setting its sequence back would hand out a key a surviving row already holds (found in the second browser rehearsal: a sign-in after an undo).
     cur.execute('''SELECT s.schemaname, s.sequencename FROM pg_sequences s
                    WHERE s.schemaname = ANY(%s) AND NOT EXISTS (
@@ -117,6 +122,23 @@ def sequences(cur) -> list[tuple[str, str, int, bool]]:
         v, called = cur.fetchone()
         out.append((s, q, int(v), bool(called)))
     return out
+
+
+OWNED_SEQUENCES_SQL = """
+    SELECT s.schemaname, s.sequencename FROM pg_sequences s
+     WHERE s.schemaname = ANY(%s) AND EXISTS (
+         SELECT 1 FROM pg_depend d JOIN pg_class t ON t.oid = d.refobjid JOIN pg_namespace tn ON tn.oid = t.relnamespace
+          WHERE d.objid = (quote_ident(s.schemaname) || '.' || quote_ident(s.sequencename))::regclass AND d.deptype IN ('a', 'i')
+            AND (tn.nspname || '.' || t.relname) = ANY(%s))"""
+
+
+def stored_sequences(cur, sch: str) -> list[tuple]:
+    """The sequence positions a revert sets back: the snapshot's own, less those owned by a table that is excluded NOW (a snapshot taken
+    before the exclusion still holds app.users' counter)."""
+    cur.execute(OWNED_SEQUENCES_SQL, (list(SCHEMAS), sorted(EXCLUDED_TABLES)))
+    kept = {(s, q) for s, q in cur.fetchall()}
+    cur.execute(f'SELECT sch, seq, last_value, is_called FROM "{sch}"._sequences')
+    return [row for row in cur.fetchall() if (row[0], row[1]) not in kept]
 
 
 def take_snapshot(conn, tag: str, uncopied: frozenset | set = frozenset(), commit: bool = True) -> dict:
@@ -154,7 +176,7 @@ def read_manifest(cur, tag: str) -> dict:
     if not cur.fetchone():
         raise SystemExit(f"no snapshot {sch}")
     cur.execute(f'SELECT tbl, n, md5 FROM "{sch}"._manifest')
-    return {t: (int(n), h) for t, n, h in cur.fetchall()}
+    return {t: (int(n), h) for t, n, h in cur.fetchall() if t not in EXCLUDED_TABLES}
 
 
 def read_copied(cur, tag: str) -> set[str]:
@@ -201,8 +223,7 @@ def revert(conn, tag: str, after_tables=None) -> list[str]:
         cur.execute(f'INSERT INTO "{s}"."{t}" ({cols}) OVERRIDING SYSTEM VALUE SELECT {cols} FROM {snap} y '
                     f'WHERE NOT EXISTS (SELECT 1 FROM "{s}"."{t}" x WHERE x::text = y::text)')
         touched.append(f"{key}: removed {extra}, put back {missing}")
-    cur.execute(f'SELECT sch, seq, last_value, is_called FROM "{sch}"._sequences')
-    for s, q, v, called in cur.fetchall():
+    for s, q, v, called in stored_sequences(cur, sch):
         cur.execute("SELECT setval(%s::regclass, %s, %s)", (f'"{s}"."{q}"', v, called))
     still = compare(cur, manifest) + (list(after_tables(cur)) if after_tables else [])
     if still:

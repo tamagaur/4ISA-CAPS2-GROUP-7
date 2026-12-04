@@ -20,7 +20,7 @@ then drives scripts/demo_session.py as a child process, the way the page does:
 
 Only when every step is exact does it write docs/MONTH_LOAD_REHEARSAL.json (scripts/demo_rehearsal.py). A loaded step must also have changed the tables a
 real month changes, so a load that did nothing cannot pass. The fingerprint is exact: row counts and an md5 of every row of every table of app, public,
-mart and demo (audit_log, user_session and auth_token excluded, as the rollback excludes them), the definition of every view and function, and every
+mart and demo (demo_revert.EXCLUDED_TABLES left out, as the rollback leaves them: accounts, the audit log, uploads and run records), the definition of every view and function, and every
 sequence. Output is the evidence; it prints the failing step and stops at the first.
 """
 from __future__ import annotations

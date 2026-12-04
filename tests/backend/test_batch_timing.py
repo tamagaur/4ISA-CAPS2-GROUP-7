@@ -171,3 +171,10 @@ def test_a_rollback_reports_each_check_and_which_one_failed():
     flat = json.dumps(out)
     assert "Rollback 3/4: pinned figures reproduce" in flat and "Rollback 1/4" in flat
     assert all(k in bt.TOP_LEVEL for k in ("rollback_restore", "rollback_plan_check", "rollback_pins_check", "rollback_drop_point"))
+
+
+def test_the_other_models_stage_has_its_own_row_in_the_table():
+    from backend import batch_timing
+
+    assert batch_timing.LABELS["other_models"][0] == "Other models (SKU Forecast switch)"
+    assert "other_models" in batch_timing.TOP_LEVEL

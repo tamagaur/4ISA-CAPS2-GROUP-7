@@ -26,8 +26,9 @@ has not sent that month…"). Forecast error is not shown for a period that rest
   storage briefly holds three, and the released month can then no longer be rolled back (the page says so).
 - **Roll back March** restores the state before March was loaded, and removes April if it was loaded after (the dialog says so). One transaction; it rolls back unless every
   table, view and function equals the checkpoint's. Afterwards it reads the plan (must equal what it was, no later plan may exist) and, when this returns to the original state,
-  runs the 51 pinned figures. Anything saved after the checkpoint, decisions on the Reorder page included, is put back too. Not put back, by design: `app.audit_log`
-  (append-only), `app.user_session`, `app.auth_token`.
+  runs the 51 pinned figures. Anything saved after the checkpoint, decisions on the Reorder page included, is put back too. Not put back, by design: accounts (since
+  2026-12-04: `app.users`, `app.user_session`, `app.auth_token`, `app.user_mfa`, `app.user_permission_override`, `lp_direct_apply_grant`, their id counters not wound
+  back, also for a rollback point taken before that day), `app.audit_log` (append-only), and the uploaded files and run records (`month_upload`, `batch_run`).
 - **Who.** Rollback is the admin-only permission `data.rollback`; a staff account never sees the control, whatever overrides it holds. No environment variable or startup flag
   decides it: once the API is on Render there is no terminal.
 - **The gate.** On a database that is not this machine's throwaway server, load and rollback run only when `docs/MONTH_LOAD_REHEARSAL.json` is an attestation of THIS code (it holds a
@@ -43,14 +44,15 @@ has not sent that month…"). Forecast error is not shown for a period that rest
     python -m scripts.data_management_app --live                                                           # the app on .env's database, your own password
     python -m scripts.make_demo_sales_file --month 2026-03        # a generated file (writes local/demo/, git-ignored: hard rule 9)
 
-After a load or a rollback, SKU Forecast's "Show the other models" (2026-12-04) needs its rows for the new forecast month: each
-writes only forecast_challenger rows with challenger model_* (never the plan or the served forecast), and refuses if it cannot
-reproduce the served forecast.
+SKU Forecast's "Show the other models": since 2026-12-04 a load writes its own rows (the `other_models` stage of `scripts/run_month.py`: the new forecast month,
+plus any newly testable month of the 12-month backtest; a failure is reported and does not stop the load), and a rollback restores `forecast_challenger` to what it
+held before the load. By hand, only to rewrite them (they write only `forecast_challenger` rows with challenger model_*, never the plan or the served forecast, and
+refuse if they cannot reproduce the served forecast):
     python -m scripts.store_other_models --write --target-public              # each model's forecast for the newest month
     python -m scripts.store_other_models backtest --write --target-public     # each model over the 12 tested months
-The newest month's rows must be computed on the platform that made the forecasts: after a load on Render, run the first command on
-Linux (a Render shell, or the local Linux VM), because XGBoost draws differently on Windows and the script then refuses (2026-12-04:
-Windows max gap 7.28e+03 pieces, Linux 0). The backtest rows reproduce the stored backtest run and can run anywhere.
+The newest month's rows must be computed on the platform that made the forecasts: for forecasts made by Render, on Linux (a Render shell, or the local Linux VM),
+because XGBoost draws differently on Windows and the script then refuses (2026-12-04: Windows max gap 7.28e+03 pieces, Linux 0). The backtest rows reproduce the
+stored backtest run and can run anywhere.
 
 ## What is not proven
 Render and Vercel were not touched and were not run: whether the hosted API has what the child processes need (ABC, the forecast and the LP import the analytics packages) is

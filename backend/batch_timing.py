@@ -31,6 +31,7 @@ LABELS: dict[str, tuple[str, str | None]] = {
     "abc": ("Classification (ABC)", None),
     "abc_write": ("Database writes: classification rows", "write"),
     "forecast": ("Forecast", None),
+    "other_models": ("Other models (SKU Forecast switch)", None),
     "xgboost": ("XGBoost (time inside training and prediction)", None),
     "forecast_write": ("Database writes: forecast rows", "write"),
     "lp": ("Order plan (LP step)", None),
@@ -46,7 +47,7 @@ LABELS: dict[str, tuple[str, str | None]] = {
     "rollback_pins_check": ("Rollback 3/4: pinned figures reproduce", None),
     "rollback_drop_point": ("Database writes: rollback point dropped", "write"),
 }
-TOP_LEVEL = ("check_before_run", "validation", "rollback_point", "accept_orders", "sales_rows", "load", "abc", "forecast", "lp", "review",
+TOP_LEVEL = ("check_before_run", "validation", "rollback_point", "accept_orders", "sales_rows", "load", "abc", "forecast", "other_models", "lp", "review",
              "rollback_restore", "rollback_plan_check", "rollback_pins_check", "rollback_drop_point")
 
 

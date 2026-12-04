@@ -33,8 +33,40 @@ def test_a_tag_cannot_carry_sql(tag):
         dr.snap_schema(tag)
 
 
-def test_evidence_tables_are_the_only_exclusions():
-    assert dr.EXCLUDED_TABLES == {"app.audit_log", "app.user_session", "app.auth_token", "public.month_upload", "public.batch_run"}
+ACCOUNTS = {"app.users", "app.user_session", "app.auth_token", "app.user_mfa", "app.user_permission_override", "public.lp_direct_apply_grant"}
+
+
+def test_accounts_and_evidence_are_the_only_exclusions():
+    # accounts since 2026-12-04: a rollback undoes a month, not who can sign in or what they may do
+    assert dr.ACCOUNT_TABLES == ACCOUNTS
+    assert dr.EXCLUDED_TABLES == ACCOUNTS | {"app.audit_log", "public.month_upload", "public.batch_run"}
+
+
+class _Cursor:
+    """Answers each execute() with the next prepared result."""
+
+    def __init__(self, *results):
+        self.results, self.rows = list(results), []
+
+    def execute(self, sql, args=None):
+        self.rows = self.results.pop(0)
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return self.rows
+
+
+def test_a_checkpoint_taken_before_the_exclusion_does_not_restore_accounts():
+    cur = _Cursor([(1,)], [("app.users", 5, "a"), ("app.user_mfa", 2, "b"), ("public.lp_run", 11, "c")])
+    assert set(dr.read_manifest(cur, "m202603")) == {"public.lp_run"}
+
+
+def test_an_old_checkpoints_users_id_counter_is_not_wound_back():
+    stored = [("app", "users_user_id_seq", 70, True), ("public", "lp_run_run_key_seq", 11, True)]
+    cur = _Cursor([("app", "users_user_id_seq")], stored)      # first: the sequences excluded tables own
+    assert dr.stored_sequences(cur, "demo_revert_m202603") == [("public", "lp_run_run_key_seq", 11, True)]
 
 
 def test_the_schemas_covered_are_all_the_ones_the_app_writes():

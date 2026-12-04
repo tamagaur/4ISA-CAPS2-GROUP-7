@@ -235,9 +235,15 @@ def plan_steps(args, py: str = sys.executable) -> list[Step]:
             load.append("--practice-auto-sign")
         steps.append(Step("load", load, "sales_loaded", always=True))
     forecast = [py, "scripts/run_baseline_forecast.py", "--write"] + (["--calendar-factor"] if args.calendar_factor == "on" else [])
+    next_cycle = f"{cycle_params(args.month)['next_cycle']:%Y-%m}"
     steps += [Step("abc", [py, "-m", "analytics.classification.orchestrate_abc", "--period", period, "--schema", "public",
                            "--method", abc_method(PRINCIPAL), "--principal", PRINCIPAL], "abc_run"),
               Step("forecast", forecast, "forecast_next"),
+              # SKU Forecast's "Show the other models" for the month just forecast, and any newly testable month (2026-12-04: a load left
+              # the switch empty until someone ran the script by hand). Every run, resumes included. Optional: the plan does not read it,
+              # so a failure here is reported and the batch goes on.
+              Step("other_models", [py, "-m", "scripts.store_other_models", "load", "--cycle", next_cycle, "--write", "--target-public"],
+                   always=True, optional=True),
               Step("lp", [py, "scripts/run_lp.py", "--retire-stale-pending"], "lp_next"),
               # The review-before-ordering flags of the cycle just forecast (2026-12-03): without them the planning summary
               # stayed stale after every load (planning_stale: a flag row per forecast, of the same forecast run). Every run,

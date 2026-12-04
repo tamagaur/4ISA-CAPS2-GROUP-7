@@ -1,6 +1,28 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+ROLLBACK KEEPS ACCOUNTS; A LOAD WRITES THE OTHER MODELS (Dated record (2026-12-04), Kelvin's brief; no write to live, no rollback run).
+  LIVE NOW (read 2026-12-04): March is LOADED again (reload of 2026-12-04 00:49 Manila, April lp_run 12 126 / 96 / 1,004,464, checkpoint
+  demo_revert_m202603). The block below ("MARCH ROLLED BACK ON LIVE") records the 12-03 rollback BEFORE that reload.
+  CHANGED: (1) a rollback no longer restores accounts (demo_revert.ACCOUNT_TABLES: app.users, user_session, auth_token, user_mfa,
+  user_permission_override, lp_direct_apply_grant) or winds their id counters back, also for a checkpoint taken before this change.
+  (2) scripts/run_month.py has an optional stage other_models after the forecast (scripts/store_other_models.py load): the new month's cycle
+  rows, plus only what the 12-month backtest lacks; a rollback restores forecast_challenger. (3) The backtest ends at the last month with REAL
+  sales before the forecast month (was a fixed two months before it, which stopped the March forecast month at January). (4) local_pg.restore
+  loads bytea (a backup holding month_upload could not be restored). Backup local/backups/full_backup_20261204T064044Z (PASS, git-ignored;
+  its credentials/ subfolder holds password hashes).
+  REHEARSED: month_load_rehearsal EVERY STEP EXACT (11 of 11; Windows April 126 / 987,558, May 126 / 940,272), attestation rewritten.
+  Linux VM, 512 MB / 0.5 CPU, from today's backup rolled back on a copy: load April 126 / 96 / 1,004,464, 528 cycle rows, backtest 5,941
+  unchanged; rollback 108 / 323,868, other-models rows exactly as before, accounts changed after the load kept; load again same plan, under a
+  hard 400 MB cap. The stage adds 36 to 44 s; anonymous peak 320 to 323 MB with it, 330 MB without; working set 445 MB (432 without); no OOM.
+  Not a Render measurement. Evidence local/rehearsal_2026-12-04/.
+  NOT DONE: kelvin-be (a5e108c, Maica) is not merged: waits for Kelvin's go, then merge into Main-Front-&-Back keeping 3e46df1's three files.
+  The rollback dialog (frontend/src/components/MonthlyBatchDialogs.jsx:129) still says accounts and permissions go back: FALSE after the
+  deploy; frontend not touched without a go. Pytest totals pin not re-pinned (new tests added).
+  AFTER DEPLOY (not run): fresh backup; Data Management, Roll back March (17 tables expected); then by hand from this laptop
+  `python -m scripts.store_other_models backtest --write --target-public` and `python -m scripts.store_other_models --write --target-public`;
+  restart Render; `scripts/check.sh --fast --live`.
+
 MARCH ROLLED BACK ON LIVE (reported by Kelvin 2026-12-03 late evening: "the march is removed now in the rollback"; run by
   Kelvin, not by a Claude session). Read-only after it, the same evening: 0 qa_synthetic_march rows in unilever_sku_demand_fact,
   sales_fact and inventory_fact; real sales in mart.sales_mart end 2026-02; `demo_session status`: newest cycle 2026-03, plan

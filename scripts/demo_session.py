@@ -17,7 +17,8 @@ unless all of them match. After the commit it reads the order plan (rows and pie
 exist) and, when this returns the system to its original state, runs the pinned-figure check (scripts.snapshot_published_figures --verify). The
 checkpoints are dropped only if all of that passed. A failure keeps them and exits non-zero: nothing is hidden.
 
-WHAT IS NOT PUT BACK (demo_revert.EXCLUDED_TABLES): app.audit_log (append-only by trigger), app.user_session, app.auth_token, and (migration 0082)
+WHAT IS NOT PUT BACK (demo_revert.EXCLUDED_TABLES): accounts (demo_revert.ACCOUNT_TABLES: users, sessions, one-time links, two-step set-ups,
+permission overrides, direct-apply grants; since 2026-12-04, id counters included), app.audit_log (append-only by trigger), and (migration 0082)
 the uploaded files public.month_upload and the run records public.batch_run. Everything else a person saved
 after the checkpoint, decisions on the Reorder page included, is put back: that is what "exactly as it was" means.
 
