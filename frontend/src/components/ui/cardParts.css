@@ -618,6 +618,25 @@
 .kpi-tile-pill.is-worse { background: #FFF4DD; color: #8A5300; }
 .kpi-tile-pill.is-same { background: #F1F5F9; color: #334155; }
 .kpi-tile-verdict { flex-basis: 100%; font-size: 12px; color: #475569; line-height: 1.4; }
+.kpi-tile-quality {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid #E8D5A5;
+  border-radius: 999px;
+  background: #FFF8E8;
+  color: #76520A;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.kpi-tile-quality:hover { background: #FFF1CC; }
+.kpi-tile-quality:focus-visible { outline: 2px solid #9A6B00; outline-offset: 2px; }
 /* The mockup's tile foot (2026-11-30): the pills stacked, one per line, then the context and the verdict. */
 .kpi-tile-pills { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex-basis: 100%; }
 .kpi-tile-foot.is-stacked { flex-direction: column; align-items: flex-start; gap: 6px; flex-wrap: nowrap; }

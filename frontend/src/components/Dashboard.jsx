@@ -4,6 +4,7 @@ import PageHeader from './ui/PageHeader';
 import InfoTip from './InfoTip';
 import AtRiskProductsModal from './AtRiskProductsModal';
 import ClassProductsModal from './ClassProductsModal';
+import CountQualityModal from './CountQualityModal';
 import {
   ClassChanges, IdleStockCard, ProductListModal, IDLE_COLUMNS, aboveRuleColumns,
 } from './RangeCards';
@@ -16,7 +17,7 @@ import {
 import { PlanOrdersCard, PlanVsRuleCard } from './OrderCards';
 import { formatCompactPesos } from '../utils/formatters';
 import {
-  getClassChanges, getDashboardData, getIdleStock, getStockDetail, peekDashboardData,
+  getClassChanges, getDashboardData, getIdleStock, getStockCountQuality, getStockDetail, peekDashboardData,
 } from '../api/dashboard';
 import { CHART_COLORS } from '../theme/colors';
 import { ALL_PRINCIPALS, DEFAULT_PRINCIPAL, labelForPrincipal } from '../principals';
@@ -717,6 +718,9 @@ const Dashboard = () => {
   const [attempt, setAttempt] = useState(0);
   // The list behind "N below safety stock" (AtRiskProductsModal).
   const [showAtRisk, setShowAtRisk] = useState(false);
+  const [showCountQuality, setShowCountQuality] = useState(false);
+  const countQualityPrincipal = principal ?? DEFAULT_PRINCIPAL;
+  const [countQualityState, setCountQualityState] = useState({ principal: null, data: null, loading: false, error: null });
   // The SSM target picked on the Summary card (103/105/108%), shared with the
   // Sales per year chart's dashed line and "to go" bar (2026-10-19). Null
   // until a level is picked: both then read the allocation's default_pct.
@@ -758,6 +762,23 @@ const Dashboard = () => {
       cancelled = true;
     };
   }, [requestKey, loadedKey, period, startPeriod, principal, attempt]);
+
+  useEffect(() => {
+    if (countQualityPrincipal !== 'unilever') {
+      setCountQualityState({ principal: countQualityPrincipal, data: null, loading: false, error: null });
+      return undefined;
+    }
+    let cancelled = false;
+    setCountQualityState({ principal: countQualityPrincipal, data: null, loading: true, error: null });
+    getStockCountQuality({ principal: countQualityPrincipal })
+      .then((res) => {
+        if (!cancelled) setCountQualityState({ principal: countQualityPrincipal, data: res, loading: false, error: null });
+      })
+      .catch((err) => {
+        if (!cancelled) setCountQualityState({ principal: countQualityPrincipal, data: null, loading: false, error: err.message });
+      });
+    return () => { cancelled = true; };
+  }, [countQualityPrincipal]);
 
   useEffect(() => {
     if (!versusKey || loadedKey !== requestKey) return undefined;
@@ -2009,6 +2030,9 @@ const Dashboard = () => {
   const piecesSummary = data.pieces_summary || {};
   const soldPcs = piecesSummary.sold?.available ? piecesSummary.sold : null;
   const stockPcs = piecesSummary.stock?.available ? piecesSummary.stock : null;
+  const countQuality = countQualityState.principal === countQualityPrincipal
+    ? countQualityState
+    : { principal: countQualityPrincipal, data: null, loading: countQualityPrincipal === 'unilever', error: null };
   const showPrevPill = compare === COMPARE_MODES.PREVIOUS || compare === COMPARE_MODES.BOTH;
   const showYearPill = compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH;
   // D-P3 (Yuan, 2026-12-03): no change pill when either side is a generated month (practice_copy.generated_months:
@@ -2137,6 +2161,13 @@ const Dashboard = () => {
       // A count flagged unusual (backend/data_notes) is the headline when it is the headline month's (D1), with its reason.
       context: [countChip ? countChip.replace(/^Stock counted/, 'counted') : null, 'all counted products',
         stockPcs.unusual ? `count flagged: ${stockPcs.unusual}` : null, stockPcs.partial || null].filter(Boolean).join(' · ') || null,
+      qualityAction: {
+        Icon: AlertTriangle,
+        label: countQuality.error ? 'Count quality unavailable'
+          : countQuality.loading ? 'Count quality · loading'
+            : `Count quality · ${countQuality.data?.verdict?.text || 'unresolved'}`,
+        onClick: () => setShowCountQuality(true),
+      },
       onOpen: () => goTo('dash-sales'),
     } : {
       key: 'inventory',
@@ -2886,6 +2917,13 @@ const Dashboard = () => {
         revenueTotal={data.abc_revenue?.ranked_total ?? null}
         onOpenProduct={(sku) => navigate(`/reorder?sku=${encodeURIComponent(sku)}`)}
         onOpenPlan={() => navigate('/reorder')}
+      />
+      <CountQualityModal
+        isOpen={showCountQuality}
+        onClose={() => setShowCountQuality(false)}
+        loading={countQuality.loading}
+        error={countQuality.error}
+        data={countQuality.data}
       />
     </div>
   );

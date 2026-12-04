@@ -495,12 +495,21 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
   const before = series.count_before_range || null;
   const all = series.points.map((p, i, arr) => {
     const weekly = p.sold ? weeklyFromSales(p.sold, p.period) : null;
-    const prevStock = i > 0 ? arr[i - 1].stock : before?.stock ?? null;
-    const prevLabel = i > 0 ? arr[i - 1].label : before?.label ?? null;
+    const previousCount = i > 0 ? arr[i - 1] : before;
+    const prevStock = previousCount?.stock ?? null;
+    const prevLabel = previousCount?.label ?? null;
+    const flaggedCounts = [
+      p.unusual || p.partial ? { label: p.label, reason: p.unusual || p.partial } : null,
+      previousCount?.unusual || previousCount?.partial
+        ? { label: previousCount.label, reason: previousCount.unusual || previousCount.partial } : null,
+    ].filter(Boolean);
     const cover = coverWeeks(p.stock, weekly);
     return {
       ...p, weekly, prevLabel, cover, status: coverStatus(cover, w),
-      avgStock: p.stock != null && prevStock != null ? (p.stock + prevStock) / 2 : null,
+      prevStock,
+      avgStock: p.stock != null && prevStock != null && flaggedCounts.length === 0
+        ? (p.stock + prevStock) / 2 : null,
+      turnoverFlaggedCounts: flaggedCounts,
     };
   });
   // Drawn up to the last month with a value: a later month with only a count, or only sales, stretched the axis over
@@ -510,7 +519,7 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
   // The headline is the range's last month with sales (D1), flagged or not; a flagged count says so, behind a chip.
   const head = [...all].reverse().find((p) => p.sold != null) || null;
   const last = head && head.cover != null ? head : null;
-  const clean = [...points].reverse().find((p) => p.cover != null && !p.unusual) || null;
+  const clean = [...points].reverse().find((p) => p.cover != null && !p.unusual && !p.partial) || null;
   if (!head) return null;
   if (!last) {
     return (
@@ -524,7 +533,13 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
   const times = turnoverText === '1.00' ? 'time' : 'times';
   const daysInMonth = Math.round(weeksInMonth(last.period) * 7);
   const daysOfStock = turnover ? daysInMonth / turnover : null;
-  const flagged = points.filter((p) => p.unusual && p.cover != null);
+  const flagged = points.filter((p) => (p.unusual || p.partial) && p.cover != null);
+  const turnoverBlockedBy = last.turnoverFlaggedCounts || [];
+  const turnoverMissingReason = turnoverBlockedBy.length
+    ? `Turnover excluded because the ${turnoverBlockedBy.map((count) => count.label).join(' and ')} count${turnoverBlockedBy.length > 1 ? 's are' : ' is'} flagged: ${turnoverBlockedBy.map((count) => count.reason).join('; ')}`
+    : last.stock == null || last.prevStock == null
+      ? `No stock count for ${last.prevLabel || monthOf(monthsBack(last.period, 1))}, the month before, so turnover cannot be worked out.`
+      : 'Average stock is zero, so turnover cannot be worked out.';
 
   // Good or bad (A3), on the headline month. A flagged count keeps its verdict, said conditionally.
   const gap = weeksFromRule(last.cover, w) ?? 0;
@@ -534,7 +549,7 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
     on: { Icon: Check, label: 'On the rule', text: `about ${w} weeks of sales in stock, where the rule aims.` },
   };
   const verdict = VERDICT[last.status] || null;
-  const verdictText = !verdict ? null : last.unusual
+  const verdictText = !verdict ? null : last.unusual || last.partial
     ? `If the flagged count is right, ${verdict.text}`
     : `${verdict.text.charAt(0).toUpperCase()}${verdict.text.slice(1)}`;
 
@@ -549,7 +564,7 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
     if (p.stock == null) return { period, label, missing: 'no_count' };
     const cover = coverWeeks(p.stock, p.sold ? weeklyFromSales(p.sold, period) : null);
     if (cover == null) return { period, label, missing: 'no_sales' };
-    return { period, label, cover, unusual: p.unusual || null };
+    return { period, label, cover, unusual: p.unusual || null, partial: p.partial || null };
   };
   const compareRow = (name, then) => {
     if (then.missing) {
@@ -565,7 +580,7 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
       <li key={name}>
         <span className="fast-compare-name">{name}</span>
         <span>
-          {then.label} {change.then.toFixed(1)}{then.unusual ? ' (flagged count)' : ''} → {last.label} {change.now.toFixed(1)} weeks · <b>{signedWeeks(change.delta)}</b> · <span className={`fast-change is-${change.direction}`}>{CHANGE_WORDS[change.direction]}</span>
+          {then.label} {change.then.toFixed(1)}{then.unusual || then.partial ? ' (flagged count)' : ''} → {last.label} {change.now.toFixed(1)} weeks · <b>{signedWeeks(change.delta)}</b> · <span className={`fast-change is-${change.direction}`}>{CHANGE_WORDS[change.direction]}</span>
         </span>
       </li>
     );
@@ -599,7 +614,7 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
           {p.status === 'below' && `${statusWords(p)}: could run out`}
           {p.status === 'on' && `On the rule (${w} weeks)`}
         </p>
-        {p.unusual && <p className="pieces-tip-note pieces-tip-warn">Count flagged: {p.unusual}</p>}
+        {(p.unusual || p.partial) && <p className="pieces-tip-note pieces-tip-warn">Count flagged: {p.unusual || p.partial}</p>}
       </div>
     );
   };
@@ -618,21 +633,21 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
       <div className={`fast-verdict is-${last.status || 'none'}`}>
         {verdict && <span className="fast-status"><verdict.Icon size={14} strokeWidth={2.5} aria-hidden="true" />{verdict.label}</span>}
         {verdict && <span className="fast-verdict-text">{verdictText}</span>}
-        {last.unusual && (
+        {(last.unusual || last.partial) && (
           <InfoTip
             label={`Why the ${last.label} count is flagged`}
             trigger={<span className="fast-flag"><AlertTriangle size={12} strokeWidth={2.5} aria-hidden="true" />Count flagged</span>}
             triggerClassName="fast-flag-btn"
             className="dash-tip-wrap"
           >
-            <span className="chart-tip-line">The {last.label} count is flagged: {last.unusual}</span>
+            <span className="chart-tip-line">The {last.label} count is flagged: {last.unusual || last.partial}</span>
           </InfoTip>
         )}
       </div>
       <ul className="fast-compare">
         {compareRow('Month over month', coverAt(monthsBack(last.period, 1)))}
         {compareRow('Same month last year', coverAt(monthsBack(last.period, 12)))}
-        {last.unusual && clean && clean.period !== last.period && (
+        {(last.unusual || last.partial) && clean && clean.period !== last.period && (
           <li>
             <span className="fast-compare-name">Last unflagged month</span>
             <span>{clean.label}: {clean.cover.toFixed(1)} weeks · {statusWords(clean)}</span>
@@ -710,17 +725,17 @@ export const HowFastCard = ({ series, caveat = null, earlier = [] }) => {
                 <span>Days to sell out: {daysInMonth} days ÷ {turnoverText} = <b>{Math.round(daysOfStock)} days</b> of stock on hand</span>
               </>
             ) : (
-              <span className="pieces-formula-missing">No stock count for {last.prevLabel || monthOf(monthsBack(last.period, 1))}, the month before, so turnover cannot be worked out.</span>
+              <span className="pieces-formula-missing">{turnoverMissingReason}</span>
             )}
           </div>
           <span className="pieces-formula-note">Shown in weeks because SSM&apos;s rule is written in weeks: keep about {w === 3 ? 'three' : w} weeks of sales in stock.</span>
         </div>
       </div>
       <HowMeasured>
-        <p>Weeks of cover: stock on hand at month end ÷ that month&apos;s pieces sold per week, where pieces sold per week = the month&apos;s pieces sold ÷ (days in that month ÷ 7), the rule&apos;s own definition (SSM&apos;s rule: {LABEL_SALES}). Turnover: pieces sold ÷ average stock on hand, the average of the counts at the end of the month before and of this month. Days to sell out: days in the month ÷ turnover.</p>
+        <p>Weeks of cover: stock on hand at month end ÷ that month&apos;s pieces sold per week, where pieces sold per week = the month&apos;s pieces sold ÷ (days in that month ÷ 7), the rule&apos;s own definition (SSM&apos;s rule: {LABEL_SALES}). Turnover: pieces sold ÷ average stock on hand, the average of the counts at the end of the month before and of this month. Days to sell out: days in the month ÷ turnover. Turnover is excluded if either count is flagged unusual or partial; weeks of cover still uses the month&apos;s count.</p>
         <p>Good or bad: the aim is stock near the {w}-week line; the shaded bands mark its two sides. Above it is more stock than the rule asks, money tied up, unless it was bought ahead on purpose (December demand, long-life products); below it, some products may run out. A month counts as on the rule when its weeks, shown to one decimal, equal {w}.0. A change is better when it moves closer to the line and worse when it moves away. The same month last year is read from the &quot;Compare with&quot; period&apos;s own counts.</p>
         <p>These are the whole principal&apos;s totals, every product sold and every product counted, so one product&apos;s extra stock offsets another&apos;s shortfall here. &quot;How far off is each product?&quot; and the pieces chart count product by product.</p>
-        {last.unusual && <p>The {last.label} count is flagged: {last.unusual}</p>}
+        {(last.unusual || last.partial) && <p>The {last.label} count is flagged: {last.unusual || last.partial}</p>}
         {caveat && <p>Stock and sales come from different places: {caveat}.</p>}
       </HowMeasured>
     </Card>

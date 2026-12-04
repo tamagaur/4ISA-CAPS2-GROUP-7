@@ -17,6 +17,7 @@ the `mart` schema (migration 0041, backend/marts.py).
                                   6 sales months up to it
     GET /dashboard/stock-detail   every product in the count at the range's end: stock value,
                                   weekly sales, weeks of cover, pesos above SSM's 3-week rule
+    GET /dashboard/count-quality the Jan/Feb 2026 Unilever count audit and implied receipts
     GET /dashboard/product-sales  product x month sales, real and filled, each labelled (Del
                                   Monte's product split, DEC-31, is served here: hole H4)
     GET /dashboard/forecast-runs  the forecast history the accuracy figures come from
@@ -35,6 +36,7 @@ from sqlalchemy.orm import Session
 from analytics.classification.abc import TIER_A_CUTOFF, TIER_B_CUTOFF, pareto_check
 from analytics.params import DEAD_SKU_MONTHS, REVIEW_OVER_RUN_MONTHS
 from backend import batch, marts
+from backend.count_quality import stock_count_quality
 from backend.data_mode import PREVIEW, get_data_mode, preview_block
 from backend.periods import PERIOD_PATTERN
 from backend.deps import TokenPayload, get_db
@@ -56,6 +58,16 @@ BEFORE_DATA_BEGAN = "before_data_began"
 PERIOD = PERIOD_PATTERN
 PeriodQuery = Query(None, pattern=PERIOD, description="'YYYY-MM': the range's end month.")
 StartQuery = Query(None, pattern=PERIOD, description="'YYYY-MM': the range's first month.")
+
+
+@router.get("/count-quality", dependencies=[Depends(require_permission("dashboard.view"))])
+@cached("GET /dashboard/count-quality")
+def get_stock_count_quality(
+    principal: str | None = PrincipalQuery,
+    db: Session = Depends(get_db),
+) -> dict:
+    """The read-only count-quality detail behind the Dashboard's Stock on hand card."""
+    return stock_count_quality(db, normalize_principal(principal) or "all")
 
 
 def resolve_range(db: Session, period: str | None, start_period: str | None, scope: str) -> tuple[str, str]:

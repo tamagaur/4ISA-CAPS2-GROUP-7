@@ -23,6 +23,13 @@ MARCH ROLLED BACK ON LIVE (reported by Kelvin 2026-12-03 late evening: "the marc
   by the session (blocked by its permission check); Kelvin ran it later that evening (above).
   Live's statement_timeout is 2 min (read 2026-12-03); the rollback lifts it per transaction, the Render summary refresh does not.
 
+COUNT QUALITY (2026-12-04; Dated record (2026-12-04)). The dashboard now computes a read-only Jan/Feb Unilever count audit
+  from the real inventory view and normalized-piece mart. Implied receipts are explicitly estimates from the signed
+  closing-stock − opening-stock + pieces-sold formula, not delivery records. The Stock on hand card links to the ratio
+  buckets and monthly evidence; its verdict stays unresolved when count pairs or location/unit evidence are incomplete.
+  Turnover is excluded when either endpoint count is flagged unusual or partial; weeks of cover is unchanged. No plan,
+  forecast, migration, or other card changed.
+
 plan: rows=108 pieces=323868 cycle=2026-03-01 lp_run=11
   (THE MERGED PLAN, on the check copy ssm_check since 2026-12-02 Phase 2a (restored from local/recode_merge_2026-12-02/backup/
    full_backup_20261202T133946Z: live's backup full_backup_20261130T163346Z + migration 0083 + the 38 merged re-codes, built by
