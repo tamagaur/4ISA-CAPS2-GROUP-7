@@ -640,6 +640,8 @@
 .ct-page .ct-pair > .ct-diverging .diverging-value { font-size: 16px; }
 .ct-page .ct-pair > .ct-diverging .diverging-foot { font-size: 13.5px; }
 .ct-page .ct-pair > .ct-diverging .diverging-sw { width: 14px; height: 14px; }
+/* The scale under the bars (2026-12-04, its axis label): its own height, not a bar row's stretch. */
+.ct-page .ct-pair > .ct-diverging .diverging-axis { flex: none; min-height: 0; }
 @media (min-width: 561px) {
   /* Every row shares these widths, so the zero line runs straight down; a
      longer name is cut short with the whole name in its hover. */

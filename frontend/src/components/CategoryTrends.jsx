@@ -863,10 +863,18 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                 </h4>
               </div>
             </div>
+            {/* The headline says what its % counts and over which months (2026-12-04; adviser 2026-11-29, principle 3:
+                every number answers "of what?" and "good or bad?"), in the table's own words ("Projected change"). The
+                months are the method block's; without them the line leaves them out rather than write any in. "The
+                fastest growing" only when the top change is a rise: when every clear trend falls it is the smallest drop. */}
             <CardLede num={signed(fastest.change_pct)}>
-              <strong>{titleCase(fastest.category)}</strong>{smallMark(fastest)} grows fastest
+              projected change in revenue for <strong>{titleCase(fastest.category)}</strong>{smallMark(fastest)}
+              {fastest.change_pct > 0 ? ', the fastest growing' : fastest.change_pct < 0 ? ', the smallest drop' : ''}
               {slowest && slowest !== fastest && slowest.change_pct < 0
                 ? <> · <strong>{titleCase(slowest.category)}</strong>{smallMark(slowest)} slows most, {signed(slowest.change_pct)}</>
+                : null}
+              {method?.projection_months && method?.trailing_months
+                ? ` · next ${method.projection_months} months against the last ${method.trailing_months}`
                 : null}
             </CardLede>
             <DivergingBars
@@ -876,6 +884,9 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
               upLabel="Expected to grow"
               downLabel="Expected to slow"
               ariaLabel="Each category's projected change"
+              // The unit under the bars, with both ends of the scale and 0 (2026-12-04; adviser 2026-11-29, principle 1:
+              // the unit on the chart, the title and axis in agreement; 2026-10-02: every chart names what its axis counts).
+              axisLabel="Projected change in revenue (%)"
               zeroAt="data"
               // Bars grow out from 0 on each sort (2026-12-03, Kelvin), as on How far off.
               animate

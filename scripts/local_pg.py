@@ -156,6 +156,14 @@ def _pg_array(v):
     return "{" + ",".join('"' + str(x).replace("\\", "\\\\").replace('"', '\\"') + '"' for x in v) + "}"
 
 
+def _pg_bytea(v):
+    """A bytea value as COPY reads it, in Postgres hex. Left as Python bytes, to_csv writes the text b'...', which Postgres refuses:
+    until 2026-12-04 no backup holding an uploaded month file (public.month_upload.content) could be restored."""
+    if v is None or v is pd_NA:
+        return None
+    return "\\x" + bytes(v).hex()
+
+
 def restore(backup: Path, db: str = DB) -> list[str]:
     """Load a backup into `db`, replacing it. Returns the tables whose row count differs from the backup's manifest."""
     import pandas as pd
@@ -202,6 +210,9 @@ def restore(backup: Path, db: str = DB) -> list[str]:
             cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s AND data_type='ARRAY'", (schema, table))
             for (c,) in cur.fetchall():
                 df[c] = df[c].map(_pg_array)
+            cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s AND data_type='bytea'", (schema, table))
+            for (c,) in cur.fetchall():
+                df[c] = df[c].astype(object).map(_pg_bytea)
             cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s AND is_generated='ALWAYS'", (schema, table))
             df = df.drop(columns=[c for (c,) in cur.fetchall() if c in df.columns])
             cols = [c for c in df.columns]

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changeCause, excludedAhead, moveTag, NO_SALES_NOTE, pesoPrice, pickLead } from './changeHeadline.js';
+import { changeCause, excludedAhead, excludedAheadRows, moveTag, netPiecesText, NO_SALES_NOTE, pesoPrice, pickLead, skippedRowsText } from './changeHeadline.js';
 
 const rows = [
   { key: 'recode', value: -106680, excluded: true },
@@ -60,4 +60,28 @@ test('the tag names the other class, or that nothing sold', () => {
   assert.equal(moveTag({ class: null, class_note: NO_SALES_NOTE }, 'left'), 'Left · no sale this period');
   assert.equal(moveTag({ class: null, class_note: 'a month with a blank sales amount, so it is not ranked' }, 'left'), 'Left',
     'another reason is not called "no sale"');
+});
+
+// 2026-12-04: the headline names the rows it skips with the labels they carry, so a "Replaced by a new size" row is not
+// called a code change. FIXTURES.
+test('the skipped rows are named by their own labels', () => {
+  const lead = { value: 100, excluded: false, tag: 'Joined from Class B' };
+  const list = [
+    { value: -500, excluded: true, tag: 'Possible code change' },
+    { value: 300, excluded: true, tag: 'Replaced by a new size' },
+    { value: 200, excluded: true, tag: 'Possible code change' },
+    lead,
+  ];
+  const skipped = excludedAheadRows(list, lead, 'size');
+  assert.equal(skipped.length, 3);
+  assert.equal(excludedAhead(list, lead, 'size'), 3);
+  assert.equal(skippedRowsText(skipped), 'the 3 rows above it are marked “Possible code change” or “Replaced by a new size”');
+  assert.equal(skippedRowsText(skipped.slice(1, 2)), 'the row above it is marked “Replaced by a new size”');
+  assert.equal(skippedRowsText([]), '');
+});
+
+test('net pieces below 0 say returns exceeded sales, in words', () => {
+  assert.equal(netPiecesText(196_194), '196,194 pcs');
+  assert.equal(netPiecesText(-18), 'returns 18 pcs above sales');
+  assert.equal(netPiecesText(null), '—');
 });

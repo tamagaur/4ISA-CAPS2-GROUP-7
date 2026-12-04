@@ -78,3 +78,40 @@
 @media (prefers-reduced-motion: reduce) {
   .dswitch-btn { transition: none; }
 }
+
+/* "Go deeper" at the end of Summary (2026-12-04, DashboardSteps.jsx GoDeeper): one button per section, each the card
+   frame of the page (ui.css tokens), with the section's name and what it answers. No figure, so nothing repeats the
+   cards above. */
+.dash-deeper { margin-top: 8px; }
+.dash-deeper-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dash-deeper-list > li { display: flex; min-width: 0; }
+.dash-deeper-item {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  color: #0F172A;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.dash-deeper-item:hover { border-color: #5B5FEF; background: #F7F7FF; }
+.dash-deeper-item:focus-visible { outline: 2px solid #5B5FEF; outline-offset: 2px; }
+.dash-deeper-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dash-deeper-text strong { font-size: 15px; font-weight: 800; }
+.dash-deeper-text span { font-size: 13px; line-height: 1.4; color: #475569; }
+.dash-deeper-item > svg { flex: none; align-self: center; color: #5B5FEF; }

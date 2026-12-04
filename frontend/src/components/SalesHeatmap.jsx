@@ -40,7 +40,9 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
     // highest (lowest) average over the years that have it at least twice.
     const sums = Array(12).fill(0);
     const counts = Array(12).fill(0);
-    real.forEach((p) => {
+    // A generated month (salesGenerated) is shaded on the same scale but is not SSM's figure, so it does not count
+    // toward the busiest or quietest month.
+    real.filter((p) => !p.salesGenerated).forEach((p) => {
       const m = Number(p.period.slice(5, 7)) - 1;
       sums[m] += p.sales;
       counts[m] += 1;
@@ -56,6 +58,8 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
       quietest: ranked.length > 1 ? MONTHS[ranked[ranked.length - 1].i] : null,
     };
   }, [points]);
+  const generatedLabels = points.filter((p) => p.salesGenerated && typeof p.sales === 'number')
+    .map((p) => `${MONTHS_LONG[Number(p.period.slice(5, 7)) - 1]} ${p.period.slice(0, 4)}`);
 
   // What the pop-up and a cell's label say about one month.
   const details = (period) => {
@@ -70,7 +74,7 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
     const change = prior && typeof prior.sales === 'number' && prior.sales > 0
       ? { pct: ((p.sales - prior.sales) / prior.sales) * 100, label: `${MONTHS[m]} ${year - 1}`, then: prior.sales }
       : null;
-    return { title, value: p.sales, change, sample: Boolean(p.salesSynthetic) };
+    return { title, value: p.sales, change, sample: Boolean(p.salesSynthetic), generated: Boolean(p.salesGenerated) };
   };
 
   const open = (period, rowIndex) => (e) => {
@@ -118,14 +122,14 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
                     const t = has && hi > lo ? (p.sales - lo) / (hi - lo) : 0;
                     const d = details(period);
                     const label = d.value != null
-                      ? `${d.title}: ${formatCompactPesos(d.value)}${d.change ? `, ${d.change.pct >= 0 ? 'up' : 'down'} ${Math.abs(d.change.pct).toFixed(1)}% on ${d.change.label}` : ''}${d.sample ? ', counts sample-data sales' : ''}`
+                      ? `${d.title}: ${formatCompactPesos(d.value)}${d.change ? `, ${d.change.pct >= 0 ? 'up' : 'down'} ${Math.abs(d.change.pct).toFixed(1)}% on ${d.change.label}` : ''}${d.sample ? ', counts sample-data sales' : ''}${d.generated ? ', generated: SSM has not sent this month' : ''}`
                       : `${d.title}: ${d.note}`;
                     return (
                       <button
                         key={period}
                         type="button"
-                        className={`heat-cell${has ? '' : ' is-empty'}${has && p.salesSynthetic ? ' is-sample' : ''}${focus?.period === period ? ' is-on' : ''}`}
-                        style={has ? { background: mix(t), color: t > 0.5 ? '#FFFFFF' : '#0F3D44' } : undefined}
+                        className={`heat-cell${has ? '' : ' is-empty'}${has && (p.salesSynthetic || p.salesGenerated) ? ' is-sample' : ''}${focus?.period === period ? ' is-on' : ''}`}
+                        style={has ? { backgroundColor: mix(t), color: t > 0.5 ? '#FFFFFF' : '#0F3D44' } : undefined}
                         aria-label={label}
                         onMouseEnter={open(period, rowIndex)}
                         onFocus={open(period, rowIndex)}
@@ -158,6 +162,7 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
                     </span>
                   )}
                   {pop.sample && <span className="heat-pop-sample">Counts sample-data sales</span>}
+                  {pop.generated && <span className="heat-pop-sample">Generated: SSM has not sent this month</span>}
                 </>
               ) : (
                 <span className="heat-pop-line">{pop.note}</span>
@@ -166,7 +171,10 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
           )}
         </div>
         <div className="heat-foot">
-          <span className="heat-info">Hover or tab to a month for its figures.</span>
+          <span className="heat-info">
+            Hover or tab to a month for its figures.
+            {generatedLabels.length > 0 && ` Striped: generated, SSM has not sent ${generatedLabels.join(', ')}.`}
+          </span>
           <span className="heat-scale">Quieter <span className="heat-scale-bar" aria-hidden="true" style={{ background: `linear-gradient(90deg, ${HEAT_STOPS.join(', ')})` }} /> Busier · pesos</span>
         </div>
       </>

@@ -4,6 +4,7 @@ scripts/store_other_models.py - every candidate model's forecast beside the serv
     python -m scripts.store_other_models [--cycle YYYY-MM]            # compute and print, read only
     python -m scripts.store_other_models [--cycle YYYY-MM] --write    # also store (forecast_challenger, migration 0076)
     python -m scripts.store_other_models backtest [--cycle YYYY-MM] [--write]   # the card's 12 tested months, every model
+    python -m scripts.store_other_models load [--cycle YYYY-MM] [--write]       # the month load's stage (scripts/run_month.py)
     a database other than the throwaway 127.0.0.1:55432 also needs --target-public.
 
 What SKU Forecast's "Show the other models" switch shows. For every product the cycle's Forecast_Result forecasts ('ok'), the
@@ -19,13 +20,20 @@ produces no number (XGBoost with no positive recent level, or too small a pool) 
 
 NEVER CHANGES WHAT IS SERVED. Reads Forecast_Result and the demand view; writes only forecast_challenger rows of kind 'cycle'
 whose challenger starts with 'model_' (the damped-trend challenger of scripts/challenger_forecast.py is another id, untouched).
-backtest: the 12 tested months the SKU Forecast "Forecast vs actual" card shows for the cycle (the 12 months ending two months
-before it: Mar 2025 - Feb 2026 for 2026-04), on exactly the product-months of the default as-served backtest run
+backtest: the 12 tested months the SKU Forecast "Forecast vs actual" card shows for the cycle (the 12 months ending at the last
+month before it that has REAL sales: Mar 2025 - Feb 2026 for 2026-03, and for 2026-04 while March is generated; until 2026-12-04 a
+fixed two months before the cycle, which stopped the 2026-03 cycle at January), on exactly the product-months of the default as-served backtest run
 (run_labels as_served_calendar: Tier A the month before each month, XGBoost pooled the same, each product's calendar factor and
 treatment context). Each model's raw one-step forecast floored at 0 times the product's calendar factor, stored kind 'backtest';
 served_value = that run's stored forecast_pieces; bin = the history band at that month (what the page's minimum-history labels
 read). A product the dead-SKU rule zeroes is 0 for every model, as served. REPRODUCE CHECK: route() for every row must equal the
 run's stored value within 1e-4 pieces. A generated month is never in the window (it ends before the newest real month).
+
+load: the cycle rows of the new forecast month, then only what the backtest window is missing. A month already stored is not
+recomputed (a one-step forecast uses only the months before it, so a later month's sales do not change it; CORRECTED past sales or a
+re-run as-served backtest need the full `backtest` mode). A newly testable month the stored as-served run does not cover takes the
+cycle rows written when it was the forecast month, i.e. the forecasts made at the time; months that leave the window are removed.
+Forecasts made after a generated month are never scored, and a month with no forecast on record is left out and said so.
 
 REPRODUCE CHECK (cycle) before anything is written: route() rerun for the cycle must equal every stored 'ok' forecast_value (2 decimals),
 as scripts/challenger_forecast.py cycle does. Labelled generated sales (a loaded month) are read only under the forecast's own
@@ -35,6 +43,7 @@ page says so (backend/practice_copy labels the answer). No accuracy figure is co
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -61,10 +70,37 @@ PREFIX = "model_"
 
 
 def code_version() -> str:
-    head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "analytics", "scripts/store_other_models.py"],
-                           capture_output=True, text=True).stdout.strip()
+    """The commit the rows were written by. A load runs this on the server: with no git there, Render's own commit id."""
+    try:
+        head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "analytics", "scripts/store_other_models.py"],
+                               capture_output=True, text=True).stdout.strip()
+    except OSError:
+        head, dirty = "", ""
+    if not head:
+        return (os.environ.get("RENDER_GIT_COMMIT") or "unknown")[:7]
     return head + ("+uncommitted" if dirty else "")
+
+
+def backtest_window(demand: pd.DataFrame, cdate: pd.Timestamp) -> list[pd.Timestamp]:
+    """The 12 tested months of the cycle: they end at the last month before it that has real (not generated) sales."""
+    real = pd.to_datetime(demand.calendar_month[~demand.is_demo.eq(True)])
+    before = real[real < cdate]
+    if before.empty:
+        sys.exit(f"no real sales before {ym(cdate)}: nothing can be tested")
+    end = before.max()
+    return list(pd.date_range(end - pd.offsets.MonthBegin(11), end, freq="MS"))
+
+
+def plan_backtest(window: list[str], stored: set, in_run: set, cycle_stored: set, first_generated: str | None) -> dict:
+    """What the stored backtest needs to cover `window`. compute: missing months the stored as-served run covers. promote: missing months
+    it does not, whose cycle rows hold the forecasts made at the time (never one made after a generated month). left_out: missing months
+    with neither. drop: stored months no longer in the window."""
+    missing = [m for m in window if m not in stored]
+    compute = [m for m in missing if m in in_run]
+    promote = [m for m in missing if m not in in_run and m in cycle_stored and (first_generated is None or m <= first_generated)]
+    return {"compute": compute, "promote": promote, "drop": sorted(stored - set(window)),
+            "left_out": [m for m in missing if m not in compute and m not in promote]}
 
 
 def read_inputs(url: str, cycle: str | None):
@@ -147,20 +183,22 @@ def compute(url: str, cycle: str | None) -> tuple[pd.Timestamp, pd.DataFrame, di
     return cdate, df, summary
 
 
-def compute_backtest(url: str, cycle: str | None) -> tuple[list[str], pd.DataFrame, dict]:
+def compute_backtest(url: str, cycle: str | None, only: list[str] | None = None) -> tuple[list[str], pd.DataFrame, dict]:
     from analytics.params import abc_method
     from scripts.backtest_forecast_run import read_tier_a
     from scripts.challenger_forecast import AS_SERVED_CAL_LABEL, TOL_BACKTEST, is_dead
     cdate, fr, demand, contexts, labelled = read_inputs(url, cycle)
-    end = cdate - pd.offsets.MonthBegin(2)
-    months = list(pd.date_range(end - pd.offsets.MonthBegin(11), end, freq="MS"))
+    months = backtest_window(demand, cdate)
+    if only is not None:
+        months = [t for t in months if ym(t) in set(only)]
+    demand = demand[~demand.is_demo.eq(True)]      # a tested month is scored on real sales only, and no generated row feeds it
     conn = psycopg2.connect(url)
     try:
         cur = conn.cursor()
         cur.execute("SET TRANSACTION READ ONLY")
         cur.execute("""SELECT v.product_key, v.month, v.forecast_pieces FROM mart.forecast_run_value v
-                       JOIN mart.forecast_run r ON r.run_id = v.run_id WHERE r.label = %s AND v.month BETWEEN %s AND %s""",
-                    (AS_SERVED_CAL_LABEL, ym(months[0]), ym(months[-1])))   # month is 'YYYY-MM' text in this table
+                       JOIN mart.forecast_run r ON r.run_id = v.run_id WHERE r.label = %s AND v.month = ANY(%s)""",
+                    (AS_SERVED_CAL_LABEL, [ym(m) for m in months]))   # month is 'YYYY-MM' text in this table
         ref = pd.DataFrame(cur.fetchall(), columns=["product_key", "month", "ref"])
         conn.rollback()
     finally:
@@ -220,14 +258,13 @@ def gm_forecast(fc, series, t):
         return None, None, f"xgb_failed: {type(exc).__name__}: {exc}"
 
 
-def write(url: str, kind: str, first: str, last: str, df: pd.DataFrame) -> None:
+def write(url: str, kind: str, months: list[str], df: pd.DataFrame) -> None:
     code = code_version()
     conn = psycopg2.connect(url)
-    span = (f"{first}-01", f"{last}-01")
+    days = [pd.Timestamp(f"{m}-01").date() for m in months]
     try:
         cur = conn.cursor()
-        cur.execute("DELETE FROM forecast_challenger WHERE kind = %s AND challenger LIKE 'model\\_%%' AND month BETWEEN %s AND %s",
-                    (kind, *span))
+        cur.execute("DELETE FROM forecast_challenger WHERE kind = %s AND challenger LIKE 'model\\_%%' AND month = ANY(%s)", (kind, days))
         replaced = cur.rowcount
         execute_values(cur, """INSERT INTO forecast_challenger (product_key, month, kind, challenger, served_value, challenger_value,
                        served_method, challenger_method, bin, dead_sku, calendar_factor, challenger_backup_reason, cohort_period,
@@ -235,8 +272,7 @@ def write(url: str, kind: str, first: str, last: str, df: pd.DataFrame) -> None:
                        [(int(r.product_key), f"{r.month}-01", kind, r.challenger, round(float(r.served_value), 4),
                          round(float(r.challenger_value), 4), r.served_method, r.challenger_method, r.bin, bool(r.dead_sku),
                          round(float(r.calendar_factor), 6), None, r.cohort_period, code) for r in df.itertuples()])
-        cur.execute("SELECT COUNT(*) FROM forecast_challenger WHERE kind = %s AND challenger LIKE 'model\\_%%' AND month BETWEEN %s AND %s",
-                    (kind, *span))
+        cur.execute("SELECT COUNT(*) FROM forecast_challenger WHERE kind = %s AND challenger LIKE 'model\\_%%' AND month = ANY(%s)", (kind, days))
         n = cur.fetchone()[0]
         if n != len(df):
             conn.rollback()
@@ -244,12 +280,72 @@ def write(url: str, kind: str, first: str, last: str, df: pd.DataFrame) -> None:
         conn.commit()
     finally:
         conn.close()
-    print(f"[write] forecast_challenger {kind} {first}..{last}: {len(df)} model rows (replaced {replaced}), code {code}")
+    print(f"[write] forecast_challenger {kind} {months[0]}..{months[-1]}: {len(df)} model rows (replaced {replaced}), code {code}")
+
+
+STORED_MONTHS_SQL = """SELECT DISTINCT to_char(month, 'YYYY-MM') FROM forecast_challenger
+                        WHERE kind = %s AND challenger LIKE 'model\\_%%'"""
+PROMOTE_SQL = """
+    INSERT INTO forecast_challenger (product_key, month, kind, challenger, served_value, challenger_value, served_method, challenger_method,
+                                     bin, dead_sku, calendar_factor, challenger_backup_reason, cohort_period, code_version)
+    SELECT product_key, month, 'backtest', challenger, served_value, challenger_value, served_method, challenger_method,
+           bin, dead_sku, calendar_factor, challenger_backup_reason, cohort_period, code_version
+      FROM forecast_challenger WHERE kind = 'cycle' AND challenger LIKE 'model\\_%%' AND month = ANY(%s)"""
+DROP_SQL = "DELETE FROM forecast_challenger WHERE kind = 'backtest' AND challenger LIKE 'model\\_%%' AND month = ANY(%s)"
+
+
+def update_backtest(url: str, cycle: str | None, write_it: bool) -> dict:
+    """The load's half of the backtest: add what the cycle's window is missing, remove what left it. See "load" above."""
+    from scripts.challenger_forecast import AS_SERVED_CAL_LABEL
+    cdate, _, demand, _, _ = read_inputs(url, cycle)
+    window = [ym(m) for m in backtest_window(demand, cdate)]
+    generated = demand.calendar_month[demand.is_demo.eq(True)]
+    first_generated = ym(pd.Timestamp(generated.min())) if len(generated) else None
+    conn = psycopg2.connect(url)
+    try:
+        cur = conn.cursor()
+        cur.execute("SET TRANSACTION READ ONLY")
+        cur.execute(STORED_MONTHS_SQL, ("backtest",))
+        stored = {r[0] for r in cur.fetchall()}
+        cur.execute(STORED_MONTHS_SQL, ("cycle",))
+        cycle_stored = {r[0] for r in cur.fetchall()}
+        cur.execute("""SELECT DISTINCT v.month FROM mart.forecast_run_value v JOIN mart.forecast_run r ON r.run_id = v.run_id
+                       WHERE r.label = %s""", (AS_SERVED_CAL_LABEL,))
+        in_run = {r[0] for r in cur.fetchall()}
+        conn.rollback()
+    finally:
+        conn.close()
+    plan = plan_backtest(window, stored, in_run, cycle_stored, first_generated)
+    print(f"[models backtest] window {window[0]}..{window[-1]}: stored {len(stored & set(window))} of {len(window)} months, "
+          f"compute {plan['compute']}, from the forecasts made at the time {plan['promote']}, leaving the window {plan['drop']}")
+    if plan["left_out"]:
+        print(f"[models backtest] no forecast on record for {plan['left_out']}: left out, nothing is made up")
+    if not write_it:
+        return plan
+    if plan["compute"]:
+        months, df, _ = compute_backtest(url, cycle, only=plan["compute"])
+        write(url, "backtest", months, df)
+    if plan["promote"] or plan["drop"]:
+        day = lambda ms: [pd.Timestamp(f"{m}-01").date() for m in ms]
+        conn = psycopg2.connect(url)
+        try:
+            cur = conn.cursor()
+            cur.execute(DROP_SQL, (day(plan["drop"] + plan["promote"]),))
+            dropped = cur.rowcount
+            cur.execute(PROMOTE_SQL, (day(plan["promote"]),))
+            added = cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
+        print(f"[write] forecast_challenger backtest: {added} rows added from the cycle rows, {dropped} removed")
+    elif not plan["compute"]:
+        print("[models backtest] nothing to add")
+    return plan
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("mode", nargs="?", default="cycle", choices=["cycle", "backtest"])
+    ap.add_argument("mode", nargs="?", default="cycle", choices=["cycle", "backtest", "load"])
     ap.add_argument("--cycle", help="YYYY-MM (default: the newest Unilever Forecast_Result month)")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--target-public", action="store_true", help="allow --write to a database that is not the local throwaway server")
@@ -261,11 +357,13 @@ def main(argv=None) -> int:
     if args.mode == "backtest":
         months, df, _ = compute_backtest(url, args.cycle)
         if args.write:
-            write(url, "backtest", months[0], months[-1], df)
+            write(url, "backtest", months, df)
     else:
         cdate, df, _ = compute(url, args.cycle)
         if args.write:
-            write(url, "cycle", ym(cdate), ym(cdate), df)
+            write(url, "cycle", [ym(cdate)], df)
+        if args.mode == "load":
+            update_backtest(url, args.cycle, args.write)
     print(f"[time] {time.time() - started:.1f} s")
     return 0
 

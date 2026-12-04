@@ -21,7 +21,7 @@ import {
 } from '../api/dashboard';
 import { CHART_COLORS } from '../theme/colors';
 import { ALL_PRINCIPALS, DEFAULT_PRINCIPAL, labelForPrincipal } from '../principals';
-import { DEFAULT_STEP, DashSteps, PrincipalSwitch, showsSummary, stepOf } from './DashboardSteps';
+import { DASH_STEPS, DEFAULT_STEP, DashSteps, GoDeeper, PrincipalSwitch, showsSummary, stepOf } from './DashboardSteps';
 import { staleCoverageNotice } from '../dataCoverage';
 import { actNowSentence } from '../utils/actNowSentence';
 import { couldRunOutNotCountedPill } from '../utils/notCountedLabels';
@@ -49,7 +49,9 @@ import SlowLoadNotice from './ui/SlowLoadNotice';
 import SalesHeatmap from './SalesHeatmap';
 import ClassShareCard from './ClassShareCard';
 import { KpiBar, KpiSpark, KpiSplit, KpiTile, changePill } from './KpiTiles';
-import { changeVerdict } from '../utils/changeVerdict';
+import { changeTone, changeVerdict } from '../utils/changeVerdict';
+import { monthsBack } from '../utils/coverVerdict';
+import { partialCountText } from '../utils/partialCount';
 import LocationCaveat from './ui/LocationCaveat';
 import { ForecastByProductTable, ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ShelfLifeCard, StockBridgeCard, TiedUpCard } from './DashboardPieces';
 import DashboardConfidenceStrip from './DashboardConfidenceStrip';
@@ -324,6 +326,11 @@ const chartPoints = (payload, { synthetic = false } = {}) => {
   // comes from schema demo only, and the demonstration has no stock. The
   // backend still sends it in preview (post-merge data check, item B1).
   const retiredStock = (pt) => String(pt.stock_on_hand_estimated_kind || '').includes('generated');
+  // Sales SSM has not sent (practice_copy.generated_months, or the point's own generated_sales_month label): marked on
+  // every chart that draws the month (2026-12-04), never shown as SSM's figure.
+  const generated = new Set(payload.practice_copy?.generated_months || []);
+  // A count that misses a large share of the month's sales (stock_partial_counts): its value is too low to judge.
+  const partial = new Map((payload.stock_partial_counts || []).map((c) => [c.period, c.reason]));
   return (payload.sales_vs_stock || []).map((pt) => ({
     period: pt.period,
     sales: pt.sales,
@@ -349,9 +356,11 @@ const chartPoints = (payload, { synthetic = false } = {}) => {
     // Flagged even when no reason came with it: the chart then says "Reason
     // not recorded" rather than losing the flag.
     stockFlagged: flags.has(pt.period),
+    stockPartial: partial.get(pt.period) || null,
     // The month's sales are not SSM's own figure: a filled or generated row
     // counted so the month isn't a gap (backend/marts.py, COMPLETE MONTHS).
     salesSynthetic: pt.provenance?.sales === 'synthetic',
+    salesGenerated: Boolean(pt.generated_sales_month) || generated.has(pt.period),
     // Why the month has no sales figure (backend/series_gaps.py, kelvin-etl
     // 2026-10-15): not_collected (Del Monte) or no data before 2023. Not for a
     // month after the principal's latest data (2026-11-28): the backend marks
@@ -718,7 +727,9 @@ const Dashboard = () => {
   const [showAtRisk, setShowAtRisk] = useState(false);
   const [showCountQuality, setShowCountQuality] = useState(false);
   const countQualityPrincipal = principal ?? DEFAULT_PRINCIPAL;
-  const [countQualityState, setCountQualityState] = useState({ principal: null, data: null, loading: false, error: null });
+  // The count check follows the picked range (2026-12-04): the headline month's count against the one before it.
+  const countQualityRequestKey = `${countQualityPrincipal}|${startPeriod ?? ''}|${period ?? ''}`;
+  const [countQualityState, setCountQualityState] = useState({ key: null, data: null, loading: false, error: null });
   const [stockDetailState, setStockDetailState] = useState({ key: null, data: null, loading: false, error: null });
   const [stockBridgeState, setStockBridgeState] = useState({ key: null, data: null, loading: false, error: null });
   // The SSM target picked on the Summary card (103/105/108%), shared with the
@@ -767,20 +778,20 @@ const Dashboard = () => {
 
   useEffect(() => {
     if (countQualityPrincipal !== 'unilever') {
-      setCountQualityState({ principal: countQualityPrincipal, data: null, loading: false, error: null });
+      setCountQualityState({ key: countQualityRequestKey, data: null, loading: false, error: null });
       return undefined;
     }
     let cancelled = false;
-    setCountQualityState({ principal: countQualityPrincipal, data: null, loading: true, error: null });
-    getStockCountQuality({ principal: countQualityPrincipal })
+    setCountQualityState({ key: countQualityRequestKey, data: null, loading: true, error: null });
+    getStockCountQuality({ period, startPeriod, principal: countQualityPrincipal })
       .then((res) => {
-        if (!cancelled) setCountQualityState({ principal: countQualityPrincipal, data: res, loading: false, error: null });
+        if (!cancelled) setCountQualityState({ key: countQualityRequestKey, data: res, loading: false, error: null });
       })
       .catch((err) => {
-        if (!cancelled) setCountQualityState({ principal: countQualityPrincipal, data: null, loading: false, error: err.message });
+        if (!cancelled) setCountQualityState({ key: countQualityRequestKey, data: null, loading: false, error: err.message });
       });
     return () => { cancelled = true; };
-  }, [countQualityPrincipal]);
+  }, [countQualityRequestKey, countQualityPrincipal, period, startPeriod]);
 
   useEffect(() => {
     if (pagePrincipal !== 'unilever') {
@@ -972,6 +983,19 @@ const Dashboard = () => {
   // The section on show (DashboardSteps.jsx DASH_STEPS). A link to a card in another section
   // opens that section first, then brings the card into view.
   const [tab, setTab] = useState(DEFAULT_STEP);
+  // Go deeper (end of Summary) opens a tab and brings that section's first card into view, below the pinned toolbar
+  // (its dash-section-anchor), once the tab has rendered. A chip at the top only switches, as before.
+  const jumpAfterTab = useRef(null);
+  useEffect(() => {
+    const id = jumpAfterTab.current;
+    if (!id) return;
+    jumpAfterTab.current = null;
+    jumpTo(id);
+  }, [tab]);
+  const goDeeper = (key) => {
+    jumpAfterTab.current = DASH_STEPS.find((s) => s.key === key)?.rows[0] ?? null;
+    setTab(key);
+  };
 
   // ── One build per tab (2026-11-30, Audrey/Kelvin: cards and graphs loaded
   // piece by piece) ─────────────────────────────────────────────────────
@@ -1064,9 +1088,11 @@ const Dashboard = () => {
       <PageHeader className="dash-page-header" title="Inventory" accent="pulse">
         {/* The question the whole page answers, before any number (Sir
             Catubag, 2 Oct: a reader measures every card against it). One
-            line since 2026-10-21, with no "?" (Audrey, 2026-10-22). */}
+            line since 2026-10-21, with no "?" (Audrey, 2026-10-22). An
+            account that can't accept or dismiss orders reviews them
+            (2026-12-04). */}
         <p className="dash-main-question">
-          Monitor inventory, forecast demand and decide <strong className="title-accent">how much of each product to order</strong>.
+          Monitor inventory, forecast demand and {hasPermission(P.LP_DECIDE) ? 'decide' : 'review'} <strong className="title-accent">how much of each product to order</strong>.
         </p>
       </PageHeader>
       <div className={`dash-toolbar${toolbarStuck ? ' is-stuck' : ''}`} ref={toolbarRef}>
@@ -1289,6 +1315,22 @@ const Dashboard = () => {
   // D1 (Yuan, 2026-12-02): the headline is the range's LAST month with sales, and the stock is that month's own count,
   // shown with its flag when flagged, beside the last unflagged count in the range.
   const svsFlags = Object.fromEntries((data.stock_on_hand_flags || []).map((f) => [f.period, f.reason]));
+  // Good or bad (2026-12-04, adviser A5, with its size): SSM's latest month with real sales against the month before and
+  // the same month a year earlier, in pesos, more sold is better. A generated month is never judged (D-P3), so when the
+  // range ends on one the line names the real month it judges. The year-earlier month comes from every month on record
+  // (the heatmap's answer below), so it is left out until that has loaded.
+  const svsAllMonths = heatReady && heatLoaded.data ? chartPoints(heatLoaded.data) : [];
+  const svsSalesAt = (period) => {
+    const pt = salesVsStock.find((p) => p.period === period) || svsAllMonths.find((p) => p.period === period);
+    return pt && typeof pt.sales === 'number' && pt.sales > 0 && !pt.salesSynthetic && !pt.salesGenerated ? pt.sales : null;
+  };
+  const svsChange = (now, period) => {
+    const then = svsSalesAt(period);
+    if (then == null) return null;
+    const pct = ((now - then) / then) * 100;
+    const tone = changeTone(pct, 'up');
+    return `${pct < 0 ? 'down' : 'up'} ${Math.abs(pct).toFixed(1)}% on ${periodLabel(period)}${tone === 'better' || tone === 'worse' ? ` (${tone})` : ''}`;
+  };
   const svsLede = (() => {
     const real = salesVsStock.filter((p) => typeof p.sales === 'number' && !p.salesSynthetic);
     if (!real.length) return null;
@@ -1302,11 +1344,23 @@ const Dashboard = () => {
     const stockText = headStock
       ? ` · stock worth ${formatCompactPesos(headStock.stockOnHand)}${flag ? ' · count flagged' : ''}`
       : ' · no stock count that month';
-    const foot = flag && clean && clean.period !== head.period
+    const flagFoot = flag && clean && clean.period !== head.period
       ? `Last unflagged count, ${periodLabel(clean.period)}: stock worth ${formatCompactPesos(clean.stockOnHand)}.` : null;
-    return { num: formatCompactPesos(head.sales), text: `sold in ${periodLabel(head.period)}${stockText}`, foot };
+    const judged = [...real].reverse().find((p) => !p.salesGenerated) || null;
+    const judgedChanges = judged
+      ? [svsChange(judged.sales, monthsBack(judged.period, 1)), svsChange(judged.sales, monthsBack(judged.period, 12))].filter(Boolean)
+      : [];
+    const judgedFoot = !judgedChanges.length ? null : judged.period === head.period
+      ? `Sales ${judgedChanges.join(' · ')}.`
+      : `${periodLabel(judged.period)}, SSM's latest month: ${formatCompactPesos(judged.sales)} sold, ${judgedChanges.join(' · ')}.`;
+    return {
+      num: formatCompactPesos(head.sales),
+      text: `sold in ${periodLabel(head.period)}${head.salesGenerated ? ' (generated)' : ''}${stockText}`,
+      foot: [judgedFoot, flagFoot].filter(Boolean).join(' ') || null,
+    };
   })();
   // Every month on record (heatLoaded above), for the heatmap.
+  // A generated month comes marked (chartPoints' salesGenerated) and the heatmap stripes it (2026-12-04).
   const heatPoints = heatReady && heatLoaded.data
     ? chartPoints(heatLoaded.data).filter((p) => p.period >= `${FIRST_DATA_YEAR}-01`)
     : [];
@@ -1804,6 +1858,16 @@ const Dashboard = () => {
   const actNowWords = actNowBlock ? actNowSentence({
     belowTarget: actNowBlock.below_target, notCounted: notCountedCount, outside: actNowBlock.check_manually ?? 0,
   }) : null;
+  // The plan's products Act now leaves out (2026-12-04), so its count and the rules line beside it add up: below target
+  // (Could run out + Running low, counted) and not counted, minus the ones waiting. Null when a count is missing.
+  const actNowRest = (() => {
+    const counted = planStatusCount('critical') != null ? planStatusCount('critical') + planStatusCount('urgent') : null;
+    const notCounted = planStatusCount('outofstock');
+    if (!actNowBlock || counted == null || notCounted == null
+      || actNowBlock.below_target == null || actNowBlock.out_of_stock == null) return null;
+    const rest = { belowTarget: counted - actNowBlock.below_target, notCounted: notCounted - actNowBlock.out_of_stock };
+    return rest.belowTarget >= 0 && rest.notCounted >= 0 ? rest : null;
+  })();
   const summaryFinding = (() => {
     const parts = [];
     if (actNowWords) {
@@ -2072,9 +2136,9 @@ const Dashboard = () => {
   const stockDetail = stockDetailState.key === stockDetailRequestKey
     ? stockDetailState
     : { key: stockDetailRequestKey, data: null, loading: pagePrincipal === 'unilever', error: null };
-  const countQuality = countQualityState.principal === countQualityPrincipal
+  const countQuality = countQualityState.key === countQualityRequestKey
     ? countQualityState
-    : { principal: countQualityPrincipal, data: null, loading: countQualityPrincipal === 'unilever', error: null };
+    : { key: countQualityRequestKey, data: null, loading: countQualityPrincipal === 'unilever', error: null };
   const showPrevPill = compare === COMPARE_MODES.PREVIOUS || compare === COMPARE_MODES.BOTH;
   const showYearPill = compare === COMPARE_MODES.YEAR || compare === COMPARE_MODES.BOTH;
   // D-P3 (Yuan, 2026-12-03): no change pill when either side is a generated month (practice_copy.generated_months:
@@ -2105,7 +2169,7 @@ const Dashboard = () => {
   const planGaps = data.plan_gaps || null;
   // Counts that miss a large share of the month's sales (GET /dashboard stock_partial_counts): labelled "partial count".
   const partialCountNote = (data.stock_partial_counts || []).length
-    ? `Partial count: ${data.stock_partial_counts.map((c) => `${periodLabel(c.period)} (${c.reason.replace(/^Partial count: /, '')})`).join(' · ')}`
+    ? `Partial count: ${data.stock_partial_counts.map((c) => partialCountText(periodLabel(c.period), c.reason)).join(' · ')}.`
     : null;
   const confidenceNotes = [
     coverageStale ? {
@@ -2198,6 +2262,37 @@ const Dashboard = () => {
   const stockBetter = ruleNow && ruleNow.rule > 0 && ruleNow.stock != null && ruleNow.stock !== ruleNow.rule
     ? (ruleNow.stock > ruleNow.rule ? 'down' : 'up') : null;
   const planFixed = lpCycleLabel ? `${lpCycleLabel} plan · fixed` : 'current plan · fixed';
+  // D-P3 keeps the generated headline month without a pill (2026-12-04, adviser A5: every figure says good or bad), so
+  // the tile compares SSM's latest real month instead, named on each pill: its pieces against the month before and
+  // the same month a year earlier (pieces_series, the served sold and sold_year_earlier). Null when the headline
+  // month is real or no real month with sales is served before it.
+  const isGeneratedPoint = (p) => Boolean(p?.generated_sales_month) || generatedMonths.has(p?.period);
+  const lastRealSold = (() => {
+    if (!soldPcs || !generatedSide(soldPcs)) return null;
+    const i = seriesPts.findLastIndex((p) => p.period < soldPcs.period && p.sold != null && !isGeneratedPoint(p));
+    if (i < 0) return null;
+    const pt = seriesPts[i];
+    const before = i > 0 && seriesPts[i - 1].sold != null && !isGeneratedPoint(seriesPts[i - 1]) ? seriesPts[i - 1] : null;
+    const yearAgoLabel = periodLabel(`${Number(pt.period.slice(0, 4)) - 1}${pt.period.slice(4)}`);
+    const pct = (now, then) => (then > 0 ? ((now - then) / then) * 100 : null);
+    const prevPct = before ? pct(pt.sold, before.sold) : null;
+    const yearPct = pct(pt.sold, pt.sold_year_earlier);
+    const pills = [
+      showPrevPill && prevPct != null ? changePill(`${pt.label}: ${signedPct(prevPct)} vs ${before.label}`, prevPct, soldPcs.better) : null,
+      showYearPill && yearPct != null ? changePill(`${pt.label}: ${signedPct(yearPct)} vs ${yearAgoLabel}`, yearPct, soldPcs.better) : null,
+    ].filter(Boolean);
+    const verdicts = [
+      showPrevPill && prevPct != null ? changeVerdict(prevPct, soldPcs.better, before.label) : null,
+      showYearPill && yearPct != null ? changeVerdict(yearPct, soldPcs.better, yearAgoLabel) : null,
+    ].filter(Boolean);
+    if (!pills.length) return null;
+    return {
+      pills,
+      verdict: `${soldPcs.label} is generated, so compared: ${pt.label}, SSM's latest month · ${verdicts.join(' · ')}`,
+      tip: `${soldPcs.label}'s sales are generated, so the comparisons are ${pt.label}'s, the latest month SSM sent: `
+        + `${Math.round(pt.sold).toLocaleString()} pcs.`,
+    };
+  })();
   const tiles = [
     soldPcs ? {
       key: 'sales',
@@ -2207,12 +2302,13 @@ const Dashboard = () => {
         `Pieces sold in ${soldPcs.label}, the range's last month with sales: net pieces (sales minus returns), Unilever products.`,
         'Compared with the month before and the same month a year earlier; more pieces sold is better.',
         rangeSyntheticMark ? `${rangeSyntheticMark}.` : null,
+        lastRealSold?.tip ?? null,
       ],
       value: Math.round(soldPcs.pieces).toLocaleString(),
       unit: 'pcs',
       second: salesMonthPesos != null ? `${formatCompactPesos(salesMonthPesos)} in sales` : null,
-      pills: monthPills(soldPcs),
-      verdict: monthVerdict(soldPcs),
+      pills: lastRealSold?.pills ?? monthPills(soldPcs),
+      verdict: lastRealSold?.verdict ?? monthVerdict(soldPcs),
       context: `${soldPcs.label} · all Unilever products sold`,
       onOpen: () => goTo('dash-sales'),
     } : {
@@ -2256,9 +2352,13 @@ const Dashboard = () => {
         stockPcs.unusual ? `count flagged: ${stockPcs.unusual}` : null, stockPcs.partial || null].filter(Boolean).join(' · ') || null,
       qualityAction: {
         Icon: AlertTriangle,
-        label: countQuality.error ? 'Count quality unavailable'
-          : countQuality.loading ? 'Count quality · loading'
-            : `Count quality · ${countQuality.data?.verdict?.text || 'unresolved'}`,
+        // What the pop-up compares, in the served months (2026-12-04; adviser 2026-11-29: "of what?"). The flag itself, when
+        // there is one, is already in this tile's context line (stockPcs.unusual); no verdict is invented here.
+        label: countQuality.error ? 'Count check unavailable'
+          : countQuality.loading ? 'Count check · loading'
+            : countQuality.data?.available && countQuality.data.previous_period
+              ? `Count check · ${periodLabel(countQuality.data.current_period)} against ${periodLabel(countQuality.data.previous_period)}`
+              : 'Count check',
         onClick: () => setShowCountQuality(true),
       },
       onOpen: () => goTo('dash-sales'),
@@ -2514,6 +2614,9 @@ const Dashboard = () => {
                   productDetailLoading={stockDetail.loading}
                   productDetailError={stockDetail.error}
                 />
+                {/* The monthly stock bridge (Maica, 2026-12-04) stays on Summary: the why-question guide puts it in chapter 1,
+                    "Can we trust the numbers?" (Q3, receipts up or sales down?), after the count check (Q1). Its receipts are
+                    worked out from the counts and sales, so a count error lands in them: that is why Q1 comes first. */}
                 {pagePrincipal === 'unilever' && (
                   <StockBridgeCard
                     data={stockBridge.data}
@@ -2549,12 +2652,15 @@ const Dashboard = () => {
                       )}
                     </div>
                     {/* Which of that excess could spoil (adviser 0:24:27 / 0:26:14), derived: see ShelfLifeCard. */}
-                    <ShelfLifeCard risk={data.shelf_life_risk} />
+                    <ShelfLifeCard risk={data.shelf_life_risk} planLabel={lpCycleLabel} />
                   </>
                 )}
               </Slot>
             </div>
           )}
+          {/* Summary ends by pointing into the other tabs (2026-12-04, DashboardSteps.jsx GoDeeper): names and what each
+              answers, no figure. */}
+          {tab === 'summary' && sectionsReady && <GoDeeper onPick={goDeeper} />}
           {tab === 'sales' && (
             <>
           {/* Step 1 — what happened: yearly sales beside the monthly sales and
@@ -2665,7 +2771,7 @@ const Dashboard = () => {
                 reliability={forecastReliability}
                 // Without lp.view there is no planScope (or period), but the
                 // count is still Unilever's alone under All principals.
-                tierLabel={planScope?.tierLabel ?? (pagePrincipal === ALL_PRINCIPALS ? `Unilever's ${planTierPhrase}` : null)}
+                tierLabel={planScope?.tierLabel ?? (pagePrincipal === ALL_PRINCIPALS ? `Unilever's ${planTierPhrase}` : planTierPhrase)}
                 planLabel={lpCycleLabel ? `${lpCycleLabel} plan` : null}
                 forecastNote={forecastNote}
                 windowNote={forecastWindowNote}
@@ -2741,6 +2847,8 @@ const Dashboard = () => {
                       inputsArePlaceholders={Boolean(data.policy_comparison?.inputs_are_placeholders)}
                       canReview={hasPermission(P.LP_VIEW)}
                       actNowText={actNowWords}
+                      actNowRest={actNowRest}
+                      notCountedBy={reorderPreview.out_of_stock_by_urgency ?? null}
                     />
                   )}
                   {/* The plan against SSM's 3-week rule, by class (the stock with no sale moved to Sales & stock, 2026-11-30). */}

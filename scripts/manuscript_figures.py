@@ -24,9 +24,11 @@ Writes
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 import warnings
 from dataclasses import dataclass, field
@@ -46,6 +48,8 @@ SNAP = REPO / "docs" / "published_snapshot_2026-10-24"
 SNAP_JSON = REPO / "docs" / "PUBLISHED_FIGURES_SNAPSHOT_2026-10-24.json"
 BAKEOFF = REPO / "reports" / "model_bakeoff_unilever_tierA_allmetrics.csv"
 CELLS = REPO / "reports" / "experiment_artifacts" / "cells_all.csv"
+ARIMA_CSV = REPO / "reports" / "arima_bakeoff_unilever_tierA.csv"
+XGB_CSV = REPO / "reports" / "xgboost_bakeoff_unilever_tierA.csv"
 WINDOW = ("2025-03", "2026-02")
 DPI = 300
 
@@ -155,6 +159,15 @@ def load() -> dict:
         d["demand_window"] = sql(cur, """
             SELECT product_key, calendar_month, net_amount::float AS net_amount
             FROM unilever_sku_demand_fact_real WHERE calendar_month = ANY(%s)""", months12)
+        d["abc_products"] = sql(cur, """
+            SELECT pd.product_key, COUNT(f.calendar_month) AS rows_all,
+                   COUNT(*) FILTER (WHERE f.calendar_month = ANY(%s)) AS rows_window,
+                   COUNT(*) FILTER (WHERE f.calendar_month = ANY(%s) AND f.net_amount IS NULL) AS blank_window,
+                   COUNT(*) FILTER (WHERE f.calendar_month = ANY(%s) AND f.quantity_sold > 0) AS sold_window
+            FROM product_dimension pd
+            LEFT JOIN unilever_sku_demand_fact_real f ON f.product_key = pd.product_key
+            WHERE pd.principal = 'unilever' AND pd.grain = 'sku'
+            GROUP BY pd.product_key""", months12, months12, months12)
         d["sku_category"] = sql(cur, """
             SELECT sku_code AS sku_id, category_path FROM product_dimension
             WHERE principal = 'unilever' AND grain = 'sku'""")
@@ -193,6 +206,7 @@ class Fig:
     period: str
     not_shown: str
     chart_note: str = ""                 # why the chart type differs from the one asked for, if it does
+    extra: str = ""                      # caption sentences for the manifest; too long to print under the chart
     checks: list = field(default_factory=list)
     values: dict = field(default_factory=dict)   # figures computed from the rows, for sentences written about the figure
 
@@ -203,6 +217,14 @@ class Fig:
     @property
     def held(self) -> bool:
         return not all(c[3] for c in self.checks)
+
+
+def stored_date(path: Path) -> str:
+    """The date of a stored file a figure reads instead of live: its last commit, or its file time when git does not
+    track it (the harness outputs under local/)."""
+    got = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%ad", "--date=short", "--", str(path)],
+                         capture_output=True, text=True).stdout.strip()
+    return got or datetime.date.fromtimestamp(path.stat().st_mtime).isoformat()
 
 
 def style():
@@ -418,6 +440,32 @@ def abc_frame(d) -> pd.DataFrame:
     return x
 
 
+def unclassed(d) -> dict:
+    """The Unilever products on file with no ABC class in the period, by the one reason each has none."""
+    p = d["abc_products"]
+    classed = {i["product_key"] for i in d["api"]["abc"]["items"]}
+    u = p[~p.product_key.isin(classed)]
+    never = u.rows_all == 0
+    outside = ~never & (u.rows_window == 0)
+    blank = (u.rows_window > 0) & (u.blank_window > 0)
+    nonpos = (u.rows_window > 0) & (u.blank_window == 0)
+    out = {"products": len(p), "ranked": len(p) - len(u), "none": len(u), "never": int(never.sum()),
+           "outside": int(outside.sum()), "blank": int(blank.sum()), "nonpositive": int(nonpos.sum()),
+           "sold_a_piece": int((u.sold_window > 0).sum())}
+    assert out["never"] + out["outside"] + out["blank"] + out["nonpositive"] == out["none"], out
+    assert out["ranked"] == len(classed), (out, len(classed))
+    return out
+
+
+def unclassed_text(n: dict) -> str:
+    why = [f"{n['never']:,} have no real sales row in any month", f"{n['outside']:,} have none in these 12 months",
+           f"{n['nonpositive']:,} have rows in them but no positive revenue"]
+    if n["blank"]:
+        why.append(f"{n['blank']:,} have a blank peso amount in one of them")
+    return (f"{n['ranked']:,} products are ranked. {n['none']:,} of the {n['products']:,} Unilever products on file have "
+            f"no class: " + "; ".join(why) + ".")
+
+
 def fig_d(plt, d) -> Fig:
     abc = d["api"]["abc"]
     pc = abc["pareto_check"]
@@ -425,7 +473,7 @@ def fig_d(plt, d) -> Fig:
             "unilever_sku_demand_fact_real, revenue by the classifier's rule (analytics/classification/orchestrate_abc."
             "_window_revenue); class from GET /abc (abc_classification, method t12m_new)",
             f"{d['abc_months'][0]} – {d['abc_months'][-1]} (12 months to the classification period 2026-02)",
-            "products with no positive revenue in the window (not ranked); the new-product rule's 3-month ranking "
+            f"products with no class ({unclassed(d)['none']:,}, not ranked); the new-product rule's 3-month ranking "
             "(a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only")
     x = abc_frame(d)
     summ = {t["tier"]: t for t in abc["tier_summary"]}
@@ -468,6 +516,7 @@ def fig_d(plt, d) -> Fig:
     h2, l2 = ax2.get_legend_handles_labels()
     ax.legend(h1 + h2, l1 + l2, loc="center right", bbox_to_anchor=(1.0, 0.32))
     f.not_shown += f"; {added} Class A products sit beyond the 80% line because the new-product rule added them"
+    f.extra = unclassed_text(unclassed(d))
     save(plt, fig, f)
     return f
 
@@ -476,10 +525,18 @@ def fig_e(plt, d) -> Fig:
     f = Fig("e", "fig_e_fsn_by_abc.png", "FSN Movement by ABC Class, Unilever (Tier A as of 2026-02)",
             "GET /fsn (movement over the latest 12 observed months) joined to GET /abc (class, t12m_new)",
             "March 2025 – February 2026",
-            "products with no ABC class (none in this period); movement in pieces or pesos; the ADI value behind each label")
+            f"products with no ABC class ({unclassed(d)['none']:,}); movement in pieces or pesos; the ADI value behind "
+            "each label")
     abc = pd.DataFrame(d["api"]["abc"]["items"])[["product_key", "tier"]]
     fsn = pd.DataFrame(d["api"]["fsn"]["items"])[["product_key", "fsn"]]
     j = abc.merge(fsn, on="product_key", how="left")
+    n = unclassed(d)
+    off, blank = len(set(fsn.product_key) - set(abc.product_key)), int(j.fsn.isna().sum())
+    f.extra = unclassed_text(n) + (
+        " None of the products with no class sold a piece in these 12 months, so none has a movement class either, and "
+        "every ranked product has one." if not (n["sold_a_piece"] or off or blank) else
+        f" Of the products with no class, {n['sold_a_piece']:,} sold a piece in these 12 months; {off:,} products with a "
+        f"movement class are left off this chart and {blank:,} ranked products have no movement class.")
     ct = pd.crosstab(j.tier, j.fsn).reindex(columns=["F", "S", "N"], fill_value=0)
     expected = {"A": (165, 19, 5), "B": (190, 24, 16), "C": (265, 307, 100)}
     for t, vals in expected.items():
@@ -603,6 +660,18 @@ def fig_g(plt, d) -> Fig:
             "significance test (no candidate beat MA3 at p < 0.05)")
     b = d["bakeoff"]
     e = b[b.evaluable == True]  # noqa: E712  (the CSV's own boolean column)
+    others = []
+    for label, path, col in (("auto-ARIMA", ARIMA_CSV, "arima_auto"), ("XGBoost", XGB_CSV, "xgboost")):
+        o = pd.read_csv(path)
+        own, ma3 = o[f"{col}_mase"].dropna(), o.loc[o[f"{col}_mase"].notna(), "ma3_mase"].dropna()
+        others.append((label, path, float(own.median()), len(own), float(o.ma3_mase.dropna().median()),
+                       int(o.ma3_mase.notna().sum())))
+    f.extra = (f"Stored output, not live (file dated {stored_date(BAKEOFF)}). Other versions tested on the bake-off and not "
+               f"drawn here: {len(others)}. " + " ".join(
+                   f"{lab}: median MASE {m:.3f} on {k} products against MA3's {mm:.3f} on {mk} in the same file "
+                   f"({path.relative_to(REPO).as_posix()}, dated {stored_date(path)})." for lab, path, m, k, mm, mk in others)
+               + " The bake-off has no Win rule; " + ("neither has a lower median MASE than MA3 in its own file."
+               if all(m >= mm for _, _, m, _, mm, _ in others) else "a lower median is not a Win."))
     rows = []
     for k, name in BAKEOFF_NAMES.items():
         s = e[f"{k}_mase"].dropna()
@@ -725,6 +794,12 @@ def fig_h(plt, d) -> Fig:
             "forecast that month")
     m = monthly_accuracy(d)
     check_monthly(f, m, ("forecast", "actual", "direction"))
+    all_sold = float(d["sales_month_u"].set_index("period").loc[WINDOW[0]:WINDOW[1]].pieces.sum())
+    mine = float(m.actual.sum())
+    f.extra = (f"Covers forecast products only ({int(m.products.min())} to {int(m.products.max())} products a month), net of "
+               f"returns (a month whose pieces are negative stays negative). Its actuals are {mine:,.0f} pieces, "
+               f"{100 * mine / all_sold:.1f}% of the {all_sold:,.0f} in the Monthly Pieces Sold chart, so they sit below it: "
+               "that chart counts every product. The gap comes from the products left out; both charts are net.")
     over = m.direction.eq("over")
     f.check("over-forecast months", int(over.sum()), 8, basis="edit list item 7")
     fig, ax = plt.subplots(figsize=(6.5, 3.7))
@@ -814,7 +889,8 @@ def fig_k(plt, d) -> Fig:
     # 5 dead" as a literal, and the source line named the frozen mase_rows.csv these rows no longer come from)
     no_mase = mm[~((mm.status == "ok") & mm.mase.notna())].status.value_counts()
     no_mase_txt = " and ".join(f"{int(n)} {s.replace('_', ' ')}" for s, n in sorted(no_mase.items())) or "no"
-    f = Fig("k", "fig_k_mase_distribution.png", "MASE Distribution of the 175 Forecast Products, Unilever Tier A "
+    scored = int(((mm.status == "ok") & mm.mase.notna()).sum())   # in the title since 2026-12-04; a literal before
+    f = Fig("k", "fig_k_mase_distribution.png", f"MASE Distribution of the {scored} Forecast Products, Unilever Tier A "
             "(as of 2026-02)", "Forecast_Result of the latest Unilever forecast date, status ok, read from live "
             f"(scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for {pin['mase_below_1']} of "
             f"{pin['products_scored']}'", "forecast month March 2026 (served model's rolling one-step holdout, DEC-25)",
@@ -859,15 +935,39 @@ BIN_TITLE = {"short": "Short history (3–11 sales months)", "medium": "Medium (
 SERVED = {"medium": "tsb", "long": "ens_xgb_ma3@A"}
 
 
+def block_models_shown(c: pd.DataFrame) -> dict:
+    """The block-test versions figure l draws (team decision of 2026-12-04): the bake-off challengers run in that test,
+    the served versions, and every version with a block Win."""
+    models = set(c.model)
+    bakeoff = [m for m in BAKEOFF_NAMES if m != "ma3" and m in models]
+    won = set(c[c.W > 0].model)
+    base = set(bakeoff) | set(SERVED.values())
+    return {"bakeoff": bakeoff, "won_only": sorted(won - base), "all": sorted(base | won)}
+
+
 def fig_l(plt, d) -> Fig:
-    f = Fig("l", "fig_l_block_results.png", "Half-Year Block Results of 36 Challengers against MA3, by History Bin",
-            "reports/experiment_artifacts/cells_all.csv (scripts/candidate_followup_2026-09-22/cells_all.py: rolling "
-            "one step ahead, per-product WAPE, bootstrap 95% interval over 1,000 resamples, two-condition rule)",
+    c = d["cells"]
+    shown = block_models_shown(c)
+    left = sorted(set(c.model) - set(shown["all"]))
+    f = Fig("l", "fig_l_block_results.png",
+            f"Half-Year Block Results of {len(shown['all'])} of {c.model.nunique()} Challengers against MA3, by History Bin",
+            "reports/experiment_artifacts/cells_all.csv (reports/experiment_artifacts/scripts/candidate_followup_2026-09-22/"
+            "cells_all.py: rolling one step ahead, per-product WAPE, bootstrap 95% interval over 1,000 resamples, "
+            f"two-condition rule); stored output dated {stored_date(CELLS)}",
             "five half-year blocks, October 2023 – February 2026",
             "the size of any win or loss; blocks where a bin had fewer than 5 products to compare (not testable, "
             "drawn as outlined); the 17-model bake-off (a separate test); MA3 itself (the baseline every bar is "
-            "measured against)")
-    c = d["cells"]
+            f"measured against); {len(left)} of the {c.model.nunique()} tested versions (none had a block Win)")
+    whole = sorted(set(c[c.model.isin(left) & (c.whole == "W")].model))
+    f.extra = (f"Stored output, not live. Drawn: the {len(shown['bakeoff'])} bake-off challengers run in this test (its "
+               f"seasonal SARIMA was not), the served XGBoost + MA3 average, and the {len(shown['won_only'])} other versions "
+               f"with a block Win ({', '.join(shown['won_only'])}). Left out: {len(left)} of {c.model.nunique()}, reported in "
+               f"reports/experiment_artifacts/cells_all.csv: {', '.join(left)}. None of them had a block Win"
+               + (f"; {len(whole)} had a Win on the whole window pooled, long histories: {', '.join(whole)}." if whole else ".")
+               + " A block Win is one version in one history group in one half-year (95% bootstrap interval of the "
+               "difference in median product WAPE below zero, and more products better than worse), with no correction for "
+               "the number of tests; the Holm chart's test is stricter: a held-out win rule and then a correction over every "
+               "alternative tested.")
     f.check("candidates per bin", int(c.groupby("bin").model.nunique().min()), 36, basis="edit list item 5")
     tsb = c[(c.bin == "medium") & (c.model == "tsb")].iloc[0]
     def wtl(r):  # r["T"], never r.T: on a pandas Series .T is the transpose
@@ -878,8 +978,8 @@ def fig_l(plt, d) -> Fig:
     xg = c[(c.bin == "long") & (c.model == "ens_xgb_ma3@A")].iloc[0]
     f.check("XGBoost + MA3 average (long, @A) W/T/L", wtl(xg), "0/4/1",
             basis="§4.2.2.1.2 and Table 4.2.16: '0 wins, 4 ties, 1 loss' (DEC-26, 2026-09-21)")
-    order = sorted(c.model.unique(), key=lambda m: (m.split("@")[0], m))
-    fig, axes = plt.subplots(1, 3, figsize=(6.5, 7.6), sharey=True)
+    order = sorted(shown["all"], key=lambda m: (m.split("@")[0], m))
+    fig, axes = plt.subplots(1, 3, figsize=(6.5, 5.4), sharey=True)
     y = np.arange(len(order))[::-1]
     for ax, b in zip(axes, ["short", "medium", "long"]):
         s = c[c.bin == b].set_index("model").reindex(order)
@@ -905,7 +1005,7 @@ def fig_l(plt, d) -> Fig:
     for lab in axes[0].get_yticklabels():
         if lab.get_text() in SERVED.values():
             lab.set_fontweight("bold")
-    axes[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.07), ncol=4)
+    axes[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.105), ncol=4)
     fig.subplots_adjust(wspace=0.12, left=0.2)
     save(plt, fig, f)
     return f
@@ -1365,7 +1465,7 @@ def write_manifest(figs: dict[str, Fig]):
         lines += [f"### Figure {new} {f.title} ({'HELD' if f.held else 'gate: pass'})", "",
                   f"File: `reports/figures/{f.file}`", "",
                   f"Caption: Figure {new} {f.title}. Source: {f.source}. Period: {f.period}. "
-                  f"Not shown: {f.not_shown}.", ""]
+                  f"Not shown: {f.not_shown}." + (f" {f.extra}" if f.extra else ""), ""]
         if f.chart_note:
             lines += [f"Chart note: {f.chart_note}", ""]
         lines.append(f"Gate: {len(f.checks) - len(fails)} of {len(f.checks)} checks agree with the manuscript or "

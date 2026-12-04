@@ -58,7 +58,7 @@ test('product cover distribution shows the rule and excludes unavailable product
         { weeks_of_cover: 3.2 },
         { weeks_of_cover: 4.2 },
         { weeks_of_cover: 5.9 },
-        { weeks_of_cover: null },
+        { weeks_of_cover: null, no_sale_in_window: true },
       ],
     },
   });
@@ -69,6 +69,16 @@ test('product cover distribution shows the rule and excludes unavailable product
   assert.match(text, /≥5/);
   assert.match(text, /6 of 7 counted products have usable cover/);
   assert.match(text, /Sample data/);
+  // Both axes name their unit, and both sides of the rule are coloured and named (2026-12-04; adviser 2026-11-29, A3).
+  assert.match(text, /Products/);
+  assert.match(text, /Weeks of cover \(stock on hand ÷ pieces sold per week\)/);
+  assert.equal((html.match(/fast-cover-bar is-below/g) || []).length, 3);
+  assert.equal((html.match(/fast-cover-bar is-above/g) || []).length, 3);
+  assert.match(text, /Less than SSM’s rule asks: could run out/);
+  assert.match(text, /More than SSM’s rule asks: money tied up/);
+  // A product that sold nothing is named as such, not lumped with a missing count.
+  assert.match(text, /1 product sold nothing in Feb 2026, so its weeks of cover cannot be worked out/);
+  assert.doesNotMatch(text, /no pieces recorded/);
 });
 
 test('excess concentration separates piece shares from priced-value shares', () => {

@@ -3,21 +3,22 @@ import { X } from 'lucide-react';
 import Modal from './Modal';
 import './CountQualityModal.css';
 
+// The Stock on hand card's count check (GET /dashboard/count-quality, 2026-12-04): the range's headline count against
+// the count before it. It shows the team's reviewed note on either count (backend/data_notes), what was measured, and
+// what the source cannot show. No verdict of its own: the earlier ratio limits had no recorded source.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const number = (value) => (value == null ? '—' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 }));
-const monthLabel = (period) => {
-  if (!period) return 'date not recorded';
-  return `${MONTHS[Number(period.slice(5, 7)) - 1]} ${period.slice(0, 4)}`;
-};
-const countDate = (period, date) => date ? `counted ${date}` : `${monthLabel(period)} · exact count date unavailable`;
+const monthLabel = (period) => (period ? `${MONTHS[Number(period.slice(5, 7)) - 1]} ${period.slice(0, 4)}` : null);
+const countDate = (period, date) => (date ? `${monthLabel(period)} count, taken ${date}` : `${monthLabel(period)} count`);
+const plural = (n, word) => `${number(n)} ${word}${Number(n) === 1 ? '' : 's'}`;
 
 const CountQualityModal = ({ isOpen, onClose, loading = false, error = null, data = null }) => {
   if (!isOpen) return null;
 
-  const comparison = data?.comparison;
-  const bands = comparison?.ratio_bands || {};
-  const distribution = comparison?.ratio_distribution || [];
-  const maxDistributionCount = Math.max(1, ...distribution.map((band) => Number(band.count) || 0));
+  const cur = monthLabel(data?.current_period);
+  const prev = monthLabel(data?.previous_period);
+  const c = data?.comparison;
+  const review = data?.review || [];
   const receipts = data?.implied_receipts || [];
   const negativeMonths = receipts.filter((row) => row.negative_month);
 
@@ -31,12 +32,13 @@ const CountQualityModal = ({ isOpen, onClose, loading = false, error = null, dat
     >
       <header className="count-quality-header">
         <div>
-          <h2 id="count-quality-title">Stock count quality</h2>
-          <p>
-            {data?.previous_period && data?.current_period
-              ? `Unilever · ${countDate(data.previous_period, data.previous_count_date)} → ${countDate(data.current_period, data.current_count_date)}`
-              : 'Unilever · Jan and Feb 2026 count audit'}
-          </p>
+          <h2 id="count-quality-title">Stock count check</h2>
+          {data?.available && (
+            <p>
+              Unilever · {prev ? `${countDate(data.previous_period, data.previous_count_date)} → ` : ''}
+              {countDate(data.current_period, data.current_count_date)}
+            </p>
+          )}
         </div>
         <button type="button" className="count-quality-close" onClick={onClose} aria-label="Close">
           <X size={18} />
@@ -44,74 +46,77 @@ const CountQualityModal = ({ isOpen, onClose, loading = false, error = null, dat
       </header>
 
       <div className="count-quality-content">
-        {loading && <p role="status">Loading count-quality details…</p>}
-        {!loading && error && <p className="count-quality-error" role="alert">Could not load count-quality details: {error}</p>}
+        {loading && <p role="status">Loading the count check…</p>}
+        {!loading && error && <p className="count-quality-error" role="alert">Could not load the count check: {error}</p>}
         {!loading && !error && !data?.available && (
-          <p className="count-quality-error" role="status">{data?.reason || 'Count-quality data is unavailable.'}</p>
+          <p className="count-quality-error" role="status">{data?.reason || 'The count check is unavailable.'}</p>
         )}
         {!loading && !error && data?.available && (
           <>
-            <section className="count-quality-verdict" aria-label="Count-quality verdict">
-              <strong>{data.verdict?.text || 'unresolved'}</strong>
-              {data.verdict?.reason && <span>{data.verdict.reason}</span>}
+            {/* The one judgement on record: the team's reviewed list (backend/data_notes). */}
+            <section className="count-quality-verdict" aria-label="Team review of these counts">
+              <strong>Team review</strong>
+              {review.length > 0
+                ? review.map((row) => (
+                  <span key={`${row.period}-${row.kind}`}>
+                    {monthLabel(row.period)} count{row.kind === 'flagged' ? ' flagged' : ''}: {row.note}
+                  </span>
+                ))
+                : <span>The team&apos;s review has not flagged {prev ? 'either count' : 'this count'}.</span>}
             </section>
 
             <section className="count-quality-section">
-              <h3>Count comparison</h3>
-              <p>
-                {number(comparison.compared_products)} comparable products out of {number(comparison.matched_products)} present in both
-                counts; {number(comparison.unmatched_products)} did not have a pair.
-              </p>
-              <div className="count-quality-metrics">
-                <div><span>Median Feb ÷ Jan</span><strong>{comparison.median_ratio == null ? '—' : `x${Number(comparison.median_ratio).toFixed(2)}`}</strong></div>
-                <div><span>1.8x–2.2x</span><strong>{number(bands['1_8_to_2_2'])}</strong></div>
-                <div><span>Below 1.2x</span><strong>{number(bands.below_1_2)}</strong></div>
-                <div><span>Above 3x</span><strong>{number(bands.above_3)}</strong></div>
-              </div>
-              {distribution.length > 0 && (
-                <div className="count-quality-distribution" aria-label="Feb to Jan count ratio distribution">
-                  <h4>Feb ÷ Jan ratio distribution</h4>
-                  {distribution.map((band) => (
-                    <div className="count-quality-distribution-row" key={band.key}>
-                      <span>{band.label}</span>
-                      <span className="count-quality-distribution-track" aria-hidden="true">
-                        <i style={{ width: `${(Number(band.count || 0) / maxDistributionCount) * 100}%` }} />
-                      </span>
-                      <strong>{number(band.count)}</strong>
+              <h3>{prev ? `${cur} against ${prev}` : cur}</h3>
+              {c ? (
+                <>
+                  <p>
+                    {plural(c.compared_products, 'product')} are in both counts with pieces above zero. In {cur},{' '}
+                    {number(c.rose)} counted more pieces than in {prev}, {number(c.fell)} fewer and {number(c.same)} the same.
+                  </p>
+                  <div className="count-quality-metrics">
+                    <div>
+                      <span>Typical product (median), {cur} ÷ {prev}</span>
+                      <strong>{c.median_ratio == null ? '—' : `×${Number(c.median_ratio).toFixed(2)}`}</strong>
                     </div>
-                  ))}
-                </div>
+                    <div><span>Counted more</span><strong>{number(c.rose)}</strong></div>
+                    <div><span>Counted fewer</span><strong>{number(c.fell)}</strong></div>
+                    <div><span>Same</span><strong>{number(c.same)}</strong></div>
+                  </div>
+                  <p className="count-quality-muted">
+                    Products counted: {prev} {number(data.counts?.previous_products)} · {cur} {number(data.counts?.current_products)}.
+                    {' '}In {cur} only: {number(c.missing_previous_count)} · in {prev} only: {number(c.missing_current_count)}.
+                    {c.excluded_nonpositive_or_missing_pieces > 0
+                      ? ` Left out of the comparison because pieces were missing or zero: ${number(c.excluded_nonpositive_or_missing_pieces)}.`
+                      : ''}
+                  </p>
+                </>
+              ) : (
+                <p>No earlier count is loaded, so there is nothing to compare {cur} with.</p>
               )}
-              <p className="count-quality-muted">
-                Products counted: {monthLabel(data.previous_period)} {number(data.counts?.previous_products)} · {monthLabel(data.current_period)} {number(data.counts?.current_products)}.
-                Missing Jan: {number(comparison.missing_previous_count)} · missing Feb: {number(comparison.missing_current_count)}.
-                {comparison.excluded_nonpositive_or_missing_pieces > 0
-                  ? ` Excluded from the ratio because pieces were missing or not positive: ${number(comparison.excluded_nonpositive_or_missing_pieces)}.`
-                  : ''}
-              </p>
             </section>
 
             <section className="count-quality-section count-quality-checks">
-              <h3>Count checks</h3>
+              <h3>Checks on the {cur} count rows</h3>
               <div>
-                <strong>Duplicate product codes</strong>
+                <strong>Product codes counted twice</strong>
                 {data.duplicate_codes?.length
                   ? <ul>{data.duplicate_codes.map((row) => <li key={row.sku_code}>{row.sku_code} · {row.rows} rows</li>)}</ul>
-                  : <p>None found in the February count.</p>}
+                  : <p>None.</p>}
               </div>
               <div>
-                <strong>Multiple locations</strong>
-                {data.location?.status === 'verified'
-                  ? <p>{number(data.location.products_multiple_locations?.length)} products appear in more than one recorded region.</p>
-                  : <p>Could not verify physical locations: {data.location?.reason} {number(data.location?.rows_without_region)} of {number(data.location?.rows)} February count rows have no {data.location?.field || 'region'} recorded.</p>}
-                {!!data.location?.products_multiple_regions?.length && (
-                  <p>Products with multiple recorded regions: {data.location.products_multiple_regions.join(', ')}</p>
-                )}
+                <strong>Regions</strong>
+                <p>
+                  {number(data.regions?.rows_without_region)} of {number(data.regions?.rows)} count rows have no region.
+                  {data.regions?.products_in_more_than_one?.length
+                    ? ` Recorded in more than one region: ${data.regions.products_in_more_than_one.join(', ')}.`
+                    : ' No product is recorded in more than one region.'}
+                </p>
               </div>
-              <div>
-                <strong>Different units</strong>
-                <p>{data.unit?.reason || 'Could not verify: a unit is not recorded on each count row.'}</p>
-              </div>
+            </section>
+
+            <section className="count-quality-section">
+              <h3>What this check cannot show</h3>
+              <ul>{(data.limits || []).map((limit) => <li key={limit.key}>{limit.text}</li>)}</ul>
             </section>
 
             <section className="count-quality-section">
@@ -122,7 +127,7 @@ const CountQualityModal = ({ isOpen, onClose, loading = false, error = null, dat
                   <div className="count-quality-table-wrap" tabIndex={0}>
                     <table className="count-quality-table">
                       <thead>
-                        <tr><th scope="col">Month</th><th scope="col">Net implied receipts (pcs)</th><th scope="col">Products with negative balance</th></tr>
+                        <tr><th scope="col">Month</th><th scope="col">Net estimated receipts (pcs)</th><th scope="col">Products with a negative balance</th></tr>
                       </thead>
                       <tbody>
                         {receipts.map((row) => (
@@ -137,11 +142,11 @@ const CountQualityModal = ({ isOpen, onClose, loading = false, error = null, dat
                   </div>
                   <p className="count-quality-muted">
                     {negativeMonths.length
-                      ? `${negativeMonths.length} month${negativeMonths.length === 1 ? '' : 's'} have a negative net implied receipt.`
-                      : 'No month has a negative net implied receipt; product-level negative balances are shown above.'}
+                      ? `${plural(negativeMonths.length, 'month')} in this range have a negative net estimated receipt.`
+                      : 'No month in this range has a negative net estimated receipt.'}
                   </p>
                 </>
-              ) : <p className="count-quality-muted">No implied-receipt rows are available.</p>}
+              ) : <p className="count-quality-muted">No estimated receipts in this range.</p>}
             </section>
           </>
         )}

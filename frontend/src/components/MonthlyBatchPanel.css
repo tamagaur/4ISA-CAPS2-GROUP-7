@@ -1163,6 +1163,33 @@
 
 .mb-dialog-body p { margin: 0; }
 
+/* The rollback dialog's two lists: what goes back, and what stays as it is. */
+.mb-rollback-scope {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-left-width: 3px;
+  border-radius: 10px;
+  background-color: var(--color-surface-raised);
+}
+
+.mb-rollback-scope.is-undone { border-left-color: var(--color-danger-border); }
+.mb-rollback-scope.is-kept { border-left-color: var(--color-success-ui); }
+
+.mb-rollback-scope h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-heading);
+}
+
+.mb-rollback-scope ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
 .mb-dialog-actions {
   display: flex;
   justify-content: flex-end;

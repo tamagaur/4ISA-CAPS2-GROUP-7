@@ -654,6 +654,8 @@
 
 /* The list card's head: its title, and Add SKU as the mockup's pill. */
 .sku-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+/* The view-only lock note (ui.css .ui-note.is-locked) in Add SKU's place. */
+.sku-view-only-note { flex: 0 1 420px; }
 .sku-card-title { margin: 0; font-size: 17px; font-weight: 700; color: #0F172A; }
 .sku-pill {
   display: inline-flex;

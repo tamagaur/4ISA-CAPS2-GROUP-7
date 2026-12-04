@@ -234,47 +234,71 @@ export function parseRequestLink(value) {
 // The staff member's name, or the email when users has no name for it.
 export const requesterName = (item) => item?.byName || item?.by || '—';
 
-// The three outcomes a request can have; anything else (an unknown state
-// from a newer server) counts in no card and shows in "All" only.
+// The three outcomes a request can have, and "Replaced" (2026-12-04): a request
+// still waiting on a plan that a newer run has replaced (madeOnEarlierPlan).
+// The Replaced filter is offered only while there is one (`onlyWhenAny`).
+// Anything else (an unknown state from a newer server) counts in no card and
+// shows in "All" only.
 export const STATUS_FILTERS = [
   { value: 'all', label: 'All' },
   { value: 'pending_approval', label: 'Pending' },
   { value: 'approved', label: 'Approved' },
   { value: 'rejected', label: 'Rejected' },
+  { value: 'replaced', label: 'Replaced', onlyWhenAny: true },
 ];
 
-export function requestCounts(items) {
-  const counts = { all: 0, pending_approval: 0, approved: 0, rejected: 0 };
+const cycleDay = (value) => String(value || '').slice(0, 10);
+
+// A waiting request made on a plan OLDER than the one the page shows (`cycle`,
+// the plan's planning_cycle_date, against the request's own): a newer run has
+// replaced that plan, so the server refuses to approve it (it closes it, as
+// rejected, when an admin tries or rejects it), and nothing closes it before
+// then. The page shows it as "Replaced by a newer plan", not as pending. False
+// when either date is unknown, so an unknown never hides a request that can
+// still be decided.
+export function madeOnEarlierPlan(request, cycle) {
+  if (!request || request.state !== 'pending_approval') return false;
+  const want = cycleDay(cycle);
+  const made = cycleDay(request.planning_cycle_date);
+  return Boolean(want && made && made < want);
+}
+
+// The status the page shows: the request's own state, or 'replaced'.
+export const shownState = (request, cycle) => (madeOnEarlierPlan(request, cycle) ? 'replaced' : request?.state);
+
+// The count behind each card and filter, by the status the page shows. With no
+// plan cycle known nothing is replaced, so Pending counts every waiting request.
+export function requestCounts(items, cycle = null) {
+  const counts = { all: 0, pending_approval: 0, approved: 0, rejected: 0, replaced: 0 };
   (items || []).forEach((r) => {
     counts.all += 1;
-    if (r.state in counts) counts[r.state] += 1;
+    const state = shownState(r, cycle);
+    if (state in counts) counts[state] += 1;
   });
   return counts;
 }
 
-// The waiting requests split by the plan they were made on (the request's planning_cycle_date, the cycle of the
-// recommendation it is about) against the plan the page is showing. `current` is what can still be decided; `earlier`
-// were made on a plan a newer run has since replaced: they stay listed and pending (nothing closes them), the server
-// refuses to approve them, and the tab's badge does not count them. With no plan cycle known, nothing is called
-// earlier: the badge then counts every waiting request, never fewer.
+// The waiting requests split by the plan they were made on: `current` can still
+// be decided and is what the tab's badge counts; `earlier` are the replaced ones
+// (madeOnEarlierPlan). With no plan cycle known, nothing is called earlier: the
+// badge then counts every waiting request, never fewer.
 export function pendingByCycle(items, cycle) {
-  const day = (v) => String(v || '').slice(0, 10);
-  const want = day(cycle);
   const out = { current: 0, earlier: 0 };
   (items || []).forEach((r) => {
     if (r.state !== 'pending_approval') return;
-    if (want && r.planning_cycle_date && day(r.planning_cycle_date) !== want) out.earlier += 1;
+    if (madeOnEarlierPlan(r, cycle)) out.earlier += 1;
     else out.current += 1;
   });
   return out;
 }
 
-// The list under a status filter and a search (staff name or email,
+// The list under a status filter (the status the page shows, so a replaced
+// request is under Replaced, not Pending) and a search (staff name or email,
 // product, SKU, request ID), case-insensitive.
-export function filterRequests(items, { status = 'all', query = '' } = {}) {
+export function filterRequests(items, { status = 'all', query = '', cycle = null } = {}) {
   const q = query.trim().toLowerCase();
   return (items || []).filter((r) => {
-    if (status !== 'all' && r.state !== status) return false;
+    if (status !== 'all' && shownState(r, cycle) !== status) return false;
     if (!q) return true;
     return [r.byName, r.by, r.product_name, r.sku_code, requestId(r)]
       .some((v) => v != null && String(v).toLowerCase().includes(q));

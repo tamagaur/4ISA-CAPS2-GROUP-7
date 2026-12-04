@@ -54,7 +54,14 @@ def test_bridge_uses_implied_receipts_and_ranks_monthly_stock_changes(monkeypatc
     assert january["closing_stock"] == 810
     assert january["implied_receipts"] == 270
     assert january["opening_stock"] + january["implied_receipts"] - january["pieces_sold"] == january["closing_stock"]
-    assert january["unexplained"] is None
+    # Receipts are worked out, so the bridge adds up by construction and says only that (2026-12-04): no
+    # always-null "unexplained" field and no guessed list of causes.
+    assert "unexplained" not in january
+    assert "territory_note" not in result
+    assert result["receipts_label"] == "Receipts, worked out"
+    assert "not recorded" in result["receipts_note"]
+    assert "by construction" in result["receipts_note"]
+    assert "returns" not in result["receipts_note"]
     assert january["generated_sales_month"] is True
     assert [row["sku_id"] for row in january["top_products"]] == [
         "SKU-6", "SKU-5", "SKU-4", "SKU-3", "SKU-2",

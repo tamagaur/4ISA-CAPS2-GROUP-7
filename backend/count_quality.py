@@ -1,4 +1,15 @@
-"""Read-only stock-count quality checks for the Unilever dashboard."""
+"""Read-only stock-count check for the Unilever dashboard: the range's headline count against the count before it.
+
+What it can say (2026-12-04, Audrey: "make it follow the picked range and say plainly what it can and cannot check"):
+  - review   the team's reviewed note on either count (backend/data_notes: UNUSUAL_STOCK_SNAPSHOTS, PARTIAL_STOCK_COUNTS),
+             the one judgement on a count that is on record. No threshold of this module judges a count: the earlier
+             ratio limits (1.2, 1.8, 2.2, 3) had no recorded source, and its verdict waited for two checks the source can
+             never pass (no count location, no per-product unit), so it could only ever read "unresolved".
+  - measures products in each count, products in one count only, and for products in both: how many rose, fell or
+             stayed the same in pieces, and the median of this count over the one before.
+  - limits   what the source cannot show (a count location, a unit per row), stated as limits, not as a failed check.
+  - receipts closing - opening + sold per month over the range (derived_receipt_fact), an estimate, not a delivery log.
+"""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -7,23 +18,27 @@ from statistics import median
 from sqlalchemy.orm import Session
 
 from backend import batch
+from backend.data_notes import partial_stock_counts, unusual_stock_snapshots
 
-# Periods and ratio limits follow the requested audit (2026-12-04); the
-# inclusive/exclusive band edges are exercised in tests/backend/test_dashboard_count_quality.py.
-JANUARY = "2026-01"
-FEBRUARY = "2026-02"
+LATEST_COUNT_SQL = """
+    SELECT MAX(_period) AS period FROM inventory_fact_real WHERE principal = :principal AND _period <= :current
+"""
+
+PREVIOUS_COUNT_SQL = """
+    SELECT MAX(_period) AS period FROM inventory_fact_real WHERE principal = :principal AND _period < :current
+"""
 
 COUNT_ROWS_SQL = """
     SELECT _period AS period, product_key, sku_code, region, snapshot_date
     FROM inventory_fact_real
-    WHERE principal = :principal AND _period IN (:january, :february)
+    WHERE principal = :principal AND _period IN (:previous, :current)
     ORDER BY _period, product_key
 """
 
 PIECES_SQL = """
     SELECT period, product_key, pieces
     FROM mart.inventory_mart_real
-    WHERE principal = :principal AND period IN (:january, :february)
+    WHERE principal = :principal AND period IN (:previous, :current)
 """
 
 RECEIPTS_SQL = """
@@ -32,10 +47,14 @@ RECEIPTS_SQL = """
            COUNT(*) FILTER (WHERE closing_pieces - opening_pieces + sold_pieces < 0) AS negative_products,
            COUNT(*) AS products
     FROM derived_receipt_fact
-    WHERE principal = :principal
+    WHERE principal = :principal AND _period BETWEEN :first AND :current
     GROUP BY _period
     ORDER BY _period
 """
+
+LOCATION_LIMIT = "The source records a region on each count row, not where in the warehouse the stock was counted."
+UNIT_LIMIT = ("The count rows do not record a unit per product. Pieces are worked out as cases × pack size + loose "
+              "pieces, so a product counted in the wrong unit cannot be told apart from a real change.")
 
 
 def _iso(value) -> str | None:
@@ -44,179 +63,116 @@ def _iso(value) -> str | None:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)[:10]
 
 
-def _verdict(median_ratio, bands, duplicate_count, location, unit, unmatched):
-    reasons = []
-    if median_ratio is None:
-        reasons.append("there are no comparable positive-piece counts")
-    if unmatched:
-        reasons.append(f"{unmatched} products do not have both counts")
-    if duplicate_count:
-        reasons.append(f"{duplicate_count} duplicate product codes were found")
-    if location["status"] != "verified":
-        reasons.append("location is missing from some or all count rows")
-    if unit["status"] != "verified":
-        reasons.append("the source does not record a per-product unit")
-    if reasons:
-        return {"status": "unresolved", "text": "unresolved", "reason": "; ".join(reasons)}
-    if 1.8 <= median_ratio <= 2.2:
-        return {"status": "systematic", "text": f"systematic: median x{median_ratio:.1f}", "reason": None}
-    high = bands["above_3"]
-    low = bands["below_1_2"]
-    if high and not low:
-        return {"status": "concentrated", "text": f"concentrated in {high} products", "reason": None}
-    if low and not high:
-        return {"status": "concentrated", "text": f"concentrated in {low} products", "reason": None}
-    return {
-        "status": "unresolved",
-        "text": "unresolved",
-        "reason": "the ratio distribution is not systematic or concentrated in one tail",
-    }
+def _review(principal: str, previous: str | None, current: str) -> list[dict]:
+    """The team's reviewed notes on the two counts, current first; [] when neither is on the list."""
+    periods = [current] + ([previous] if previous else [])
+    unusual = unusual_stock_snapshots(principal, periods)
+    partial = partial_stock_counts(principal, periods)
+    return [{"period": period, "kind": kind, "note": notes[period]}
+            for period in periods for kind, notes in (("flagged", unusual), ("partial", partial)) if period in notes]
 
 
-def _summarize(count_rows: list[dict], pieces_rows: list[dict], receipt_rows: list[dict]) -> dict:
-    by_period: dict[str, dict[int, float | None]] = {JANUARY: {}, FEBRUARY: {}}
+def _summarize(count_rows: list[dict], pieces_rows: list[dict], receipt_rows: list[dict],
+               previous: str | None, current: str, review: list[dict] | None = None) -> dict:
+    by_period: dict[str, dict[int, float | None]] = {current: {}, **({previous: {}} if previous else {})}
     for row in pieces_rows:
-        period = row["period"]
-        if period in by_period:
-            by_period[period][int(row["product_key"])] = (
-                float(row["pieces"]) if row["pieces"] is not None else None
-            )
+        if row["period"] in by_period:
+            by_period[row["period"]][int(row["product_key"])] = float(row["pieces"]) if row["pieces"] is not None else None
 
-    jan, feb = by_period[JANUARY], by_period[FEBRUARY]
-    paired = jan.keys() & feb.keys()
-    ratios = [
-        feb[key] / jan[key]
-        for key in paired
-        if jan[key] is not None and feb[key] is not None and jan[key] > 0 and feb[key] > 0
-    ]
-    median_value = median(ratios) if ratios else None
-    median_ratio = round(median_value, 4) if median_value is not None else None
-    bands = {
-        "1_8_to_2_2": sum(1.8 <= ratio <= 2.2 for ratio in ratios),
-        "below_1_2": sum(ratio < 1.2 for ratio in ratios),
-        "above_3": sum(ratio > 3 for ratio in ratios),
-    }
-    ratio_distribution = [
-        {"key": "below_1_2", "label": "<1.2x", "count": bands["below_1_2"]},
-        {"key": "1_2_to_1_8", "label": "1.2x–<1.8x", "count": sum(1.2 <= ratio < 1.8 for ratio in ratios)},
-        {"key": "1_8_to_2_2", "label": "1.8x–2.2x", "count": bands["1_8_to_2_2"]},
-        {"key": "2_2_to_3", "label": ">2.2x–3x", "count": sum(2.2 < ratio <= 3 for ratio in ratios)},
-        {"key": "above_3", "label": ">3x", "count": bands["above_3"]},
-    ]
+    before, now = by_period.get(previous, {}), by_period[current]
+    paired = before.keys() & now.keys()
+    usable = [key for key in paired
+              if before[key] is not None and now[key] is not None and before[key] > 0 and now[key] > 0]
+    ratios = [now[key] / before[key] for key in usable]
+    median_ratio = round(median(ratios), 4) if ratios else None
 
     rows_by_period: dict[str, list[dict]] = defaultdict(list)
     for row in count_rows:
-        if row.get("period") in (JANUARY, FEBRUARY):
-            rows_by_period[row["period"]].append(row)
+        rows_by_period[row.get("period")].append(row)
 
-    feb_codes: dict[str, int] = defaultdict(int)
-    product_regions: dict[int, set[str]] = defaultdict(set)
-    product_codes: dict[int, str] = {}
-    missing_location_rows = 0
-    for row in rows_by_period[FEBRUARY]:
+    codes: dict[str, int] = defaultdict(int)
+    regions: dict[int, set[str]] = defaultdict(set)
+    code_of: dict[int, str] = {}
+    rows_without_region = 0
+    for row in rows_by_period[current]:
         code = str(row.get("sku_code") or "").strip().upper()
         if code:
-            feb_codes[code] += 1
-            product_codes[int(row["product_key"])] = code
+            codes[code] += 1
+            code_of[int(row["product_key"])] = code
         region = str(row.get("region") or "").strip()
         if region:
-            product_regions[int(row["product_key"])].add(region)
+            regions[int(row["product_key"])].add(region)
         else:
-            missing_location_rows += 1
-
-    duplicate_codes = [
-        {"sku_code": code, "rows": count}
-        for code, count in sorted(feb_codes.items())
-        if count > 1
-    ]
-    multi_region_products = sorted(
-        product_codes.get(product_key, str(product_key))
-        for product_key, regions in product_regions.items()
-        if len(regions) > 1
-    )
-    feb_row_count = len(rows_by_period[FEBRUARY])
-    location = {
-        "status": "unavailable",
-        "field": "region",
-        "reason": "The source records region, not a physical count-location identifier.",
-        "rows": feb_row_count,
-        "rows_without_region": missing_location_rows,
-        "products_multiple_locations": None,
-        "products_multiple_regions": multi_region_products,
-    }
+            rows_without_region += 1
 
     dates: dict[str, set[str]] = defaultdict(set)
-    product_counts: dict[str, set[int]] = defaultdict(set)
-    for row in count_rows:
-        period = row.get("period")
-        if period in (JANUARY, FEBRUARY):
-            product_counts[period].add(int(row["product_key"]))
-            value = _iso(row.get("snapshot_date"))
-            if value:
-                dates[period].add(value)
+    products: dict[str, set[int]] = defaultdict(set)
+    for period, rows in rows_by_period.items():
+        for row in rows:
+            products[period].add(int(row["product_key"]))
+            if _iso(row.get("snapshot_date")):
+                dates[period].add(_iso(row.get("snapshot_date")))
 
-    compared = len(ratios)
-    unmatched = len(jan.keys() ^ feb.keys())
-    excluded = len(paired) - compared
-    receipt_months = [
-        {
-            "period": row["period"],
-            "net_pieces": round(float(row["net_pieces"] or 0), 2),
-            "negative_products": int(row["negative_products"] or 0),
-            "products": int(row["products"] or 0),
-            "negative_month": float(row["net_pieces"] or 0) < 0,
-        }
-        for row in receipt_rows
-    ]
+    def one_date(period):
+        return next(iter(dates[period])) if period and len(dates[period]) == 1 else None
 
-    unit = {
-        "status": "unavailable",
-        "reason": "The count rows do not record a per-product unit. Ratios use normalized pieces (cases × pack size + loose pieces).",
-    }
-    verdict = _verdict(median_value, bands, len(duplicate_codes), location, unit, unmatched)
     return {
         "available": True,
-        "previous_period": JANUARY,
-        "previous_count_date": next(iter(dates[JANUARY])) if len(dates[JANUARY]) == 1 else None,
-        "current_period": FEBRUARY,
-        "current_count_date": next(iter(dates[FEBRUARY])) if len(dates[FEBRUARY]) == 1 else None,
-        "counts": {
-            "previous_products": len(product_counts[JANUARY]),
-            "current_products": len(product_counts[FEBRUARY]),
-        },
+        "previous_period": previous,
+        "previous_count_date": one_date(previous),
+        "current_period": current,
+        "current_count_date": one_date(current),
+        "review": review or [],
+        "counts": {"previous_products": len(products[previous]) if previous else None,
+                   "current_products": len(products[current])},
         "comparison": {
             "matched_products": len(paired),
-            "compared_products": compared,
-            "unmatched_products": unmatched,
-            "missing_previous_count": len(feb.keys() - jan.keys()),
-            "missing_current_count": len(jan.keys() - feb.keys()),
-            "excluded_nonpositive_or_missing_pieces": excluded,
+            "compared_products": len(usable),
+            "missing_previous_count": len(now.keys() - before.keys()),
+            "missing_current_count": len(before.keys() - now.keys()),
+            "excluded_nonpositive_or_missing_pieces": len(paired) - len(usable),
+            "rose": sum(now[key] > before[key] for key in usable),
+            "fell": sum(now[key] < before[key] for key in usable),
+            "same": sum(now[key] == before[key] for key in usable),
             "median_ratio": median_ratio,
-            "ratio_bands": bands,
-            "ratio_distribution": ratio_distribution,
+        } if previous else None,
+        "duplicate_codes": [{"sku_code": code, "rows": n} for code, n in sorted(codes.items()) if n > 1],
+        "regions": {
+            "rows": len(rows_by_period[current]),
+            "rows_without_region": rows_without_region,
+            "products_in_more_than_one": sorted(code_of.get(key, str(key)) for key, seen in regions.items() if len(seen) > 1),
         },
-        "duplicate_codes": duplicate_codes,
-        "location": location,
-        "unit": unit,
-        "implied_receipts": receipt_months,
+        "limits": [{"key": "location", "text": LOCATION_LIMIT}, {"key": "unit", "text": UNIT_LIMIT}],
+        "implied_receipts": [
+            {
+                "period": row["period"],
+                "net_pieces": round(float(row["net_pieces"] or 0), 2),
+                "negative_products": int(row["negative_products"] or 0),
+                "products": int(row["products"] or 0),
+                "negative_month": float(row["net_pieces"] or 0) < 0,
+            }
+            for row in receipt_rows
+        ],
         "implied_receipts_note": (
-            "Estimated from closing stock − opening stock + pieces sold; this is not a delivery log. "
-            "Negative product balances are listed by month."
+            "Worked out as closing stock − opening stock + pieces sold; this is not a delivery log. "
+            "A negative month means the counts and sales do not add up for it."
         ),
-        "verdict": verdict,
     }
 
 
-def stock_count_quality(db: Session, principal: str = "unilever") -> dict:
-    """Compare the Jan/Feb 2026 real counts and summarize signed implied receipts."""
+def stock_count_quality(db: Session, principal: str = "unilever", current: str | None = None,
+                        first: str | None = None) -> dict:
+    """The count of `current` (the range's headline month; default the latest count) against the count before it,
+    with the estimated receipts of `first`..`current`."""
     if principal != "unilever":
-        return {
-            "available": False,
-            "verdict": {"status": "unresolved", "text": "unresolved"},
-            "reason": "This check is for Unilever's SKU-level stock counts.",
-        }
-    params = {"principal": principal, "january": JANUARY, "february": FEBRUARY}
+        return {"available": False, "reason": "This check is for Unilever's stock counts, which are per product."}
+    current = batch.first(db, LATEST_COUNT_SQL, {"principal": principal, "current": current or "9999-12"})["period"]
+    if not current:
+        return {"available": False, "reason": "No Unilever stock count is loaded for this range."}
+    previous = batch.first(db, PREVIOUS_COUNT_SQL, {"principal": principal, "current": current})["period"]
+    params = {"principal": principal, "previous": previous or current, "current": current}
     count_rows = batch.rows(db, COUNT_ROWS_SQL, params)
     pieces_rows = batch.rows(db, PIECES_SQL, params)
-    receipt_rows = batch.rows(db, RECEIPTS_SQL, {"principal": principal})
-    return _summarize(count_rows, pieces_rows, receipt_rows)
+    receipt_rows = batch.rows(db, RECEIPTS_SQL, {"principal": principal, "first": min(first or current, current),
+                                                 "current": current})
+    return _summarize(count_rows, pieces_rows, receipt_rows, previous, current, _review(principal, previous, current))

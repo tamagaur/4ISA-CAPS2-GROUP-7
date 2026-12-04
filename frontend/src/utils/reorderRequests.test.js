@@ -121,7 +121,7 @@ test('counts and filters come from one state=all list', async () => {
     { kind: 'dismissal', request_key: 1, state: 'approved', by: 'ben@x.ph', byName: null, product_name: 'Shampoo', sku_code: '222' },
     { kind: 'quantity_change', change_key: 2, state: 'rejected', by: 'ana@x.ph', byName: 'Ana Cruz', product_name: 'Lotion', sku_code: '333' },
   ];
-  assert.deepEqual(requestCounts(items), { all: 3, pending_approval: 1, approved: 1, rejected: 1 });
+  assert.deepEqual(requestCounts(items), { all: 3, pending_approval: 1, approved: 1, rejected: 1, replaced: 0 });
   assert.equal(filterRequests(items, { status: 'pending_approval' }).length, 1);
   assert.equal(filterRequests(items, { query: 'ana cruz' }).length, 2);
   assert.equal(filterRequests(items, { query: 'ben@' }).length, 1);
@@ -129,7 +129,7 @@ test('counts and filters come from one state=all list', async () => {
   assert.equal(filterRequests(items, { status: 'approved', query: '333' }).length, 0);
 });
 
-test('the badge counts only requests waiting on the plan the page shows; earlier ones stay pending and are counted apart', async () => {
+test('the badge counts only requests waiting on the plan the page shows; earlier ones are counted apart', async () => {
   const { pendingByCycle, requestCounts } = await import('./reorderRequests.js');
   const items = [
     { state: 'pending_approval', planning_cycle_date: '2026-03-01' },
@@ -139,11 +139,41 @@ test('the badge counts only requests waiting on the plan the page shows; earlier
     { state: 'rejected', planning_cycle_date: '2026-03-01' },
   ];
   assert.deepEqual(pendingByCycle(items, '2026-03-01'), { current: 2, earlier: 1 });
-  // nothing is closed: the Pending card still counts all three
+  // the one on the replaced plan leaves the Pending card for Replaced; All still counts every request
+  assert.deepEqual(requestCounts(items, '2026-03-01'), { all: 5, pending_approval: 2, approved: 1, rejected: 1, replaced: 1 });
+  // no plan cycle known: nothing is replaced, so Pending counts all three
   assert.equal(requestCounts(items).pending_approval, 3);
+  assert.equal(requestCounts(items).replaced, 0);
   // no plan cycle known: never fewer than all of them
   assert.deepEqual(pendingByCycle(items, null), { current: 3, earlier: 0 });
   // a request with no cycle on it is not called earlier
   assert.deepEqual(pendingByCycle([{ state: 'pending_approval' }], '2026-03-01'), { current: 1, earlier: 0 });
   assert.deepEqual(pendingByCycle(undefined, '2026-03-01'), { current: 0, earlier: 0 });
+});
+
+test('a request is shown as replaced only while it waits on a plan older than the one on the page', async () => {
+  const { madeOnEarlierPlan, shownState, filterRequests } = await import('./reorderRequests.js');
+  const page = '2026-04-01';
+  assert.equal(madeOnEarlierPlan({ state: 'pending_approval', planning_cycle_date: '2026-03-01' }, page), true);
+  assert.equal(madeOnEarlierPlan({ state: 'pending_approval', planning_cycle_date: '2026-03-01T00:00:00' }, `${page}T00:00:00`), true);
+  // the plan on the page, or a newer one, can still be decided
+  assert.equal(madeOnEarlierPlan({ state: 'pending_approval', planning_cycle_date: page }, page), false);
+  assert.equal(madeOnEarlierPlan({ state: 'pending_approval', planning_cycle_date: '2026-05-01' }, page), false);
+  // a decided request keeps its decision
+  assert.equal(madeOnEarlierPlan({ state: 'approved', planning_cycle_date: '2026-03-01' }, page), false);
+  assert.equal(shownState({ state: 'rejected', planning_cycle_date: '2026-03-01' }, page), 'rejected');
+  // an unknown date never hides a request that can still be decided
+  assert.equal(madeOnEarlierPlan({ state: 'pending_approval' }, page), false);
+  assert.equal(madeOnEarlierPlan({ state: 'pending_approval', planning_cycle_date: '2026-03-01' }, null), false);
+  assert.equal(madeOnEarlierPlan(null, page), false);
+
+  const items = [
+    { state: 'pending_approval', planning_cycle_date: '2026-03-01', product_name: 'Old' },
+    { state: 'pending_approval', planning_cycle_date: page, product_name: 'Current' },
+  ];
+  assert.deepEqual(filterRequests(items, { status: 'pending_approval', cycle: page }).map((r) => r.product_name), ['Current']);
+  assert.deepEqual(filterRequests(items, { status: 'replaced', cycle: page }).map((r) => r.product_name), ['Old']);
+  assert.equal(filterRequests(items, { status: 'all', cycle: page }).length, 2);
+  // with no plan cycle, both are pending, as before
+  assert.equal(filterRequests(items, { status: 'pending_approval' }).length, 2);
 });

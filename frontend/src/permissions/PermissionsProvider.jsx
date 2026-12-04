@@ -42,6 +42,9 @@ const PermissionsProvider = ({ children }) => {
         // avatar_path); avatar_data_url is no longer a column (migration 0060).
         avatar: me?.avatar_url ?? null,
         profilePictures: Boolean(me?.profile_pictures),
+        // Every permission's label (MeResponse.catalog, 2026-12-04), for My
+        // profile's "What you can change"; null from a backend without it.
+        catalog: Array.isArray(me?.catalog) && me.catalog.length > 0 ? me.catalog : null,
       };
       // Unchanged access and details keep the same state, so a re-check
       // (below) doesn't re-render the whole app.
@@ -49,6 +52,7 @@ const PermissionsProvider = ({ children }) => {
         && prev.permissions.length === permissions.length && prev.permissions.every((k, i) => k === permissions[i])
         && prev.profile && prev.profile.fullName === profile.fullName && prev.profile.avatar === profile.avatar
         && prev.profile.email === profile.email && prev.profile.profilePictures === profile.profilePictures
+        && (prev.profile.catalog?.length ?? 0) === (profile.catalog?.length ?? 0)
         ? prev
         : { status: 'ready', role, permissions, legacy: false, error: '', profile }));
     } catch (err) {
@@ -118,8 +122,8 @@ const PermissionsProvider = ({ children }) => {
       // An admin always has everything (the proposal's rule); anyone else
       // has what /auth/me lists. No key means no access.
       hasPermission: (key) => state.role === 'admin' || (Boolean(key) && granted.has(key)),
-      // { userId, email, fullName, role, avatar, profilePictures } from
-      // /auth/me; null on a backend without it.
+      // { userId, email, fullName, role, avatar, profilePictures, catalog }
+      // from /auth/me; null on a backend without it.
       profile: state.profile,
       refresh,
     };

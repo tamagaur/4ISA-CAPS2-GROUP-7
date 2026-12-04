@@ -97,9 +97,15 @@ def test_loading_again_after_the_abc_ran_is_refused():
 
 # ---- the steps ------------------------------------------------------------------------------------------------------
 
-def test_the_steps_run_load_abc_forecast_lp_review_flags_in_that_order():
-    assert [s.name for s in rm.plan_steps(_args(slice=["a:b:2026-03"]), py="py")] == ["load", "abc", "forecast", "lp", "review_flags"]
-    assert [s.name for s in rm.plan_steps(_args(), py="py")] == ["abc", "forecast", "lp", "review_flags"]
+def test_the_steps_run_load_abc_forecast_other_models_lp_review_flags_in_that_order():
+    assert [s.name for s in rm.plan_steps(_args(slice=["a:b:2026-03"]), py="py")] == ["load", "abc", "forecast", "other_models", "lp", "review_flags"]
+    assert [s.name for s in rm.plan_steps(_args(), py="py")] == ["abc", "forecast", "other_models", "lp", "review_flags"]
+
+
+def test_the_other_models_are_stored_for_the_cycle_the_load_forecasts_every_time_and_never_stop_the_batch():
+    step = next(s for s in rm.plan_steps(_args(), py="py") if s.name == "other_models")
+    assert step.cmd == ["py", "-m", "scripts.store_other_models", "load", "--cycle", "2026-04", "--write", "--target-public"]
+    assert step.always and step.optional and step.check is None
 
 
 @pytest.mark.parametrize("choice,present", [("on", True), ("off", False)])

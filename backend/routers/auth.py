@@ -89,7 +89,7 @@ from backend.auth_utils import (
 from backend.deps import TokenPayload, get_current_user, get_db
 from backend.error_redaction import mask_email
 from backend.permissions import (
-    NOT_READY, permissions_for, permissions_ready, require_admin_for, require_permission,
+    CATALOG, NOT_READY, permissions_for, permissions_ready, require_admin_for, require_permission,
 )
 from backend.login_limiter import (
     MAX_FAILURES_PER_EMAIL,
@@ -587,6 +587,7 @@ def _me_response(db: Session, current_user: TokenPayload) -> MeResponse:
         full_name=current_user.full_name,
         role=current_user.role,
         permissions=sorted(permissions_for(db, current_user)),
+        catalog=CATALOG,
         avatar_path=user_profile.read_avatar_path(db, current_user.user_id),
         profile_pictures=user_profile.pictures_ready(db),
     )

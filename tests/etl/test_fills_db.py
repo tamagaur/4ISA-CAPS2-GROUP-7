@@ -337,8 +337,10 @@ def test_every_assumed_zero_keeps_the_negative_balance_rule(conn):
 def test_an_assumed_zero_opening_from_a_possibly_partial_count_is_flagged(conn):
     from scripts import fill_missing as fm
     _fill(conn)
-    after = ["2025-06"]                                                # the month after each POSSIBLY_PARTIAL_COUNTS month
-    assert fm.POSSIBLY_PARTIAL_COUNTS == ("2025-05",)
+    # The month after each POSSIBLY_PARTIAL_COUNTS month: 2024-03 and 2024-04 joined 2025-05 on 2026-12-02 (Yuan's decision R2,
+    # analytics/params.py); 2024-04 is both a partial count and the month after one.
+    after = ["2024-04", "2024-05", "2025-06"]
+    assert fm.POSSIBLY_PARTIAL_COUNTS == ("2024-03", "2024-04", "2025-05")
     assert _n(conn, "SELECT count(*) FROM derived_receipt_fact WHERE count_flag = :f", f=fm.AFTER_PARTIAL) > 0
     assert _n(conn, """SELECT count(*) FROM derived_receipt_fact WHERE (count_flag IS NOT NULL) <>
                 (opening_flag IS NOT NULL AND _period = ANY(CAST(:a AS text[])))""", a=after) == 0

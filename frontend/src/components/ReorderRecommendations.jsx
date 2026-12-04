@@ -4,7 +4,7 @@ import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom
 import { isPreviewMode } from '../dataMode';
 import {
   Loader2, ClipboardList, ListChecks, CheckCircle2, Calendar, CalendarClock, ChevronDown, ChevronRight, CheckCheck, AlertTriangle, Clock, Layers,
-  MoreHorizontal, ShoppingCart, Users,
+  Lock, MoreHorizontal, ShoppingCart, Users,
 } from 'lucide-react';
 import { KpiTile } from './KpiTiles';
 import { StatusRulesCard, useLocationCaveat } from './PagePieces';
@@ -54,7 +54,7 @@ import {
   COVER_BASIS_NOTE, MONTH_TOTAL_NOTE, NO_SALES_FORECAST_NOTE, actNowGroups, notInCountPill, awaitsDecision, bulkSummary,
   casesNote, filterRows, forecastsNoSales, formatUpdatedAgo, isActNow, isBelowTarget, isLikelyOutOfStock, isProjectedOpening,
   likelyOutFirst, noOrderReason, ordersNothing, paramsWithView, parseView,
-  planOrderCounts, projectedLabel, projectedNote, revenueShareBasis, rowActions, splitBulkRows, tableTier,
+  planOrderCounts, projectedLabel, projectedNote, revenueShareBasis, rowActions, splitBulkRows, staffNoteText, tableTier,
   viewCounts,
 } from '../utils/reorderView';
 import { BELOW_TARGET, OUT_OF_STOCK_NOT_COUNTED, MANUAL_ORDER, tierShort } from '../labels';
@@ -1623,14 +1623,6 @@ const ReorderRecommendations = () => {
           months included. They are never saved, so they can&apos;t be accepted or dismissed.
         </p>
       )}
-      {!canDecide && !meta?.whatIf && (
-        <p className="reorder-view-only-note">
-          {canPropose && approvalReady
-            ? 'Your account can’t accept or dismiss reorders directly. Request a quantity change or a dismissal on a row, and an admin approves or rejects it.'
-            : <>View only — your account can&apos;t accept or dismiss reorders. Ask an admin if you need to.</>}
-        </p>
-      )}
-
       </div>
 
       {/* The table scrolls inside its own frame on a wide screen, so its header
@@ -1779,6 +1771,19 @@ const ReorderRecommendations = () => {
             {bulkRunning ? <Loader2 className="spinner-icon" size={14} /> : <CheckCheck size={14} aria-hidden="true" />}
             Accept all in view ({bulkTargets.length})
           </button>
+        )}
+        {/* An account that can't accept or dismiss (no lp.decide) gets the reason and its own way in, in the slot
+            where an admin has "Accept all in view", so both roles find the plan's decision in one place (2026-12-04;
+            it sat above the table before). */}
+        {!canDecide && !meta?.whatIf && (
+          <p className="ui-note is-locked reorder-view-only-note" role="note">
+            <Lock size={14} aria-hidden="true" />
+            <span>
+              {/* The reason in the permission catalog's own words (lp.decide: "Changes what SSM orders"). */}
+              <strong>Only an admin can accept or dismiss an order, since that changes what SSM orders.</strong>{' '}
+              {staffNoteText({ canPropose, approvalReady, appliesDirectly, dismissalsReady: openRequests.ready })}
+            </span>
+          </p>
         )}
       </div>
       {/* How the quantities were arrived at, at the foot of the table as the

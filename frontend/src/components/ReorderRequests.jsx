@@ -20,7 +20,7 @@ import {
 } from '../api/recommendations';
 import {
   EMPTY_COUNT, STATUS_FILTERS, casesAvailable, casesText, differenceText, dismissalWarnings, filterRequests, isStale,
-  parseRequestLink, quantityDifference, quantityWarnings, requestId, requesterName, sameQuantity, serverTime, stockCountError,
+  madeOnEarlierPlan, parseRequestLink, quantityDifference, quantityWarnings, requestId, requesterName, sameQuantity, serverTime, stockCountError,
   stockObservationPayload, toPieces, validateProposedQuantity,
 } from '../utils/reorderRequests';
 import './OverrideReasonModal.css';
@@ -490,19 +490,24 @@ export function HistoryModal({ isOpen, item, onClose }) {
 
 const TYPE_LABEL = { quantity_change: 'Quantity change', dismissal: 'Dismissal' };
 
-function statusPill(item) {
+// `replaced`: still waiting on a plan a newer run has replaced (reorderRequests
+// madeOnEarlierPlan, 2026-12-04). It can't be approved, so it isn't shown as pending.
+const REPLACED_TITLE = 'A newer run of the order plan replaced the plan this was asked on, so it can’t be approved.';
+
+function statusPill(item, replaced = false) {
+  if (replaced) return { label: 'Replaced by a newer plan', className: 'pill pill-neutral', title: REPLACED_TITLE };
   if (item.state === 'pending_approval') return { label: 'Pending', className: 'pill pill-warning' };
   if (item.state === 'approved') return { label: 'Approved', className: 'pill pill-success' };
   if (item.state === 'rejected') return { label: 'Rejected', className: 'pill pill-critical rq-pill-rejected' };
   return { label: item.state, className: 'pill pill-neutral' };
 }
 
-function StatusBadges({ item, stale }) {
-  const s = statusPill(item);
+function StatusBadges({ item, stale, replaced = false }) {
+  const s = statusPill(item, replaced);
   return (
     <span className="rq-badges">
-      <span className={s.className}>{s.label}</span>
-      {stale && (
+      <span className={s.className} title={s.title}>{s.label}</span>
+      {stale && !replaced && (
         <span className="pill pill-critical" title="The plan’s quantity changed since this was asked. It can’t be approved.">Stale</span>
       )}
       {item.reversed_at && (
@@ -631,7 +636,7 @@ function Person({ item }) {
 // request) returns the panel to its details with the message, and the list
 // reloads so the panel shows the request as it now is.
 function RequestPanel({
-  item, row, isAdmin, own, stale, planHasCuts, onClose, onApprove, onReject, onVerify, onOpenHistory,
+  item, row, isAdmin, own, stale, replaced = false, planHasCuts, onClose, onApprove, onReject, onVerify, onOpenHistory,
 }) {
   const [step, setStep] = useState('view'); // 'view' | 'approve' | 'reject'
   const [lastAction, setLastAction] = useState('approve');
@@ -651,7 +656,10 @@ function RequestPanel({
   const warnings = row && decidable
     ? (isDismissal ? dismissalWarnings(row) : quantityWarnings(row, item.proposed, { planHasCuts }))
     : [];
-  const canConfirmApprove = !saving && !stale && (warnings.length === 0 || ack);
+  const canConfirmApprove = !saving && !stale && !replaced && (warnings.length === 0 || ack);
+  let approveBlockedTitle;
+  if (replaced) approveBlockedTitle = `${REPLACED_TITLE} Reject it instead.`;
+  else if (stale) approveBlockedTitle = 'Stale: the plan’s quantity changed since this was asked. Reject it instead.';
   const canConfirmReject = !saving && reasonOk(reason);
 
   const submit = (action, kind, fallbackError) => {
@@ -722,7 +730,7 @@ function RequestPanel({
               <>
                 <dl className="rq-facts rq-panel-facts">
                   <Fact label="Request ID"><span className="rq-id">{id}</span></Fact>
-                  <Fact label="Status"><StatusBadges item={item} stale={stale} /></Fact>
+                  <Fact label="Status"><StatusBadges item={item} stale={stale} replaced={replaced} /></Fact>
                   <Fact label="Staff member"><Person item={item} /></Fact>
                   <Fact label="Submitted">{when(item.at)}</Fact>
                   <Fact label="Request type">{TYPE_LABEL[item.kind] || item.kind}</Fact>
@@ -771,14 +779,21 @@ function RequestPanel({
                   </div>
                 )}
 
-                {stale && (
+                {replaced && (
+                  <p className="rq-help" role="note">
+                    This was asked on the {formatMonth(item.planning_cycle_date)} plan, which a newer run of the order plan has
+                    replaced, so it can&apos;t be approved.
+                    {isAdmin ? ' Rejecting it closes it.' : ' Ask again on the current plan if you still need the change.'}
+                  </p>
+                )}
+                {stale && !replaced && (
                   <p className="rq-stale" role="note">
                     The order plan&apos;s quantity for this product is now {piecesWithCases(row?.orderQty, pack)}, not the{' '}
                     {piecesWithCases(item.recommended_q_i, pack)} this request was made against. It can&apos;t be approved: reject it
                     and ask for it again against the current plan.
                   </p>
                 )}
-                {decidable && !row && (
+                {decidable && !row && !replaced && (
                   <p className="rq-help">
                     This product isn&apos;t in the plan on screen (another principal or an older cycle), so its warnings can&apos;t be
                     worked out here. The server still checks the quantity when you approve.
@@ -846,8 +861,10 @@ function RequestPanel({
             {shownStep === 'reject' && (
               <>
                 <p className="override-modal-copy">
-                  The recommendation stays as the order plan suggested it, still waiting for a decision. Your reason is shown to{' '}
-                  {requesterName(item)}.
+                  {replaced
+                    ? 'Rejecting closes this request; the plan it was asked on has been replaced. '
+                    : 'The recommendation stays as the order plan suggested it, still waiting for a decision. '}
+                  Your reason is shown to {requesterName(item)}.
                 </p>
                 <label className="override-label" htmlFor="rq-reject-reason">
                   Reason for rejection (required) <span className="override-req">*</span>
@@ -886,8 +903,8 @@ function RequestPanel({
                   type="button"
                   className="override-btn override-btn-dismiss"
                   onClick={() => { setSaveError(''); setStep('approve'); }}
-                  disabled={stale === true}
-                  title={stale ? 'Stale: the plan’s quantity changed since this was asked. Reject it instead.' : undefined}
+                  disabled={stale === true || replaced}
+                  title={approveBlockedTitle}
                 >
                   Approve Request
                 </button>
@@ -960,12 +977,23 @@ function emptyText({ filter, query, isAdmin }) {
   if (filter === 'pending_approval') return isAdmin ? 'No requests are waiting for a decision.' : 'None of your requests are waiting for a decision.';
   if (filter === 'approved') return isAdmin ? 'No requests have been approved yet.' : 'None of your requests have been approved yet.';
   if (filter === 'rejected') return isAdmin ? 'No requests have been rejected.' : 'None of your requests have been rejected.';
+  if (filter === 'replaced') return isAdmin ? 'No requests are left waiting on a replaced plan.' : 'None of your requests are left waiting on a replaced plan.';
   return isAdmin
     ? 'No requests have been made yet.'
     : 'You haven’t made any requests yet. Use “Request quantity change” or “Request dismissal” on a row of the plan.';
 }
 
-function RequestTable({ items, canReview, staleFor, onOpen }) {
+// The note above the list while some requests are left waiting on a replaced plan.
+function replacedNote(n, isAdmin) {
+  const one = n === 1;
+  // "1 request was" for an admin; "1 of your requests was" for staff.
+  const noun = isAdmin ? (one ? 'request' : 'requests') : 'of your requests';
+  return `${localeOrDash(n)} ${noun} ${one ? 'was' : 'were'} still waiting when a newer run replaced the plan `
+    + `${one ? 'it was' : 'they were'} asked on. ${one ? 'It shows' : 'They show'} as “Replaced by a newer plan” and can no longer be approved.`
+    + (isAdmin ? ` Rejecting ${one ? 'it closes it' : 'one closes it'}.` : ' Ask again on the current plan if you still need the change.');
+}
+
+function RequestTable({ items, canReview, staleFor, replacedFor, onOpen }) {
   return (
     <div className="data-table-card rq-table-card">
       <table className="data-table rq-table">
@@ -993,7 +1021,7 @@ function RequestTable({ items, canReview, staleFor, onOpen }) {
                   <ProductName name={item.product_name || 'Unknown Product'} code={item.sku_code || '—'} />
                 </td>
                 <td data-label="Date submitted" className="table-center rq-cell-date">{when(item.at)}</td>
-                <td data-label="Status" className="table-center"><StatusBadges item={item} stale={staleFor(item)} /></td>
+                <td data-label="Status" className="table-center"><StatusBadges item={item} stale={staleFor(item)} replaced={replacedFor(item)} /></td>
                 <td data-label="Action" className="table-center rq-cell-action">
                   <button
                     type="button"
@@ -1034,12 +1062,15 @@ export function StaffRequestsTab({
   const me = getCurrentUser()?.email || '';
   const ready = requests.status === 'ready';
   const items = useMemo(() => (ready ? requests.items || [] : []), [ready, requests.items]);
-  const counts = requests.counts || { all: 0, pending_approval: 0, approved: 0, rejected: 0 };
+  const counts = requests.counts || { all: 0, pending_approval: 0, approved: 0, rejected: 0, replaced: 0 };
+  const cycle = requests.cycle || null;
 
   const isOwn = (item) => Boolean(me) && (item.by || '').toLowerCase() === me.toLowerCase();
+  // A replaced request keeps Review for an admin: rejecting it is how it is closed.
   const canReview = (item) => isAdmin && item.state === 'pending_approval' && !isOwn(item);
+  const replacedFor = (item) => madeOnEarlierPlan(item, cycle);
   const staleFor = (item) => {
-    if (item.state !== 'pending_approval') return false;
+    if (item.state !== 'pending_approval' || replacedFor(item)) return false;
     if (serverStale.has(item.key)) return true;
     return isStale(item, rowsByKey.get(item.recommendation_key)) === true;
   };
@@ -1061,7 +1092,9 @@ export function StaffRequestsTab({
     onLinkHandled?.();
   }, [linkRequest, requests.status, requests.items, onLinkHandled]);
 
-  const shown = useMemo(() => filterRequests(items, { status: filter, query }), [items, filter, query]);
+  const shown = useMemo(() => filterRequests(items, { status: filter, query, cycle }), [items, filter, query, cycle]);
+  // Replaced appears only while there is one, or while it is the filter in use.
+  const statusFilters = STATUS_FILTERS.filter((f) => !f.onlyWhenAny || counts[f.value] > 0 || filter === f.value);
 
   const shownObservationKeys = useMemo(() => new Set(
     items.map((r) => r.stock_observation?.observation_key).filter((k) => k != null),
@@ -1131,11 +1164,7 @@ export function StaffRequestsTab({
       <>
         <SummaryCards counts={counts} isAdmin={isAdmin} filter={filter} onFilterChange={onFilterChange} />
         {requests.pendingEarlier > 0 && (
-          <p className="rq-help">
-            {localeOrDash(requests.pendingEarlier)} of the pending {requests.pendingEarlier === 1 ? 'request was' : 'requests were'} made on an
-            earlier plan that a newer run has replaced. {requests.pendingEarlier === 1 ? 'It stays' : 'They stay'} listed and
-            can no longer be approved, and the tab&rsquo;s badge does not count {requests.pendingEarlier === 1 ? 'it' : 'them'}.
-          </p>
+          <p className="rq-help">{replacedNote(requests.pendingEarlier, isAdmin)}</p>
         )}
         {!requests.dismissalsReady && (
           <p className="rq-help">Dismissal requests and stock counts are not set up on this server yet; quantity changes are listed.</p>
@@ -1152,7 +1181,7 @@ export function StaffRequestsTab({
             />
           </label>
           <div className="segmented rq-status-filter" role="group" aria-label="Filter by status">
-            {STATUS_FILTERS.map((f) => (
+            {statusFilters.map((f) => (
               <button
                 type="button"
                 key={f.value}
@@ -1175,7 +1204,7 @@ export function StaffRequestsTab({
             <p className="rq-muted">{emptyText({ filter, query, isAdmin })}</p>
           </div>
         ) : (
-          <RequestTable items={shown} canReview={canReview} staleFor={staleFor} onOpen={open} />
+          <RequestTable items={shown} canReview={canReview} staleFor={staleFor} replacedFor={replacedFor} onOpen={open} />
         )}
         {isAdmin && otherObservations.length > 0 && (
           <section className="rq-other-obs" aria-labelledby="rq-other-obs-title">
@@ -1228,6 +1257,7 @@ export function StaffRequestsTab({
           isAdmin={isAdmin}
           own={isOwn(openItem)}
           stale={staleFor(openItem)}
+          replaced={replacedFor(openItem)}
           planHasCuts={planHasCuts}
           onClose={close}
           onApprove={approve}

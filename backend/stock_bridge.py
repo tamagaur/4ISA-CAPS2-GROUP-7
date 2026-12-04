@@ -6,7 +6,6 @@ from collections import defaultdict
 from sqlalchemy.orm import Session
 
 from backend import batch, marts
-from backend.data_notes import COVER_CAVEATS
 
 STOCK_ROWS_SQL = """
     SELECT i.period, i.product_key, pd.sku_code, pd.product_name,
@@ -21,15 +20,17 @@ STOCK_ROWS_SQL = """
 
 SAMPLE_SOURCE_TAGS = {"demo_untagged", "qa_synthetic_march"}
 
-RECEIPTS_NOTE = (
-    "No product-level Unilever receipt records are available. Implied receipts are calculated as "
-    "closing stock − opening stock + pieces sold, so this bridge closes by construction; it does not "
-    "confirm actual deliveries. An unexplained remainder cannot be separated from implied receipts."
-)
+# SSM's files hold no Unilever receipts by product, so the receipts bar is worked out from the two counts and the
+# month's sales and the bridge adds up by construction (2026-12-04). It says only that. The earlier note's list of
+# possible causes ("sales outside the stock territory, returns, or bad orders") was a guess with no data behind it,
+# and the "unexplained" field it referred to could never hold a value, so both are gone; the location caveat itself
+# is on the dashboard tab that shows this card (data.location_caveat).
+RECEIPTS_LABEL = "Receipts, worked out"
 
-TERRITORY_NOTE = (
-    f"{COVER_CAVEATS['unilever']}. Any unexplained remainder, if actual receipts are recorded, may include "
-    "sales outside the stock territory, returns, or bad orders."
+RECEIPTS_NOTE = (
+    "SSM's files hold no Unilever delivery records by product, so receipts here are not recorded: they are worked "
+    "out as closing count − opening count + pieces sold. The bars therefore add up every month by construction. "
+    "Any error in either count or in the sales lands in the receipts bar too."
 )
 
 
@@ -161,7 +162,6 @@ def stock_bridge(db: Session, start: str, end: str, mode: str = marts.REAL) -> d
             "opening_stock": opening_stock,
             "implied_receipts": closing_stock - opening_stock + pieces_sold if available else None,
             "pieces_sold": pieces_sold,
-            "unexplained": None,
             "closing_stock": closing_stock,
             "generated_sales_month": sales_period["sample"],
             "top_products": top_products,
@@ -174,9 +174,8 @@ def stock_bridge(db: Session, start: str, end: str, mode: str = marts.REAL) -> d
         "start_period": periods[0],
         "end_period": periods[-1],
         "receipts_source": "implied",
-        "receipts_label": "Implied receipts",
+        "receipts_label": RECEIPTS_LABEL,
         "receipts_note": RECEIPTS_NOTE,
-        "territory_note": TERRITORY_NOTE,
         "product_ranking_basis": (
             "Top products are ranked by absolute month-to-month stock change among SKUs with both counts "
             "and usable sales data; a missing Unilever sales row counts as zero."

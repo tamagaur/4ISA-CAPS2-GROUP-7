@@ -5,6 +5,7 @@
 // detail behind every aggregate). The figures are GET /dashboard's (or the
 // range route's) as served; nothing here recomputes one.
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import SectionLede from './ui/SectionLede';
 import { CardLede, DivergingBars, HowMeasured } from './ui/cardParts';
 import ViewBySelect, { VIEW_BY } from './ui/ViewBySelect';
@@ -13,8 +14,8 @@ import {
   Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import Modal from './Modal';
-import ProductName from './ProductName';
 import Pagination from './Pagination';
+import ProductName from './ProductName';
 import InfoTip from './InfoTip';
 import { ClassBadge } from './ui/StatusBadge';
 import MonthTick, { MONTH_TICK_EXTRA_HEIGHT, monthName } from './MonthTick';
@@ -22,7 +23,7 @@ import { ChartTable, ChartViewToggle } from './ChartTable';
 import { GRID_PROPS } from './ChartZoom';
 import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
-import { changeCause, excludedAhead, moveTag, pesoPrice, pickLead } from '../utils/changeHeadline';
+import { changeCause, excludedAheadRows, moveTag, netPiecesText as netPcs, pesoPrice, pickLead, skippedRowsText } from '../utils/changeHeadline';
 import { changeTone } from '../utils/changeVerdict';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
@@ -47,35 +48,77 @@ const signedPesos = (value) => (isMissing(value) ? NOT_COLLECTED : `${value >= 0
 
 // A product list behind a card's figure, in the at-risk list's frame.
 // columns: [{ key, label, sub, render(row) }]; the first column is the product.
+// `pageSize` (optional, 2026-12-04, How far off's list): the rows in pages under the shared Pagination bar, inside
+// the table's frame, with a rows-per-page choice; without it every row is listed, as before.
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 export const ProductListModal = ({
   isOpen, onClose, title, lede, subtitle, columns, rows, loading, error, footnote, onOpenProduct, openLabel,
-  firstColumnLabel = 'Product',
-  pageSize: initialPageSize = null,
-  pageSizeOptions = [10, 25, 50],
-  paginationIdPrefix,
+  firstColumnLabel = 'Product', pageSize = null,
 }) => {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [currentPageSize, setCurrentPageSize] = useState(initialPageSize);
-
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(pageSize);
+  // Each opening starts on the first page.
   useEffect(() => {
-    if (isOpen) setCurrentPage(1);
+    if (isOpen) setPage(1);
   }, [isOpen]);
-
   if (!isOpen) return null;
-  const paginationEnabled = Number.isInteger(currentPageSize) && currentPageSize > 0;
-  const totalPages = paginationEnabled ? Math.max(1, Math.ceil(rows.length / currentPageSize)) : 1;
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const visibleRows = paginationEnabled
-    ? rows.slice((safeCurrentPage - 1) * currentPageSize, safeCurrentPage * currentPageSize)
-    : rows;
-
-  return (
+  const paged = Boolean(size) && rows.length > 0;
+  const totalPages = paged ? Math.max(1, Math.ceil(rows.length / size)) : 1;
+  const current = Math.min(page, totalPages);
+  const shown = paged ? rows.slice((current - 1) * size, current * size) : rows;
+  // Optional per column (2026-12-04, How far off's list): `width` fixes the column's share of the table, so every page
+  // of the list lines up the same (the product column takes the rest); `align` 'center' or 'left' (numbers stay right),
+  // for the heading and the cells alike.
+  const fixed = columns.some((col) => col.width);
+  const alignClass = (col) => (col.align ? `is-${col.align}` : undefined);
+  const table = (
+    <div className="at-risk-table-wrap" tabIndex={0}>
+      <table className={`at-risk-table${fixed ? ' is-fixed' : ''}`}>
+        {fixed && (
+          <colgroup>
+            <col />
+            {columns.map((col) => <col key={col.key} style={col.width ? { width: col.width } : undefined} />)}
+          </colgroup>
+        )}
+        <thead>
+          <tr>
+            <th scope="col" className="at-risk-col-product">{firstColumnLabel}</th>
+            {columns.map((col) => (
+              <th scope="col" key={col.key} className={alignClass(col)}>
+                {col.label}
+                {col.sub && <span className="at-risk-th-sub">{col.sub}</span>}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((row) => (
+            <tr key={row.sku_id || row.product_key || row.product_name}>
+              <td className="at-risk-col-product">
+                <ProductName
+                  name={row.product_name}
+                  code={row.sku_id}
+                  onOpen={row.sku_id && onOpenProduct ? () => onOpenProduct(row.sku_id) : undefined}
+                  openLabel={openLabel}
+                />
+              </td>
+              {columns.map((col) => <td key={col.key} className={alignClass(col)}>{col.render(row)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  // Drawn at the top of the page, not inside the card (2026-12-04, Audrey): a card's entrance animation makes it the
+  // box a fixed overlay is placed in, so the grey covered only that card. On the page, it covers the whole window.
+  // A server render (the card tests) has no document, so the pop-up stays in place there.
+  const dialog = (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       labelledBy="range-list-title"
       overlayClassName="at-risk-overlay"
-      containerClassName="at-risk-card"
+      containerClassName={`at-risk-card${fixed ? ' is-wide' : ''}`}
     >
       <div className="at-risk-header">
         <div>
@@ -89,53 +132,21 @@ export const ProductListModal = ({
       </div>
       {loading && <p className="range-list-status">Loading the list…</p>}
       {error && <p className="range-list-status" role="alert">{error}</p>}
-      {!loading && !error && (
-        <div className="at-risk-table-wrap" tabIndex={0}>
-          <table className="at-risk-table">
-            <thead>
-              <tr>
-                <th scope="col" className="at-risk-col-product">{firstColumnLabel}</th>
-                {columns.map((col) => (
-                  <th scope="col" key={col.key}>
-                    {col.label}
-                    {col.sub && <span className="at-risk-th-sub">{col.sub}</span>}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRows.map((row) => (
-                <tr key={row.sku_id || row.product_key || row.product_name}>
-                  <td className="at-risk-col-product">
-                    <ProductName
-                      name={row.product_name}
-                      code={row.sku_id}
-                      onOpen={row.sku_id && onOpenProduct ? () => onOpenProduct(row.sku_id) : undefined}
-                      openLabel={openLabel}
-                    />
-                  </td>
-                  {columns.map((col) => <td key={col.key}>{col.render(row)}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {!loading && !error && (paged ? (
+        <div className="at-risk-paged">
+          {table}
+          <Pagination
+            currentPage={current}
+            totalPages={totalPages}
+            totalItems={rows.length}
+            pageSize={size}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => { setSize(n); setPage(1); }}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
+            idPrefix="product-list"
+          />
         </div>
-      )}
-      {paginationEnabled && rows.length > currentPageSize && (
-        <Pagination
-          currentPage={safeCurrentPage}
-          totalPages={totalPages}
-          totalItems={rows.length}
-          pageSize={currentPageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setCurrentPageSize(size);
-            setCurrentPage(1);
-          }}
-          pageSizeOptions={pageSizeOptions}
-          idPrefix={paginationIdPrefix}
-        />
-      )}
+      ) : table)}
       <div className="at-risk-footer">
         {footnote && <p className="at-risk-footnote">{footnote}</p>}
         <div className="at-risk-actions">
@@ -144,6 +155,7 @@ export const ProductListModal = ({
       </div>
     </Modal>
   );
+  return typeof document === 'undefined' ? dialog : createPortal(dialog, document.body);
 };
 
 // scope: the principals a figure covers when narrower than the page's filter
@@ -1131,7 +1143,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
   // A possible code change never leads it (D5): until Yuan confirms a pair, an old code's "drop" may be the same
   // product sold under its new code. Those it skips are counted, so the reader knows why the lead is not row one.
   const lead = pickLead(items, sort);
-  const ahead = excludedAhead(items, lead, sort);
+  const skipped = excludedAheadRows(items, lead, sort);
   const leadWords = {
     size: lead && lead.value < 0 ? 'the biggest change, a drop' : 'the biggest change, a rise',
     up: 'the biggest rise',
@@ -1140,9 +1152,8 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
   // Good or bad (adviser 2026-11-29: "is it good or bad?"): more sold is better, in pieces or pesos (utils/changeVerdict).
   const tone = lead ? changeTone(lead.value, 'up') : null;
   const toneText = tone === 'better' || tone === 'worse' ? `, ${tone}` : '';
-  const aheadText = ahead > 0
-    ? ` · ${ahead === 1 ? 'the row above it is a possible code change' : `the ${ahead} rows above it are possible code changes`}`
-    : '';
+  // Named with the rows' own labels (2026-12-04): a "Replaced by a new size" row is not called a code change here.
+  const aheadText = skipped.length > 0 ? ` · ${skippedRowsText(skipped)}` : '';
   // Pieces and pesos together, in figures, never a percent (adviser 2026-11-29: B2 "peso and quantity should always
   // come together", A1 quantity first, A5 a percent can mislead: +3,474% was 606 pieces growing to 21,659). The
   // measure View by names leads, with both periods' figures; the other measure follows; then whether the change came
@@ -1150,7 +1161,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
   const r = lead?.raw;
   const sides = !r ? null : byPieces
     ? (isMissing(r.compare_pieces) || isMissing(r.pieces) ? null
-      : `${Math.round(r.compare_pieces).toLocaleString()} → ${Math.round(r.pieces).toLocaleString()} pcs`)
+      : `${netPcs(r.compare_pieces)} → ${netPcs(r.pieces)}`)
     : (isMissing(r.compare_revenue) || isMissing(r.revenue) ? null
       : `${formatCompactPesos(r.compare_revenue)} → ${formatCompactPesos(r.revenue)}`);
   const other = !r ? null : byPieces
@@ -1175,7 +1186,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
       ) : valued.length > 0 && (
         <CardLede num="—">
           {valued.every((it) => it.excluded)
-            ? 'Every change here is a possible code change, so none leads this headline.'
+            ? `Every change here is marked ${[...new Set(valued.map((it) => `“${it.tag}”`))].join(' or ')}, so none leads this headline.`
             : sort === 'up' ? 'None of these products sold more than a year earlier.' : 'None of these products sold less than a year earlier.'}
         </CardLede>
       )}

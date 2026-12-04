@@ -10,7 +10,7 @@ import {
   isProjectedOpening, matchesSearch, noOrderReason, notInCountVsActNow, notPlannedByCover, notPlannedLede,
   notPlannedWhy, ordersNothing, paramsWithView, parseView, planOrderCounts, projectedLabel, actNowGroups,
   checkManuallyNote, confirmLine, isActNow, likelyOutFirst, notPlannedLikelyOut, belowTargetHint,
-  projectedNote, provisionalDetail, recommendationReasons, revenueShareBasis, rowActions, splitBulkRows, tableTier, viewCounts,
+  projectedNote, provisionalDetail, recommendationReasons, revenueShareBasis, rowActions, splitBulkRows, staffNoteText, tableTier, viewCounts,
 } from './reorderView.js';
 
 const source = (name) => readFileSync(new URL(`../components/${name}`, import.meta.url), 'utf8');
@@ -148,6 +148,41 @@ test('staff with a direct-apply grant: the quantity is worded as a change, and s
 
 test('staff, flagged row: a flag gives staff nothing extra', () => {
   assert.deepEqual(all(rowActions(row(1, { needsReview: true }), STAFF)), all(rowActions(row(1), STAFF)));
+});
+
+test('the staff footer note names exactly what the row menu offers, with the menu\'s own labels', () => {
+  const WRITING = ['Request quantity change', 'Change quantity', 'Request dismissal'];
+  const cases = [
+    STAFF,
+    { ...STAFF, requestsReady: false },
+    { ...STAFF, approvalReady: false },
+    { ...STAFF, appliesDirectly: true },
+    { ...STAFF, appliesDirectly: true, requestsReady: false },
+  ];
+  cases.forEach((ctx) => {
+    const a = rowActions(row(1), ctx);
+    const offered = a.secondary.map((s) => s.label).filter((l) => WRITING.includes(l));
+    const note = staffNoteText({
+      canPropose: ctx.canPropose, approvalReady: ctx.approvalReady, appliesDirectly: ctx.appliesDirectly, dismissalsReady: ctx.requestsReady,
+    });
+    assert.ok(note.includes(a.primary.label), `names the button the menu sits beside: ${note}`);
+    offered.forEach((l) => assert.ok(note.includes(l), `${l} in: ${note}`));
+    WRITING.filter((l) => !offered.includes(l)).forEach((l) => assert.ok(!note.includes(l), `${l} not in: ${note}`));
+  });
+  // nothing to ask for: the note says so, and names no action
+  const viewOnly = staffNoteText({ canPropose: false, approvalReady: true, dismissalsReady: true });
+  assert.equal(viewOnly, staffNoteText({ canPropose: true, approvalReady: false, dismissalsReady: false }));
+  WRITING.forEach((l) => assert.ok(!viewOnly.includes(l)));
+});
+
+test('the staff note sits in the footer where an admin has Accept all, not above the table', () => {
+  const page = source('ReorderRecommendations.jsx');
+  const footer = page.indexOf('className="reorder-table-footer"');
+  const tag = 'className="ui-note is-locked reorder-view-only-note"';
+  const note = page.indexOf(tag);
+  const bulk = page.indexOf('className="btn btn-primary reorder-bulk-btn"');
+  assert.ok(footer > 0 && bulk > footer && note > bulk, 'the note follows the Accept-all button inside the footer');
+  assert.equal(page.indexOf('reorder-view-only-note', note + tag.length), -1, 'one note only');
 });
 
 test('view only: Review order and nothing that writes', () => {

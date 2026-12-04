@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowRight } from 'lucide-react';
 import { SELECTABLE_PRINCIPALS } from '../principals';
 import './DashboardSteps.css';
 
@@ -42,6 +43,32 @@ export const DashSteps = ({ active, onPick, enabled }) => (
         </button>
       );
     })}
+  </nav>
+);
+
+// "Go deeper" at the end of Summary (2026-12-04). A reviewer's note on the block that used to close Summary ("Each
+// section at a glance", taken out by Maica in 7d40695): it repeated the top cards, so either turn it into the way into
+// the tabs, called "Go deeper", or delete it. This is the first option. It holds no figure, so it repeats nothing:
+// one button per section after Summary, in the page's order (what happened, what will happen, what to order), each
+// with the section's name and what it answers (DASH_STEPS' own hint, the same words as the chip's tooltip).
+export const GoDeeper = ({ onPick }) => (
+  <nav className="dash-deeper" aria-labelledby="dash-deeper-title">
+    <div className="dash-subhead">
+      <h3 id="dash-deeper-title">Go deeper</h3>
+    </div>
+    <ul className="dash-deeper-list">
+      {DASH_STEPS.filter((s) => s.kind !== 'summary').map((s) => (
+        <li key={s.key}>
+          <button type="button" className="dash-deeper-item" onClick={() => onPick(s.key)}>
+            <span className="dash-deeper-text">
+              <strong>{s.label}</strong>
+              <span>{s.hint}</span>
+            </span>
+            <ArrowRight size={16} strokeWidth={2.25} aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+    </ul>
   </nav>
 );
 

@@ -40,6 +40,7 @@ import {
 import './Charts.css';
 import { LABEL_SALES, coverWeeks, weeklyFromSales } from '../utils/threeWeekRule';
 import { localeOrDash } from '../utils/formatNumber';
+import { salesStockSentence, salesStockVerdict } from '../utils/salesStockVerdict';
 
 // X-axis tick + tooltip header for every period-keyed chart on this page:
 // "Jan · 2026" — short month, middle dot, full year. Was the raw 'YYYY-MM'
@@ -550,7 +551,7 @@ const stockNote = (period, pt) => (
   </p>
 );
 
-const SvsTooltip = ({ row, comparing, pending, sections, marks, purchases = false, side, style, arrowTop }) => {
+const SvsTooltip = ({ row, comparing, pending, sections, marks, purchases = false, side, style, arrowTop, verdict = null }) => {
   const missingCompared = (section) => {
     if (row.noEarlier) return 'No earlier data available';
     if (pending) return 'Loading…';
@@ -608,6 +609,13 @@ const SvsTooltip = ({ row, comparing, pending, sections, marks, purchases = fals
           </div>
         );
       })}
+      {/* The adviser's test for the month (2026-12-04; utils/salesStockVerdict): good or bad, or why it is not judged. */}
+      {verdict && (
+        <span className={`svs-tip-line svs-tip-verdict is-${verdict.tone || 'none'}`}>
+          <span>Sales vs inventory value</span>
+          <strong>{verdict.tone === 'good' ? 'Good: sales higher' : verdict.tone === 'bad' ? 'Bad: stock higher' : verdict.tone === 'same' ? 'Even' : `Not judged: ${verdict.text}`}</strong>
+        </span>
+      )}
       {/* No advice line here (2026-11-28, Audrey: no suggestions or insights
           written into the page); the month's figures are the answer. */}
       {purchases && row.purch < 0 && <p className="svs-tip-note">{longMonth(row.period)}: a negative estimate, shown as ₱0.</p>}
@@ -765,6 +773,11 @@ const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const COMPARE_TEXT = { year: 'Compared with same months last year', previous: 'Compared with previous period' };
 // The change row under the chart (2026-11-25): "Change in sales" + this.
 const CHANGE_VS_TEXT = { year: 'vs the same month last year', previous: 'vs the previous period' };
+// The strip's "vs …" for a mode with no fixed words (both): what the chart compares each month with, from its shift
+// (2026-12-04: "vs the comparison period" did not say which).
+const changeVsText = (compare) => CHANGE_VS_TEXT[compare?.mode]
+  || (compare?.shift === 12 ? 'vs the same month a year earlier'
+    : compare?.shift ? `vs ${compare.shift} months earlier` : 'vs the comparison period');
 // A signed percentage: one decimal place below ten per cent, whole numbers from ten up.
 const signedPctText = (pct) => {
   const abs = Math.abs(pct);
@@ -875,7 +888,7 @@ export const SalesVsStockWidget = ({
       own: 'sales', est: 'salesest', compared: 'salesC', comparedEst: 'salesestC', change: 'sales',
     },
     stock: {
-      key: 'stock', metric: 'stock', title: 'Inventory value', basis: 'last purchase price', swatch: 'line', color: SVS_COLOR.stock, format: flatPesos, signed: signedPesos,
+      key: 'stock', metric: 'stock', title: 'Inventory value', basis: 'last purchase price', swatch: comboView ? 'bar' : 'line', color: SVS_COLOR.stock, format: flatPesos, signed: signedPesos,
       own: 'stock', est: 'stockest', compared: 'stockC', comparedEst: 'stockestC', change: 'stock',
     },
     returns: {
@@ -912,10 +925,26 @@ export const SalesVsStockWidget = ({
     const values = (keys) => rows.flatMap((r) => keys.map((k) => r[k]));
     if (weeksView) return weekTicks(values(['weeks', 'weeksC']), policyWeeks);
     if (purchasesView) return zeroPesoTicks(values(['sales', 'bought', 'salesC', 'boughtC']));
-    if (comboView) return zeroPesoTicks(values(['sales', 'salesest', 'stock', 'stockest', 'salesC', 'salesestC', 'stockC', 'stockestC']));
+    if (comboView) return zeroPesoTicks(values(['sales', 'salesest', 'stock', 'stockest']));
     if (salesBars) return zeroPesoTicks(values(['sales', 'salesest', 'salesC', 'salesestC']));
     return pesoTicks(values(inventoryView ? ['stock', 'stockest', 'stockC', 'stockestC'] : ['returns', 'retest', 'returnsC', 'retestC']));
   }, [rows, weeksView, comboView, purchasesView, salesBars, inventoryView, policyWeeks]);
+
+  // The adviser's test, month by month (2026-12-04; utils/salesStockVerdict): sales value against inventory value of
+  // the same month, judged only on SSM's own figures. A month after the latest sales is not loaded, so it has none.
+  const isAhead = (r) => Boolean(latestPeriod && r?.period > latestPeriod);
+  const verdictInput = (r) => ({
+    sales: r?.pt?.sales ?? null,
+    stock: r?.stock ?? null,
+    salesGenerated: Boolean(r?.pt?.salesGenerated),
+    salesSynthetic: Boolean(r?.pt?.salesSynthetic),
+    stockFlagged: Boolean(r?.flagged),
+    stockPartial: r?.pt?.stockPartial ?? null,
+  });
+  const verdictOf = (r) => salesStockVerdict(verdictInput(r));
+  // The latest month the test could judge, said in words under the row.
+  const judgedRow = comboView ? [...rows].reverse().find((r) => !isAhead(r) && verdictOf(r).tone) || null : null;
+  const judgedText = judgedRow ? salesStockSentence(verdictInput(judgedRow), formatCompactPesos) : null;
 
   const marks = useMemo(() => Object.fromEntries(
     [insight?.peak, insight?.low].filter(Boolean).map((m) => [m.period, m.label]),
@@ -999,7 +1028,10 @@ export const SalesVsStockWidget = ({
 
   // Is the comparison on the plot in this window? Its pale marks, the third line
   // on the axis and the legend's second column all follow this.
-  const comparedVisibleIn = (viewKey) => comparing
+  // Not on the Sales & stock view (2026-12-04, Sir Catubag 35:13–36:26 and 39:39: two bars of the same month side by
+  // side, sales value and inventory value, one story per chart). The comparison month stays in the change row under the
+  // plot, in the hover and in the table.
+  const comparedVisibleIn = (viewKey) => comparing && viewKey !== 'both'
     && (comparePending || visibleRows.some((r) => (COMPARED_KEYS[viewKey] || []).some((key) => r[key] != null)));
   const comparedVisible = comparedVisibleIn(metricView);
 
@@ -1031,7 +1063,7 @@ export const SalesVsStockWidget = ({
       );
     } else if (!weeks) {
       if (bars) metrics.push(['Sales', 'bar', SVS_COLOR.sales, 'bar', COMPARE_COLOR.sales, drawn('salesC', 'salesestC')]);
-      if (stockLine) metrics.push(['Inventory value', 'line', SVS_COLOR.stock, 'dash', COMPARE_COLOR.stock, drawn('stockC', 'stockestC')]);
+      if (stockLine) metrics.push(['Inventory value', viewKey === 'both' ? 'bar' : 'line', SVS_COLOR.stock, 'dash', COMPARE_COLOR.stock, drawn('stockC', 'stockestC')]);
       if (viewKey === 'returns') metrics.push(['Returns', 'line', SVS_COLOR.returns, 'dash', COMPARE_COLOR.returns, drawn('returnsC', 'retestC')]);
     }
     const out = [];
@@ -1063,7 +1095,11 @@ export const SalesVsStockWidget = ({
       (r.flagged && (weeks ? r.weeks != null : r.stock != null))
       || (r.flaggedC && (weeks ? r.weeksC != null : r.stockC != null))
     ));
-    if (flaggedOnShow) notes.push(entry(weeks ? 'outline' : 'dot', weeks ? '#475467' : UNUSUAL_INK, 'Stock count needs checking'));
+    if (flaggedOnShow) {
+      // A flagged count's bar is drawn as an outline (the combined view's stock bar, and weeks); a line's point is grey.
+      const outlined = weeks || viewKey === 'both';
+      notes.push(entry(outlined ? 'outline' : 'dot', weeks ? '#475467' : viewKey === 'both' ? SVS_COLOR.stock : UNUSUAL_INK, 'Stock count needs checking'));
+    }
     if (visibleRows.some((r) => isSyntheticMonth(r.pt) || isSyntheticMonth(r.cpt))) {
       notes.push(entry('hatch', bars ? SVS_COLOR.sales : UNUSUAL_INK, 'Sample data'));
     }
@@ -1194,26 +1230,6 @@ export const SalesVsStockWidget = ({
       {...chartAnim(1)}
     />
   );
-  // A white outline drawn just under a line (2026-12-03, Kelvin: read the line clearly where it crosses the bars, as a
-  // combination chart does), on the one shared ₱ axis. No dot, no hover entry, no legend: the line above it has those.
-  const casing = (key) => (
-    <Line
-      key={`${key}-casing`}
-      type="monotone"
-      dataKey={key}
-      name={`${key}casing`}
-      stroke="#fff"
-      strokeWidth={SOLID_LINE.strokeWidth + 4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      dot={false}
-      activeDot={false}
-      legendType="none"
-      tooltipType="none"
-      connectNulls={false}
-      {...chartAnim(1)}
-    />
-  );
   // The shade under the solid line. An Area of its own: the line stays a Line,
   // on top of the bars, and the shade goes behind them. It sweeps in with its
   // line (the same series index), the bars one step before them.
@@ -1253,6 +1269,10 @@ export const SalesVsStockWidget = ({
       ...cells,
       stockCountDay: r.pt?.stockCountDay ?? null,
       qualityNote: notes.length ? notes.join(' ') : null,
+      verdict: salesStockVerdict({
+        sales: r.pt?.sales ?? null, stock: r.stock ?? null, salesGenerated: Boolean(r.pt?.salesGenerated),
+        salesSynthetic: Boolean(r.pt?.salesSynthetic), stockFlagged: Boolean(r.flagged), stockPartial: r.pt?.stockPartial ?? null,
+      }).text,
       syntheticStatus: selectedSynthetic && comparedSynthetic ? 'Selected and comparison'
         : selectedSynthetic ? 'Selected' : comparedSynthetic ? 'Comparison' : null,
     };
@@ -1286,6 +1306,7 @@ export const SalesVsStockWidget = ({
     { key: 'period', label: comparing ? 'Selected month' : 'Month', format: (v) => plainPeriod(v), align: 'left' },
     ...(comparing ? [{ key: 'comparePeriod', label: 'Comparison month', format: (v) => plainPeriod(v), align: 'left' }] : []),
     ...sections.flatMap(sectionColumns),
+    ...(comboView ? [{ key: 'verdict', label: 'Sales vs inventory value', sub: 'good when sales are higher', format: (v, row) => (latestPeriod && row.period > latestPeriod ? '' : v), align: 'left' }] : []),
     ...(hasCountDays
       ? [{
           key: 'stockCountDay',
@@ -1363,14 +1384,21 @@ export const SalesVsStockWidget = ({
                     reads lower than in pieces. Only months with both a real stock count and real sales have a bar.
                   </span>
                 )}
-                {salesBars && (
+                {comboView && (
+                  <span className="chart-tip-line">
+                    Each month has two bars side by side, both in pesos: sales (teal) and inventory value at last purchase
+                    price (blue). Sales above inventory value is good: the stock is turning into sales. The row under the
+                    bars says good or bad for each month counted on SSM&apos;s own figures.
+                  </span>
+                )}
+                {salesBars && !comboView && (
                   <span className="chart-tip-line">
                     {comparedVisible
                       ? 'The dark bars are sales in the selected months. The lighter bar beside each is its comparison month.'
                       : 'Bars show sales for the selected months.'}
                   </span>
                 )}
-                {drawsStock && (
+                {inventoryView && (
                   <span className="chart-tip-line">
                     {comparedVisible
                       ? 'The solid line is inventory value in the selected months. The dashed line is the comparison months.'
@@ -1421,7 +1449,7 @@ export const SalesVsStockWidget = ({
           what SSM last paid (Yuan's D3 price-basis note, 2026-12-02: label the gap, don't re-value stock). Shown only in
           the combined view, where both differently-priced lines are on screen together; one short line (2026-12-03). */}
       {comboView && hasData && (
-        <p className="svs-foot">Sales are at selling price and stock at last purchase price, so the gap between them is not profit.</p>
+        <p className="svs-foot">Sales are at selling price and stock at last purchase price, so part of the sales bar&apos;s lead is markup: the gap is not profit, and the verdict reads only which bar is higher.</p>
       )}
 
       {!hasData || !filledMonths.length ? (
@@ -1453,8 +1481,8 @@ export const SalesVsStockWidget = ({
                 <ComposedChart
                   data={visibleRows}
                   margin={{ top: 10, right: PLOT_RIGHT_MARGIN, left: 0, bottom: 0 }}
-                  barCategoryGap={comparedVisible ? '22%' : purchasesView ? '22%' : '34%'}
-                  barGap={comparedVisible ? 3 : purchasesView ? 3 : undefined}
+                  barCategoryGap={comparedVisible || comboView ? '22%' : purchasesView ? '22%' : '34%'}
+                  barGap={comparedVisible || comboView ? 3 : purchasesView ? 3 : undefined}
                   accessibilityLayer={false}
                 >
                   <PlotAreaReporter onChange={setPlot} />
@@ -1464,6 +1492,10 @@ export const SalesVsStockWidget = ({
                     <pattern id="svs-hatch-sales" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill={SVS_COLOR.sales} fillOpacity="0.35" />
                       <rect width="2.5" height="6" fill={SVS_COLOR.sales} />
+                    </pattern>
+                    <pattern id="svs-hatch-stock" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                      <rect width="6" height="6" fill={SVS_COLOR.stock} fillOpacity="0.3" />
+                      <rect width="2.5" height="6" fill={SVS_COLOR.stock} />
                     </pattern>
                     <pattern id="svs-hatch-compare" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                       <rect width="6" height="6" fill={COMPARE_COLOR.sales} fillOpacity="0.45" />
@@ -1502,7 +1534,7 @@ export const SalesVsStockWidget = ({
                                   <rect x={x + 2} y={y + gap} width={Math.max(0, width - 4)} height={h} fill="#F1F5F9" fillOpacity={0.9} rx={3} />
                                   {h > 84 && (() => {
                                     // In this year's bar slot: the right of the pair when last year's bar stands beside it.
-                                    const tx = comparedVisible ? x + width * 0.74 : x + width / 2;
+                                    const tx = comboView ? x + width * 0.26 : comparedVisible ? x + width * 0.74 : x + width / 2;
                                     const ty = y + gap + h / 2;
                                     return (
                                       <text x={tx} y={ty} transform={`rotate(-90 ${tx} ${ty})`} textAnchor="middle" dominantBaseline="central"
@@ -1631,7 +1663,7 @@ export const SalesVsStockWidget = ({
                       name="sales"
                       stackId="sales"
                       radius={SVS_BAR_RADIUS}
-                      maxBarSize={comparedVisible ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH}
+                      maxBarSize={comparedVisible || comboView ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH}
                       minPointSize={(_, i) => (visibleRows[i]?.sales === 0 ? 2 : 0)}
                       {...chartAnim()}
                     >
@@ -1647,7 +1679,37 @@ export const SalesVsStockWidget = ({
                       stroke={SVS_COLOR.sales}
                       strokeWidth={1}
                       radius={SVS_BAR_RADIUS}
-                      maxBarSize={comparedVisible ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH}
+                      maxBarSize={comparedVisible || comboView ? MAX_BAR_WIDTH_PAIRED : MAX_BAR_WIDTH}
+                      {...chartAnim()}
+                    />
+                  )}
+                  {/* Inventory value as the second bar of the month (2026-12-04, Sir Catubag 35:49: "two bars showing how
+                      much is your inventory value and side-by-side the sales value"), on the same ₱ axis. A flagged count
+                      is an outline at its height, so it is shown but not read as a sound figure. */}
+                  {comboView && (
+                    <Bar
+                      dataKey="stock"
+                      name="stock"
+                      stackId="stock"
+                      radius={SVS_BAR_RADIUS}
+                      maxBarSize={MAX_BAR_WIDTH_PAIRED}
+                      {...chartAnim()}
+                    >
+                      {visibleRows.map((r, i) => (r.flagged
+                        ? <Cell key={r.period} fill="#fff" fillOpacity={0} stroke={SVS_COLOR.stock} strokeWidth={1.75} strokeDasharray="4 3" />
+                        : <Cell key={r.period} fill={SVS_COLOR.stock} fillOpacity={emphasis(i)} />))}
+                    </Bar>
+                  )}
+                  {comboView && visibleRows.some((r) => r.stockest != null) && (
+                    <Bar
+                      dataKey="stockest"
+                      name="stockest"
+                      stackId="stock"
+                      fill="url(#svs-hatch-stock)"
+                      stroke={SVS_COLOR.stock}
+                      strokeWidth={1}
+                      radius={SVS_BAR_RADIUS}
+                      maxBarSize={MAX_BAR_WIDTH_PAIRED}
                       {...chartAnim()}
                     />
                   )}
@@ -1671,12 +1733,10 @@ export const SalesVsStockWidget = ({
                   {/* No shade under the stock line: the mockup draws the line alone. */}
                   {returnsView && shade('returns')}
                   {/* The comparison first, so the selected months' line is on top. */}
-                  {comboView && comparedVisible && casing('stockC')}
-                  {drawsStock && comparedVisible && line('stockC', COMPARE_COLOR.stock, { compared: true })}
-                  {drawsStock && comparedVisible && visibleRows.some((r) => r.stockestC != null) && line('stockestC', COMPARE_COLOR.stock, { compared: true, dash: ESTIMATED_DASH })}
-                  {comboView && casing('stock')}
-                  {drawsStock && line('stock', SVS_COLOR.stock)}
-                  {drawsStock && visibleRows.some((r) => r.stockest != null) && line('stockest', SVS_COLOR.stock, { estimate: true })}
+                  {inventoryView && comparedVisible && line('stockC', COMPARE_COLOR.stock, { compared: true })}
+                  {inventoryView && comparedVisible && visibleRows.some((r) => r.stockestC != null) && line('stockestC', COMPARE_COLOR.stock, { compared: true, dash: ESTIMATED_DASH })}
+                  {inventoryView && line('stock', SVS_COLOR.stock)}
+                  {inventoryView && visibleRows.some((r) => r.stockest != null) && line('stockest', SVS_COLOR.stock, { estimate: true })}
                   {returnsView && comparedVisible && line('returnsC', COMPARE_COLOR.returns, { compared: true })}
                   {returnsView && comparedVisible && visibleRows.some((r) => r.retestC != null) && line('retestC', COMPARE_COLOR.returns, { compared: true, dash: ESTIMATED_DASH })}
                   {returnsView && line('returns', SVS_COLOR.returns)}
@@ -1698,11 +1758,37 @@ export const SalesVsStockWidget = ({
                 aria-hidden="true"
               />
             )}
+            {comboView && plot && (
+              <div className="svs-verdict">
+                <div className="svs-strips-head">
+                  <span className="svs-strips-title">Sales against inventory value: good when sales are higher</span>
+                </div>
+                <div className="svs-change-row" style={{ marginLeft: plot.x, width: plot.width }}>
+                  {visibleRows.map((r, i) => {
+                    const v = isAhead(r) ? { tone: null, text: '' } : verdictOf(r);
+                    return (
+                      <span
+                        key={r.period}
+                        className={`svs-change-cell svs-verdict-cell is-${v.tone || 'none'}${i === activeIndex ? ' is-active' : ''}`}
+                        title={v.tone ? undefined : v.text ? `${plainPeriod(r.period)}: not judged, ${v.text}` : undefined}
+                      >
+                        {v.text}
+                      </span>
+                    );
+                  })}
+                </div>
+                <p className="svs-verdict-note">
+                  {judgedText && <>Latest month judged, {plainPeriod(judgedRow.period)}: {judgedText}. </>}
+                  This shows whether stock is turning into sales, not whether each product holds the right amount: that is
+                  judged in pieces against SSM&apos;s rule (Pieces sold and stock on hand, and How far off is each product?).
+                </p>
+              </div>
+            )}
             {showStrips && (
               <div className="svs-strips">
                 <div className="svs-strips-head">
                   <span className="svs-strips-title">
-                    {weeksView ? 'Change in weeks of cover' : 'Change in sales'} {CHANGE_VS_TEXT[compare.mode] || 'vs the comparison period'}
+                    {weeksView ? 'Change in weeks of cover' : 'Change in sales'} {changeVsText(compare)}
                   </span>
                   {comparePending && <span className="svs-strips-note">Loading {comparedLabel}…</span>}
                   {!comparePending && missingCompared.length > 0 && (
@@ -1717,9 +1803,11 @@ export const SalesVsStockWidget = ({
                   <div className="svs-change-row" style={{ marginLeft: plot.x, width: plot.width }}>
                     {visibleRows.map((r, i) => {
                       const pct = r.change?.[changeKey]?.pct;
+                      // A generated month gets no change (D-P3): it reads "generated", as the Summary tiles say.
+                      const generated = Boolean(r.pt?.salesGenerated);
                       return (
-                        <span key={r.period} className={`svs-change-cell${i === activeIndex ? ' is-active' : ''}`}>
-                          {pct == null ? '—' : signedPctText(pct)}
+                        <span key={r.period} className={`svs-change-cell${i === activeIndex ? ' is-active' : ''}${generated ? ' is-generated' : ''}`} title={generated ? 'Generated: SSM has not sent this month' : undefined}>
+                          {generated ? 'generated' : pct == null ? '—' : signedPctText(pct)}
                         </span>
                       );
                     })}
@@ -1739,6 +1827,7 @@ export const SalesVsStockWidget = ({
                 side={tipSide}
                 style={tipPlace}
                 arrowTop={tipArrowTop}
+                verdict={comboView && !isAhead(activeRow) ? verdictOf(activeRow) : null}
               />
             )}
           </div>
@@ -3043,8 +3132,10 @@ export const PortfolioForecastWidget = ({
           {!entryTest && (
             <p className="keep-visible">
               {seriesSpan ? `Pieces per month, ${seriesSpan}` : 'Pieces per month'}
+              {/* The check named by its plan, and the top sellers by their period (2026-12-04): the model comparison
+                  below scores the same test on earlier sales and other top sellers, and gives other counts. */}
               {gatedSkuCount != null && tierACount
-                ? ` · ${localeOrDash(gatedSkuCount)} of ${localeOrDash(tierACount)} ${tierAUnits} passed the accuracy check`
+                ? ` · ${localeOrDash(gatedSkuCount)} of ${localeOrDash(tierACount)} ${tierAUnits} passed ${planLabel ? `the ${planLabel}'s` : "the order plan's"} accuracy check (MASE under 1)`
                 : ' · planned Class A SKUs'}
             </p>
           )}
@@ -3286,7 +3377,9 @@ export const PortfolioForecastWidget = ({
               <span className="pf-evidence-label">Test error</span>
               <span className="pf-evidence-value">Missed {missPct(comparison.all.miss_used_pct)} of pieces sold</span>
               <span className="pf-evidence-sub">
-                3-month average alone: {missPct(comparison.all.miss_ma3_pct)}
+                {/* Calendar factor named on both sides (2026-12-04): the models used are scored with it, the 3-month
+                    average without it, so part of the gap is the factor (the comparison block under the card says so). */}
+                The models used, with the calendar factor · 3-month average alone, no calendar factor: {missPct(comparison.all.miss_ma3_pct)}
                 {comparison.all.products != null ? ` · ${localeOrDash(comparison.all.products)} products` : ''} · lower is better
               </span>
             </div>
@@ -3302,7 +3395,7 @@ export const PortfolioForecastWidget = ({
                 {/* MASE spelled out where the median now sits (the team's wording of 2026-12-03, from the old Accuracy box). */}
                 {' (error vs a naive forecast)'}
                 {entryTest.median_mase != null ? `, median ${Number(entryTest.median_mase).toFixed(2)}` : ''}
-                {tierACount ? ` · ${localeOrDash(tierACount)} top sellers in all` : ''} · the rest get no order
+                {tierACount ? ` · ${localeOrDash(tierACount)} top sellers in all` : ''}{planLabel ? ` · the ${planLabel}'s check` : ''} · the rest get no order
               </span>
             </div>
           )}

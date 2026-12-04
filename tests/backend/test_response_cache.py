@@ -7,6 +7,8 @@ data version read with the session check clears it; preview mode is never cached
 """
 from __future__ import annotations
 
+import inspect
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -16,6 +18,7 @@ from backend.data_mode import PREVIEW, REAL
 from backend.deps import get_current_user, get_db
 from backend.main import app
 from tests.backend.test_dashboard import FakeSession
+from tests.backend.test_permissions import _api_routes
 
 
 @pytest.fixture(autouse=True)
@@ -194,16 +197,33 @@ def test_get_requests_read_through_the_autocommit_pool(monkeypatch):
     assert deps._get_read_engine().pool._pre_ping is False
 
 
+# Decorated but not cached: handler lacks current_user; fix after the defense. backend/response_cache.cached stores an
+# answer only when the handler receives db and current_user; without them the decorator calls the handler every time
+# (2026-12-05: two identical requests to each left no miss, hit or entry). scripts/chapter_figures.py reads this list.
+DECORATED_NOT_CACHED = {"/dashboard/count-quality", "/dashboard/stock-bridge"}
+
+
+def _can_cache(endpoint) -> bool:
+    """The wrapper's condition on the handler's own parameters (cached() reads kwargs db and current_user)."""
+    return {"db", "current_user"} <= set(inspect.signature(endpoint).parameters)
+
+
 def test_every_dashboard_range_card_is_cached_and_keyed_by_endpoint_and_permissions():
     """D4 (2026-10-28): GET /dashboard/<card> took 0.4 to 10 s a request. Each route in dashboard_range is behind
     @cached, whose key is endpoint + every query/path parameter + the effective permission set (tests above), so a
-    response built for a user with lp.view is never served to one without it."""
+    response built for a user with lp.view is never served to one without it. The decorator alone caches nothing:
+    the handler must take current_user, except for the routes in DECORATED_NOT_CACHED."""
     from backend.routers import dashboard_range
     routes = [r for r in dashboard_range.router.routes if hasattr(r, "endpoint")]
-    assert len(routes) == 12
+    assert len(routes) == 14
     uncached = [r.path for r in routes if not hasattr(r.endpoint, "cache_endpoint")]
     assert not uncached, f"range cards served without the cache: {uncached}"
     assert len({r.endpoint.cache_endpoint for r in routes}) == len(routes), "two cards share one cache endpoint name"
+    # Across the whole API, so no other route can stop caching unnoticed.
+    decorated = [r for r in _api_routes() if hasattr(r.endpoint, "cache_endpoint")]
+    never = {r.path for r in decorated if not _can_cache(r.endpoint)}
+    assert never == DECORATED_NOT_CACHED, f"decorated routes that never cache: {sorted(never)}"
+    assert len(decorated) - len(DECORATED_NOT_CACHED) == 22, "the number of routes that really cache changed"
 
 
 def test_the_data_version_the_cache_clears_on_moves_with_an_etl_load_and_an_lp_run():

@@ -113,7 +113,10 @@ export const DivergingBars = ({
   // Optional (2026-12-03; How far off, the Changes card, Category Trends): `animate` grows the bars out from 0 whenever
   // the sort or `animateKey` (the caller's own toggle, e.g. plan / rule, pieces / pesos) changes, by drawing the rows
   // afresh. Off by default.
-  animate = false, animateKey = null, onSeeAll = null,
+  animate = false, animateKey = null,
+  // Optional (2026-12-04, How far off): "See all" calls `onSeeAll` (the card opens its full list in a pop-up) instead
+  // of lengthening the bars in place. Without it, "See all N" shows every row here, as before.
+  onSeeAll = null,
 }) => {
   const [sortState, setSortState] = useState('size');
   const sort = sortProp ?? sortState;
@@ -229,17 +232,13 @@ export const DivergingBars = ({
             <span className="diverging-legend"><span className="diverging-sw is-down" />{downLabel}</span>
           </>
         )}
-        {rows.length > preview && (
-          <button
-            type="button"
-            className="diverging-more"
-            aria-haspopup={onSeeAll ? 'dialog' : undefined}
-            aria-label={onSeeAll ? `See all ${rows.length} products` : undefined}
-            onClick={() => (onSeeAll ? onSeeAll(rows) : setShowAll((v) => !v))}
-          >
-            {onSeeAll ? 'See all' : showAll ? 'Show fewer' : `See all ${rows.length}`}
+        {rows.length > preview && (onSeeAll ? (
+          <button type="button" className="diverging-more" aria-haspopup="dialog" onClick={onSeeAll}>See all</button>
+        ) : (
+          <button type="button" className="diverging-more" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? 'Show fewer' : `See all ${rows.length}`}
           </button>
-        )}
+        ))}
       </div>
     </div>
   );

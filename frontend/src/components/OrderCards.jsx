@@ -66,6 +66,12 @@ export const PlanOrdersCard = ({
   inputsArePlaceholders = false, emptyReason = null, canReview = true,
   // The Reorder page's Act now sentence, from the served groups (utils/actNowSentence.js), so the two pages say one thing.
   actNowText = null,
+  // The plan's products the Act now count leaves out, so the rules line and Act now add up on the face (2026-12-04):
+  // { belowTarget, notCounted }, each a count of plan products already decided or ordering 0 pieces.
+  actNowRest = null,
+  // The not-counted rows inside Could run out / Running low (GET /dashboard reorder_preview.out_of_stock_by_urgency), so
+  // Could run out also gives the total the Could run out tile shows, which counts them.
+  notCountedBy = null,
 }) => {
   const navigate = useNavigate();
   const has = rows.length > 0;
@@ -76,6 +82,14 @@ export const PlanOrdersCard = ({
   // The ABC run the classes come from (rule: every reference to a class names its period).
   const classPeriod = rows.find((r) => r.tier && r.tierIsCurrent !== false)?.tierPeriod ?? null;
   const ofPlan = (n) => (n != null && planCount ? ` · ${n.toLocaleString()} of ${productsWord(planCount)}` : '');
+  // "; N with the M not in the stock count, as on the Could run out tile": the same products counted the tile's way.
+  const withNotCounted = (n, inside, tile) => (n != null && planCount && inside > 0
+    ? `; ${(n + inside).toLocaleString()} with the ${inside.toLocaleString()} not in the stock count${tile ? `, as on the ${tile} tile` : ''}`
+    : '');
+  const restParts = actNowRest ? [
+    actNowRest.belowTarget > 0 ? `${actNowRest.belowTarget.toLocaleString()} below target` : null,
+    actNowRest.notCounted > 0 ? `${actNowRest.notCounted.toLocaleString()} not in the stock count` : null,
+  ].filter(Boolean) : [];
   const title = `Orders for ${cycleLabel || 'this plan'}, product by product`;
 
   return (
@@ -114,7 +128,16 @@ export const PlanOrdersCard = ({
         <p className="dashboard-empty-note">{emptyReason || 'No orders in this plan.'}</p>
       ) : (
         <>
-          {actNowText && <p className="order-act-now"><strong>Act now:</strong> {actNowText}</p>}
+          {actNowText && (
+            <p className="order-act-now">
+              <strong>Act now:</strong> {actNowText}
+              {restParts.length > 0 && (
+                <span className="order-act-now-rest">
+                  . Not waiting: {restParts.join(' and ')}, in the plan but already decided or ordering 0 pieces.
+                </span>
+              )}
+            </p>
+          )}
           {/* The rule behind each status, before the rows (H2), with how many of the plan's products it holds. */}
           <p className="order-rules">
             {(outOfStockCount > 0 || (outOfStockCount == null && rows.some((r) => r.notInCount))) && (
@@ -125,11 +148,11 @@ export const PlanOrdersCard = ({
             )}
             <span className="order-rule">
               <span className="order-status is-danger">{ORDER_STATUS.CRITICAL.label}</span>
-              {ORDER_STATUS.CRITICAL.rule}{ofPlan(criticalCount)}
+              {ORDER_STATUS.CRITICAL.rule}{ofPlan(criticalCount)}{withNotCounted(criticalCount, notCountedBy?.critical ?? 0, ORDER_STATUS.CRITICAL.label)}
             </span>
             <span className="order-rule">
               <span className="order-status is-warn">{ORDER_STATUS.URGENT.label}</span>
-              {ORDER_STATUS.URGENT.rule}{ofPlan(urgentCount)}
+              {ORDER_STATUS.URGENT.rule}{ofPlan(urgentCount)}{withNotCounted(urgentCount, notCountedBy?.urgent ?? 0, null)}
             </span>
           </p>
           <div className="order-table-wrap">
@@ -263,7 +286,7 @@ const signedPieces = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' 
 const sideColumns = (weeks) => [
   { key: 'class', label: 'Class', render: (p) => className(p.class) },
   { key: 'forecast', label: 'Forecast', sub: 'this month, pcs', render: (p) => formatUnits(p.forecast_units) },
-  { key: 'rule', label: `SSM's rule`, sub: `${weeks} weeks, pcs`, render: (p) => formatUnits(p.rule_stock_units) },
+  { key: 'rule', label: `SSM's rule`, sub: `${weeks} weeks of forecast, pcs`, render: (p) => formatUnits(p.rule_stock_units) },
   { key: 'target', label: `Plan's target`, sub: 'pcs', render: (p) => formatUnits(p.lp_target_stock_units) },
   { key: 'safety', label: 'Of which safety stock', sub: 'pcs', render: (p) => formatUnits(p.lp_safety_stock_units) },
   { key: 'gap', label: 'Target vs rule', sub: 'pcs', render: (p) => signedPieces(p.gap_units) },
@@ -296,7 +319,7 @@ export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = tru
     ? ruleSidesVerdict({ pct: c.target_vs_rule_pct, sides, weeks })
     : planVsRuleVerdict({ pct: c.target_vs_rule_pct, above: c.skus_above_rule, count: c.sku_count, weeks });
   const classNote = missingClassesNote(byClass, classPeriod ? formatMonth(classPeriod) : null);
-  const axisLabel = sides ? `Pieces · products grouped by their target against ${weeks} weeks`
+  const axisLabel = sides ? `Pieces · products grouped by their target against ${weeks} weeks of their own forecast`
     : groups.length > 1 || groups[0].name !== 'All plan products' ? 'Pieces, by class' : 'Pieces, all plan products';
   const open = sides && listKey ? sides.find((g) => g.key === listKey) : null;
   const plan = c.cycle_date ? `${formatMonth(c.cycle_date)} plan` : 'the plan';
@@ -316,7 +339,7 @@ export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = tru
             num={dir == null ? null : dir === 'same' ? 'The same' : `${pctText(c.target_vs_rule_pct)} ${dir}`}
             tone={dir === 'more' ? 'watch' : null}
           >
-            stock in the plan&apos;s targets than SSM&apos;s rule asks · {formatCompactQty(c.lp_target_stock_units)} vs{' '}
+            stock in the plan&apos;s targets than SSM&apos;s rule ({LABEL_FORECAST}) asks · {formatCompactQty(c.lp_target_stock_units)} vs{' '}
             {formatCompactQty(rule)} pcs, across {productsWord(c.sku_count ?? 0)}{c.cycle_date ? ` (${plan})` : ''}
           </CardLede>
           {verdict && <p className="plan-rule-verdict">{verdict}</p>}

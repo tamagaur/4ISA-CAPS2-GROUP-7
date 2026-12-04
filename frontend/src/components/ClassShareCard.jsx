@@ -86,7 +86,7 @@ const ClassShareCard = ({
           )}
           <p className="range-note" style={{ margin: '0 0 6px' }}>
             {pcs ? 'Classes are ranked on pesos sold; each row shows the same classes’ share of a different measure. ' : ''}
-            {onFilterTier ? 'Click a class to filter the list beside it.' : ''}
+            {onFilterTier ? 'Click a class to filter the list below it.' : ''}
           </p>
           <div className="share-rows">
             {shownRows.map((r) => (

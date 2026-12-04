@@ -37,6 +37,17 @@ export function effectiveKeys(catalog, role, overrides = {}) {
   return keys;
 }
 
+// My profile's "What you can change" (2026-12-04): every catalog entry that no
+// sidebar page stands for (`pageKeys`), in the catalog's own words, each with
+// whether this account holds it. `catalog` is /auth/me's, which every account
+// gets; from a backend without that field, GET /admin/permissions/catalog's,
+// which only users.manage can read. No catalog: an empty list.
+export function actionAccess(catalog, pageKeys, hasPermission) {
+  return (catalog || [])
+    .filter((entry) => !pageKeys.has(entry.key))
+    .map((entry) => ({ key: entry.key, label: entry.label, description: entry.description, open: hasPermission(entry.key) }));
+}
+
 // Only the overrides that differ from the role's preset: the body PUT
 // expects ("overrides only list what differs from the preset"). Changing the
 // role drops any override that the new preset already covers.

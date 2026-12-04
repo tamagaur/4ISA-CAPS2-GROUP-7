@@ -21,8 +21,10 @@ and every second series also differs by hatch, marker or line style, so nothing 
 """
 from __future__ import annotations
 
+import datetime
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -218,9 +220,9 @@ PLAIN = {
     "o": (f"{UL}, the stock count of 2 March 2026 and purchase prices", "planning cycle March 2026"),
     "p": (f"{UL}, 4,370 Tier A product-months, each forecast from the months before it", "January 2024 to February 2026"),
     "q": (f"{UL}, Tier A products, each month forecast from the months before it", "January 2024 to February 2026"),
-    "r": ("SSM's Unilever sales and stock records, {planned} planned products, plan and rule simulated", f"{YR}; {HO}"),
+    "r": ("SSM's Unilever sales and stock records, {simulated} simulated of the {planned} planned products", f"{YR}; {HO}"),
     "s": (f"{UL}, every scored product, each month forecast from the months before it", YR),
-    "t": ("SSM's Unilever sales and stock records, {planned} planned products, supply shortages simulated", HO),
+    "t": ("SSM's Unilever sales and stock records, {simulated} simulated of the {planned} planned products", HO),
     "u": (UL + ", {planned} planned and {scored_card} scored products, forecast ranges against actual sales", f"{YR}; {HO}"),
     "v": ("SSM's Unilever sales and stock records, {planned} planned or {scored_card} scored products, {n} alternatives tested",
           "settings chosen July 2024 to August 2025; tested September 2025 to February 2026"),
@@ -259,6 +261,7 @@ def fig_r(plt):
     """Plan vs SSM's 3-week rule: stock held, lost sales, and the stock the rule needs for the plan's fill rate."""
     inv = inv_blocks()
     b, eq = inv["blocks"], inv["equal_service_a"]
+    FOOT_EXTRA["simulated"] = inv["counts"][("rule_x", "TEST")][1]      # products with simulated rows
     fig, axes = plt.subplots(1, 3, figsize=(6.5, 3.3))
     wins = [("AUDIT", "12 months"), ("TEST", "Held out,\n6 months")]      # months in the footer's Period
     panels = [("avg_stock_pct", "Stock held at cost\nplan minus rule, %", None),
@@ -364,6 +367,7 @@ def fig_t(plt):
     """Shortage scenarios: lost sales and stock under a supplier ceiling, production LP against three rationing rules."""
     cells = [c for c in f1_cells() if c["R"] == 5]
     held = inv_blocks()["counts"][("rule_x", "TEST")]      # the same bar population (backtest row, >= 6 earlier errors)
+    FOOT_EXTRA["simulated"] = held[1]
     names = [("production staged LP", None, OI["blue"], "o", "-"), ("proportional rationing", "proportional rationing", OI["orange"], "s", "--"),
              ("equal weeks of cover", "equal weeks of cover", OI["green"], "D", ":"),
              ("greedy lost-at-cost per piece", "greedy lost-at-cost per piece", OI["vermillion"], "^", "-.")]
@@ -393,7 +397,10 @@ def fig_t(plt):
         "title": "Supply-Shortage Scenarios: Lost Sales and Stock of the Served LP against Three Rationing Rules",
         "population": f"Unilever, {pops()['planned']} planned products; {held[0]:,} product-months ({held[1]} products) with a backtest row and at least six earlier errors",
         "window": "Held out Sep 2025-Feb 2026; ceilings 10/15/20/25% of the active products' prior-year pieces / 12; review 5 days (21 days gives the same LP values)",
-        "interval": "95% product bootstrap of the paired difference, 2,000 resamples",
+        "interval": ("95% product bootstrap of the paired difference, 2,000 resamples. The served LP line has no interval "
+                     "because it is the reference: each interval is a rule's difference from the served LP, drawn around the "
+                     "rule's own value, so one that does not reach the served point is a difference the data can tell from "
+                     "zero"),
         "source": f"{SRC}/f1_supply/results_f1.out",
         "values": cells}
 
@@ -480,6 +487,56 @@ def fig_v(plt):
         "nominal_wins": [k for k, r in rows if r["verdict"] == "WIN"], "inert": sum(1 for _, r in rows if r["verdict"] == "inert")}}
 
 
+STORED_NEW = {
+    "fig_r_plan_vs_rule_stock_lost_sales": ["inventory/inv.out"],
+    "fig_s_accuracy_by_population": ["docs/EVALUATION_METRICS.json", "h1_final/final_values.json", "h1_final/mape_ci.json"],
+    "fig_t_shortage_scenarios": ["f1_supply/results_f1.out", "inventory/inv.out"],
+    "fig_u_band_coverage": ["g2_intervals/calib.csv", "g2_intervals/fig10.out"],
+    "fig_v_holm_127_alternatives": ["holm4.json"],
+}
+
+
+def stored_new(stem: str) -> str:
+    """The files an r-v figure reads instead of live, each with its date."""
+    out = []
+    for name in STORED_NEW[stem]:
+        path = REPO / name if name.startswith("docs/") else SWEEP / name
+        out.append(f"{path.relative_to(REPO).as_posix()} (dated {mf.stored_date(path)})")
+    return "; ".join(out)
+
+
+def finish_manifest(figs: dict, d: dict) -> None:
+    """The colour manifest: manuscript_figures' a-q part, then r-v, the run it all came from and where each chart's
+    data came from."""
+    text = mf.MANIFEST.read_text(encoding="utf-8")
+    text = text.replace("`reports/figures/fig_", "`reports/figures/colour/fig_")
+    text = text.replace("Generated by `python -m scripts.manuscript_figures`; do not edit by hand.",
+                        "Generated by `python reports/figures/colour/make_colour_figures.py`; do not edit by hand.")
+    commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    rec = d["api"]["recommendations"]
+    plan = mf.plan_items(d)
+    run = ["## This run", "",
+           f"Run {datetime.datetime.now().astimezone():%Y-%m-%d %H:%M %z} from commit {commit} plus the working tree. Live "
+           f"reads were read-only. Live plan read: cycle {rec['planning_cycle_date']}, lp_run {d['lp_run']}, {len(plan)} rows, "
+           f"{round(plan.plan_q_i.sum()):,} pieces.", "",
+           "## Where each chart's data came from", "", "| Chart | File | Data |", "|---|---|---|"]
+    for f in figs.values():
+        src = {"g": mf.BAKEOFF, "l": mf.CELLS}.get(f.letter)
+        what = (f"**from stored output, not live**: {src.relative_to(REPO).as_posix()} (dated {mf.stored_date(src)})"
+                if src else "read from live in this run")
+        run.append(f"| {f.letter} | {f.file} | {what} |")
+    for stem in CAPTIONS:
+        run.append(f"| {stem.split('_')[1]} | {stem}.png | **from stored output, not live**: {stored_new(stem)} |")
+    run.append("")
+    text = text.replace("## Numbering scheme", "\n".join(run) + "\n## Numbering scheme", 1)
+    tail = ["## Figures r to v (no number in the manuscript map; no manuscript check)", ""]
+    for stem, c in CAPTIONS.items():
+        tail += [f"### {c['title']}", "", f"File: `reports/figures/colour/{stem}.png`", "",
+                 f"Caption: {c['title']}. Population: {c['population']}. Window: {c['window']}. Interval: {c['interval']}. "
+                 f"From stored output, not live: {stored_new(stem)}.", ""]
+    mf.MANIFEST.write_text(text.rstrip("\n") + "\n\n" + "\n".join(tail), encoding="utf-8")
+
+
 def main() -> int:
     plt = mf.style()
     if "--new-only" in sys.argv[1:]:                 # redraw r-v only (no database); captions_new.json keeps a-q from the last full run
@@ -496,6 +553,16 @@ def main() -> int:
     # The two footers that count rows take the count from the data read here (2026-12-02: the merged re-codes moved 175 -> 167
     # products with a forecast score and 4,370 -> 4,260 Tier A product-months; literals would have gone stale).
     mm = d["mase"]
+    shown = mf.block_models_shown(d["cells"])["all"]
+    PLAIN["l"] = (f"{UL}, Tier A products; {len(shown)} of the {d['cells'].model.nunique()} tested versions drawn",
+                  PLAIN["l"][1])
+    conn, cur = mf.connect()
+    try:
+        d["lp_run"] = int(mf.sql(cur, "SELECT MAX(lp_run_key) AS k FROM lp_recommendation WHERE planning_cycle_date = %s",
+                                 d["api"]["recommendations"]["planning_cycle_date"]).k.iloc[0])
+    finally:
+        conn.rollback()
+        conn.close()
     PLAIN["k"] = (f"{UL}, {int(((mm.status == 'ok') & mm.mase.notna()).sum())} Tier A products with a forecast score", PLAIN["k"][1])
     PLAIN["p"] = (f"{UL}, {len(mf.tier_a_dec(d)):,} Tier A product-months, each forecast from the months before it", PLAIN["p"][1])
     figs, held, total = {}, [], 0
@@ -525,7 +592,11 @@ def main() -> int:
             print(f"  {fn.__name__} written")
         except FileNotFoundError as e:
             print(f"  {fn.__name__} SKIPPED: {e.filename} absent (git-ignored harness output; clean clone)")
-    old = {f.file: {"title": f.title, "source": f.source, "period": f.period, "not_shown": f.not_shown} for f in figs.values()}
+    finish_manifest(figs, d)
+    old = {f.file: {"title": f.title, "source": f.source, "period": f.period, "not_shown": f.not_shown, "extra": f.extra}
+           for f in figs.values()}
+    for stem, c in CAPTIONS.items():
+        c["stored_not_live"] = stored_new(stem)
     (HERE / "captions_new.json").write_text(json.dumps({"a_to_q": old, "r_to_v": CAPTIONS}, indent=1, ensure_ascii=False, default=str) + "\n",
                                             encoding="utf-8")
     print(f"wrote {len(written)} image files to {HERE.relative_to(REPO)}")

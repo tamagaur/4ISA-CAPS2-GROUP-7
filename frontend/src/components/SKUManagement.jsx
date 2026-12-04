@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { KpiTile } from './KpiTiles';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Clock, X, RotateCcw, Tag, Layers, Filter, List, Info, FolderTree } from 'lucide-react';
+import { Plus, Search, Clock, X, RotateCcw, Tag, Layers, Filter, List, Info, FolderTree, Lock } from 'lucide-react';
 import PageHeader from './ui/PageHeader';
 import { ClassBadge } from './ui/StatusBadge';
 import AddSKUModal from './AddSKUModal';
@@ -556,9 +556,7 @@ const SKUManagement = () => {
         <PageHeader
           title="SKU"
           accent="Management"
-          subtitle={canEdit
-            ? 'Every product, its class and stock, and the gaps in the list.'
-            : "Every product, its class and stock, and the gaps in the list. View only — your account can't add or edit SKUs."}
+          subtitle="Every product, its class and stock, and the gaps in the list."
         />
         {/* What the page's figures are as of, visible at the top (Technical
             Adviser, F7a), as the mockup's tags. Hidden while a list loads or
@@ -651,11 +649,22 @@ const SKUManagement = () => {
             <div className="ui-card-intro">
             <div className="sku-card-head">
               <h3 className="sku-card-title">Every product and its details</h3>
-              {canEdit && (
+              {canEdit ? (
                 <button type="button" className="sku-pill is-on" onClick={() => setIsAddModalOpen(true)}>
                   <Plus size={14} aria-hidden="true" />
                   Add SKU
                 </button>
+              ) : (
+                // Where Add SKU would be, in the same lock note as the Reorder
+                // page's (2026-12-04; it was a line in the page subtitle).
+                // Not "only an admin": sku.edit can be granted to a staff account.
+                <p className="ui-note is-locked sku-view-only-note" role="note">
+                  <Lock size={14} aria-hidden="true" />
+                  <span>
+                    <strong>Your account can&apos;t add or edit SKUs, since that changes the product list for everyone.</strong>{' '}
+                    Ask an admin if a product&apos;s details are wrong.
+                  </span>
+                </p>
               )}
             </div>
             {/* Filters Row */}

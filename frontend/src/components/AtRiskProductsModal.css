@@ -135,6 +135,73 @@
   border-radius: 10px;
 }
 
+/* A paged list (ProductListModal pageSize): the rows scroll inside one bordered frame and the shared pagination bar
+   sits at its foot, inside the same frame (2026-12-04, How far off's list). */
+.at-risk-paged {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.at-risk-paged .at-risk-table-wrap {
+  margin-top: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.at-risk-paged .table-pagination-row {
+  flex: none;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0.6rem 0.9rem;
+}
+
+/* Fixed column shares (ProductListModal columns with `width`): every page of a paged list lines up the same, each
+   heading aligned as its column, every heading's last line on one baseline (2026-12-04, How far off's list). */
+.at-risk-table.is-fixed {
+  table-layout: fixed;
+}
+
+/* Wider, so a full product name fits on one line and the rows keep one height. */
+.at-risk-card.is-wide {
+  width: min(1100px, 100%);
+}
+
+.at-risk-table.is-fixed th,
+.at-risk-table.is-fixed td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.at-risk-table.is-fixed td {
+  vertical-align: middle;
+}
+
+.at-risk-table .is-center {
+  text-align: center;
+}
+
+.at-risk-table .is-left {
+  text-align: left;
+}
+
+/* A short note under a figure (e.g. "not in count"), on its own line so the figure stays in line with the column. */
+.at-risk-cell-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #B91C1C;
+}
+
 .at-risk-table-wrap:focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
