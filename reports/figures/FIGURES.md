@@ -31,9 +31,9 @@ Figures keep the chapter's section-level scheme (Figure 4.2.N within §4.2, Figu
 | Figure 4.2.19 | new (g) | Forecasting Model Bake-off: Median MASE of 17 Candidates, Unilever Tier A | §4.2.2.1.1, after Table 4.2.13, before "No model reached a median MAPE below 20%…" | pass |
 | Figure 4.2.20 | Figure 4.2.13 | Portfolio Forecast for March 2026, Unilever (Dashboard) (screenshot) | unchanged position | n/a |
 | Figure 4.2.21 | Figure 4.2.14 | One-Month-Ahead Forecast of a Tier A Product (SKU Forecast page) (screenshot) | unchanged position | n/a |
-| Figure 4.2.22 | new (k) | MASE Distribution of the 175 Forecast Products, Unilever Tier A (as of 2026-02) | §4.2.2.1.3, after the paragraph beginning "All 189 Tier A products as of February 2026 were processed…" (it follows Table 4.2.15), before "The pass rate differs by model…" | **HELD** |
+| Figure 4.2.22 | new (k) | MASE Distribution of the 167 Forecast Products, Unilever Tier A (as of 2026-02) | §4.2.2.1.3, after the paragraph beginning "All 189 Tier A products as of February 2026 were processed…" (it follows Table 4.2.15), before "The pass rate differs by model…" | **HELD** |
 | Figure 4.2.23 | Figure 4.2.15 | Del Monte Category Forecast, Labelled as Synthetic (SKU Forecast page, synthetic data on) (screenshot) | unchanged position | n/a |
-| Figure 4.2.24 | new (l) | Half-Year Block Results of 36 Challengers against MA3, by History Bin | §4.2.2.3.2, after Table 4.2.16, before "In every comparison, the simple MA3 was as good…" | **HELD** |
+| Figure 4.2.24 | new (l) | Half-Year Block Results of 19 of 36 Challengers against MA3, by History Bin | §4.2.2.3.2, after Table 4.2.16, before "In every comparison, the simple MA3 was as good…" | **HELD** |
 | Figure 4.2.25 | Figure 4.2.16 | Forecast Accuracy Card, Unilever, March 2025 – February 2026 (Dashboard) (screenshot) | unchanged position | n/a |
 | Figure 4.2.26 | new (h) | Forecast against Actual Pieces by Month, Unilever (as-served backtest) | §4.2.2.3.3, after Table 4.2.18, before "The dashboard card shows the same backtest…" | **HELD** |
 | Figure 4.2.27 | new (i) | Monthly WAPE in Pieces, Unilever (as-served backtest) | §4.2.2.3.3, directly after the forecast-against-actual figure | **HELD** |
@@ -141,7 +141,7 @@ Gate: 13 of 17 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_d_abc_pareto.png`
 
-Caption: Figure 4.2.9 ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new). Source: unilever_sku_demand_fact_real, revenue by the classifier's rule (analytics/classification/orchestrate_abc._window_revenue); class from GET /abc (abc_classification, method t12m_new). Period: 2025-03 – 2026-02 (12 months to the classification period 2026-02). Not shown: products with no positive revenue in the window (not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 10 Class A products sit beyond the 80% line because the new-product rule added them.
+Caption: Figure 4.2.9 ABC Pareto Curve, Unilever (Tier A as of 2026-02, basis t12m_new). Source: unilever_sku_demand_fact_real, revenue by the classifier's rule (analytics/classification/orchestrate_abc._window_revenue); class from GET /abc (abc_classification, method t12m_new). Period: 2025-03 – 2026-02 (12 months to the classification period 2026-02). Not shown: products with no class (1,030, not ranked); the new-product rule's 3-month ranking (a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only; 10 Class A products sit beyond the 80% line because the new-product rule added them. 1,068 products are ranked. 1,030 of the 2,098 Unilever products on file have no class: 329 have no real sales row in any month; 624 have none in these 12 months; 77 have rows in them but no positive revenue.
 
 Gate: 2 of 10 checks agree with the manuscript or the edit list.
 - **Disagrees:** Class A products: data gives `177`, Table 4.2.5 states `189`.
@@ -157,7 +157,7 @@ Gate: 2 of 10 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_e_fsn_by_abc.png`
 
-Caption: Figure 4.2.12 FSN Movement by ABC Class, Unilever (Tier A as of 2026-02). Source: GET /fsn (movement over the latest 12 observed months) joined to GET /abc (class, t12m_new). Period: March 2025 – February 2026. Not shown: products with no ABC class (none in this period); movement in pieces or pesos; the ADI value behind each label.
+Caption: Figure 4.2.12 FSN Movement by ABC Class, Unilever (Tier A as of 2026-02). Source: GET /fsn (movement over the latest 12 observed months) joined to GET /abc (class, t12m_new). Period: March 2025 – February 2026. Not shown: products with no ABC class (1,030); movement in pieces or pesos; the ADI value behind each label. 1,068 products are ranked. 1,030 of the 2,098 Unilever products on file have no class: 329 have no real sales row in any month; 624 have none in these 12 months; 77 have rows in them but no positive revenue. None of the products with no class sold a piece in these 12 months, so none has a movement class either, and every ranked product has one.
 
 Gate: 1 of 9 checks agree with the manuscript or the edit list.
 - **Disagrees:** Class A F: data gives `159`, Table 4.2.7 states `165`.
@@ -181,26 +181,26 @@ Gate: 19 of 19 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_g_bakeoff_mase.png`
 
-Caption: Figure 4.2.19 Forecasting Model Bake-off: Median MASE of 17 Candidates, Unilever Tier A. Source: reports/model_bakeoff_unilever_tierA_allmetrics.csv (reports/MODEL_BAKEOFF_UNILEVER.md, 1 September 2026; rolling one step ahead, last 6 months, 89 evaluable products). Period: last 6 months of history at the bake-off. Not shown: a like-for-like ranking: Holt-Winters ran on 62 products and SARIMA on 49 (they need 24 and 28 months), so their medians are over different, easier product sets; spread across products; MAPE and sMAPE; any significance test (no candidate beat MA3 at p < 0.05).
+Caption: Figure 4.2.19 Forecasting Model Bake-off: Median MASE of 17 Candidates, Unilever Tier A. Source: reports/model_bakeoff_unilever_tierA_allmetrics.csv (reports/MODEL_BAKEOFF_UNILEVER.md, 1 September 2026; rolling one step ahead, last 6 months, 89 evaluable products). Period: last 6 months of history at the bake-off. Not shown: a like-for-like ranking: Holt-Winters ran on 62 products and SARIMA on 49 (they need 24 and 28 months), so their medians are over different, easier product sets; spread across products; MAPE and sMAPE; any significance test (no candidate beat MA3 at p < 0.05). Stored output, not live (file dated 2026-09-02). Other versions tested on the bake-off and not drawn here: 2. auto-ARIMA: median MASE 0.936 on 89 products against MA3's 0.819 on 89 in the same file (reports/arima_bakeoff_unilever_tierA.csv, dated 2026-09-02). XGBoost: median MASE 0.856 on 86 products against MA3's 0.805 on 89 in the same file (reports/xgboost_bakeoff_unilever_tierA.csv, dated 2026-09-02). The bake-off has no Win rule; neither has a lower median MASE than MA3 in its own file.
 
 Gate: 34 of 34 checks agree with the manuscript or the edit list.
 
-### Figure 4.2.22 MASE Distribution of the 175 Forecast Products, Unilever Tier A (as of 2026-02) (HELD)
+### Figure 4.2.22 MASE Distribution of the 167 Forecast Products, Unilever Tier A (as of 2026-02) (HELD)
 
 File: `reports/figures/fig_k_mase_distribution.png`
 
-Caption: Figure 4.2.22 MASE Distribution of the 175 Forecast Products, Unilever Tier A (as of 2026-02). Source: Forecast_Result of the latest Unilever forecast date, status ok, read from live (scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for 108 of 167'. Period: forecast month March 2026 (served model's rolling one-step holdout, DEC-25). Not shown: the 3 dead sku and 7 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales.
+Caption: Figure 4.2.22 MASE Distribution of the 167 Forecast Products, Unilever Tier A (as of 2026-02). Source: Forecast_Result of the latest Unilever forecast date, status ok, read from live (scripts.snapshot_published_figures.live_inputs); pinned figure 'MASE < 1 for 108 of 167'. Period: forecast month March 2026 (served model's rolling one-step holdout, DEC-25). Not shown: the 3 dead sku and 7 insufficient data Tier A products (no MASE); which model served each product; the size of each product's sales.
 
 Gate: 0 of 3 checks agree with the manuscript or the edit list.
 - **Disagrees:** products with a MASE: data gives `167`, Table 4.2.15 states `175`.
 - **Disagrees:** MASE below 1: data gives `108`, Table 4.2.15 (the manuscript's value) states `109`.
 - **Disagrees:** median MASE: data gives `0.756`, §4.2.2.1.3 (the manuscript's value) states `0.827`.
 
-### Figure 4.2.24 Half-Year Block Results of 36 Challengers against MA3, by History Bin (HELD)
+### Figure 4.2.24 Half-Year Block Results of 19 of 36 Challengers against MA3, by History Bin (HELD)
 
 File: `reports/figures/fig_l_block_results.png`
 
-Caption: Figure 4.2.24 Half-Year Block Results of 36 Challengers against MA3, by History Bin. Source: reports/experiment_artifacts/cells_all.csv (scripts/candidate_followup_2026-09-22/cells_all.py: rolling one step ahead, per-product WAPE, bootstrap 95% interval over 1,000 resamples, two-condition rule). Period: five half-year blocks, October 2023 – February 2026. Not shown: the size of any win or loss; blocks where a bin had fewer than 5 products to compare (not testable, drawn as outlined); the 17-model bake-off (a separate test); MA3 itself (the baseline every bar is measured against).
+Caption: Figure 4.2.24 Half-Year Block Results of 19 of 36 Challengers against MA3, by History Bin. Source: reports/experiment_artifacts/cells_all.csv (reports/experiment_artifacts/scripts/candidate_followup_2026-09-22/cells_all.py: rolling one step ahead, per-product WAPE, bootstrap 95% interval over 1,000 resamples, two-condition rule); stored output dated 2026-09-22. Period: five half-year blocks, October 2023 – February 2026. Not shown: the size of any win or loss; blocks where a bin had fewer than 5 products to compare (not testable, drawn as outlined); the 17-model bake-off (a separate test); MA3 itself (the baseline every bar is measured against); 17 of the 36 tested versions (none had a block Win). Stored output, not live. Drawn: the 15 bake-off challengers run in this test (its seasonal SARIMA was not), the served XGBoost + MA3 average, and the 3 other versions with a block Win (ens_xgb_ma3@ABC, xgb_abs@A, xgb_sq@A). Left out: 17 of 36, reported in reports/experiment_artifacts/cells_all.csv: ens_4global@A, ens_4global@ABC, ets_auto, ma12, ma2, ma4, ma_trained, mlp@A, mlp@ABC, rf@A, rf@ABC, ridge@A, ridge@ABC, xgb_abs@ABC, xgb_raw@A, xgb_raw@ABC, xgb_sq@ABC. None of them had a block Win; 3 had a Win on the whole window pooled, long histories: ens_4global@ABC, rf@A, xgb_abs@ABC. A block Win is one version in one history group in one half-year (95% bootstrap interval of the difference in median product WAPE below zero, and more products better than worse), with no correction for the number of tests; the Holm chart's test is stricter: a held-out win rule and then a correction over every alternative tested.
 
 Gate: 2 of 3 checks agree with the manuscript or the edit list.
 - **Disagrees:** XGBoost + MA3 average (long, @A) W/T/L: data gives `0/2/0`, §4.2.2.1.2 and Table 4.2.16: '0 wins, 4 ties, 1 loss' (DEC-26, 2026-09-21) states `0/4/1`.
@@ -209,7 +209,7 @@ Gate: 2 of 3 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_h_forecast_vs_actual.png`
 
-Caption: Figure 4.2.26 Forecast against Actual Pieces by Month, Unilever (as-served backtest). Source: the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17. Period: March 2025 – February 2026. Not shown: live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 32.7% over 208 products); products not forecast that month.
+Caption: Figure 4.2.26 Forecast against Actual Pieces by Month, Unilever (as-served backtest). Source: the as-served backtest rows stored on live (mart.accuracy_mart, the calendar-adjusted run labelled in scripts.accuracy_as_served.AS_SERVED_RUNS), scored on net pieces sold, the dashboard card's rule until 2026-11-17. Period: March 2025 – February 2026. Not shown: live performance (this is a backtest: each month forecast from the months before it); per-product error, which is far larger than the total's (median product WAPE 32.7% over 208 products); products not forecast that month. Covers forecast products only (152 to 178 products a month), net of returns (a month whose pieces are negative stays negative). Its actuals are 25,493,137 pieces, 90.8% of the 28,081,480 in the Monthly Pieces Sold chart, so they sit below it: that chart counts every product. The gap comes from the products left out; both charts are net.
 
 Gate: 8 of 37 checks agree with the manuscript or the edit list.
 - **Disagrees:** 2025-03 forecast: data gives `2350008`, Table 4.2.18 states `2603372`.

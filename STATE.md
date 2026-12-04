@@ -1,6 +1,19 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+CHARTS a-v REGENERATED (Dated record (2026-12-04), Kelvin's brief; live read-only; NOT COMMITTED). reports/figures/colour/ (22 PNGs) and
+  FIGURES_COLOUR_MANIFEST.md come from one run on lp_run 11, 108 / 323,868; manifest marks g, l, r-v "from stored output, not live".
+  Gate: 265 checks, 117 disagree, as pinned. The colour manifest and TABLES_FROM_LIVE.md had stayed at the pre-merge plan since 2026-11-29.
+  New: reports/figures/HOW_WE_TESTED.md. fig_l draws 19 of 36 versions (team decision); fig_g/d/e/h/l/t captions rewritten.
+  OPEN: the newest Chapter 4 PDF read (17:22 that day) still prints the pre-merge plan and tables; held list in
+  local/figures_run_2026-12-04/HELD_LIST.md. fig_k's manifest title still says 175 (chart holds 167). No manuscript file was edited.
+  CHECK: check.sh --full on the local copy: 3,141 passed, 18 opt-in skipped, 0 failed; RED only on the pytest totals pin (not re-pinned).
+  ALSO (same day): reports/MODEL_SELECTION_EVIDENCE.xlsx, built from stored files only (builder local/model_selection_2026-12-04/).
+  Open: DEC-26 says the challengers tie with MA3; experiment_log.csv records a whole-period Win for the long-history average.
+  LATER SAME DAY: fig_k title now counts its rows (167); scripts, manifests and HOW_WE_TESTED.md committed; the changed chart images and
+  the workbook were not. Chapter .docx of 18:02 re-checked: charts differ only in fig_i's Sep and Dec WAPE and in the product counts
+  stated for fig_r (94 of 108) and fig_u (106 of 108); Table 4.2.9 still pre-merge. local/figures_run_2026-12-04/HELD_LIST_DOCX.md.
+
 MARCH ROLLED BACK ON LIVE WITH ACCOUNTS KEPT (Dated record (2026-12-04), later than the record below; it supersedes its LIVE NOW and
   AFTER DEPLOY lines). d051bee deployed on Render; Kelvin rolled March back from Data Management (batch_run: rollback done, exit 0, 79.9 s).
   Read afterwards: no demo_revert schema, 0 labelled rows, plan 2026-03 108 / 61 ordering / 323,868, 5 users and the users counter 72 kept.
