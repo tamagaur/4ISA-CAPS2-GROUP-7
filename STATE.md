@@ -1,6 +1,14 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+MARCH ROLLED BACK ON LIVE WITH ACCOUNTS KEPT (Dated record (2026-12-04), later than the record below; it supersedes its LIVE NOW and
+  AFTER DEPLOY lines). d051bee deployed on Render; Kelvin rolled March back from Data Management (batch_run: rollback done, exit 0, 79.9 s).
+  Read afterwards: no demo_revert schema, 0 labelled rows, plan 2026-03 108 / 61 ordering / 323,868, 5 users and the users counter 72 kept.
+  Then, approved by Kelvin, two live writes from this laptop at d051bee: forecast_challenger backtest 2025-03..2026-02 5,941 rows and cycle
+  2026-03 501 rows, gap 0 on both reproduce checks. scripts/check.sh --fast --live: GREEN, 8 of 8. Render restart: Kelvin's to do.
+  Rollback dialog text corrected (accounts stay): committed, not pushed. lp_direct_apply_grant stays excluded (Kelvin). kelvin-be merge
+  still waits for Maica.
+
 ROLLBACK KEEPS ACCOUNTS; A LOAD WRITES THE OTHER MODELS (Dated record (2026-12-04), Kelvin's brief; no write to live, no rollback run).
   LIVE NOW (read 2026-12-04): March is LOADED again (reload of 2026-12-04 00:49 Manila, April lp_run 12 126 / 96 / 1,004,464, checkpoint
   demo_revert_m202603). The block below ("MARCH ROLLED BACK ON LIVE") records the 12-03 rollback BEFORE that reload.

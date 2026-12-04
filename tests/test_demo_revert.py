@@ -71,3 +71,12 @@ def test_an_old_checkpoints_users_id_counter_is_not_wound_back():
 
 def test_the_schemas_covered_are_all_the_ones_the_app_writes():
     assert set(dr.SCHEMAS) == {"app", "public", "mart", "demo"}
+
+
+def test_the_rollback_dialog_says_accounts_stay():
+    # the dialog an admin confirms must say what the rollback does: until 2026-12-04 it said accounts and passwords go back
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "frontend/src/components/MonthlyBatchDialogs.jsx").read_text(encoding="utf-8")
+    assert "Accounts, passwords, two-step sign-in, permissions and invitations stay as they are." in text
+    assert "go back to how they were" not in text
