@@ -1,6 +1,19 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+MAICA-CURRENT-EDIT MERGED LOCALLY, NOT PUSHED: ONE TEST FAILS (Dated record (2026-12-06), Kelvin's brief; no live write, no
+  migration, no analytics file). Merge commit c32de01 (b2eec546 into d044287) on the local Main-Front-&-Back; team's is still
+  d044287, so Vercel and Render are unchanged. One conflict, STATE.md, both sides' records kept. The records below that say NOT
+  COMMITTED or NOT PUSHED are as written on 2026-12-05. Test totals re-pinned (clean clone 3,217 to 3,239 collected).
+  check.sh --full on the local copy: RED. tests/backend/test_profile.py::test_bad_pictures_are_refused[too_long] gets 413 where
+  it expects 422: the branch's 1 MB JSON body cap (backend/input_guard.py, audit BE-1) answers before the route's own picture
+  limit (backend/profile.py MAX_AVATAR_DATA_URL_CHARS, above the cap). It passes at d044287 and fails on b2eec546 alone. The
+  profile page sends a 192 x 192 JPEG, so the page does not reach the cap. The pytest totals step fails for the same one test.
+  Every other step passed; pins 51/51 and the 180 evaluation figures equal. OPEN: which answer is right (Audrey / Kelvin).
+  WHEN PUSHED AND RENDER IS DEPLOYED, screen values move (Unilever, Feb 2026, compared on the local copy): pieces sold against
+  Jan -31.1% to -23.8% a day; pieces above the 3-week rule 2,536,372 to 2,533,219; the ABC page's Class B tile gives B alone.
+  Reference Guide 46 to 47 entries (the Chapter 4 draft says 40). kelvin-be left at d044287 (the brief named two branches).
+
 PUSHED TO maica-current-edit, NOT DEPLOYED (Dated record (2026-12-05) night, Audrey: "push this current workspace to this
   branch .../tree/maica-current-edit"). Commit 387887a holds the work of the records below that say NOT COMMITTED (67 files),
   pushed as a fast-forward from ae230a1 to tamagaur maica-current-edit (unprotected, no rules: public API read that night).
