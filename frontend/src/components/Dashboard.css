@@ -635,12 +635,6 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* The space the footer keeps from the content above it, now that its own
-   top margin is "auto" (whatever height is left over, possibly none). */
-.dash-action-card .idle-rank-list {
-  margin-bottom: 12px;
-}
-
 .dash-card-footer a,
 .dash-card-footer button {
   display: inline-flex;
@@ -982,22 +976,6 @@
   .dashboard .hero-card {
     padding-left: 16px;
     padding-right: 16px;
-  }
-
-  /* Stock with no sale: the two figures stay side by side (stacked, the
-     second kept the divider meant to sit between them). */
-  .dashboard .range-stat-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 14px 16px;
-  }
-
-  .dashboard .range-stat-row .range-stat {
-    padding-right: 14px;
-  }
-
-  .dashboard .range-stat-row .range-stat + .range-stat {
-    padding-left: 14px;
   }
 
   /* The top-seller changes show their first three products a side; "See
@@ -1393,17 +1371,6 @@
   margin-top: 10px;
 }
 
-.idle-more {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 8px;
-}
-
-.idle-summary {
-  margin: 0 0 12px;
-}
-
 @media (max-width: 1024px) {
   .dash-question {
     font-size: 20px;
@@ -1657,6 +1624,9 @@
 .dashboard .kpi-tiles .kpi-tile.is-above,
 .dashboard .kpi-tiles .kpi-tile.is-above:hover { border-color: #BFD3EA; }
 .dashboard .kpi-tiles .kpi-tile-label { font-size: 11px; }
+/* Room for two label lines on every tile (2026-12-05, audit AN-1: "Could run out · below safety stock" wraps), so
+   the figures in the row stay level. 2.7em = two lines at line-height 1.35. */
+.dashboard .kpi-tiles .kpi-tile-label { min-height: 2.7em; }
 .kpi-tile-label-end { white-space: nowrap; }
 .dashboard .kpi-tiles .kpi-tile-unit { font-size: 16px; }
 .dashboard .kpi-tiles .kpi-tile-visual { min-height: 30px; }

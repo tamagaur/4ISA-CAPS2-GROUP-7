@@ -6,6 +6,7 @@ import SetPassword from './SetPassword';
 import ProtectedRoute from './components/ProtectedRoute';
 import PermissionRoute from './components/PermissionRoute';
 import NoAccess from './components/NoAccess';
+import NotFound from './components/NotFound';
 import DashboardLayout from './components/DashboardLayout';
 import ToastProvider from './components/ToastProvider';
 import PermissionsProvider from './permissions/PermissionsProvider';
@@ -108,13 +109,14 @@ function App() {
           <Route path="audit-log" element={guard(P.AUDIT_LOG_VIEW, <AuditLog />)} />
           <Route path="upload" element={guard(P.UPLOAD_RUN, <DataUpload />)} />
           <Route path="users" element={guard(P.USERS_MANAGE, <UserManagement />)} />
-          <Route path="preview" element={guard(P.USERS_MANAGE, <PendingPreview />)} />
+          {/* Sample-data card preview: development builds only, so its made-up figures never ship (2026-12-05, audit FE-7). */}
+          {import.meta.env.DEV && <Route path="preview" element={guard(P.USERS_MANAGE, <PendingPreview />)} />}
           {/* Anyone signed in may edit their own profile. */}
           <Route path="profile" element={<ProfilePage />} />
+          {/* Any other URL: a "Page not found" inside the app's frame, signed in (2026-12-05, audit R5). It used to
+              redirect to the Dashboard without a word, so a mistyped link looked like it had worked. */}
+          <Route path="*" element={<NotFound />} />
         </Route>
-        {/* Unknown or retired URLs land on the dashboard instead of a
-            blank page. */}
-        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
     </ToastProvider>

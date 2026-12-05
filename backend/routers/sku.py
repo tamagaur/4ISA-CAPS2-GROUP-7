@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from analytics.params import abc_method_sql
 from backend import audit
+from backend.api_errors import ApiError
 from backend.deps import TokenPayload, get_current_user, get_db
 from backend.permissions import can_see_lp, require_permission
 from backend.lp_cycle import PLAN_STATUS_SQL_BARE, current_cycle
@@ -368,6 +369,10 @@ def create_sku(
     return _to_item(result)
 
 
+PACK_SIZE_ADMIN_ONLY = ("Only an admin can change a pack size: stock in pieces is cases × the pack size on file, so a "
+                        "change rewrites every past count in pieces too.")
+
+
 @router.patch("/{product_key}", response_model=SKUItem)
 def update_sku(
     product_key: int,
@@ -399,6 +404,13 @@ def update_sku(
     ).mappings().first()
     if before is None:
         raise HTTPException(status_code=404, detail="SKU not found")
+    # Audit BE-12 (2026-12-05): stock in pieces is cases x the pack size on file (backend/stock_units.py), so changing a
+    # pack size rewrites every past count in pieces. sku.edit can be granted to a staff account; this one field takes an admin.
+    # The edit form never sends it (SKUManagement.jsx handleSaveSKU), so this guards the API itself.
+    if ("pack_size" in fields and str(fields["pack_size"]) != str(before["pack_size"])
+            and current_user.role != "admin"):
+        db.rollback()
+        raise ApiError(403, PACK_SIZE_ADMIN_ONLY, code="admin_required")
     if before["grain"] != "sku":
         # POST is Unilever-only; a Del Monte category row (DEC-03) comes from the sales data, not from a hand edit.
         db.rollback()

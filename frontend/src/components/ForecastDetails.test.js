@@ -135,7 +135,8 @@ test('the spoilage card leads with pieces, then pesos, and states facts, not adv
   assert.match(text, /6 household, personal-care and fabric products are over the rule too \(300,000 pcs, ₱2M\)/);
   assert.match(text, /View category assumptions/);
   assert.match(text, /Food, these goods expire: Condiments\./);
-  assert.match(text, /Longer shelf life: Hair Care\. Stock above the rule here is money tied up\./);
+  // Names its baseline, the rule on forecast demand (audit AN-1, 2026-12-05).
+  assert.match(text, /Longer shelf life: Hair Care\. Stock above SSM's rule \(3 weeks of forecast demand\) here is cash held in stock\./);
   assert.match(text, /Products: The 10 products in the current plan\. Apr 2026 plan · fixed\./);
   assert.doesNotMatch(text, /watch these first|risks expiry|costs cash|little spoilage risk/);
 });

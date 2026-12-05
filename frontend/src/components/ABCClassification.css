@@ -1760,8 +1760,9 @@
   .abc-conc-pointer.is-b { display: block; }
   .abc-conc-wide-only { display: inline; }
   .abc-conc-pointer.is-a { display: block; }
-  .abc-conc-classes { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-  .abc-conc-class { flex-direction: row; gap: 14px; padding: 14px 16px; }
+  /* Always one row of three (2026-12-05, Audrey: Class C was wrapping under A and B). */
+  .abc-conc-classes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .abc-conc-class { flex-direction: row; gap: 10px; padding: 12px 14px; }
   .abc-conc-class span { font-size: 14px; }
   .abc-conc-class strong { font-size: 26px; }
   .abc-conc-class strong em { font-size: 16px; }

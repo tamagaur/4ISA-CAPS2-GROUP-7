@@ -1,54 +1,5 @@
-/* Range cards (RangeCards.jsx): idle stock, forecast miss, Class A changes. */
-/* The card's headline figures in a soft panel, a thin rule between them. */
-.range-stat-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 0;
-  margin-bottom: 14px;
-  padding: 14px 18px;
-  border: 1px solid #EDF0F4;
-  border-radius: var(--radius-nested);
-  box-shadow: var(--shadow-nested);
-  background: #F9FAFB;
-}
-
-.range-stat-row .range-stat {
-  padding-right: 24px;
-}
-
-.range-stat-row .range-stat + .range-stat {
-  padding-left: 24px;
-  border-left: 1px solid #E4E7EC;
-}
-
-.range-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.range-stat-label {
-  font-size: 0.79rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-text-subtle);
-}
-
-.range-stat-value {
-  font-size: 28px;
-  line-height: 1.2;
-  font-weight: 700;
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.range-stat-sub {
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
+/* Range cards (RangeCards.jsx): forecast miss, Class A changes. The idle-stock card and its styles were removed
+   on 2026-12-05 (audit FE-8): nothing rendered them. */
 .range-levels {
   margin: 0 0 12px;
   padding: 0;
@@ -568,159 +519,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Stock with no sale (IdleStockCard, 2026-10-21) ─────────────────────── */
-/* Two KPI blocks, each its own soft panel; side by side when each has about
-   200px, stacked below that (a narrow card, a phone). */
-.idle-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.idle-kpis .range-stat {
-  gap: 4px;
-  padding: 14px 16px;
-  border: 1px solid #EDF0F4;
-  border-radius: var(--radius-nested);
-  box-shadow: var(--shadow-nested);
-  background: #F9FAFB;
-}
-
-.idle-kpis .range-stat-value {
-  font-size: 26px;
-  line-height: 1.15;
-}
-
-.idle-kpis .range-stat-sub {
-  font-size: var(--text-micro);
-  line-height: 1.45;
-}
-
-/* The earlier count, one quiet line under the blocks. */
-.idle-prior {
-  margin: 0 0 14px;
-  padding: 7px 12px;
-  border-left: 2px solid var(--color-border-strong);
-  background: #FBFBFC;
-  border-radius: var(--radius-nested);
-  box-shadow: var(--shadow-nested);
-  font-size: var(--text-caption);
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-
-.idle-prior strong {
-  font-weight: 600;
-  color: var(--color-text-body);
-}
-
-/* Largest by stock value: a ranked list, 01-05, value at the right. */
-.idle-rank-list {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.idle-rank-list li {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 10px;
-  margin: 0 -8px;
-  padding: 8px;
-  border-bottom: 1px solid #EEF1F4;
-  border-radius: 6px;
-  transition: background-color 0.12s;
-}
-
-.idle-rank-list li:last-child {
-  border-bottom: none;
-}
-
-.idle-rank-list li:hover {
-  background-color: #FAFBFC;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .idle-rank-list li {
-    transition: none;
-  }
-}
-
-.idle-rank-num {
-  align-self: start;
-  padding-top: 1px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--color-text-subtle);
-  font-variant-numeric: tabular-nums;
-}
-
-.idle-rank-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-/* A long name wraps to two lines and is cut there; its title attribute
-   (ProductName) carries the full name. */
-.idle-rank-name .product-name-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.idle-rank-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 6px;
-  font-size: 11.5px;
-  color: var(--color-text-subtle);
-}
-
-.idle-rank-code {
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.idle-rank-code + .idle-rank-status::before {
-  content: '·';
-  margin-right: 6px;
-  color: var(--color-text-subtle);
-}
-
-.idle-rank-status {
-  color: var(--color-text-muted);
-}
-
-.idle-rank-status.is-never {
-  font-weight: 600;
-  color: var(--color-text-body);
-}
-
-.idle-rank-value {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--color-text);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* No purchase price: said in words, quieter than a figure. */
-.idle-rank-value.is-missing {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-text-subtle);
-}
-
 /* ── Forecast accuracy card ──────────────────────────────────────────── */
 .fc-read {
   display: flex;
@@ -1068,19 +866,6 @@
   }
 }
 
-/* The idle card's next step (2026-10-22): one plain line between the
-   figures and the ranked list, in the card's own muted voice. */
-.idle-next-step {
-  margin: 0 0 14px;
-  font-size: var(--text-caption);
-  line-height: 1.5;
-  color: var(--color-text-body);
-}
-
-.idle-next-step strong {
-  font-weight: 600;
-}
-
 /* A product's class before and now (ClassChanges showClassMove, the ABC page). */
 .class-move {
   display: inline-flex;
@@ -1165,3 +950,9 @@
   color: var(--color-text-muted);
   line-height: 1.45;
 }
+
+/* A card's View by drop-down on the title's own row, at the top right (2026-12-05, Audrey): the lead under it then
+   runs the card's full width instead of wrapping beside the control. RangeCards.jsx CardShell. */
+.chart-title-area.has-controls { flex: 1 1 100%; min-width: 0; }
+.card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 4px; }
+.card-title-row h4 { margin: 0; min-width: 0; }

@@ -1,6 +1,90 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+LOCAL COPY MADE THE ONE TO SHOW THE ADVISER, NOT COMMITTED (Dated record (2026-12-05) night, Audrey: "do 1-3 to make my local
+  copy better one to show because i will push it later to the repo, wait for my instructions"; no database write, no live
+  read, no month-load closure file, the plan untouched). (1) Two of Maica's 3176d22 cuts undone, overriding her "neutral
+  headline" choice: the "Changes in the top sellers" headline again says better or worse and whether price or pieces drove
+  it (adviser B1), shortened later that night at Audrey's ask to one line, "Largest decrease: <product>, worse · mostly fewer
+  pieces sold" (changeHeadline.causeShort; the figures stay on the row), with "How this is measured" to match; the weeks card is again "How fast is stock moving?" tagged "Supporting: speed, not amount"
+  (A2 option b, A7). (2) Screen text matched to the code: the Reference Guide no longer says SKU Forecast shows the forecast
+  without the calendar adjustment (it shows the adjusted one, the figure before it in Show details); "orders each SKU up to its
+  target stock" is now the month's forecast plus enough to end the month at target stock, minus on hand (lp.py need_i =
+  F + T - S; Reorder page, review drawer, Reference Guide); the Reorder label reads "Out of stock: not in the [day] count
+  (counted as 0)" and its Act now tile "Out of stock: not counted, order waiting for a decision", so the state has one name
+  across pages; against SSM's 3-week rule the Summary says "cash held in stock" / "may run short", leaving "Money tied up" and
+  "Could run out" to the tiles' own measures. (3) Tonight's bugs: together_lower/upper are withheld on generated-sales months
+  (STORED_ACCURACY_KEYS, test); together_lower adds each product's floored lower bound (test: 900, not 860); the card calls
+  it a likely range; AN-3 undone (count check back on derived_receipt_fact, the bridge note says the two can differ) because
+  on the local copy ssm_local (backup of 2026-11-06, read only) it left 29 of 38 Unilever months 2023-01..2026-02 blank,
+  mostly from sales rows with a blank quantity, against 37 with a figure before. Checked once: frontend 475 of 475, build, no
+  unused or undefined name, backend 267 passed (10 files incl. test_demo_rehearsal), ruff correctness rules,
+  figure_provenance GREEN. Still open from the re-audit: BE-N1 multipart/chunked bypass, BE-7 /docs. BE-10 closed by
+  going back to the old 15-minute lock (record below).
+
+RE-AUDIT, READ ONLY (Dated record (2026-12-05) night, Audrey: "run audit again for everything in my system and check whether the
+  changes now satisfy sir catubag's comments"; no file changed by it, no database, no live data). Six read-only reviews (frontend,
+  backend, analytics, forecast and plan, month load, the adviser's 29 Nov and 9 Nov asks). Deployed tonight: Render fce2c09
+  (/health), Vercel d044287; Kelvin's f9b3d90, a890b04, fce2c09, d044287 are not merged into thea-dashboardedits. Defects in the
+  night's own uncommitted work: the forecast card's together_lower/upper are not withheld on generated-sales months
+  (practice_copy.STORED_ACCURACY_KEYS) and its lower bound should sum each product's floored bound; the count check's receipts
+  (AN-3) blank a month when any counted product has no pack size (how many on live UNVERIFIED) and drop the generated-month
+  mark; the sign-in pause still refuses a correct password and is cheaper to hold than the old lock. Maica's local 3176d22 drops
+  the weeks card's "speed, not amount" framing that the deployed card has. Full list: the session's scratchpad
+  reaudit/REAUDIT_2026-12-05.md (not in the repo). None of it moves the plan; the code fixes for FC-2/4/6/7/11 would.
+
+KELVIN'S e819947 AND e0a9e15 MERGED LOCALLY, NOT PUSHED (Dated record (2026-12-05) night, Audrey: "merge kelvin's 2 new commits
+  to the current workspace here locally. and run the checks"; no database write, the plan untouched). Merge commit 24f5697 on
+  thea-dashboardedits. One conflict, RangeCards.jsx: Kelvin's categoryNames import and unrankedNote kept; his changeCause,
+  pesoPrice, netPcs, skippedRowsText and changeTone imports dropped, because Maica's 3176d22 had removed their uses. The day's
+  uncommitted work was set aside and put back on top (AbcBreakdowns.jsx: FE-9's clamp with Kelvin's allRows; STATE.md: both).
+  One test fixed after the merge (uncommitted): Kelvin's UncategorisedChanges.test.js expected the headline "... the biggest
+  change"; since 3176d22 it reads "Largest decrease: <name>". Checked once: frontend tests 474 of 474, build, no unused name,
+  backend 409 passed (14 files incl. test_category_trends, test_demo_rehearsal, test_chapter_figures), ruff correctness rules,
+  figure_provenance GREEN; check.sh not run. The "Changes in the top sellers" headline that 3176d22 had cut is restored since
+  (record above), and with it Kelvin's test wording.
+
+DEFENCE READINESS, READ ONLY (Dated record (2026-12-05) night, Audrey: "check again what needs to be done"). Vercel
+  (ssm-dsd.vercel.app) serves Main-Front-&-Back's tip e0a9e15 (its "Not yet categorised" wording is in the deployed chunks) and calls
+  fourisa-caps2-group-7.onrender.com. Since later that night Render runs fce2c09 and Vercel d044287 (record above); /docs still 200
+  (BE-7 open). Local thea-dashboardedits: Kelvin's e819947 and e0a9e15
+  merged since (record above); Maica's 4 commits
+  (maica-current-edit) would ride a push; NotFound.jsx and sparkSegments.js/.test.js are untracked and App.jsx imports NotFound.
+
+AUDIT SECTION A (RISK LIST), NOT COMMITTED (Dated record (2026-12-05), Audrey: "do everything on section A so the system is ready
+  for defense tomorrow"; no database write, no migration, no month-load closure file, the plan untouched; Render serves none of it
+  until Kelvin deploys). BE-12: a pack-size change through PATCH /sku takes an admin (403 admin_required), sku.edit still edits
+  the rest; the page never sent pack_size. AN-6: the Stock on hand tile names how many counted products have no pack size
+  (mart.inventory_count.products_no_pack_size, read by dashboard_pieces.count_pack_size_coverage) instead of always "all counted
+  products". BE-10 (a growing 30 s to 5 min pause in place of the 15-minute lock) was UNDONE the same night at Audrey's
+  call, "go back to the old 15 minute lock": login_limiter.py, auth.py, their two tests and TEST_PLAN.md S7/T57 are the
+  committed ones again (10 failures on an email within 15 minutes lock it 15 minutes). AN-3 (the
+  count check reading the Stock bridge's receipts) was UNDONE the same night (record above). FC-14: the band is unchanged
+  (the correlation to assume is Thea's call); the card also states the range if every product missed the same way at once
+  (together_lower/upper; lower side per product since the re-audit). Checked once: frontend 465 of 465, build, no unused name, backend 630 passed
+  (17 files incl. test_demo_rehearsal), ruff correctness rules, figure_provenance GREEN.
+
+AUDIT ITEMS THAT NEED NO TEAM CALL, NOT COMMITTED (Dated record (2026-12-05), Audrey: "do what you can that doesnt need kelvin and
+  do not push anything yet"; no database write, no month-load closure file, the plan untouched). AN-3: the Stock bridge card says
+  its pieces sold cover every product sold, counted or not, while the count check's estimated receipts cover counted products only
+  (DashboardPieces.jsx, both views). FC-7: the provisional average on SKU Forecast names "its N months with a sale" and says months
+  with no sale are left out (run_baseline_forecast.py reads `series[series > 0]`). The empty SKU Forecast page no longer mentions
+  pinned and recent products (their picker was removed in FE-8). ETL-6, message half: backend/batch_checklist.py reports a refusal
+  that comes after the load's "[load] rollback point saved" or "its rollback point is kept" line as `after_rollback_point` (the
+  banner says waiting orders may already be accepted and points to Loaded months), not "stopped before changing anything"; test
+  added. The idle-stock card's CSS is gone (RangeCards.css, Dashboard.css: idle-*, range-stat*; `#idle-stock` stays, it is a link
+  anchor). Checked once: frontend tests 465 of 465, build, no unused name, test_batch_checklist + test_demo_rehearsal 88 passed,
+  figure_provenance GREEN. check.sh --fast was not run.
+
+KELVIN'S 7cad099 MERGED LOCALLY, NOT PUSHED (Dated record (2026-12-05), Audrey: "merge it without causing any conflicts"; no
+  database write, the plan untouched). Merge commit 22e4e46 on thea-dashboardedits brings in Main-Front-&-Back's three commits of
+  the day (labels, figure c). No conflict: the six files both sides changed were set aside and restored on top, each identical to
+  a test merge made first; the one-line SKUManagement.jsx removal (FE-8) was undone before and redone after. The merge needed two
+  fixes: Dashboard.jsx held demandHighlights and nextForecast twice (both sides restored the Del Monte fix; Kelvin's kept), and
+  ReorderRecommendations.jsx's openingCount, removed as unused by FE-8, is back because Kelvin's labels read it (his
+  noUndefinedNames test caught it). Checked once: frontend tests 465 of 465, build, no unused or undefined name, figure_provenance
+  GREEN, test_demo_rehearsal 5 passed. The day's other work stays uncommitted on top of the merge.
+
 VASELINE SHAMPOOS TO HAIR CARE, AND ONE NAME IN THE PAPER'S FIGURE (Dated record (2026-12-05), Kelvin's brief; branch
   kelvin/uncategorised on e819947). A THIRD DIRECT UPDATE OF LIVE (to go into the same migration after the defense): 20279003
   and 65024649 from SKIN CARE to HAIR CARE. Neither has any real sale, so no sales figure moves; plan 108 / 61 / 323,868 and ABC
@@ -79,9 +163,97 @@ TEST PINS MADE TO MATCH THE DEPLOYED BUILD (Dated record (2026-12-05), Kelvin's 
   (ReferenceError: nextForecast is not defined, frontend/src/components/Dashboard.jsx:2805; the name was defined at line 2300 at
   afdd2dd), reproduced on a local run 2026-12-05; the live site was not opened signed in.
 
+END-TO-END AUDIT, READ-ONLY, NOTHING FIXED (Dated record (2026-12-05), Audrey's 15-section audit brief; code reading by five
+  reviewers plus spot checks, no database write, no live query, no browser run). Report given in the session, not committed. Fixes wait for
+  the brief's section 16, which arrived empty. Top items: SKU Forecast can open another product from a link (FE-1), one error boundary for
+  every page (R1), unbounded JSON body before sign-in (BE-1), users.manage can take over staff accounts (BE-5), fill guard bypassed by
+  the slice loader (ETL-1), the band said "never measured" though measured at 82.3% (FC-1), three baselines under two labels (AN-1).
+
+AUDIT FIXES 2-8, NOT COMMITTED (Dated record (2026-12-05), Audrey: "do 2 to 8"; frontend only: no backend, database or plan
+  change). FE-4: SKU Forecast's actual-sales line breaks at a blank capture. FC-1: the range texts say it is meant to cover 9 in 10 and,
+  tested on past months, covered fewer (tooltip, summary and details on SKU Forecast; Reference Guide; two comments), no share typed in.
+  UI-1: every `?? 3` weeks fallback is gone (Dashboard, DashboardPieces ruleWords, OrderCards, utils/planVsRule.js and its test, the
+  Reorder page and drawer): no weeks served, no number shown. UI-2: axis titles on the sales heatmap, the top-sellers change bars, the
+  tested-months chart and plan vs rule. FC-8: TSB named by months with a sale. UI-5: "Check first" now reads "Needs review". FE-7:
+  /preview only in development builds. R1: each Dashboard tab has its own error boundary (RenderTab, so an error in Dashboard's own
+  expressions is caught by the tab). FE-1: a ?sku= link not in the list opens nothing and says so. UI-4 (Audrey chose option B the
+  same day): the plan-vs-rule verdicts compare pieces only, so "so more/less money is tied up" and the why sentences are cut
+  (utils/planVsRule.js and its test). Changes in the top sellers (Audrey, same day): View by moved onto the title's row, top
+  right (RangeCards.jsx CardShell), and its scale's end labels are compact (DivergingBars tickFormat; UI-2's axis row had
+  run them together); screenshot at 1440 and 1920 px. Checked once: frontend tests 446 of 446, build, figure_provenance GREEN, oxlint no-undef clean
+  (browser globals aside). Not seen in a browser.
+
+AUDIT BACKEND FIXES, NOT COMMITTED (Dated record (2026-12-05), Audrey, with Kelvin's approval: "you can do Backend now"; no database,
+  migration, forecast or plan change; no month-load closure file edited, so docs/MONTH_LOAD_REHEARSAL.json still matches). BE-1:
+  backend/input_guard.py refuses a JSON body over 1 MB with 413 before reading it all. BE-5: another account's email, its send-link and
+  any permission the granter lacks take an admin (routers/users.py, routers/permissions.py). BE-6: routers/monthly_batch.py writes the
+  Started audit entry before the job starts and refuses (503 audit_unavailable) when it cannot. BE-2: practice_copy.demo_labels
+  refreshes under a lock. BE-9: a concurrent duplicate email gets 409, a user deleted mid-edit 404. AN-5: dashboard_pieces floors a
+  product's net pieces at 0 for the rule. AN-2: Pieces sold changes are per day (served change_basis, Dashboard pills say "a day").
+  DEFERRED: BE-3, AN-4, AN-15, BE-9b sit in the closure (need Kelvin's re-rehearsal on his newer backup); BE-8 (deps, pre-ping pinned
+  as a speed choice); BE-4 needs a migration; AN-3, AN-6 change served figures. Checked once: 351 backend tests, frontend 447 of 447,
+  build, figure_provenance GREEN. Not seen in a browser; Render serves none of it until deployed.
+
+AUDIT SECTION 2 FRONTEND, NOT COMMITTED (Dated record (2026-12-05), Audrey: "do the frontend items in section 2"; frontend and the
+  provenance ledger only; no backend, database or plan change). FE-2: Reorder's unused decisions fetch removed. FE-3: Audit Log
+  sends the sign-in exclusions and shows its 1,000-entry cap beside the table and export. FE-5: KPI sparks place points by month and
+  break at gaps (utils/sparkSegments.js, tested). FE-6: the Reference Guide reads service level, z, lead and review days from
+  lp_model. FC-3: SKU Forecast marks a generated month's actual point. AN-8: Dashboard stock footnote and cover tooltip match the
+  pieces formula. UI-3: ClassShareCard leads with pieces (AbcCards part left to the other session). UI-6: Weeks of cover entry
+  rewritten (its stale FIGURE_PROVENANCE.json entry removed). FE-8: unused code removed (IdleStockCard, SvsChangeStrip, trendExtras,
+  withDemoYears, the pin and dropdown leftovers on SKU Forecast; `oxlint -A all -D no-unused-vars src` clean). FE-9: ABC page
+  clamped. R5: a 404 page (NotFound.jsx). FE-10: the typed-in category list is gone. The band text reads z from the forecast's
+  interval. KEPT BY AUDREY'S DECISION (same day, Kelvin unreachable): AN-7, the stock tile's colour stays on total stock against
+  the total rule (Kelvin's choice of 2026-12-03; D2b's tile verdict confirmed); UI-3's ABC tiles (AbcCards.jsx) stay as they
+  are. Then, same day ("do the four wording fixes and AN-1"), wording only: AN-1, each label names its baseline (the
+  tiles "More than needed · above plan need" and "Could run out · below safety stock", the pieces chart's rule, the
+  forecast-rule legend and shelf-life line, and a note that the chart's rule is not safety stock); AN-15, the To order
+  tooltip says every plan row counts, dismissed ones included; AN-6, the stock tooltip says products with no pack size
+  are left out; FC-5, "never saw" / "unseen months" now read "held back from fitting", with the model choice reading the
+  whole history; DOC-1, MONTHLY_LOAD_PROCEDURE.md says run_month runs the review flags. No month-load file touched
+  (test_demo_rehearsal 5 passed). Seen in a browser the same day (headless Chrome, the read-only :8001 copy of live): every
+  Dashboard tab for both principals (Del Monte › Forecast included) and Reorder, SKU Forecast, Reference Guide, Audit Log, ABC,
+  SKU Management, Category Trends and a mistyped address render with no error boundary and no script error; the two longer
+  tile labels wrapped, so Dashboard.css gives the Summary tile labels two lines and the figures stay level (1440 and 1920 px).
+  Checked once: frontend tests 451 of 451,
+  build, figure_provenance GREEN, oxlint no-undef clean (browser globals aside). Not seen in a browser.
+
+DEL MONTE FORECAST CRASH FIXED, NOT COMMITTED (Dated record (2026-12-05), Audrey: "fix the problem for now and dont commit anything
+  yet"; frontend and the provenance ledger only, no database). Dashboard.jsx restores `const nextForecast = forecastNote ? null :
+  demandHighlights(portfolioSeries).next` and its import: 7d40695 removed both while ForecastDetails' forecastPeriod still read it,
+  reached only when the answer has no calendar adjustment (Del Monte), so Dashboard > Del Monte > Forecast threw (Kelvin's side
+  finding above). docs/FIGURE_PROVENANCE.json drops the SkuDemandPatternPanel.jsx example entry whose comment ae230a1 deleted (it
+  turned figure_provenance RED). Checked once: frontend 446 of 446, build, figure_provenance GREEN, no undefined name left in the
+  files Maica changed (oxlint no-undef, browser globals aside). Not seen in a browser. The deployed site (6813846) keeps the crash
+  until this is pushed.
+
+ABC PAIR LAYOUT, NOT COMMITTED (Dated record (2026-12-05), Audrey: the two cards were unequal, the stock card half empty, Class C
+  wrapped under A and B; frontend only, no backend, database or figure change). The curve card's class tiles are always one row of
+  three (ABCClassification.css, the wide container rule). The stock card names each class's product count, and its legend became a
+  table of the Class A bar's parts (products, share of Class A, share of sales: the bars' own count and shareText) with the "Can't
+  check yet" reasons and their counts as sub-rows (stockBars now carries them as a list; the hover text is unchanged). Checked once:
+  oxlint, build, and a headless screenshot of the two cards with sample props at two widths (preview page deleted). Not seen
+  signed in on live data. Same day, Audrey ("why is Class B higher than Class A"): the Class B tile showed A and B together
+  (the running share at B's end) while A and C showed their own; it now shows B's own served shares (tier_summary B
+  sku_share, revenue_share_total), so the three tiles add up, and the curve's second callout reads "A + B together". "How
+  this is measured" names the cut-offs from GET /abc rules (tier_a_cutoff, tier_b_cutoff), not typed in. Then the card's "i"
+  (ABCClassification.jsx groupingNote, which typed "first 80% ... the next 15%") reads the same rules; before they arrive it
+  names no figure. Checked: oxlint, build.
+
+CHECK RUN ON 6813846 (Dated record (2026-12-05), Audrey: "run everything", then "fix them and rerun"; live read-only, no write).
+  check.sh --full --live: RED on 5. Causes: the two Summary routes missing from three test pins (fixed the same night by Kelvin's
+  e8a86c7, record above; this session's equivalent uncommitted edits were dropped for his, which also records that the two never
+  cache); live dropping connections ("server closed the connection unexpectedly": 5 tests over two runs, each passing when re-run;
+  not settled); no frontend/.env on this clone (build OK with VITE_API_URL set); the local server down for the 5 recode-merge tests
+  (pass with it up). After the fixes: invariants 42 of 42 on live, suite 3,142 passed plus 1 dropped connection, provenance GREEN.
+  Opt-in (seed 6 Nov backup): 17 of 18, the rollover test needs the 2 Nov seed (left, Audrey). maica-current-edit (ae230a1, which
+  holds e8a86c7) then fast-forwarded into the local branch, not pushed.
+
 MAICA AUDIT FIXES (Dated record (2026-12-04), Audrey: fix the four findings of the audit of Maica's push against Sir Catubag's notes;
   committed locally in 73f7592 with the rest of that day's dashboard work, then Main-Front-&-Back (Kelvin's afdd2dd, charts a-v)
-  merged in, STATE.md the only conflict (both records kept); no database write, the plan and every pin untouched).
+  merged in, STATE.md the only conflict (both records kept); PUSHED to Main-Front-&-Back as 6813846 (fast-forward from afdd2dd;
+  Vercel deploys it; Render runs the old backend until Yuan presses Deploy, so the deployed count check has no route until then);
+  no database write, the plan and every pin untouched).
   (1) Count check: follows the picked range (headline count against the one before it), the team's reviewed note is its only
   judgement, no "unresolved" verdict or unsourced ratio limits, and it lists what it cannot check (COUNT QUALITY below).
   (2) Weeks-of-cover histogram: axis titles (Products; Weeks of cover = stock on hand ÷ pieces sold per week), both sides of the

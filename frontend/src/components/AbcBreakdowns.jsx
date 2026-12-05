@@ -81,7 +81,10 @@ export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInf
   }, [grain, principal, period, months]);
 
   const sections = state.data?.principals || [];
-  const section = sections[Math.min(sectionIndex, Math.max(sections.length - 1, 0))];
+  // One clamped index for the panel and its tab (audit FE-9, 2026-12-05): after the sections shrink, the tab row
+  // marked none selected while the clamped panel showed the last section.
+  const activeSection = Math.min(sectionIndex, Math.max(sections.length - 1, 0));
+  const section = sections[activeSection];
   const allRows = useMemo(
     () => (section?.rows || []).map((r) => ({
       ...r, sharePct: r.revenue_share * 100,
@@ -191,7 +194,7 @@ export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInf
       {sections.length > 1 && (
         <div className="abcb-tabs" role="tablist" aria-label="Principal">
           {sections.map((sec, i) => (
-            <button key={sec.principal} type="button" role="tab" aria-selected={i === sectionIndex} className={i === sectionIndex ? 'active' : ''} onClick={() => setSectionIndex(i)}>
+            <button key={sec.principal} type="button" role="tab" aria-selected={i === activeSection} className={i === activeSection ? 'active' : ''} onClick={() => setSectionIndex(i)}>
               {labelForPrincipal(sec.principal)}
             </button>
           ))}

@@ -116,8 +116,8 @@ test('summary names the last reliable month when the preceding month has no coun
 // chart's text for screen readers; the legend keeps only what the graph does not label, so neither name is said twice.
 test('both sides of the rule are named, always, once; the legend keeps the line, the flagged count and the rule', () => {
   const text = textOf(render({ series: series(), earlier }));
-  assert.match(text, /Shaded above the rule: More than SSM’s rule asks: money tied up/);
-  assert.match(text, /Shaded below it: Less than SSM’s rule asks: could run out/, 'named even though no month drawn is below the rule');
+  assert.match(text, /Shaded above the rule: More than SSM’s rule asks: cash held in stock/);
+  assert.match(text, /Shaded below it: Less than SSM’s rule asks: may run short/, 'named even though no month drawn is below the rule');
   assert.equal(timesIn(text, 'More than SSM’s rule asks'), 1);
   assert.equal(timesIn(text, 'Less than SSM’s rule asks'), 1);
   assert.doesNotMatch(text, /Above the rule \(overstock\)|Below the rule \(may run out\)/, 'the per-month marker legend is gone');

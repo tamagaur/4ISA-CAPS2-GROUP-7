@@ -79,9 +79,11 @@ const ClassShareCard = ({
         <>
           {aCountPct != null && a?.sharePct != null && (
             <CardLede num={pctText(aCountPct)}>
-              {/* The lede names its measures (adviser C1): pesos and, where served, pieces. */}
-              of {units} make <strong>{pctText(Number(a.sharePct))}</strong> of {pcs ? 'pesos sold' : 'sales'}
-              {aPieces != null && <> and <strong>{pctText(Number(aPieces))}</strong> of pieces sold</>} (Class A)
+              {/* The lede names its measures (adviser C1), pieces first where served (adviser 29 Nov, pieces-first;
+                  2026-12-05, audit UI-3). The ranking itself stays on pesos, as the line above says. */}
+              of {units} make{' '}
+              {aPieces != null && <><strong>{pctText(Number(aPieces))}</strong> of pieces sold and </>}
+              <strong>{pctText(Number(a.sharePct))}</strong> of {pcs ? 'pesos sold' : 'sales'} (Class A)
             </CardLede>
           )}
           <p className="range-note" style={{ margin: '0 0 6px' }}>

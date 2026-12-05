@@ -23,13 +23,14 @@ import { localeOrDash } from '../utils/formatNumber';
 //
 // rows: [{ cumulativePct, cat }] for the products ranked in this run.
 // aProductShare, aSalesShare / bProductShare, bSalesShare: Class A's and Class B's share of products and of sales (0-1).
+// aCutoff, bCutoff: the run's running-share cut-offs for A and B (GET /abc rules, 0-1), named in "How this is measured".
 const pct = (fraction, digits = 1) => `${Number((fraction * 100).toFixed(digits))}%`;
 const round0 = (v) => `${Math.round(v)}%`;
 const TICKS = [0, 25, 50, 75, 100];
 
 const AbcConcentrationCard = ({
   rows = [], aProductShare = null, aSalesShare = null, bProductShare = null, bSalesShare = null,
-  noun = 'products', windowText = null, title = null, info = null,
+  noun = 'products', windowText = null, title = null, info = null, aCutoff = null, bCutoff = null,
 }) => {
   const [hover, setHover] = useState(null);   // the ranked row under the crosshair, or null
   const gradId = `abc-conc-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -75,6 +76,11 @@ const AbcConcentrationCard = ({
     ? Math.min(100, (aSalesShare + bSalesShare) * 100)
     : (ranked[Math.min(n - 1, nA + nB - 1)]?.cumulativePct ?? null);
   const showB = nB > 0 && by != null && bx < 100;
+  // Class B on its own (2026-12-05, Audrey): the band between the 80% and 95% cut-offs of the running total
+  // (analytics/classification/abc.py), the served class summary's own B shares. The point above is A and B together;
+  // the tiles give each class on its own, so A, B and C add up to the whole.
+  const bOwnProducts = bProductShare != null ? Math.min(100, bProductShare * 100) : bx - ax;
+  const bOwnSales = bSalesShare != null ? Math.min(100, bSalesShare * 100) : (by != null && ay != null ? by - ay : null);
   const cProducts = 100 - bx;
   const cSales = by != null ? Math.max(0, 100 - by) : null;
 
@@ -179,7 +185,8 @@ const AbcConcentrationCard = ({
               <span className="abc-conc-dot is-b" style={{ left: `${bx}%`, top: `${100 - by}%` }} />
               <span className="abc-conc-pointer is-b" style={{ left: `${bx}%`, bottom: `${by}%`, height: '14px' }} />
               <span className="abc-conc-callout is-b" style={bPlace}>
-                <b className="abc-conc-key-b">B:</b> <b className="abc-conc-key-b">{round0(by)}</b> of sales from{' '}
+                <b className="abc-conc-key-b">A + B<span className="abc-conc-wide-only"> together</span>:</b>{' '}
+                <b className="abc-conc-key-b">{round0(by)}</b> of sales from<span className="abc-conc-wide-only"> the top</span>{' '}
                 <b className="abc-conc-key-b">{round0(bx)}</b><span className="abc-conc-wide-only"> of {noun}</span>
               </span>
             </>
@@ -237,13 +244,13 @@ const AbcConcentrationCard = ({
               <strong>{round0(ay)} <em>of sales.</em></strong>
             </div>
           </div>
-          {showB && (
+          {showB && bOwnSales != null && (
             <div className="abc-conc-class is-b">
               <ChartColumnIncreasing size={22} strokeWidth={2.2} aria-hidden="true" />
               <div>
                 <b className="abc-conc-class-name">Class B</b>
-                <span>With A, the top {round0(bx)} of {noun} generate</span>
-                <strong>{round0(by)} <em>of sales.</em></strong>
+                <span>The next {round0(bOwnProducts)} of {noun} generate</span>
+                <strong>{round0(bOwnSales)} <em>of sales.</em></strong>
               </div>
             </div>
           )}
@@ -266,9 +273,13 @@ const AbcConcentrationCard = ({
           Point at the curve, or focus it and use the arrow keys, to read any point.
         </p>
         <p>
-          The marked points are the class summary&apos;s own figures (the tiles&apos;): where Class A ends, and where Class B ends.
-          Newer products that rank A on their last 3 months sit lower in this 12-month order, so the A point can sit just below
-          the line.
+          The marked points are the class summary&apos;s own figures: where Class A ends, and where Class B ends.
+          {aCutoff != null && bCutoff != null
+            ? ` A ${one} is Class A while the running share is within ${round0(aCutoff * 100)}, Class B while it is within ${round0(bCutoff * 100)}, and Class C after that, so`
+            : ' So'}{' '}
+          the second point counts A and B together (&ldquo;A + B&rdquo;). The tiles give each class on its own, so they add up
+          to all the {noun} and all the sales. Newer products that rank A on their last 3 months sit lower in this 12-month
+          order, so the A point can sit just below the line and Class A&apos;s share can pass its cut-off.
         </p>
       </HowMeasured>
     </div>

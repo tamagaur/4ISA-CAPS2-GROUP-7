@@ -51,6 +51,7 @@ import json
 import logging
 import os
 import re
+import threading
 from functools import lru_cache
 from urllib.parse import urlparse
 
@@ -71,7 +72,10 @@ MONTH_KEYS = ("period", "month", "calendar_month", "sales_period", "last_sale_pe
 _MONTH = re.compile(r"^(20\d{2}-\d{2})(-\d{2})?")
 ACCURACY_RANGE_ROUTES = ("/dashboard/accuracy", "/dashboard/error-decomposition")   # the whole answer is a range's scored figures
 STORED_ACCURACY_KEYS = ("mase", "mape", "wape", "confidence_lower", "confidence_upper", "evaluated_count", "unreliable_count",
-                        "median_mase", "mase_passed", "mase_scored")   # the last three: GET /dashboard forecast_accuracy.entry_test
+                        "median_mase", "mase_passed", "mase_scored",   # these three: GET /dashboard forecast_accuracy.entry_test
+                        # GET /dashboard forecast_trend's "every product missed the same way" range, built from the same
+                        # stored bands as confidence_lower/upper (audit FC-14 and BE-N3, 2026-12-05)
+                        "together_lower", "together_upper")
 MODEL_PARAMS_ACCURACY_KEYS = ("wape", "holdout_metrics_served", "holdout_metrics_all_methods", "oracle_method")
 _MASE_IN_TEXT = re.compile(r"\s*\(MASE \d+(?:\.\d+)?\)")
 # scripts/run_baseline_forecast.py's printed summary: every line of it that states or rebuilds an error, the win counts per class included.
@@ -381,6 +385,9 @@ def plan_state(cycle: str) -> dict | None:
 
 DEMO_LABEL_TTL_S = 5.0
 _demo_labels_cache: dict = {"at": -1e9, "value": ([], [])}
+# Audit BE-2 (2026-12-05): one refresh at a time. Without it, every request arriving as the 5 s entry expired opened its own
+# two connections (outside the pool, up to 5 s each to connect), so a burst, or Render's health checks, churned connections.
+_demo_labels_lock = threading.Lock()
 
 
 def demo_labels(now=None) -> tuple[list[str] | None, list[str] | None]:
@@ -392,8 +399,11 @@ def demo_labels(now=None) -> tuple[list[str] | None, list[str] | None]:
         return [], []
     at = time.monotonic() if now is None else now
     if at - _demo_labels_cache["at"] > DEMO_LABEL_TTL_S:
-        _demo_labels_cache["value"] = (generated_months(), uploaded_months())
-        _demo_labels_cache["at"] = at
+        with _demo_labels_lock:
+            # Asked again under the lock: a request that waited uses what the first one just read.
+            if at - _demo_labels_cache["at"] > DEMO_LABEL_TTL_S:
+                _demo_labels_cache["value"] = (generated_months(), uploaded_months())
+                _demo_labels_cache["at"] = at
     return _demo_labels_cache["value"]
 
 

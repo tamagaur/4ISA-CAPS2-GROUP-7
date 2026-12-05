@@ -340,6 +340,31 @@ def test_no_database_named_means_no_generated_sales(monkeypatch):
     assert pc.demo_labels() == ([], [])
 
 
+def test_a_burst_at_expiry_reads_the_months_once(monkeypatch):
+    """Audit BE-2 (2026-12-05): 20 requests arriving as the cached months expire open one read, not 20."""
+    import threading
+    import time
+    monkeypatch.undo()   # this test needs the real demo_labels, which tests/backend/conftest.py stubs for every test
+    reads = []
+
+    def slow_read(*a, **k):
+        reads.append(1)
+        time.sleep(0.2)
+        return []
+
+    monkeypatch.setattr(pc, "_url", lambda: "postgresql://u:p@db.example:5432/x")
+    monkeypatch.setattr(pc, "generated_months", slow_read)
+    monkeypatch.setattr(pc, "uploaded_months", lambda *a, **k: [])
+    monkeypatch.setitem(pc._demo_labels_cache, "at", -1e9)
+    out = []
+    threads = [threading.Thread(target=lambda: out.append(pc.demo_labels())) for _ in range(20)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(reads) == 1 and out == [([], [])] * 20
+
+
 def test_a_range_reaching_the_month_keeps_its_real_months_rows_and_the_stock_flags_they_carry():
     """Found 2026-11-06: withholding the whole range took the shaded 'stock may have run out' months of Aug-Nov 2025 off the product chart as soon as the
     range reached the loaded month. The summary and every row from the first generated month on go; the real months' rows stay."""
@@ -352,3 +377,16 @@ def test_a_range_reaching_the_month_keeps_its_real_months_rows_and_the_stock_fla
     assert [r["month"] for r in out["rows"]] == ["2025-08", "2025-12"] and out["rows"][0]["possibly_stock_limited"] is True
     unreadable = pc.withhold_accuracy({**block, "rows": rows}, None, "/dashboard/accuracy")
     assert unreadable["rows"] == []                                                      # which month is generated is unknown: nothing is kept
+
+
+def test_the_together_range_is_withheld_with_the_band_it_is_built_from():
+    """Audit BE-N3 (2026-12-05): together_lower/upper come from the same stored bands as confidence_lower/upper, so a month
+    resting on generated sales withholds both ranges, and a month before it keeps both."""
+    body = {"forecast_trend": [
+        {"period": "2026-02", "confidence_lower": 90.0, "confidence_upper": 110.0, "together_lower": 80.0, "together_upper": 120.0},
+        {"period": "2026-04", "confidence_lower": 90.0, "confidence_upper": 110.0, "together_lower": 80.0, "together_upper": 120.0},
+    ]}
+    before, after = pc.withhold_accuracy(body, ["2026-03"], "/dashboard")["forecast_trend"]
+    assert (before["together_lower"], before["together_upper"]) == (80.0, 120.0)
+    assert [after[k] for k in ("confidence_lower", "confidence_upper", "together_lower", "together_upper")] == [None] * 4
+    assert after["accuracy_withheld"]

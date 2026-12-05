@@ -264,11 +264,11 @@ const ReorderReviewDrawer = ({
               being cut, the aggregate 3-week rule (stage 2) and then the
               weights (stage 3) pick who comes up short. */}
           <p className="reorder-why-intro">
-            The order plan orders each SKU up to its target stock, net of what is already on hand. Only when the supplier
+            The order plan orders each SKU the month&apos;s forecast plus enough to end the month at its target stock, minus what is already on hand. Only when the supplier
             allocation can&apos;t cover every SKU does it cut, taking the rest of the target first, then safety stock,
             and this month&apos;s demand last. Which SKUs take the cut is decided
             {coverRuleDecides
-              ? <> first by SSM&apos;s {inputs.target_weeks ?? 3}-week stock rule (below), then by these weights:</>
+              ? <> first by SSM&apos;s {inputs.target_weeks != null ? `${inputs.target_weeks}-week ` : ''}stock rule (below), then by these weights:</>
               : <> by these weights:</>}
           </p>
           {/* Single 100%-stacked bar — these three weights are shares of one
@@ -326,11 +326,11 @@ const ReorderReviewDrawer = ({
             warehouse capacity.
             {coverRuleDecides
               ? <>
-                  {' '}SSM&apos;s {inputs.target_weeks ?? 3}-week rule asks that the stock left at month end of the SKUs
-                  in this plan — not the whole warehouse — be worth at least {inputs.target_weeks ?? 3} weeks of their
+                  {' '}SSM&apos;s {inputs.target_weeks != null ? `${inputs.target_weeks}-week ` : ''}rule asks that the stock left at month end of the SKUs
+                  in this plan — not the whole warehouse — be worth at least {inputs.target_weeks != null ? `${inputs.target_weeks} weeks` : 'the rule’s weeks'} of their
                   sales, at last purchase price; the plan keeps it where the allocation allows.
                 </>
-              : <> SSM&apos;s {inputs.target_weeks ?? 3}-week rule is built into each SKU&apos;s target stock as a floor.</>}
+              : <> SSM&apos;s {inputs.target_weeks != null ? `${inputs.target_weeks}-week ` : ''}rule is built into each SKU&apos;s target stock as a floor.</>}
             {lpModel?.inputs_are_placeholders && ' These inputs are placeholders until SSM confirms them.'}
           </p>
           {/* Methods that set this quantity, said beside it (Technical Adviser,

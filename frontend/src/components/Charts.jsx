@@ -35,7 +35,7 @@ import { CardLede, HowMeasured } from './ui/cardParts';
 import ForecastTestedChart from './ForecastTestedChart';
 import { COMPARISON_LINE, FORECAST_LINE, LINE_TYPE, LineShade, SHADE_ONLY, SOLID_LINE, ZONE_Z_INDEX, lineHoverDot, useLineShadeId } from './ui/lineDesign';
 import {
-  CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarFactorText, calendarSignoffText, calendarYearsText,
+  calendarFactorText, calendarSignoffText, calendarYearsText,
 } from '../utils/calendarAdjustment';
 import './Charts.css';
 import { LABEL_SALES, coverWeeks, weeklyFromSales } from '../utils/threeWeekRule';
@@ -401,7 +401,6 @@ const plainPeriod = (period) => formatAxisPeriod(period).replace(' · ', ' ');
 // renamed 2026-10-02 so the legend, tooltip and table say what is plotted.
 const WEEKS_LABEL = 'Weeks of stock';
 
-
 // Sales vs Inventory Value — the dashboard's hero chart. Three layers, top to
 // bottom: the main chart, the change strips, and the month windows.
 //   The main chart shows both periods, so a month's two figures can be read
@@ -646,93 +645,6 @@ const PlotAreaReporter = ({ onChange }) => {
     if (width > 0) onChange({ x, y, width, height });
   }, [x, y, width, height, onChange]);
   return null;
-};
-
-// One change strip: a thin bar per visible month around a clearly marked zero
-// line, directly under that month on the plot. Up is a rise and down a fall, in
-// the metric's own colour: no green or red, since a rise in stock is neither good
-// nor bad by itself. A month with no percent has no bar; a change of exactly 0%
-// has a flat mark on the line, so the two can't be confused. A bar past the
-// strip's limit stops at the edge with an arrow and its real figure beside it. A
-// grey dot across the line says the figure rests on a stock count that needs
-// checking.
-const STRIP_HEIGHT = 48;
-const STRIP_REACH = 20;
-// A view with one metric: its strip also takes the room of the second row (that
-// row's name line and plot), so the panel, and the plot above it, keep their height
-// in every view.
-const STRIP_SOLO_HEIGHT = 124;
-const STRIP_SOLO_REACH = 58;
-const SvsChangeStrip = ({ strip, rows, scale, left, width, activeIndex, solo = false }) => {
-  const stripHeight = solo ? STRIP_SOLO_HEIGHT : STRIP_HEIGHT;
-  const stripReach = solo ? STRIP_SOLO_REACH : STRIP_REACH;
-  const band = width / Math.max(rows.length, 1);
-  const mid = stripHeight / 2;
-  const barWidth = clamp(Math.round(band * 0.26), 5, 12);
-  const Icon = strip.icon;
-  return (
-    <div className="svs-strip">
-      <div className="svs-strip-name">
-        <span className="svs-strip-icon" aria-hidden="true"><Icon size={12} /></span>
-        {strip.label}
-        {scale && <span className="svs-strip-range">±{scale.limit}%</span>}
-      </div>
-      <div className="svs-strip-row">
-        <div className="svs-strip-ticks" style={{ width: left, height: stripHeight }} aria-hidden="true">
-          {scale && (
-            <>
-              <span style={{ top: mid - stripReach }}>+{scale.limit}%</span>
-              <span style={{ top: mid }}>0%</span>
-              <span style={{ top: mid + stripReach }}>−{scale.limit}%</span>
-            </>
-          )}
-        </div>
-        <svg
-          className="svs-strip-plot chart-grow-mid"
-          width={width}
-          height={stripHeight}
-          role="img"
-          aria-label={`${strip.label}: percentage change for each month shown, around a zero line. The exact figures are in the table view.`}
-        >
-          <line className="svs-strip-grid" x1={0} x2={width} y1={mid - stripReach} y2={mid - stripReach} />
-          <line className="svs-strip-grid" x1={0} x2={width} y1={mid + stripReach} y2={mid + stripReach} />
-          {scale && rows.map((row, i) => {
-            const pct = row.change?.[strip.key]?.pct;
-            if (pct == null) return null;
-            const cx = band * (i + 0.5);
-            const opacity = activeIndex == null || activeIndex === i ? 1 : 0.72;
-            if (pct === 0) {
-              return <rect key={row.period} className="svs-strip-zero" x={cx - barWidth / 2 - 2} y={mid - 1.5} width={barWidth + 4} height={3} rx={1} fill={strip.color} opacity={opacity} />;
-            }
-            const over = Math.abs(pct) > scale.limit;
-            const reach = over ? stripReach : Math.max(1.5, (Math.abs(pct) / scale.limit) * stripReach);
-            const up = pct > 0;
-            const tip = up ? mid - reach : mid + reach;
-            const flagged = (strip.flags || []).some((key) => row[key]);
-            const overText = `${up ? '+' : '−'}${Math.round(Math.abs(pct))}%`;
-            const overWidth = overText.length * 5.4 + 8;
-            const pillRight = cx + barWidth / 2 + 4;
-            const pillX = pillRight + overWidth > width + 8 ? cx - barWidth / 2 - 4 - overWidth : pillRight;
-            const pillY = up ? tip - 1 : tip - 11;
-            return (
-              <g key={row.period} opacity={opacity}>
-                <rect className="svs-strip-bar" x={cx - barWidth / 2} y={up ? tip : mid} width={barWidth} height={reach} rx={1.5} fill={strip.color} />
-                {over && (
-                  <>
-                    <path d={`M${cx - barWidth / 2 - 1} ${tip}L${cx + barWidth / 2 + 1} ${tip}L${cx} ${tip + (up ? -3 : 3)}Z`} fill={strip.color} />
-                    <rect className="svs-strip-pill" x={pillX} y={pillY} width={overWidth} height={12} rx={4} />
-                    <text className="svs-strip-over" x={pillX + overWidth / 2} y={pillY + 9} textAnchor="middle">{overText}</text>
-                  </>
-                )}
-                {flagged && <circle cx={cx} cy={up ? mid + 5 : mid - 5} r={2.5} fill={UNUSUAL_INK} />}
-              </g>
-            );
-          })}
-          <line className="svs-strip-zero-line" x1={0} x2={width} y1={mid} y2={mid} />
-        </svg>
-      </div>
-    </div>
-  );
 };
 
 // A month on the axis with its year under it, as the pieces chart's MonthTick draws it (2026-12-03, Kelvin: the two
@@ -3323,8 +3235,10 @@ export const PortfolioForecastWidget = ({
                       <span className="legend-line legend-line-dashed" style={{ borderTopColor: PF_FORECAST }} />
                       Forecast
                     </li>
-                    {/* The band (z = 1.645) is its design, never measured
-                        against sales; its assumption is said on hover and in
+                    {/* The band (z = 1.645) is its design; tested on past
+                        months it covered fewer (docs/MANUSCRIPT_CHANGES_2026-12-02.md
+                        section 9.4, measured 2026-12-02; corrected 2026-12-05,
+                        audit FC-1). Its assumption is said on hover and in
                         How this is measured. */}
                     <li className="legend-item">
                       <span className="legend-color" style={{ backgroundColor: PF_FORECAST, borderRadius: '50%' }} />
@@ -3357,7 +3271,7 @@ export const PortfolioForecastWidget = ({
             <span className="pf-evidence-label">How a model is picked</span>
             <span className="pf-evidence-value">By months of sales</span>
             <span className="pf-evidence-sub">
-              3–11 months: 3-month average · 12–23: TSB (for products that do not sell every month) · 24 or more: the machine-learning model (XGBoost) and the 3-month average, averaged.
+              Counted in months with a sale: 3–11, 3-month average · 12–23, TSB · 24 or more, the machine-learning model (XGBoost) and the 3-month average, averaged.
               Fewer than 3: a provisional average.
             </span>
           </div>
@@ -3414,7 +3328,17 @@ export const PortfolioForecastWidget = ({
             rather than summed on forecasts that failed it, and the plan gives them no order.
           </p>
           {entryTest?.measure && <p>{entryTest.measure}</p>}
-          <p>The next month&apos;s likely range combines each product&apos;s own range as if their misses were independent.</p>
+          {/* Audit FC-14 (2026-12-05): the band assumes independent misses; the calendar adjustment moves every product the
+              same way, so the card also states the range if every product missed the same way at once (served). */}
+          <p>
+            The next month&apos;s likely range combines each product&apos;s own range as if their misses were independent.
+            Misses that move together, as when the calendar adjustment shifts every product the same way, make the true
+            range wider
+            {nextRow?.togetherLower != null && nextRow?.togetherUpper != null
+              ? `: if every product missed the same way at once, the likely range would be ${Math.round(nextRow.togetherLower).toLocaleString()} `
+                + `to ${Math.round(nextRow.togetherUpper).toLocaleString()} pieces.`
+              : '.'}
+          </p>
           {calendar && (
             <p>
               The {formatMonth(calendar.forecast_period)} forecast includes a calendar adjustment of {calendarFactorText(calendar)},

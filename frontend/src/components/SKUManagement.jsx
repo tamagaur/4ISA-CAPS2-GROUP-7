@@ -342,7 +342,6 @@ const SKUManagement = () => {
   // Del Monte's old sub-categories are left out (see preRegroup), so this is
   // the ABC page's Class A for the same runs.
   const categoryASKUs = skus.filter(s => s.shownCat === 'A' && !s.preRegroup).length;
-  const preRegroupA = skus.filter(s => s.cat === 'A' && s.preRegroup).length;
   // The same count split by principal, so the card says what the one number is made of
   // (Unilever SKUs and Del Monte categories are different things; 2026-11-18).
   const categoryAByPrincipal = skus.reduce((acc, s) => {

@@ -20,15 +20,17 @@ test('percent: whole from 10 up, one decimal below, never signed', () => {
 });
 
 test('the verdict says good or bad and where the difference sits', () => {
-  const more = planVsRuleVerdict({ pct: -12, above: 30, count: 108 });
-  assert.match(more, /^More stock than the rule asks, so more money is tied up\./);
+  const more = planVsRuleVerdict({ pct: -12, above: 30, count: 108, weeks: 3 });
+  // Pieces only on this card, so no money words and no why sentence (2026-12-05, audit UI-4).
+  assert.match(more, /^More stock than the rule asks\. 30 of 108/);
+  assert.doesNotMatch(more, /money|swing/);
   assert.match(more, /30 of 108 products get more than 3 weeks/);
   assert.match(more, /The other 78 get 3 weeks or less\./);
-  assert.match(planVsRuleVerdict({ pct: 5, above: 0, count: 10 }), /^Less stock .* No product gets more than 3 weeks\.$/);
+  assert.match(planVsRuleVerdict({ pct: 5, above: 0, count: 10, weeks: 3 }), /^Less stock .* No product gets more than 3 weeks\.$/);
   assert.equal(planVsRuleVerdict({ pct: 0, above: 1, count: 2 }), 'The same stock as the rule asks.');
   assert.equal(planVsRuleVerdict({ pct: null }), null);
   // Without the counts, no split sentence is invented.
-  assert.equal(planVsRuleVerdict({ pct: -1 }), 'More stock than the rule asks, so more money is tied up.');
+  assert.equal(planVsRuleVerdict({ pct: -1 }), 'More stock than the rule asks.');
 });
 
 test('a class line names its products and its own direction', () => {
@@ -56,26 +58,25 @@ test('a product missing from the count reads out of stock, whatever its urgency'
 });
 
 test('the two sides of the rule: names and the lines under their bars', () => {
-  assert.equal(sideName('above'), 'More than 3 weeks');
-  assert.equal(sideName('at_or_below'), '3 weeks or less');
+  assert.equal(sideName('above', 3), 'More than 3 weeks');
+  assert.equal(sideName('at_or_below', 3), '3 weeks or less');
   assert.deepEqual(sideLines({ sku_count: 59, target_vs_rule_pct: -18.2, safety_stock_share_pct: 52.4 }),
     ['59 products · 18% more than the rule', 'safety stock 52% of target']);
   assert.deepEqual(sideLines({ sku_count: 1, target_vs_rule_pct: 7.5, safety_stock_share_pct: null }),
     ['1 product · 7.5% less than the rule']);
 });
 
-test('the why is stated only when the safety-stock shares carry it', () => {
+test('the two-side verdict states figures only: no money words, no why sentence (2026-12-05, audit UI-4)', () => {
   const above = { key: 'above', sku_count: 59, safety_stock_share_pct: 52.4 };
   const below = { key: 'at_or_below', sku_count: 49, safety_stock_share_pct: 21.0 };
-  const v = ruleSidesVerdict({ pct: -11.8, sides: [above, below] });
-  assert.match(v, /^More stock than the rule asks, so more money is tied up\. 59 of 108 products get more than 3 weeks: /);
+  const v = ruleSidesVerdict({ pct: -11.8, sides: [above, below], weeks: 3 });
+  assert.match(v, /^More stock than the rule asks\. 59 of 108 products get more than 3 weeks: /);
   assert.match(v, /their safety stock is 52% of their target, against 21% for the other 49, which get 3 weeks or less\./);
-  assert.match(v, /sales swing most/);
-  const flat = ruleSidesVerdict({ pct: -11.8, sides: [{ ...above, safety_stock_share_pct: 20 }, below] });
-  assert.doesNotMatch(flat, /swing/);
-  assert.match(ruleSidesVerdict({ pct: -11.8, sides: [{ ...above, safety_stock_share_pct: null }, below] }),
+  assert.match(v, /which get 3 weeks or less\.$/);
+  assert.doesNotMatch(v, /money|swing/);
+  assert.match(ruleSidesVerdict({ pct: -11.8, sides: [{ ...above, safety_stock_share_pct: null }, below], weeks: 3 }),
     /59 of 108 products get more than 3 weeks\. The other 49 get 3 weeks or less\.$/);
-  assert.match(ruleSidesVerdict({ pct: 5, sides: [below] }), /No product gets more than 3 weeks\.$/);
+  assert.match(ruleSidesVerdict({ pct: 5, sides: [below], weeks: 3 }), /No product gets more than 3 weeks\.$/);
   assert.equal(ruleSidesVerdict({ pct: null, sides: [above, below] }), null);
 });
 

@@ -72,7 +72,7 @@ export const AbcStockCard = ({
       <div className="abc-cover-rows">
         {total > 0 && (
           <div className="abc-cover-row">
-            <span className="abc-cover-label">Class A</span>
+            <span className="abc-cover-label">Class A<small>{localeOrDash(total)} products</small></span>
             <div className="abc-cover-bar" role="group" aria-label="Class A by stock status">
               {bars.filter((b) => b.count > 0).map((b) => (
                 <button
@@ -92,7 +92,7 @@ export const AbcStockCard = ({
         )}
         {others.map((o) => (
           <div key={o.cat} className="abc-cover-row">
-            <span className="abc-cover-label">Class {o.cat}</span>
+            <span className="abc-cover-label">Class {o.cat}<small>{localeOrDash(o.total)} products</small></span>
             <button
               type="button"
               className="abc-cover-bar is-unchecked"
@@ -106,18 +106,60 @@ export const AbcStockCard = ({
         ))}
         {delMonteNote}
       </div>
+      {/* The bar's parts as rows (2026-12-05, Audrey: the card was half empty beside the curve): each status with its
+          products, its share of Class A and its share of sales, and under "Can't check yet" the reasons with their
+          counts. It is also the bar's legend. A status name with products opens them in the table below. */}
       {total > 0 && (
-        <div className="abc-cover-legend">
-          {bars.map((b) => (
-            <span key={b.key}><i className={`abc-cover-sw ${SWATCH[b.tone] || 'is-neutral'}`} />{word(b)}</span>
-          ))}
-        </div>
+        <table className="abc-cover-table">
+          <thead>
+            <tr>
+              <th scope="col">Class A stock status</th>
+              <th scope="col">Products</th>
+              <th scope="col">Of Class A</th>
+              <th scope="col">Of sales</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bars.map((b) => (
+              <React.Fragment key={b.key}>
+                <tr>
+                  <th scope="row">
+                    <i className={`abc-cover-sw ${SWATCH[b.tone] || 'is-neutral'}`} aria-hidden="true" />
+                    {b.count > 0 ? (
+                      <button
+                        type="button"
+                        className="abc-cover-pick"
+                        onClick={() => onSegment?.(b)}
+                        title={`${b.hover ? `${b.hover} ` : ''}Click to show them in the table below.`}
+                      >
+                        {word(b)}
+                      </button>
+                    ) : word(b)}
+                  </th>
+                  <td>{localeOrDash(b.count)}</td>
+                  <td>{pct(b.count, total)}%</td>
+                  <td>{b.shareText ?? '—'}</td>
+                </tr>
+                {(b.reasons || []).map((r) => (
+                  <tr key={r.phrase} className="is-reason">
+                    <th scope="row">{r.phrase}</th>
+                    <td>{localeOrDash(r.count)}</td>
+                    <td colSpan={2} />
+                  </tr>
+                ))}
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
       )}
       <HowMeasured>
         <p>
           Each product&apos;s latest stock count{countText ? ` (${countText.replace(/^Stock counted /, 'counted ')})` : ''} against its
           safety stock and target stock{planText ? ` from the ${planText}` : ''}, as a share of the class&apos;s products. Click a part of
-          a bar to see those products in the table below.
+          a bar, or a status name, to see those products in the table below.
+        </p>
+        <p>
+          Of sales: those products&apos; share of sales in this ranking. A product not ranked in it this time adds nothing.
         </p>
         <p>
           Can&apos;t check yet: Class A products with no target stock in the plan, or missing from the latest count (the order plan

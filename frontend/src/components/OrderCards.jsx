@@ -8,7 +8,7 @@ import { ProductListModal } from './RangeCards';
 import { CardLede, HowMeasured } from './ui/cardParts';
 import { GRID_PROPS } from './ChartZoom';
 import { LP_PRIORITY_ROWS, LP_WEIGHTS_SOURCE_NOTE } from '../utils/lpPriorities';
-import { SEMANTIC } from '../theme/colors';
+import { CHART_COLORS, SEMANTIC } from '../theme/colors';
 import { chartAnim } from '../theme/motion';
 import { formatUnits } from '../utils/formatNumber';
 import { formatCompactQty } from '../utils/formatters';
@@ -185,7 +185,7 @@ export const PlanOrdersCard = ({
                             status: adviser feedback 2026-11-17; red: 9 Nov F6), and "not counted" on hand, never a bare 0. */}
                         {r.needsReview && (
                           <span className="order-chips">
-                            <InfoTip label="Why check first" className="reorder-mini-review-tip" triggerClassName="reorder-mini-review" trigger="Check first">
+                            <InfoTip label="Why it needs review" className="reorder-mini-review-tip" triggerClassName="reorder-mini-review" trigger="Needs review">
                               {reviewReasonsSentence(r.reviewReasons)}
                             </InfoTip>
                           </span>
@@ -297,13 +297,18 @@ const sideColumns = (weeks) => [
 // preference: by_rule, the products whose target is above the rule and those at or below it, each with its product list
 // and its safety stock's share of its target (2026-12-04, Kelvin: option 2 "with both"; the live plan is Class A only,
 // so by class it is one bar); by_class when it holds more than one class; else the totals as one pair.
+// Axis titles on the chart itself (the adviser: axis titles always; 2026-12-05, audit UI-2), in the other charts' style.
+const PLAN_RULE_AXIS_TITLE = { fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel };
+
 export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = true }) => {
   const navigate = useNavigate();
   const [listKey, setListKey] = useState(null);
   const c = comparison || {};
   const rule = c.rule_stock_units ?? c.rule_safety_stock_units;
-  const has = c.lp_target_stock_units != null && rule != null;
-  const weeks = c.rule_weeks ?? 3;
+  // The rule's weeks come from the API (rule_weeks); without them the card shows its empty note rather than a number
+  // written in here (2026-12-05, audit UI-1).
+  const weeks = c.rule_weeks ?? null;
+  const has = c.lp_target_stock_units != null && rule != null && weeks != null;
   const dir = ruleDirection(c.target_vs_rule_pct);
   const sides = Array.isArray(c.by_rule) && c.by_rule.length > 0 ? c.by_rule : null;
   const byClass = Array.isArray(c.by_class) ? c.by_class : [];
@@ -328,7 +333,7 @@ export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = tru
     <div className={`chart-widget plan-rule-card${has ? '' : ' chart-widget-empty'}`}>
       <div className="chart-header">
         <div className="chart-title-area">
-          <h4>Our plan vs SSM&apos;s {weeks}-week rule, in pieces</h4>
+          <h4>{weeks != null ? `Our plan vs SSM's ${weeks}-week rule, in pieces` : "Our plan vs SSM's rule, in pieces"}</h4>
         </div>
       </div>
       {!has ? (
@@ -344,11 +349,13 @@ export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = tru
           </CardLede>
           {verdict && <p className="plan-rule-verdict">{verdict}</p>}
           <div className="plan-rule-chart">
-            <ResponsiveContainer width="100%" height={sides ? 296 : 280}>
+            <ResponsiveContainer width="100%" height={sides ? 312 : 296}>
               <BarChart data={groups} margin={{ top: 22, right: 8, bottom: 4, left: 0 }} barGap={6} barCategoryGap="28%">
                 <CartesianGrid {...GRID_PROPS} />
-                <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} height={sides ? 60 : 44} tick={<ClassTick lines={lines} />} />
-                <YAxis tickFormatter={(v) => formatCompactQty(v)} tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11, fill: '#64748B' }} />
+                <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: '#CBD5E1' }} interval={0} height={sides ? 76 : 60} tick={<ClassTick lines={lines} />}
+                  label={{ value: sides ? 'Products, grouped by their target against the rule' : groups.length > 1 ? 'ABC class' : 'Plan products', position: 'insideBottom', offset: 0, ...PLAN_RULE_AXIS_TITLE }} />
+                <YAxis tickFormatter={(v) => formatCompactQty(v)} tickLine={false} axisLine={false} width={60} tick={{ fontSize: 11, fill: '#64748B' }}
+                  label={{ value: 'Pieces', angle: -90, position: 'insideLeft', textAnchor: 'middle', ...PLAN_RULE_AXIS_TITLE }} />
                 <Tooltip cursor={{ fill: 'rgba(148,163,184,0.12)' }} content={<PlanRuleTooltip />} />
                 <Bar dataKey="rule" name={`SSM's ${weeks}-week rule`} fill={RULE_FILL} radius={[3, 3, 0, 0]} maxBarSize={44} {...chartAnim()}>
                   <LabelList dataKey="rule" position="top" formatter={(v) => formatCompactQty(v)} className="plan-rule-bar-label" />
@@ -378,7 +385,7 @@ export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = tru
           {classNote && <p className="plan-rule-foot">{classNote}</p>}
           <HowMeasured>
             <p>
-              SSM&apos;s rule is {LABEL_FORECAST} for each product (3 × the month&apos;s forecast ÷ 4.348214 weeks), from the
+              SSM&apos;s rule is {LABEL_FORECAST} for each product ({weeks} × the month&apos;s forecast ÷ 4.348214 weeks), from the
               same forecasts the plan used. The plan&apos;s target is the sales expected before the next delivery
               {cycleUnits != null ? ` (${windowDays != null ? `${windowDays.toFixed(0)} business days of forecast sales, ` : ''}${pieces(cycleUnits)})` : ''}
               {' '}plus safety stock{c.lp_safety_stock_units != null ? ` (${pieces(c.lp_safety_stock_units)})` : ''}, the buffer
@@ -427,7 +434,7 @@ export const PlanVsRuleCard = ({ comparison, emptyReason = null, canReview = tru
               rows={open.products || []}
               onOpenProduct={canReview ? (sku) => navigate(`/reorder?sku=${encodeURIComponent(sku)}`) : undefined}
               openLabel="Open the recommendation for"
-              footnote={`SSM's rule = 3 × the month's forecast ÷ 4.348214 weeks. Plan's target = the sales expected before the next delivery + safety stock. Target in weeks = the target ÷ the forecast's weekly rate.`}
+              footnote={`SSM's rule = ${weeks} × the month's forecast ÷ 4.348214 weeks. Plan's target = the sales expected before the next delivery + safety stock. Target in weeks = the target ÷ the forecast's weekly rate.`}
             />
           )}
         </>

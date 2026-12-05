@@ -34,7 +34,6 @@ import { useStaffRequests } from '../utils/useStaffRequests';
 import { sameQuantity } from '../utils/reorderRequests';
 import { formatDate, formatDateTime, formatMonth } from '../utils/formatDate';
 import { labelForPrincipal } from '../principals';
-import { decisionCounts } from '../decisionCounts';
 import { DemoOrderPlanCard } from './DemoOrderPlan';
 import { formatUnits, wholeUnits } from '../utils/formatNumber';
 import { useBrandLookup } from '../utils/useBrandLookup';
@@ -93,7 +92,6 @@ const URGENCY_RANK = { CRITICAL: 0, URGENT: 1, PLANNED: 2, 'NO DATA': 3 };
 // Fire at most this many PATCHes at once during a bulk accept — there is
 // no bulk endpoint, so this is N sequential-ish writes against Supabase.
 const BULK_CONCURRENCY = 5;
-
 
 // Accept needs no typed reason; this is the one recorded for it.
 const ACCEPT_REASON = 'Accepted the order plan\u2019s quantity as-is.';
@@ -563,29 +561,9 @@ const ReorderRecommendations = () => {
   const [pendingDismissRequest, setPendingDismissRequest] = useState(null); // the row a dismissal is asked for
   const [historyFor, setHistoryFor] = useState(null); // { id, product, sku, packSize }
 
-  // What is outstanding on the current plan. The table below holds pending rows only, so this reads the plan
-  // itself (the request CycleComparison makes too), and again after any decision lands.
-  const [decisions, setDecisions] = useState(null);
-  const [decisionsVersion, setDecisionsVersion] = useState(0);
-  const decisionLanded = useCallback(() => setDecisionsVersion((v) => v + 1), []);
-
-  useEffect(() => {
-    let cancelled = false;
-    getRecommendations({ principal, cycle: 'current' })
-      .then((res) => {
-        if (!cancelled) {
-          setDecisions({
-            status: 'ok',
-            cycle: res.planning_cycle_date || null,
-            whatIf: Boolean(res.data_mode?.outputs),
-            counts: decisionCounts(res.items || []),
-            planState: res.plan_state || null,
-          });
-        }
-      })
-      .catch(() => { if (!cancelled) setDecisions({ status: 'error' }); });
-    return () => { cancelled = true; };
-  }, [principal, attempt, dataMode, decisionsVersion]);
+  // Audit FE-2 (2026-12-05): a second GET /recommendations?cycle=current used to fill a `decisions` state that nothing
+  // read, and ran again after every decision (a full rebuild each, since a decision clears the server's cache). Removed;
+  // the plan request below is the page's one read.
 
   useEffect(() => {
     let cancelled = false;
@@ -774,18 +752,8 @@ const ReorderRecommendations = () => {
   const view = parseView(searchParams);
   const setView = (next) => setSearchParams((prev) => paramsWithView(prev, next), { replace: true });
   const [searchQuery, setSearchQuery] = useState('');
-  // The Act Now card's third row and grey line: the "Not in This Plan" list cut to
-  // that group's SKUs ('checkManually' | 'confirm'), scrolled to. The counter asks
-  // for one scroll per click.
+  // The "Not in This Plan" list cut to one group's SKUs ('checkManually' | 'confirm').
   const [notPlannedGroup, setNotPlannedGroup] = useState(null);
-  const [notPlannedScroll, setNotPlannedScroll] = useState(0);
-  useEffect(() => {
-    if (notPlannedScroll === 0) return;
-    const section = document.getElementById('reorder-notplanned');
-    if (!section) return;
-    section.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-    section.focus({ preventScroll: true });
-  }, [notPlannedScroll]);
   // The mockup's Class pills (2026-11-28): one class's rows only (each row's
   // class in the latest ABC run, as its chip shows), on top of the status view
   // and the search.
@@ -889,7 +857,6 @@ const ReorderRecommendations = () => {
   // still awaiting a decision, as the below-target count does; a row that orders nothing has none to make.
   const reviewLaterTotal = laterRows.filter(awaitsDecision);
   const reviewLaterNoOrder = laterRows.filter(ordersNothing).length;
-  const reviewLaterUnranked = reviewLaterTotal.filter((r) => r.priorityScore == null).length;
   // The table filtered from the Act Now card or the strip under it, then scrolled
   // to; or the not-planned list cut to a group.
   const [tableScroll, setTableScroll] = useState(0);
@@ -911,30 +878,17 @@ const ReorderRecommendations = () => {
     setShowReviewLater(true);
     setTableScroll((n) => n + 1);
   };
-  const openNotPlannedGroup = (group) => {
-    if (view !== 'all') setView('all'); // the list shows in the All view only
-    setSearchQuery('');
-    setNotPlannedGroup(group);
-    setNotPlannedScroll((n) => n + 1);
-  };
-  // No order needed rows the allocation cut to 0, rather than stock covering them.
-  const laterNoOrderCut = laterRows.filter((r) => ordersNothing(r) && r.shortUnits > 0).length;
-  // Rows with no stock figure in pieces at all (NO DATA), which stay unranked.
-  const noStockFigureCount = cycleRows.filter((r) => r.stock == null).length;
   // The LP plans Category A, but a cycle outlives the ABC run it was solved
   // against; GET /recommendations sends each row's tier in the latest run.
   // An aged tier (tierIsCurrent false) is display only: a carried-forward A is not Class A here.
   const notCategoryACount = cycleRows.filter((r) => r.tier !== 'A' || r.tierIsCurrent === false).length;
   // Summed in whole pieces, so the card equals the sum of the table's rows.
   const totalOrderQty = cycleRows.reduce((sum, item) => sum + (wholeUnits(item.planQty) || 0), 0);
-  // Rows the allocation couldn't fully fund (short_units > 0) — the
-  // allocation binds, so the total above is the allocation, not the need.
-  const cutCount = cycleRows.filter((item) => item.shortUnits > 0).length;
   // Rows whose suggested order is 0 pieces: 51 of the 115 in the Mar 2026 plan
   // (lp_run 10, STATE.md 2026-11-16; it was 36 of 109 under lp_run 6).
   // "115 in the plan" reads as 115 orders without this. Over the whole plan, like
   // the total beside it.
-  const { ordering: orderingCount, none: noOrderCount } = planOrderCounts(cycleRows);
+  const { ordering: orderingCount } = planOrderCounts(cycleRows);
   // The LP's own settings (backend/lp_cycle.lp_model_info), so the page's
   // account of how it cuts follows the run rather than a retyped copy.
   const lpInputs = meta?.lpModel?.inputs || {};
@@ -1019,18 +973,9 @@ const ReorderRecommendations = () => {
   if (projectedCount) countLabel = projectedLabel(projectedCount);
   else if (meta?.stockCountDate) countLabel = `counted ${formatDate(meta.stockCountDate)}`;
   else if (meta?.stockPeriod) countLabel = `${formatMonth(meta.stockPeriod)} count${meta.stockCountNote ? ' (day not recorded)' : ''}`;
-  // The opening count's day for the Act Now card ("Mar 2, 2026"), else
-  // its month; for a projected opening, the month of the count it started from.
+  // The count that opens the selected cycle's plan (or its projected opening): the not-counted label names its day.
   const openingCount = (meta?.stockCounts || [])
     .find((c) => (!selectedCycle || c.cycle === selectedCycle) && (c.available || isProjectedOpening(c))) || null;
-  const countDateText = openingCount?.counted_on && !isProjectedOpening(openingCount)
-    ? formatDate(openingCount.counted_on)
-    : openingCount?.period ? formatMonth(openingCount.period) : null;
-  // The Act Now card's header line: the count's day, or how the opening stock was got.
-  let countHeader = null;
-  if (openingCount && isProjectedOpening(openingCount)) countHeader = `Stock ${projectedLabel(openingCount)}`;
-  else if (openingCount?.counted_on) countHeader = `Stock counted ${countDateText}`;
-  else if (countDateText) countHeader = `Stock count of ${countDateText}`;
   const abcLabel = meta?.abcPeriod ? formatMonth(meta.abcPeriod) : null;
   const coverSalesLabel = meta?.coverSalesStart && meta?.coverSalesEnd
     ? `${formatMonth(meta.coverSalesStart)} – ${formatMonth(meta.coverSalesEnd)}`
@@ -1135,7 +1080,6 @@ const ReorderRecommendations = () => {
       setLocalData(prev => prev.map(item =>
         item.id === id ? { ...item, loadingAction: null, actionStatus: actionType } : item
       ));
-      decisionLanded();
       // The row itself only changes to a small status pill, which is easy to
       // miss in a long table — the toast is the actual confirmation.
       if (!silent) {
@@ -1199,7 +1143,6 @@ const ReorderRecommendations = () => {
   // applied or approved quantity change (accepted, planQty = the decided
   // quantity, which the plan total already counts) or an approved dismissal.
   const markDecided = (id, actionType, planQty) => {
-    decisionLanded();
     setLocalData((prev) => prev.map((item) => (item.id === id
       ? { ...item, loadingAction: null, actionStatus: actionType, ...(planQty != null ? { planQty } : {}) }
       : item)));
@@ -1490,7 +1433,6 @@ const ReorderRecommendations = () => {
   // Product, class, the stock bar, on hand, order, status, decision.
   const COLUMN_COUNT = 7;
 
-
   const renderRecommendationsTab = () => (
     <>
       {/* The figures for the whole cycle: the search and filters below never
@@ -1539,7 +1481,7 @@ const ReorderRecommendations = () => {
           onOpen={() => filterFromActNow('review_later')}
         />
         <KpiTile
-          label="Not counted, order waiting for a decision"
+          label="Out of stock: not counted, order waiting for a decision"
           Icon={AlertTriangle}
           iconTone="danger"
           accent={actNow.orderFirst.length > 0 ? 'danger' : null}
@@ -1595,8 +1537,6 @@ const ReorderRecommendations = () => {
           </div>
         );
       })()}
-
-
 
       {/* What each status means (2026-11-30, Reorder-v2; adviser 1:01:28): the rule behind every badge, in the
           board's four cells, and where the stock and the sales come from. */}
@@ -1800,12 +1740,12 @@ const ReorderRecommendations = () => {
             <div className="reorder-how-body">
               <div className="reorder-how-text">
                 <p className="reorder-table-note">
-                  The order plan orders each SKU up to its target stock, net of what is on hand. Only when the supplier allocation
+                  The order plan orders each SKU the month&apos;s forecast plus enough to end the month at its target stock, minus what is on hand. Only when the supplier allocation
                   can&apos;t cover every SKU does it cut some orders, and then
                   {lpInputs.cover_rule === 'per-sku'
                     ? <> the plan&apos;s cost and service weights decide which SKUs come up short.</>
                     : <>
-                        {' '}SSM&apos;s {lpInputs.target_weeks ?? 3}-week stock rule (counted over the SKUs in this plan, not the
+                        {' '}SSM&apos;s {lpInputs.target_weeks != null ? `${lpInputs.target_weeks}-week ` : ''}stock rule (counted over the SKUs in this plan, not the
                         whole warehouse) and the plan&apos;s cost and service weights decide which SKUs come up short.
                       </>}
                 </p>

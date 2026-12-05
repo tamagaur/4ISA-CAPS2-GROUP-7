@@ -1,8 +1,9 @@
 // Catches a render crash so one broken page doesn't blank the whole app.
 //
-// Two places use it: around the page outlet in DashboardLayout (keyed on the
-// path, so moving to another page clears it), and around <App/> in main.jsx
-// as the last resort. A page file that no longer exists after a deploy (an
+// Three places use it: around the page outlet in DashboardLayout (keyed on the
+// path, so moving to another page clears it), around each Dashboard tab's cards
+// (scope="tab", keyed on the tab and range; 2026-12-05, audit R1), and around
+// <App/> in main.jsx as the last resort. A page file that no longer exists after a deploy (an
 // old tab asking for a chunk Vercel has replaced) is not a bug in the page:
 // the boundary reloads once to fetch the new build, and only shows the card
 // if that reload fails too.
@@ -68,7 +69,7 @@ class ErrorBoundary extends React.Component {
         <div className="access-gate-card">
           <AlertTriangle size={26} className="access-gate-icon" aria-hidden="true" />
           <h2 className="access-gate-title">
-            {outdated ? 'This page needs the latest version of the app' : 'Something went wrong on this page'}
+            {outdated ? 'This page needs the latest version of the app' : `Something went wrong on this ${this.props.scope || 'page'}`}
           </h2>
           <p className="access-gate-text">
             {outdated

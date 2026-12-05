@@ -6,6 +6,7 @@ import { prefersReducedMotion } from '../theme/motion';
 import './ui/cardParts.css';
 import { changeTone } from '../utils/changeVerdict';
 import { straightPath } from '../utils/smoothPath';
+import { sparkSegments } from '../utils/sparkSegments';
 import { localeOrDash } from '../utils/formatNumber';
 
 // The tile's figure counts up to its served value once, in about 0.6s
@@ -183,18 +184,28 @@ export const changePill = (text, change, better) => {
 // match the mockup's KPI cards): one 2px line, 120 x 30, from the lowest
 // month to the highest, no axes, no shade and no end dot. Each point is a
 // served month; a month with no figure is not on the line.
+// Placed by month, broken at a gap (2026-12-05, audit FE-5): the line used to drop the missing months and space the
+// rest evenly, so Del Monte's uncollected months and months with no stock count vanished into one continuous line.
+// points: [{ period: 'YYYY-MM', value }] (a null value or a month left out is a gap). Without a period, a point's
+// place in the list is its slot, so a null still leaves its gap. A month alone between two gaps is a dot.
 const SPARK_W = 120;
 const SPARK_H = 30;
 export const KpiSpark = ({ points, color }) => {
-  const values = (points || []).map((p) => p.value).filter((v) => typeof v === 'number' && Number.isFinite(v));
-  if (values.length < 2) return null;
+  const { known, segments } = sparkSegments(points);
+  if (known.length < 2) return null;
+  const values = known.map((p) => p.v);
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
+  const x0 = known[0].x;
+  const width = known[known.length - 1].x - x0 || 1;
+  const at = (p) => [((p.x - x0) * SPARK_W) / width, SPARK_H - 2 - ((p.v - min) / span) * (SPARK_H - 4)];
   // Straight like every chart line (utils/smoothPath straightPath, 2026-12-03), and drawn in from the left with them.
-  const d = straightPath(values.map((v, i) => [(i * SPARK_W) / (values.length - 1), SPARK_H - 2 - ((v - min) / span) * (SPARK_H - 4)]));
+  const d = segments.filter((s) => s.length > 1).map((s) => straightPath(s.map(at))).join('');
+  const dots = segments.filter((s) => s.length === 1).map((s) => at(s[0]));
   return (
     <svg className="kpi-tile-spark" width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden="true">
-      <path d={d} pathLength="1" className="chart-draw-line" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      {d && <path d={d} pathLength="1" className="chart-draw-line" fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
+      {dots.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.75" fill={color} />)}
     </svg>
   );
 };

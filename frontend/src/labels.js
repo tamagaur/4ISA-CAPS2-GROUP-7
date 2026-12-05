@@ -94,9 +94,11 @@ export const OUT_OF_STOCK = 'Out of stock';
 export const OUT_OF_STOCK_NOT_COUNTED = 'Out of stock (not counted)';
 // The Reorder page says what happened instead (2026-12-05): which count the product is missing from, and that the plan
 // counted it as 0. `countedOn` is the opening count's day (stock_counts[].counted_on); without one, no date is named.
+// It leads with "Out of stock" (2026-12-05 night, audit FE-N1), the name the Dashboard and SKU Forecast give the same
+// state (OUT_OF_STOCK_NOT_COUNTED), so one product is not called two different things between pages.
 export const notInCountLabel = (countedOn = null) => {
   const day = formatDayMonth(countedOn);
-  return `Not in the ${day ?? 'stock'} count (counted as 0)`;
+  return `Out of stock: not in the ${day ?? 'stock'} count (counted as 0)`;
 };
 // The Reorder page's Act Now groups and their filter: in the plan and below target
 // stock (Critical or Urgent, which keep their badges and "Could run out" / "Running

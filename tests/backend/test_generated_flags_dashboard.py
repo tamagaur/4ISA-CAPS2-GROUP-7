@@ -23,6 +23,7 @@ def _stock_block(monkeypatch):
     monkeypatch.setattr(dp.marts, "stock_pieces_at", lambda _db, m, _who: COUNTS.get(m))
     monkeypatch.setattr(dp, "unusual_stock_snapshots", lambda _who, ms: {m: "unusually high" for m in ms if m == "2026-02"})
     monkeypatch.setattr(dp, "partial_stock_counts", lambda _who, ms: {})
+    monkeypatch.setattr(dp, "count_pack_size_coverage", lambda _db, m: None)   # AN-6's read, tested in test_dashboard_pieces
     return dp.stock_pieces(None, "unilever", "2026-03")
 
 

@@ -120,7 +120,7 @@ python -m scripts.compute_review_flags --calendar-factor --write
 GET /recommendations serves these flags, and a person must confirm a flagged row before accepting it. The flags are tied to the forecast they scored, so a forecast rerun leaves them stale (`planning_stale`, migration 0061) until this runs. The plan does not read them, so the order against step 9 does not change any quantity.
 
 - `--calendar-factor` must match step 7. Without it the script stops at its reproduce check and writes nothing.
-- **`scripts/run_month.py` does not run this step.** Run it by hand after that command's plan stage, before anyone reads the review.
+- **`scripts/run_month.py` runs this step** (since 2026-12-03; its `review_flags` step), after its plan stage, with `--calendar-factor` when the run has it on. It is optional there: if it fails, the run reports it and the plan stands. Run it by hand only after a forecast rerun outside `run_month`.
 - On the practice copy it refuses generated sales (`demand frame contains is_demo=true rows`), so the local demo does not run it for the new month.
 - Run here on the existing 2026-03 cycle: 64 of 189 flagged, as on live. Not yet run on a new month.
 

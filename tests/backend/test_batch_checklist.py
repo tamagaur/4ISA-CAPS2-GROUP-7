@@ -323,6 +323,18 @@ def test_where_a_job_stopped(line, stage):
     assert bc.parse_steps([line])[1] == stage
 
 
+@pytest.mark.parametrize("before", [
+    "[load] rollback point saved: 52 tables copied, 60 fingerprinted (ssm_checkpoint)",
+    "[load] 2026-04 was started earlier: its rollback point is kept, the load continues",
+])
+def test_a_refusal_after_the_rollback_point_is_not_before_any_change(before):
+    # Audit ETL-6 (2026-12-05): the page said "stopped before changing anything" here, though the rollback point existed.
+    lines = ["[load] running: 2026-04 (180 products, read from a date column)", before,
+             "REFUSED: some waiting orders could not be accepted, so the month was not loaded."]
+    assert bc.parse_steps(lines)[1] == "after_rollback_point"
+    assert bc.parse_steps(["[load] running: 2026-04 (180 products)", "REFUSED: x"])[1] == "preflight"
+
+
 # ---- how the run ended ---------------------------------------------------------------------------------------------------
 
 JOB = {"id": "j1", "kind": "plan", "month": "2026-03", "started_at": "s", "finished_at": "f"}

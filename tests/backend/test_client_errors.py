@@ -156,3 +156,29 @@ def test_no_route_takes_year_zero_as_a_period():
 def test_year_zero_is_a_422_on_the_routes_that_500ed(admin, path):
     resp = admin.get(f"{path}?principal=unilever&period=0000-01")
     assert resp.status_code == 422, path
+
+
+# ── body size (audit BE-1, 2026-12-05) ──────────────────────────────────────────────────────────────────────
+def test_a_json_body_over_the_cap_is_a_413_before_it_is_parsed(client, monkeypatch):
+    """Refused on its stated length, before json.loads and before the route (NoDatabase would raise)."""
+    import types
+    from backend import input_guard
+    parsed = []
+    # Only the guard's own json is replaced (the client still reads the answer with the real one).
+    monkeypatch.setattr(input_guard, "json", types.SimpleNamespace(loads=lambda *a, **k: parsed.append(1)))
+    big = b'{"email": "a@b.c", "password": "' + b"x" * (input_guard.MAX_JSON_BODY_BYTES + 10) + b'"}'
+    resp = client.post("/auth/login", content=big, headers={"content-type": "application/json"})
+    assert resp.status_code == 413 and "too large" in resp.json()["detail"]
+    assert parsed == []
+
+
+def test_a_large_body_with_no_content_type_is_refused_too(client):
+    from backend import input_guard
+    big = b"[" + b"{}," * (input_guard.MAX_JSON_BODY_BYTES // 3 + 10) + b"{}]"
+    resp = client.post("/auth/login", content=big)
+    assert resp.status_code == 413
+
+
+def test_a_body_under_the_cap_still_reaches_the_route(client):
+    resp = client.post("/auth/login", json={"email": "someone@ssmcapstone.com", "password": "x" * 1000})
+    assert resp.status_code != 413

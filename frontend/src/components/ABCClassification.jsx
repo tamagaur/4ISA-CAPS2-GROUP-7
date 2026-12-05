@@ -740,17 +740,20 @@ const ABCClassification = () => {
       const share = rows.filter((d) => d.isCurrent).reduce((sum, d) => sum + d.revPct, 0);
       const shareText = share > 0 && share < 0.5 ? 'under 1%' : `${Math.round(share)}%`;
       let hover = bar.hover;
+      // Why a top seller can't be checked, one entry per reason with its count (the stock card lists them under
+      // "Can't check yet", 2026-12-05).
+      let reasons = [];
       if (bar.key === 'CANT_CHECK') {
         // "12 forecast not reliable yet · 3 not enough sales history · 29 not in the stock count"
-        const reasons = new Map();
+        const byPhrase = new Map();
         rows.filter((d) => d.status === 'NO ROP').forEach((d) => {
           const phrase = noTargetPhrase(d.noTargetCode);
-          reasons.set(phrase, (reasons.get(phrase) || 0) + 1);
+          byPhrase.set(phrase, (byPhrase.get(phrase) || 0) + 1);
         });
-        const parts = [...reasons.entries()].sort((a, b) => b[1] - a[1]).map(([phrase, n]) => `${localeOrDash(n)} ${phrase}`);
+        reasons = [...byPhrase.entries()].sort((a, b) => b[1] - a[1]).map(([phrase, count]) => ({ phrase, count }));
         const notCounted = rows.filter((d) => d.status === 'NO DATA').length;
-        if (notCounted > 0) parts.push(`${localeOrDash(notCounted)} not in the stock count`);
-        hover = parts.length ? parts.join(' · ') : null;
+        if (notCounted > 0) reasons.push({ phrase: 'not in the stock count', count: notCounted });
+        hover = reasons.length ? reasons.map((r) => `${localeOrDash(r.count)} ${r.phrase}`).join(' · ') : null;
       }
       return {
         ...bar,
@@ -762,6 +765,7 @@ const ABCClassification = () => {
         // with the share printed beside it).
         widthPct: shareBarWidth(share),
         hover,
+        reasons,
       };
     });
     return bars;
@@ -951,9 +955,12 @@ const ABCClassification = () => {
   );
   // How brands and categories are grouped: in "About these numbers" and
   // behind the brand section's "?" (2026-11-06), one text for both.
-  // The concentration card's "i" (2026-11-30): how the classes are cut, in one line.
-  const groupingNote = 'Products are sorted by pesos sold, best first; Class A are the ones that make the first 80% of '
-    + 'sales, Class B the next 15%, Class C the rest.';
+  // The concentration card's "i" (2026-11-30): how the classes are cut, in one line. The cut-offs are the run's own
+  // (GET /abc rules), not typed in (2026-12-05); before the answer arrives it names no figure.
+  const groupingNote = rules
+    ? `Products are sorted by pesos sold, best first; Class A are the ones that make the first ${asPct(rules.tier_a_cutoff, 0)} of `
+      + `sales, Class B the next ${asPct(rules.tier_b_cutoff - rules.tier_a_cutoff, 0)}, Class C the rest.`
+    : 'Products are sorted by pesos sold, best first, and grouped into Class A, B and C by their running share of sales.';
   const groupingText = rules ? (
     <>
       &ldquo;What drives sales&rdquo; ranks brands (or categories) by sales the same way as products. The
@@ -1332,6 +1339,8 @@ const ABCClassification = () => {
               aSalesShare={tierSummary.find((t) => t.tier === 'A')?.revenue_share_total ?? null}
               bProductShare={tierSummary.find((t) => t.tier === 'B')?.sku_share ?? null}
               bSalesShare={tierSummary.find((t) => t.tier === 'B')?.revenue_share_total ?? null}
+              aCutoff={rules?.tier_a_cutoff ?? null}
+              bCutoff={rules?.tier_b_cutoff ?? null}
               noun={rowNoun.many}
               windowText={windowText}
             />

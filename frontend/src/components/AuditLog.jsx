@@ -219,10 +219,15 @@ const csvCell = (v) => {
 };
 
 const loadAll = () => getAuditLog({ limit: API_MAX_LIMIT });
+// The changes list reads its own entries with the sign-in actions left out by the server (audit FE-3, 2026-12-05): from
+// one read of every kind, sign-ins pushed changes out of the newest 1,000 that search and the export cover. The
+// backend's exclude_action was there for this and was never sent. The tiles and the Sign-ins filter read loadAll.
+const loadChanges = () => getAuditLog({ excludeActions: [...SIGN_IN_SET], limit: API_MAX_LIMIT });
 
 const AuditLog = () => {
   const users = useSection(loadUsers);
   const log = useSection(loadAll);
+  const changesLog = useSection(loadChanges);
   const [periodDays, setPeriodDays] = useState(30);
   const [filter, setFilter] = useState('changes');
   const [query, setQuery] = useState('');
@@ -264,10 +269,14 @@ const AuditLog = () => {
     ? `${shortDay(days[hoverDay].date)}: ${entriesText(days[hoverDay].count)}`
     : busiest ? `Busiest: ${shortDay(busiest.date)}, ${entriesText(busiest.count)}` : 'No entries in this period';
 
-  // The log under its filter and search, newest first.
+  // The log under its filter and search, newest first: sign-ins from the whole log, every other kind from the changes read.
+  const listLog = filter === 'signin' ? log : changesLog;
+  // At the cap, older entries were not read: search, the filters and the export say from when they cover.
+  const listOldest = listLog.items.length ? listLog.items[listLog.items.length - 1].created_at : null;
+  const listCapped = listLog.items.length >= API_MAX_LIMIT;
   const q = query.trim().toLowerCase();
   const filterTest = (FILTERS.find((f) => f.key === filter) || FILTERS[0]).test;
-  const filtered = entries.filter((e) => filterTest(kindOf(e.action)) && (!q || [
+  const filtered = listLog.items.filter((e) => filterTest(kindOf(e.action)) && (!q || [
     e.user_name, e.user_email, actionLabel(e.action), e.action, e.details,
   ].some((t) => String(t || '').toLowerCase().includes(q))));
   const rows = filtered.slice(0, shown);
@@ -404,7 +413,7 @@ const AuditLog = () => {
         <section className="audit-card audit-log-card" aria-labelledby="audit-log-heading">
           <div className="audit-card-head">
             <h3 id="audit-log-heading" className="audit-card-title">The log</h3>
-            {!log.loading && !log.error && (
+            {!listLog.loading && !listLog.error && (
               <span className="audit-card-hint">
                 {`${rows.length.toLocaleString()} of ${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'entry' : 'entries'}`}
                 {rowsSpan ? `, ${rowsSpan}` : ''}
@@ -435,13 +444,18 @@ const AuditLog = () => {
                 </button>
               ))}
             </div>
-            <button type="button" className="audit-pill audit-export" onClick={exportCsv} disabled={log.loading || Boolean(log.error) || filtered.length === 0}>
+            <button type="button" className="audit-pill audit-export" onClick={exportCsv} disabled={listLog.loading || Boolean(listLog.error) || filtered.length === 0}>
               <Download size={13} aria-hidden="true" />
               Export CSV
             </button>
           </div>
-          <SectionStatus loading={log.loading} error={log.error} label="the log" columns={4} rows={6} onRetry={log.retry} />
-          {!log.loading && !log.error && (
+          {!listLog.loading && !listLog.error && listCapped && (
+            <p className="audit-cap-note" role="note">
+              {`Only the newest ${API_MAX_LIMIT.toLocaleString()} ${filter === 'signin' ? 'entries' : 'changes'} are read, the most one request returns, so search, the filters and the export cover ${listOldest ? `${formatDateTime(listOldest)} onward` : 'those entries only'}.`}
+            </p>
+          )}
+          <SectionStatus loading={listLog.loading} error={listLog.error} label="the log" columns={4} rows={6} onRetry={listLog.retry} />
+          {!listLog.loading && !listLog.error && (
             <div className="audit-table-wrapper">
               <table className="audit-table audit-table-stack audit-log-table">
                 <thead>
@@ -472,7 +486,7 @@ const AuditLog = () => {
               </table>
             </div>
           )}
-          {!log.loading && !log.error && filtered.length > rows.length && (
+          {!listLog.loading && !listLog.error && filtered.length > rows.length && (
             <div className="audit-load-more">
               <button type="button" className="audit-pill" onClick={() => setShown((n) => n + RECENT_CHANGES_LIMIT)}>
                 Show {Math.min(RECENT_CHANGES_LIMIT, filtered.length - rows.length)} more

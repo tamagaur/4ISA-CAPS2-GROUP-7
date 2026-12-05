@@ -73,6 +73,20 @@ export function changeCause(item) {
   return null;
 }
 
+// The headline's short "why" (2026-12-05 night, Audrey: the shortened headline, keeping the adviser's B1 "price-driven or
+// quantity-driven?"): a few words from changeCause, no figures (the row's Pieces, Pesos and Price/pc columns carry
+// them). '' when there is nothing to say (no pieces served, as for Del Monte).
+export function causeShort(item) {
+  const cause = changeCause(item);
+  if (!cause) return '';
+  if (cause.kind === 'no_sale_now') return 'no sale this period';
+  if (cause.kind === 'no_sale_before') return 'no sale a year earlier';
+  if (cause.kind === 'returns') return 'price not comparable: returns met or exceeded sales';
+  if (cause.driver === 'quantity') return `mostly ${item.pieces > item.compare_pieces ? 'more' : 'fewer'} pieces sold`;
+  if (cause.driver === 'price') return `mostly a ${cause.now > cause.before ? 'higher' : 'lower'} price per piece`;
+  return 'pieces and price moved about equally';
+}
+
 // A price per piece in pesos, to the centavo: ₱69.44.
 export function pesoPrice(v) {
   if (!finite(v)) return '—';

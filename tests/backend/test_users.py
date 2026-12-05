@@ -53,6 +53,7 @@ class FakeSession:
     def __init__(self, users):
         self.users = users
         self.committed = False
+        self.rolled_back = False
         self.revoked: list[int] = []  # user_ids whose sessions were ended
         self.audit: list[dict] = []
         self.tokens: list[dict] = []
@@ -123,6 +124,9 @@ class FakeSession:
 
     def commit(self):
         self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
 
     def close(self):
         pass
@@ -314,6 +318,38 @@ def test_update_user_email_conflict_ignores_capitalisation(client):
         "/users/2", json={"email": "Admin@SSMcapstone.com"}, headers=admin_headers()
     )
     assert resp.status_code == 409
+
+
+def _update_fails(session, monkeypatch, outcome):
+    """The UPDATE itself meets what the checks before it could not see (audit BE-9, 2026-12-05)."""
+    real = session.execute
+
+    def execute(stmt, params=None):
+        if " ".join(str(stmt).split()).startswith("UPDATE users SET"):
+            return outcome()
+        return real(stmt, params)
+
+    monkeypatch.setattr(session, "execute", execute)
+
+
+def test_a_concurrent_edit_to_the_same_email_gets_409_not_500(client, session, monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+
+    def unique_index_wins():
+        raise IntegrityError("UPDATE users", {}, Exception("users_email_lower_key"))
+
+    _update_fails(session, monkeypatch, unique_index_wins)
+    resp = client.patch("/users/2", json={"email": "new@ssmcapstone.com"}, headers=admin_headers())
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "A user with this email already exists."
+    assert session.rolled_back and not session.committed and session.audit == []
+
+
+def test_a_user_deleted_mid_edit_gets_404_not_500(client, session, monkeypatch):
+    _update_fails(session, monkeypatch, lambda: FakeResult(row=None))
+    resp = client.patch("/users/2", json={"full_name": "Gone"}, headers=admin_headers())
+    assert resp.status_code == 404
+    assert session.rolled_back and not session.committed
 
 
 def test_a_user_may_change_the_case_of_their_own_email(client):

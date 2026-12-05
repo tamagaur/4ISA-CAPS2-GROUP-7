@@ -117,7 +117,10 @@ const AbcRangeView = ({ startPeriod, endPeriod, principal, initialClass = null, 
   useEffect(() => { setPage(1); }, [classFilter, query, key]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+  // Clamped in the render (audit FE-9, 2026-12-05): the reset above runs after it, so for one render a narrower filter
+  // sliced past the end and "Showing x-y of z" was out of range.
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const label = pareto?.label || 'the selected range';
   const multi = blocks.length > 1;
   const allCategories = blocks.length > 0 && blocks.every((b) => b.grain === 'category');
@@ -348,7 +351,7 @@ const AbcRangeView = ({ startPeriod, endPeriod, principal, initialClass = null, 
           </tbody>
         </table>
         <Pagination
-          currentPage={page}
+          currentPage={currentPage}
           totalPages={totalPages}
           totalItems={filtered.length}
           pageSize={pageSize}

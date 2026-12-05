@@ -659,6 +659,26 @@ def test_an_admin_rolls_a_month_back_and_is_told_what_else_goes(live, client, mo
     assert kind == "rollback" and cmd[cmd.index("--month") + 1] == "2026-03" and "--yes" in cmd and "--target-public" in cmd
 
 
+def test_no_rollback_starts_when_its_audit_entry_cannot_be_written(live, client, monkeypatch):
+    """Audit BE-6 (2026-12-05): the Started entry is written first; if it cannot be, nothing starts (503)."""
+    app.dependency_overrides[get_current_user] = _admin
+    monkeypatch.setattr(mb, "read_loaded", lambda: _loaded("2026-03"))
+    monkeypatch.setattr(mb, "audit_event", lambda action, details, user: False)
+    res = client.post("/batch/rollback", json={"month": "2026-03", "confirm": True})
+    assert res.status_code == 503 and res.json()["code"] == "audit_unavailable"
+    assert live == []
+
+
+def test_the_started_entry_is_written_before_the_job_starts(live, client, monkeypatch):
+    order = []
+    app.dependency_overrides[get_current_user] = _admin
+    monkeypatch.setattr(mb, "read_loaded", lambda: _loaded("2026-03"))
+    monkeypatch.setattr(mb, "audit_event", lambda action, details, user: order.append(action) or True)
+    monkeypatch.setattr(mb.JOB, "start", lambda kind, cmd, *a, **k: order.append(kind))
+    assert client.post("/batch/rollback", json={"month": "2026-03", "confirm": True}).status_code == 202
+    assert order == ["Month Rollback Started", "rollback"]
+
+
 def test_a_rollback_needs_confirmation_and_a_rollback_point(live, client, monkeypatch):
     app.dependency_overrides[get_current_user] = _admin
     monkeypatch.setattr(mb, "read_loaded", lambda: _loaded("2026-04"))

@@ -579,3 +579,6 @@
   .audit-search { max-width: none; }
   .audit-page .audit-card .audit-table-wrapper { margin: 0 -22px; }
 }
+
+/* The log's read cap, beside the table and the export (2026-12-05, audit FE-3). */
+.audit-cap-note { margin: 2px 0 10px; font-size: 12.5px; line-height: 1.5; color: #64748B; }

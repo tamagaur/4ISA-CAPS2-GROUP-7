@@ -26,6 +26,7 @@ def fake_marts(monkeypatch):
         return max(earlier) if earlier else None
     monkeypatch.setattr(marts, "stock_period_at_or_before", at_or_before)
     monkeypatch.setattr(dashboard_pieces, "unusual_stock_snapshots", lambda who, periods: {})
+    monkeypatch.setattr(dashboard_pieces, "count_pack_size_coverage", lambda db, period: {"products": 300, "no_pack_size": 0})
     return sold, counts
 
 
@@ -47,8 +48,20 @@ def test_a_count_flagged_unusual_is_never_the_point_compared_with(fake_marts, mo
 def test_sold_pieces_compare_with_the_month_before_and_a_year_earlier(fake_marts):
     out = dashboard_pieces.sold_pieces(None, "unilever", "2026-02", "real")
     assert out["available"] and out["pieces"] == 268400.0 and out["better"] == "up"
-    assert (out["previous"]["label"], out["previous"]["change_pct"]) == ("Jan 2026", -6.2)
-    assert (out["year_ago"]["label"], out["year_ago"]["change_pct"]) == ("Feb 2025", 4.4)
+    # Per day (audit AN-2, 2026-12-05): 268,400 / 28 against 286,200 / 31 is +3.8%; the raw totals' -6.2% was the day count.
+    assert (out["previous"]["label"], out["previous"]["change_pct"]) == ("Jan 2026", 3.8)
+    assert (out["year_ago"]["label"], out["year_ago"]["change_pct"]) == ("Feb 2025", 4.4), "28 days each, as before"
+    assert (out["days"], out["previous"]["days"], out["change_basis"]) == (28, 31, "per_day")
+
+
+def test_flat_daily_sales_read_the_same_from_january_to_february(monkeypatch):
+    """Audit AN-2's check: 1,000 pieces a day every day is no change, whatever the month's length."""
+    monkeypatch.setattr(marts, "pieces_by_period", lambda db, periods, who, mode="real": {
+        p: 1000.0 * dashboard_pieces._days(p) for p in periods})
+    out = dashboard_pieces.sold_pieces(None, "unilever", "2026-02", "real")
+    assert out["previous"]["change_pct"] == 0.0 and out["year_ago"]["change_pct"] == 0.0
+    leap = dashboard_pieces.sold_pieces(None, "unilever", "2025-02", "real")   # against Feb 2024's 29 days
+    assert (leap["year_ago"]["days"], leap["year_ago"]["change_pct"]) == (29, 0.0)
 
 
 def test_a_month_with_no_pieces_is_null_with_a_reason_never_zero(fake_marts):
@@ -72,6 +85,21 @@ def test_the_year_ago_stock_point_is_that_months_count_or_says_there_is_none(fak
     assert (out["previous"]["label"], out["previous"]["change_pct"]) == ("Jan 2026", 3.4)
     assert out["year_ago"]["pieces"] is None and out["year_ago"]["reason"] == "No count for Feb 2025"
     assert out["better"] is None and "D2b" in out["better_note"], "no direction until the team picks the rule"
+
+
+def test_the_stock_tile_says_how_many_counted_products_have_no_pack_size(fake_marts, monkeypatch):
+    """Audit AN-6 (2026-12-05): the pieces total leaves out a product with no pack size; the tile says how many, and says
+    nothing extra when none is left out."""
+    whole = dashboard_pieces.stock_pieces(None, "unilever", "2026-02")
+    assert (whole["products_in_count"], whole["products_no_pack_size"], whole["no_pack_size_note"]) == (300, 0, None)
+    monkeypatch.setattr(dashboard_pieces, "count_pack_size_coverage", lambda db, period: {"products": 1300, "no_pack_size": 12})
+    out = dashboard_pieces.stock_pieces(None, "unilever", "2026-02")
+    assert out["products_no_pack_size"] == 12
+    assert out["no_pack_size_note"] == ("12 of 1,300 products in the Feb 2026 count have no pack size on file, "
+                                       "so they are left out of this total.")
+    monkeypatch.setattr(dashboard_pieces, "count_pack_size_coverage", lambda db, period: None)
+    unknown = dashboard_pieces.stock_pieces(None, "unilever", "2026-02")
+    assert unknown["products_no_pack_size"] is None and unknown["no_pack_size_note"] is None
 
 
 def test_the_headline_stock_is_the_months_own_count_never_an_earlier_one(fake_marts):
@@ -139,6 +167,23 @@ def test_the_rule_series_sums_above_and_below_product_by_product(monkeypatch):
     assert (pt["products_above"], pt["products_below"]) == (1, 1)
     assert pt["outside_set"] == {"products": 0, "pieces": 0.0}
     assert out["rule_definition"]["key"] == "sales"
+
+
+def test_a_product_netting_below_zero_has_a_rule_of_zero_not_less(monkeypatch):
+    """Audit AN-5 (2026-12-05): returns that outrun a month's sales give that product no rule, never a negative one."""
+    monkeypatch.setattr(marts, "product_sales", lambda db, s, e, who, mode="real": [
+        {"product_key": 1, "period": "2026-02", "pieces": 40.0, "estimated": False},
+        {"product_key": 2, "period": "2026-02", "pieces": -20.0, "estimated": False}])
+    monkeypatch.setattr(marts, "pieces_by_period", lambda db, periods, who, mode="real": {p: 20.0 for p in periods})
+    monkeypatch.setattr(marts, "stock_period_at_or_before", lambda db, end, scope: end)
+    monkeypatch.setattr(marts, "stock_pieces_by_product", lambda db, p, keys: {1: 100.0, 2: 10.0})
+    monkeypatch.setattr(marts, "stock_pieces_at", lambda db, p, who: 110.0)
+    monkeypatch.setattr(dashboard_pieces, "unusual_stock_snapshots", lambda who, periods: {})
+    monkeypatch.setattr(dashboard_pieces.batch, "first", lambda db, sql, params=None: {"products": 0, "pieces": None})
+    pt = dashboard_pieces.stock_rule_series(None, "unilever", ["2026-02"], "real")["points"][0]
+    assert pt["rule"] == 30.0, "product 1's 3 weeks of 40 over Feb's 4 weeks, plus 0 for product 2 (was 30 - 15 = 15)"
+    assert (pt["above_rule"], pt["below_rule"]) == (80.0, 0.0), "product 2's 10 pieces are 10 above 0, not 25 above -15"
+    assert (pt["products_above"], pt["products_below"]) == (2, 0)
 
 
 def test_a_month_with_no_sales_recorded_has_no_rule_never_zero(monkeypatch):

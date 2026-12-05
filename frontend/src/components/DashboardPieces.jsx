@@ -188,7 +188,7 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null, lates
         {p.above_rule != null && <span>Above the rule, product by product <b>{pcs(p.above_rule)}</b></span>}
         {p.below_rule != null && <span>Below the rule, product by product <b>{pcs(p.below_rule)}</b></span>}
         {cover != null && (
-          <p className="pieces-tip-note">{cover.toFixed(1)} weeks of cover · {cover > series.policy_weeks ? 'above the rule: money tied up' : 'under the rule: could run out'}</p>
+          <p className="pieces-tip-note">{cover.toFixed(1)} weeks of cover · {cover > series.policy_weeks ? `above SSM's ${series.policy_weeks}-week rule: cash held in stock` : `below SSM's ${series.policy_weeks}-week rule: may run short`}</p>
         )}
         {p.unusual && <p className="pieces-tip-note pieces-tip-warn">Count flagged: {p.unusual}</p>}
         {p.partial && <p className="pieces-tip-note pieces-tip-warn">{p.partial}</p>}
@@ -207,7 +207,7 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null, lates
           in each month's tooltip. */}
       {last && last.above_rule != null && last.below_rule != null ? (
         <CardLede num={`+${qty(last.above_rule)} pcs`}>
-          above SSM&apos;s {series.policy_weeks}-week rule (money tied up) and <strong>−{qty(last.below_rule)} pcs</strong> below it (could run out) in {last.label}, counted product by product{last.unusual ? ' · count flagged' : ''}
+          above SSM&apos;s {series.policy_weeks}-week rule (cash held in stock) and <strong>−{qty(last.below_rule)} pcs</strong> below it (may run short) in {last.label}, counted product by product{last.unusual ? ' · count flagged' : ''}
         </CardLede>
       ) : vsRule != null ? (
         <CardLede num={`${qty(last.stock)} pcs`}>
@@ -299,7 +299,7 @@ export const PiecesStockCard = ({ series, caveat = null, pesosView = null, lates
       <HowMeasured>
         <p>Pieces sold: each month&apos;s net pieces (sales minus returns), Unilever products. Stock on hand: the month-end count in pieces; a product missing from the count reads 0, as the plan reads it. A month with no count has no stock point.</p>
         <p>SSM&apos;s rule: {series.rule_basis} Products counted: {series.products_basis} ({series.products?.toLocaleString()} products).</p>
-        <p>Pieces = the selling unit SSM records; sizes differ by product. Above the line is money tied up (unless there is a reason, such as stocking up before December); below it, less than {series.policy_weeks} weeks of sales on hand.</p>
+        <p>Pieces = the selling unit SSM records; sizes differ by product. Above the line is cash held in stock (unless there is a reason, such as stocking up before December); below it, less than {series.policy_weeks} weeks of sales on hand. This line is SSM&apos;s rule on each month&apos;s own sales. The Could run out tile measures against safety stock and the More than needed tile against the plan&apos;s need, so a product can be below this line without being below its safety stock.</p>
         {caveat && <p>Stock and sales come from different places: {caveat}.</p>}
       </HowMeasured>
     </Card>
@@ -342,6 +342,8 @@ const GAP_STATUS = {
 const gapStatus = (row, byPlan) => GAP_STATUS[byPlan ? 'plan' : 'rule'][byPlan ? row.status : row.status_rule] || null;
 // Fixed column shares (the product column takes the rest), the class centred and the status read from the left, so the
 // figures line up down every page (2026-12-04, Audrey: "everything aligned and even").
+// The rule's name with its weeks from the API (policy_weeks); without them, no number is written in (2026-12-05, audit UI-1).
+const ruleWords = (weeks) => (weeks != null ? `SSM’s ${weeks}-week rule` : 'SSM’s weeks-of-stock rule');
 const gapColumns = (byPlan, policyWeeks) => [
   { key: 'class', label: 'ABC class', width: '10%', align: 'center', render: (r) => (r.class ? `Class ${r.class}` : '—') },
   {
@@ -356,7 +358,7 @@ const gapColumns = (byPlan, policyWeeks) => [
   },
   byPlan
     ? { key: 'need', label: 'Required on hand', sub: 'forecast + target', width: '15%', render: (r) => `${pcs(r.need)} pcs` }
-    : { key: 'rule', label: `SSM’s ${policyWeeks}-week rule`, sub: LABEL_FORECAST, width: '15%', render: (r) => `${pcs(r.rule)} pcs` },
+    : { key: 'rule', label: ruleWords(policyWeeks), sub: LABEL_FORECAST, width: '15%', render: (r) => `${pcs(r.rule)} pcs` },
   { key: 'gap', label: 'Difference', width: '12%', render: (r) => signedGapPcs(byPlan ? r.gap_plan : r.gap_rule) },
   {
     key: 'status', label: 'Status', width: '15%', align: 'left',
@@ -366,7 +368,7 @@ const gapColumns = (byPlan, policyWeeks) => [
     },
   },
 ];
-export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel = null, planLabel = null, countOn = null, countFlag = null }) => {
+export const HowFarOffCard = ({ gaps, policyWeeks = null, caveat = null, countLabel = null, planLabel = null, countOn = null, countFlag = null }) => {
   const [against, setAgainst] = useState('plan');
   // Held here, not in the bars, so the "See all" list follows the sort on screen.
   const [sort, setSort] = useState('size');
@@ -416,7 +418,7 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
       controls={(
         <span className="pieces-pills" role="group" aria-label="Measured against">
           <span className="view-by-label">Measured against</span>
-          {[['plan', 'The plan’s need'], ['rule', `SSM’s ${policyWeeks}-week rule`]].map(([k, label]) => (
+          {[['plan', 'The plan’s need'], ['rule', ruleWords(policyWeeks)]].map(([k, label]) => (
             <button key={k} type="button" className={`pieces-pill${against === k ? ' is-on' : ''}`} aria-pressed={against === k} onClick={() => setAgainst(k)}>{label}</button>
           ))}
         </span>
@@ -444,7 +446,7 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
         animateKey={against}
         // The unit and the baseline's definition on the chart itself (adviser principles 1 and 3); one word for each
         // baseline across the headline, rows, axis and legend: "required on hand" and "SSM's rule".
-        axisLabel={byPlan ? 'Pieces against required on hand (forecast + target)' : `Pieces against SSM’s ${policyWeeks}-week rule (${LABEL_FORECAST})`}
+        axisLabel={byPlan ? 'Pieces against required on hand (forecast + target)' : `Pieces against ${ruleWords(policyWeeks)} (${LABEL_FORECAST})`}
         preview={10}
         // "Below the required on hand", not the mockup's "Running low (below target)": elsewhere Running low means
         // below target stock (Reference Guide, Reorder), and this bar's baseline is forecast + target (adviser H2).
@@ -454,8 +456,8 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
           { tone: 'out', label: 'Could run out (below safety stock)' },
         ] : [
           // The headline's own words, so the legend and the headline say the same thing.
-          { tone: 'over', label: 'More than SSM’s rule asks' },
-          { tone: 'low', label: 'Less than SSM’s rule asks' },
+          { tone: 'over', label: `More than SSM’s rule (${LABEL_FORECAST}) asks` },
+          { tone: 'low', label: `Less than SSM’s rule (${LABEL_FORECAST}) asks` },
         ]}
         ariaLabel={`Each product's stock against ${byPlan ? "the plan's need" : "SSM's rule"}, in pieces`}
       />
@@ -479,15 +481,17 @@ export const HowFarOffCard = ({ gaps, policyWeeks = 3, caveat = null, countLabel
         pageSize={10}
         footnote={byPlan
           ? 'Difference = on hand − required on hand (this month’s forecast + target). Products missing from the count are treated as having 0 stock.'
-          : `Difference = on hand − SSM’s ${policyWeeks}-week rule (${LABEL_FORECAST}). Products missing from the count are treated as having 0 stock.`}
+          : `Difference = on hand − ${ruleWords(policyWeeks)} (${LABEL_FORECAST}). Products missing from the count are treated as having 0 stock.`}
       />
     </Card>
   );
 };
 
-// ── Weeks of cover ──────────────────────────────────────────────────────────
+// ── How fast is stock moving? (adviser A2 option b, A3, A5, A6) ─────────────
 // Compact summary values come from the served series; question-mark tips retain the formulas, caveats, count reasons,
 // and comparison context. The chart keeps its labelled bands, flagged-month markers, and existing range behavior.
+// Title and tag restored 2026-12-05 night (Audrey): the adviser asked for weeks of cover as a separate speed measure
+// beside the pieces story (A2 option b, A7); 3176d22 had renamed the card "Weeks of cover" and dropped the tag.
 const COVER_MISSING = {
   not_loaded: 'not in this view (a "Compare with" that includes year-over-year shows it)',
   no_count: 'no stock count that month',
@@ -499,8 +503,10 @@ const signedWeeks = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toF
 // month: ▲ reads as "went up", while above the rule is the side A3 calls not optimized). A month's side is read from
 // its place in a band, the band's words and its colour together, never colour alone. The words match How far off.
 const COVER_BANDS = {
-  above: { label: 'More than SSM’s rule asks: money tied up', fill: '#EEF3FA', ink: '#1E4E8C' },
-  below: { label: 'Less than SSM’s rule asks: could run out', fill: '#FDF1F0', ink: '#B42318' },
+  // Not the tiles' names (2026-12-05 night, audit AN-1): "Could run out" is below safety stock and "Money tied up" is above
+  // the plan's need; against SSM's 3-week rule the same two ideas read "may run short" and "cash held in stock".
+  above: { label: 'More than SSM’s rule asks: cash held in stock', fill: '#EEF3FA', ink: '#1E4E8C' },
+  below: { label: 'Less than SSM’s rule asks: may run short', fill: '#FDF1F0', ink: '#B42318' },
 };
 // The grey dot sayingDots draws on a month whose count is flagged unusual, for the legend.
 const FlagKey = () => (
@@ -638,7 +644,7 @@ export const HowFastCard = ({
   if (!head) return null;
   if (!last) {
     return (
-      <Card title="Weeks of cover">
+      <Card title="How fast is stock moving?" tag="Supporting: speed, not amount">
         <p className="dashboard-empty-note">{head.label}: {head.stock == null ? 'no stock count for this month' : NO_SALES}, so weeks of cover cannot be worked out.</p>
       </Card>
     );
@@ -726,8 +732,8 @@ export const HowFastCard = ({
         <span>Stock on hand <b>{pcs(p.stock)} pcs</b></span>
         <span>Pieces sold per week <b>{pcs(p.weekly)}</b></span>
         <p className="pieces-tip-note">
-          {p.status === 'above' && `${statusWords(p)}: money tied up`}
-          {p.status === 'below' && `${statusWords(p)}: could run out`}
+          {p.status === 'above' && `${statusWords(p)}: cash held in stock`}
+          {p.status === 'below' && `${statusWords(p)}: may run short`}
           {p.status === 'on' && `On the rule (${w} weeks)`}
         </p>
         {(p.unusual || p.partial) && <p className="pieces-tip-note pieces-tip-warn">Count flagged: {p.unusual || p.partial}</p>}
@@ -797,7 +803,7 @@ export const HowFastCard = ({
   const chartSummary = `Weeks of cover by month, ${points[0].label} to ${lastPoint.label}, against SSM's ${w}-week rule. `
     + `Shaded above the rule: ${COVER_BANDS.above.label}. Shaded below it: ${COVER_BANDS.below.label}.`;
   return (
-    <Card title="Weeks of cover" className="is-fast">
+    <Card title="How fast is stock moving?" tag="Supporting: speed, not amount" className="is-fast">
       <p className="fast-subtitle">How long current stock lasts at the current sales pace</p>
       <div className="fast-summary-grid">
         {summaryCards.map((item) => (
@@ -1024,6 +1030,14 @@ const StockBridgeWaterfall = ({
   );
 };
 
+// Audit AN-3 (2026-12-05): the two receipts figures count different products. The bridge adds every product sold that
+// month, counted or not (backend/stock_bridge.py); the count check's estimate covers counted products only
+// (derived_receipt_fact). Reading the count check from the bridge was tried the same night and undone: on the local copy
+// it left 29 of 38 months blank (a sales row with a blank quantity blanks the bridge's month), against 37 with a figure.
+const BRIDGE_VS_COUNT_CHECK = 'Pieces sold is every Unilever product sold that month, counted or not, so a product missing '
+  + 'from the counts adds its sales to the receipts bar. The count check’s estimated receipts cover counted products only, '
+  + 'so the two can differ.';
+
 const StockBridgeFullView = ({ item, data }) => (
   <>
     {item.generated && (
@@ -1037,6 +1051,7 @@ const StockBridgeFullView = ({ item, data }) => (
       {item.generated && <span><i className="stock-bridge-key is-sample" />Generated sample sales</span>}
     </div>
     {data?.receipts_note && <p className="stock-bridge-note">{data.receipts_note}</p>}
+    <p className="stock-bridge-note">{BRIDGE_VS_COUNT_CHECK}</p>
   </>
 );
 
@@ -1113,6 +1128,7 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
                 {selected.generated_sales_month && <span><i className="stock-bridge-key is-sample" />Generated sample sales</span>}
               </div>
               <p className="stock-bridge-note">{data.receipts_note}</p>
+              <p className="stock-bridge-note">{BRIDGE_VS_COUNT_CHECK}</p>
               <section className="stock-bridge-products" aria-labelledby="stock-bridge-products-title">
                 <div className="stock-bridge-products-heading">
                   <h5 id="stock-bridge-products-title">Top products by stock change</h5>
@@ -1466,7 +1482,8 @@ export const ShelfLifeCard = ({ risk, planLabel = null }) => {
           Food, these goods expire: {risk.expiring_categories.join(', ') || 'none listed'}.
         </span>
         <span className="chart-tip-line">
-          Longer shelf life: {(risk.keeping_categories || []).join(', ') || 'household, personal care and fabric'}. Stock above the rule here is money tied up.
+          {/* The served list only, as for food above (2026-12-05, audit): no typed-in fallback. */}
+          Longer shelf life: {(risk.keeping_categories || []).join(', ') || 'none listed'}. Stock above SSM&apos;s rule ({LABEL_FORECAST}) here is cash held in stock.
         </span>
         {unknown?.categories?.length > 0 && (
           <span className="chart-tip-line">Unknown shelf life: {unknown.categories.map(categoryName).join(', ')}.</span>
@@ -1514,7 +1531,7 @@ export const ForecastInputs = () => (
 
 // ── What goes into the order plan (adviser 0:03:41: "what are the input variables leading towards a smart allocation?")
 // A definition, from analytics/optimization/lp.py: the inputs and the order the plan fills them in.
-export const OrderPlanInputs = ({ policyWeeks = 3 }) => (
+export const OrderPlanInputs = ({ policyWeeks = null }) => (
   <div className="pieces-inputs">
     <span className="cell-label">What goes into the order plan</span>
     <ol>
@@ -1523,7 +1540,7 @@ export const OrderPlanInputs = ({ policyWeeks = 3 }) => (
       <li><b>Target stock:</b> the sales expected over the review period and the lead time, plus safety stock.</li>
       <li><b>Stock on hand</b> from the latest count; a product missing from the count reads 0.</li>
       <li><b>Limits:</b> the supplier allocation and the warehouse capacity (stated assumptions, not yet confirmed by SSM).</li>
-      <li><b>SSM&apos;s {policyWeeks}-week rule</b> as a check on the whole plan&apos;s stock.</li>
+      <li><b>{ruleWords(policyWeeks)}</b> as a check on the whole plan&apos;s stock.</li>
     </ol>
     <span className="pieces-foot">Each product&apos;s need is filled in layers: this month&apos;s demand first, then safety stock, then the rest of the target. When the limits can&apos;t cover every order, three priorities (cost, the share of need met, storage) decide who comes up short.</span>
   </div>
@@ -1757,7 +1774,7 @@ export const OrderRecipe = ({ rows = [] }) => {
 };
 
 // The order card's explainer: the picture first, the words folded under it.
-export const OrderPlanExplainer = ({ rows = [], policyWeeks = 3 }) => (
+export const OrderPlanExplainer = ({ rows = [], policyWeeks = null }) => (
   <>
     <OrderRecipe rows={rows} />
     <HowMeasured label="What goes into the order plan, in words"><OrderPlanInputs policyWeeks={policyWeeks} /></HowMeasured>

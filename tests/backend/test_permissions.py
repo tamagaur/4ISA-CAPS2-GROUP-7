@@ -757,6 +757,42 @@ def test_users_manage_still_reaches_the_non_admin_routes():
     assert saved.status_code == 200 and store.overrides[3] == {"lp.view": False}
 
 
+# ═══ AUDIT BE-5 (2026-12-05): users.manage ALONE CANNOT TAKE OVER A STAFF ACCOUNT ═══
+@pytest.mark.real_permission_store
+@pytest.mark.parametrize("method,url,body", [
+    ("PATCH", "/users/3", {"email": "takeover@ssmcapstone.com"}),   # point the account at an address you control
+    ("POST", "/users/3/send-link", None),                          # then get its reset link back
+])
+def test_users_manage_alone_cannot_take_over_a_staff_account(method, url, body):
+    store = _manager_store()
+    with client_for(store) as c:
+        resp = c.request(method, url, json=body, headers=auth(2, "staff"))
+    assert resp.status_code == 403 and resp.json() == ADMIN_REQUIRED_BODY
+    assert store.users[3]["email"] == "user3@ssmcapstone.com"
+    assert store.commits == 0 and store.revoked == [] and store.audit == []
+
+
+@pytest.mark.real_permission_store
+def test_users_manage_alone_gives_no_access_it_does_not_hold():
+    store = _manager_store()
+    with client_for(store) as c:
+        resp = c.put("/admin/users/3/permissions", json={"role": "staff", "overrides": {"upload.run": True}},
+                     headers=auth(2, "staff"))
+    assert resp.status_code == 403
+    assert resp.json()["code"] == "beyond_own_access" and resp.json()["permission"] == "upload.run"
+    assert store.overrides.get(3, {}) == {} and store.commits == 0
+
+
+@pytest.mark.real_permission_store
+def test_an_admin_can_still_grant_any_staff_key():
+    """An admin's email changes on other accounts are covered in tests/backend/test_users.py."""
+    store = FakeStore(team())
+    with client_for(store) as c:
+        grant = c.put("/admin/users/3/permissions", json={"role": "staff", "overrides": {"upload.run": True}},
+                      headers=auth(1, "admin"))
+    assert grant.status_code == 200 and store.overrides[3] == {"upload.run": True}
+
+
 # ═══ POSTMAN-STYLE: TOKENS ═══════════════════════════════════════════════════
 # The requests Postman would send by hand, each against the endpoints that
 # matter most: who am I, a data page, and the two ways to change access.

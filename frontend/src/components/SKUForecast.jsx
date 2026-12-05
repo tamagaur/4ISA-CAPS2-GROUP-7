@@ -95,9 +95,10 @@ const GENERATED_REASONS = new Set([
 ]);
 
 // Which model a product's sales months pick (analytics/forecasting/router.py
-// LIVE_MODEL over length_v2's 3 / 12 / 24 thresholds).
+// LIVE_MODEL over length_v2's 3 / 12 / 24 thresholds). The router counts months WITH A SALE (router.py:55-59), so TSB
+// is named by that count, not by whether the product sells every month (2026-12-05, audit FC-8).
 const modelRule = (months) => (months >= 24 ? '24 or more → the machine-learning model (XGBoost) and the 3-month average (MA3), averaged'
-  : months >= 12 ? '12–23 → TSB (for products that do not sell every month)' : '3–11 → 3-month average');
+  : months >= 12 ? '12–23 months with a sale → TSB' : '3–11 → 3-month average');
 
 const fmtPcs = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
 const fmtWeeks = (w) => (w == null || !Number.isFinite(w) ? '—' : `${w < 10 ? w.toFixed(1) : Math.round(w)} weeks`);
@@ -113,7 +114,6 @@ const coverText = (item, weeks) => {
   if (weeks != null && Number.isFinite(weeks) && weeks < 1 / 7) return 'Less than a day';
   return fmtWeeks(weeks);
 };
-
 
 // The order as the plan works it out (the Reorder page's own arithmetic,
 // ReorderRecommendations.jsx lpQtyTitle): the month's forecast + the
@@ -157,11 +157,9 @@ const pointRuns = (points, pred) => {
   return runs;
 };
 
-const PIN_COLOR = '#C74E3D';
 // The Show filter's "Pinned" option (2026-10-22): the search list and the
 // order-plan table keep only pinned products.
 const PINNED_FILTER = 'PINNED';
-const PIN_IDLE_COLOR = '#667085';
 // Months where stock may have run out: amber, the app's "watch" colour.
 const STOCK_LIMITED_FILL = CHART_COLORS.stockLimited;
 // "Past sales and the forecast" (redesign 2026-10-26, from the mockup):
@@ -363,6 +361,9 @@ const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = 
             {point?.reason && (
               <p className="tooltip-item tooltip-gap">{gapLabel(point.reason)}</p>
             )}
+            {point?.generatedSales && (
+              <p className="tooltip-item tooltip-gap">Generated sales: SSM has not sent this month.</p>
+            )}
             {point?.stockLimited && (
               <p className="tooltip-item tooltip-gap tooltip-stock">{recodeText ? `${recodeText}.` : `Possibly stock-limited: ${STOCK_LIMITED_TEXT}.`}</p>
             )}
@@ -382,12 +383,17 @@ const CustomTooltip = ({ active, payload, label, bandLevel = null, recodeText = 
         {/* The band in plain words (Technical Adviser, 2 Oct 2026: "what is
             the range around the forecast?"). The level is GET /forecast's
             own interval.level_pct, so "9 in 10" is that figure. It is what
-            the band is built for (z = 1.645), never measured, so it says
-            "meant to cover" (2026-10-22). */}
+            the band is built for (z = 1.645), so it says "meant to cover"
+            (2026-10-22). Tested on past months the 90% band covered fewer
+            months than that: 82.3% to 88.9% across the four populations of
+            docs/MANUSCRIPT_CHANGES_2026-12-02.md section 9.4 (measured
+            2026-12-02), so the note says so without typing a share in. If the
+            served level ever changes from 90, re-read that test before
+            keeping "covered fewer" (2026-12-05, audit FC-1). */}
         {range && (
           <p className="tooltip-band-note">
             {bandLevel != null
-              ? `This range is meant to cover about ${Math.round(bandLevel / 10)} in 10 months.`
+              ? `This range is meant to cover about ${Math.round(bandLevel / 10)} in 10 months; tested on past months, it covered fewer.`
               : 'This range is meant to cover most months.'}
             {' '}The keep-at-least level (safety stock) is the buffer for months near the top of it.
           </p>
@@ -405,7 +411,6 @@ const SKUForecast = () => {
   // The accuracy cards read GET /dashboard/accuracy, which the backend opens with dashboard.view only,
   // not forecast.view (which is all this page needs). Without it they are not fetched or drawn.
   const canSeeAccuracy = hasPermission(P.DASHBOARD_VIEW);
-  const dropdownRef = useRef(null);
   // "Show details: how this forecast was made" at the foot of the page, which
   // the chart card's "Show details" opens (2026-10-28; in the chart card's
   // "How this is measured" since 2026-11-29).
@@ -493,6 +498,8 @@ const SKUForecast = () => {
   const [tierAPeriods, setTierAPeriods] = useState({});
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState(null);
+  // A ?sku= link whose code is not in the list (FE-1, audit 2026-12-05): no other product is opened in its place.
+  const [linkMissing, setLinkMissing] = useState(null);
   // Try again on a failed load re-runs that request (the list, the forecast).
   const [listAttempt, setListAttempt] = useState(0);
   const [forecastAttempt, setForecastAttempt] = useState(0);
@@ -544,8 +551,9 @@ const SKUForecast = () => {
   );
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  // The pickers that set these were removed: the category stays 'ALL', and
+  // pins saved earlier in this browser still sort first in the plan table.
+  const [selectedCategory] = useState('ALL');
 
   // Selected SKU. The page opens with NOTHING selected: no chart, no
   // demand pattern, just the prompt to pick one. It used to auto-select the
@@ -602,12 +610,20 @@ const SKUForecast = () => {
     });
     // A link to a merged re-code's OLD code (Yuan's R1): that code is no longer listed, its history counts under the new
     // code, so open the new code (which says "merged from <old code>") instead of falling back to another product.
+    // Any other code the list does not hold (GET /abc without a view lists only the products ranked in the latest run)
+    // opens nothing: before 2026-12-05 the auto-pick below then opened the plan's first product as if it were the one
+    // asked for (audit FE-1). The page says so instead.
     if (linked && !sourceSKUs.some((s) => s.code === linked)) {
+      noAutoPickRef.current = true;
+      setLinkMissing(linked);
       getForecast(linked, { principal })
         .then((res) => {
           const m = res?.recode_merged;
           const target = m?.role === 'old' ? sourceSKUs.find((s) => s.code === String(m.new_code)) : null;
-          if (target) setSelectedSKU(target);
+          if (target) {
+            setSelectedSKU(target);
+            setLinkMissing(null);
+          }
         })
         .catch(() => {});
     }
@@ -618,7 +634,7 @@ const SKUForecast = () => {
   // that stays until the user unpins it, so it has to outlive a refresh,
   // a closed tab and a logout. auth.js's clearSession() only removes the
   // token and role keys, so signing out leaves this untouched by design.
-  const [pinnedSKUs, setPinnedSKUs] = useState(() => {
+  const [pinnedSKUs] = useState(() => {
     try {
       const saved = localStorage.getItem('san2_pinned_skus');
       return saved ? JSON.parse(saved) : [];
@@ -637,39 +653,11 @@ const SKUForecast = () => {
     }
   });
 
-  // Close dropdown on click outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Toggle pin/unpin SKU
-  const togglePinSKU = (code, e) => {
-    if (e) e.stopPropagation();
-    let updated;
-    if (pinnedSKUs.includes(code)) {
-      updated = pinnedSKUs.filter(c => c !== code);
-    } else {
-      updated = [...pinnedSKUs, code];
-    }
-    setPinnedSKUs(updated);
-    // Guarded like the read above — in private mode a throw here would
-    // take the click handler down with it and the pin would not toggle.
-    try {
-      localStorage.setItem('san2_pinned_skus', JSON.stringify(updated));
-    } catch { /* storage unavailable — the pin still holds for this view */ }
-  };
-
   // Select SKU handler
   const handleSelectSKU = (sku) => {
     setSelectedSKU(sku);
+    setLinkMissing(null);
     rememberedSKUCode = sku.code;
-    setIsDropdownOpen(false);
 
     // Update recent SKUs history (prepend, deduplicate, keep last 5)
     const updatedRecent = [sku.code, ...recentSKUs.filter(c => c !== sku.code)].slice(0, 5);
@@ -677,17 +665,6 @@ const SKUForecast = () => {
     try {
       localStorage.setItem('san2_recent_forecast_skus', JSON.stringify(updatedRecent));
     } catch { /* storage unavailable — the list still holds for this view */ }
-  };
-
-  // Clear — drops the selection and the search/filter state, returning the
-  // page to the prompt it opens on. Also forgets the remembered pick, so
-  // navigating away and back stays on the prompt rather than restoring the
-  // SKU the user just cleared.
-  const handleClearSelection = () => {
-    setSelectedSKU(null);
-    rememberedSKUCode = null;
-    setSelectedCategory('ALL');
-    setSearchQuery('');
   };
 
   // Filtering Logic. No brand filter: which principal's SKUs appear here is
@@ -706,16 +683,6 @@ const SKUForecast = () => {
       return matchesSearch && matchesCat;
     });
   }, [sourceSKUs, searchQuery, selectedCategory, pinnedSKUs]);
-
-  const hasActiveFilterOrSearch = selectedCategory !== 'ALL' || searchQuery.trim() !== '';
-
-  const pinnedSKUObjects = sourceSKUs.filter(sku => pinnedSKUs.includes(sku.code));
-  const recentSKUObjects = sourceSKUs.filter(sku => recentSKUs.includes(sku.code) && !pinnedSKUs.includes(sku.code));
-  const catASKUObjects = sourceSKUs.filter(
-    sku => sku.cat === 'A' && !pinnedSKUs.includes(sku.code) && !recentSKUs.includes(sku.code)
-  );
-
-  const isSelectedPinned = selectedSKU ? pinnedSKUs.includes(selectedSKU.code) : false;
 
   // Forecast data for the selected SKU — fetched from Forecast_Result via
   // GET /forecast/{sku_id}. forecast[] is legitimately empty for every SKU
@@ -883,9 +850,6 @@ const SKUForecast = () => {
     return () => { cancelled = true; };
   }, [principal]);
 
-  // From GET /dashboard: the calendar factor inside the forecast (portfolio_forecast.calendar_adjustment), for the
-  // accuracy card's "adviser sign-off pending" note, as the Dashboard passed it.
-  const [calendarAdjustment, setCalendarAdjustment] = useState(null);
   // The portfolio forecast's months (2026-11-29): the forecast tile's likely
   // range is its next month's served confidence_lower / confidence_upper, the
   // Dashboard forecast card's range bar.
@@ -896,12 +860,10 @@ const SKUForecast = () => {
     getDashboardData({ principal })
       .then((res) => {
         if (cancelled) return;
-        setCalendarAdjustment(res?.portfolio_forecast?.calendar_adjustment || null);
         setPortfolioSeries(res?.portfolio_forecast?.series || null);
       })
       .catch(() => {
         if (cancelled) return;
-        setCalendarAdjustment(null);
         setPortfolioSeries(null);
       });
     return () => { cancelled = true; };
@@ -1197,6 +1159,8 @@ const SKUForecast = () => {
   // the served model's holdout RMSE, a ~90% range. It was labelled a bare
   // "confidence interval".
   const bandLevel = forecastResult?.interval?.level_pct ?? null;
+  // The band's multiplier as served (interval.z), never typed in (2026-12-05: the details said "± 1.645" as a literal).
+  const bandZ = forecastResult?.interval?.z ?? null;
   const bandLabel = 'Most likely range';
   // Preview: the payload's own placeholder window, marked on the chart and
   // table the way the Dashboard and Category Trends mark it, so a 2021–22
@@ -1385,6 +1349,9 @@ const SKUForecast = () => {
             lastYear: lastYearOf(currentPeriod),
             // Why this month is 0 or empty (backend/series_gaps.py), for the tooltip.
             reason: sortedActuals[actualIndex].reason ?? null,
+            // A loaded month whose sales are generated (backend/practice_copy.label_payload; audit FC-3, 2026-12-05):
+            // shaded and said in the tooltip, so it never reads as SSM's own sales.
+            generatedSales: Boolean(sortedActuals[actualIndex].generated_sales_month),
             stockLimited: stockLimitedSet.has(currentPeriod),
           });
           actualIndex++;
@@ -1443,7 +1410,7 @@ const SKUForecast = () => {
   // The shaded spans: months that were generated, not recorded. (Months where
   // stock may have run out are rings on the actual line since 2026-11-29:
   // actualDot below.)
-  const generatedRuns = useMemo(() => pointRuns(zoom.view, (pt) => GENERATED_REASONS.has(pt.reason)), [zoom.view]);
+  const generatedRuns = useMemo(() => pointRuns(zoom.view, (pt) => GENERATED_REASONS.has(pt.reason) || pt.generatedSales), [zoom.view]);
   // The reasons on the months the chart draws: the note under it explains
   // only those (a generated month's note never shows for a chart without one).
   const drawnReasons = useMemo(() => new Set(chartData.map((pt) => pt.reason).filter(Boolean)), [chartData]);
@@ -1596,7 +1563,6 @@ const SKUForecast = () => {
       : `${formatPeriod(testedAccuracy.error.window_start)} – ${formatPeriod(testedAccuracy.error.window_end)}`)
     : null;
 
-
   // A product outside the plan: its stock and weeks left at this forecast
   // (stock ÷ (forecast ÷ weeks per month)), and why the plan leaves it out,
   // checked in order.
@@ -1631,9 +1597,11 @@ const SKUForecast = () => {
     const params = storedForecast?.model_params || {};
     const months = params.observed_months_used ?? params.months_with_sales;
     const needed = params.min_months_threshold ?? MIN_SALES_MONTHS;
-    const basis = months != null ? `${months} month${months === 1 ? '' : 's'} of sales` : 'its sales so far';
+    // Audit FC-7 (2026-12-05): the stored average reads months with a sale only (observed_months_used), so say so.
+    const basis = months != null ? `its ${months} month${months === 1 ? '' : 's'} with a sale` : 'its months with a sale';
     const value = fmtPcs(storedForecast?.forecast_value);
-    return `Average of ${basis}: ${value} pcs a month. A forecast needs at least ${needed} months of sales.`;
+    return `Average of ${basis}: ${value} pcs a month; months with no sale are left out of it. `
+      + `A forecast needs at least ${needed} months of sales.`;
   };
 
   // The chart card, or in its place the card for a state with no chart
@@ -1844,6 +1812,12 @@ const SKUForecast = () => {
             company-wide accuracy card under it. */}
         {/* The mockup's layout (2026-11-25 redesign): the plan's products on
             the left, with search; the picked product's chart on the right. */}
+        {!isDelMonte && linkMissing && !selectedSKU && !listLoading && !listError && (
+          <p className="range-note" role="status">
+            Product {linkMissing} is not in this list (the products ranked in the latest ABC run), so no other product was
+            opened in its place.
+          </p>
+        )}
         {!isDelMonte && !listLoading && !listError && sourceSKUs.length > 0 && (
           <div className="forecast-mock-layout">
             <aside className="forecast-list-card" aria-labelledby="forecast-by-sku-title">
@@ -1931,8 +1905,8 @@ const SKUForecast = () => {
                         triggerClassName="dash-info-btn"
                       >
                         This product&apos;s sales by month, in pieces, and its forecast for the month after with the most
-                        likely range. Tested marks the months checked: each shows the forecast served then, made without seeing
-                        that month.
+                        likely range. Tested marks the months checked: each shows what today&apos;s model forecasts for that
+                        month from the months before it.
                       </InfoTip>
                     </h3>
                   </div>
@@ -2173,7 +2147,9 @@ const SKUForecast = () => {
                           />
                           {/* Actual sales: straight from month to month with a light
                               shade beneath (actualDot marks the months where stock
-                              may have run out, and the latest month). */}
+                              may have run out, and the latest month). A blank capture
+                              (null) breaks the line: SSM recorded no value that month,
+                              so none is drawn across it (2026-12-05, audit FE-4). */}
                           <Area
                             {...SOLID_LINE}
                             type={LINE_TYPE}
@@ -2184,7 +2160,7 @@ const SKUForecast = () => {
                             activeDot={lineHoverDot}
                             name="Actual"
                             {...zoom.zoomAnim(1)}
-                            connectNulls
+                            connectNulls={false}
                           />
                           {/* The tested months: on the switch each model's own forecast, and on top what was served then. */}
                           {drawnModels.map((l) => (
@@ -2300,6 +2276,14 @@ const SKUForecast = () => {
                             <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={CHART_COLORS.placeholder} fillOpacity="0.3" />
                           </svg>
                           <span className="legend-label">Sample data, not SSM&apos;s</span>
+                        </div>
+                      )}
+                      {chartData.some((pt) => pt.generatedSales) && (
+                        <div className="legend-item">
+                          <svg className="legend-swatch" viewBox="0 0 28 12" aria-hidden="true">
+                            <rect x="1" y="1.5" width="26" height="9" rx="2.5" fill={CHART_COLORS.placeholder} fillOpacity="0.3" />
+                          </svg>
+                          <span className="legend-label">Generated sales, not SSM&apos;s</span>
                         </div>
                       )}
                     </div>
@@ -2431,7 +2415,7 @@ const SKUForecast = () => {
                     </div>
                     <div className="forecast-evidence-cell">
                       <span className="forecast-evidence-label">Tested on</span>
-                      <span className="forecast-evidence-value">{testedServed ? `${otherBlock.tested_months} unseen months` : '—'}</span>
+                      <span className="forecast-evidence-value">{testedServed ? `${otherBlock.tested_months} months held back` : '—'}</span>
                       <span className="forecast-evidence-sub">
                         {testedServed
                           ? `${testedWindow}${testedSoldNothing ? ' · no sales in those months' : ''}${otherBlock.tested_note ? ` · ${otherBlock.tested_note}` : ''}`
@@ -2485,8 +2469,8 @@ const SKUForecast = () => {
                     )}
                     {bandLevel != null && (
                       <p>
-                        The most likely range is meant to cover about {Math.round(bandLevel / 10)} in 10 months, a design target rather than
-                        a measured hit rate.
+                        The most likely range is meant to cover about {Math.round(bandLevel / 10)} in 10 months, a design target; tested on
+                        past months, it covered fewer.
                       </p>
                     )}
                     <p>
@@ -2806,7 +2790,6 @@ const SKUForecast = () => {
               principal={principal}
             />
 
-
             {/* Everything technical, closed by default (2026-10-20): the model
                 and why, bin, MASE, the range's method, the past misses with
                 the backtest source and the pesos basis, the sales-pattern
@@ -2955,8 +2938,8 @@ const SKUForecast = () => {
                             <dt>Most likely range</dt>
                             <dd>
                               {fmtPcs(derivedForecast.confidenceLower)}–{fmtPcs(derivedForecast.confidenceUpper)} pcs: the forecast
-                              {' '}± 1.645 × the model&apos;s error on past months (holdout root-mean-square error)
-                              {bandLevel != null ? `, meant to cover about ${Math.round(bandLevel / 10)} in 10 months (a design target, not a measured hit rate)` : ''}.
+                              {bandZ != null ? ` ± ${bandZ} ×` : ' plus or minus a multiple of'} the model&apos;s error on past months (holdout root-mean-square error)
+                              {bandLevel != null ? `, meant to cover about ${Math.round(bandLevel / 10)} in 10 months (a design target; tested on past months, it covered fewer)` : ''}.
                               {calendarAdjusted ? ' Worked out around the adjusted forecast; there is no separate range without the adjustment.' : ''}
                             </dd>
                           </div>
@@ -3025,7 +3008,7 @@ const SKUForecast = () => {
             <p className="forecast-empty-body">
               {sourceSKUs.length === 0
                 ? 'There are no ranked products for this principal yet, so there is nothing to forecast.'
-                : 'Search by product name, code or brand above, or pick one from your pinned and recently viewed products.'}
+                : 'Search by product name, code or brand above.'}
             </p>
           </div>
         )}

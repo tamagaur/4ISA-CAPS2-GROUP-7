@@ -8,6 +8,13 @@ QA 2026-10-24 findings 6 and 7:
     echoed `input: nan`, which the JSON encoder cannot write, so the error response itself became a 500. It is
     refused here, before validation, with the reason.
 
+Audit BE-1 (2026-12-05): a JSON body was read whole and parsed before any sign-in check, with no size limit, and
+parsing takes many times the body's size in memory (a 2 MB body peaked at 50.6 MB, measured that day), so one large
+anonymous POST /auth/login could exhaust a 512 MB instance. A body over MAX_JSON_BODY_BYTES is now refused with a 413
+before it is parsed: by its Content-Length when it states one, else by counting while it is read. No route takes a JSON
+body near that size. File uploads are multipart and keep their own caps (avatar 2 MB, month files 100 MB), so they are
+not limited here. A body with no Content-Type is read and checked like JSON, because the framework parses it as JSON.
+
 Pure ASGI so the body can be read once and handed on unchanged. Registered first in backend/main.py, which makes it
 the innermost middleware: CORS still wraps its answers. A body that is not JSON, or is not valid JSON, is passed on
 untouched for the framework to answer as it does today.
@@ -20,6 +27,8 @@ from starlette.responses import JSONResponse
 
 NUL_MESSAGE = "A text value contains a NUL character (U+0000), which isn't allowed. Remove it and try again."
 NAN_MESSAGE = "The request body contains NaN or Infinity, which JSON doesn't allow. Send a finite number."
+MAX_JSON_BODY_BYTES = 1024 * 1024
+TOO_LARGE_MESSAGE = "The request body is too large (over 1 MB)."
 
 
 class _NotFinite(ValueError):
@@ -40,12 +49,30 @@ def _has_nul(value) -> bool:
     return False
 
 
-def _is_json(scope) -> bool:
+def _header(scope, wanted: bytes) -> bytes | None:
     for name, value in scope["headers"]:
-        if name == b"content-type":
-            media = value.split(b";", 1)[0].strip().lower()
-            return media == b"application/json" or media.endswith(b"+json")
-    return False
+        if name == wanted:
+            return value
+    return None
+
+
+def _media(scope) -> bytes:
+    value = _header(scope, b"content-type")
+    return value.split(b";", 1)[0].strip().lower() if value is not None else b""
+
+
+def _is_json(scope) -> bool:
+    media = _media(scope)
+    return media == b"application/json" or media.endswith(b"+json")
+
+
+def _states_too_large(scope) -> bool:
+    value = _header(scope, b"content-length")
+    return value is not None and value.strip().isdigit() and int(value) > MAX_JSON_BODY_BYTES
+
+
+def _too_large():
+    return JSONResponse({"detail": TOO_LARGE_MESSAGE}, status_code=413)
 
 
 class InputGuardMiddleware:
@@ -60,13 +87,21 @@ class InputGuardMiddleware:
         if "\x00" in scope["path"] or b"%00" in scope["query_string"] or b"\x00" in scope["query_string"]:
             return await JSONResponse({"detail": NUL_MESSAGE}, status_code=400)(scope, receive, send)
 
-        if scope["method"] in ("POST", "PUT", "PATCH", "DELETE") and _is_json(scope):
+        if scope["method"] in ("POST", "PUT", "PATCH", "DELETE") and not _media(scope).startswith(b"multipart/"):
+            if _states_too_large(scope):
+                return await _too_large()(scope, receive, send)
+        if scope["method"] in ("POST", "PUT", "PATCH", "DELETE") and (_is_json(scope) or _media(scope) == b""):
             chunks: list[bytes] = []
+            size = 0
             while True:
                 message = await receive()
                 if message["type"] == "http.disconnect":
                     return
-                chunks.append(message.get("body", b""))
+                chunk = message.get("body", b"")
+                size += len(chunk)
+                if size > MAX_JSON_BODY_BYTES:
+                    return await _too_large()(scope, receive, send)
+                chunks.append(chunk)
                 if not message.get("more_body", False):
                     break
             body = b"".join(chunks)

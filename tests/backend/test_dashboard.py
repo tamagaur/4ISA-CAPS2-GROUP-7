@@ -472,6 +472,8 @@ class FakeSession:
             return FakeResult(getattr(self, "forecast_name_rows", []))
         if "split_part(category_path, '/', 1) AS category" in sql:              # dashboard_pieces shelf-life categories
             return FakeResult(getattr(self, "category_rows", []))
+        if "products_no_pack_size FROM mart.inventory_count" in sql:          # dashboard_pieces count coverage (AN-6)
+            return FakeResult(getattr(self, "count_coverage_rows", []))
         # 2026-12-03, portfolio_forecast.tested (backend/forecast_tested.py; its own tests: test_forecast_tested.py).
         if "_src_file = :tag" in sql or "FROM mart.forecast_run_value v" in sql or (
                 "unilever_sku_demand_fact_real WHERE NOT COALESCE(is_demo, false)" in sql and "keys" in params):
@@ -1011,7 +1013,26 @@ def test_portfolio_forecast_scope_label_and_series():
     # summed bounds, 120-180, that assumed both SKUs miss together).
     assert by_period["2024-03"]["confidence_lower"] == pytest.approx(127.64)
     assert by_period["2024-03"]["confidence_upper"] == pytest.approx(172.36)
+    # Audit FC-14 (2026-12-05): the other limit, both SKUs missing the same way at once, 150 ± (20 + 10).
+    assert (by_period["2024-03"]["together_lower"], by_period["2024-03"]["together_upper"]) == (120.0, 180.0)
     assert by_period["2024-03"]["actual"] is None
+
+
+def test_together_lower_adds_each_products_own_floored_bound():
+    """Re-audit FC-N9 (2026-12-05): forecasts 10 and 1,000 with half-widths 50 and 100. Each product's own lower bound
+    is 0 and 900, so every product missing low at once is 900, not max(0, 1,010 - 150) = 860."""
+    d = datetime.date(2024, 3, 1)
+    rows = [
+        {"product_key": 1, "forecast_date": d, "forecast_value": 10.0, "confidence_lower": 0.0,
+         "confidence_upper": 60.0, "mase": 0.5},
+        {"product_key": 2, "forecast_date": d, "forecast_value": 1000.0, "confidence_lower": 900.0,
+         "confidence_upper": 1100.0, "mase": 0.5},
+    ]
+    session = FakeSession(latest_forecast_date=d, gated_forecast_rows=rows, portfolio_actual={})
+    with make_client(session) as c:
+        resp = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"})
+    point = {pt["period"]: pt for pt in resp.json()["portfolio_forecast"]["series"]}["2024-03"]
+    assert (point["together_lower"], point["together_upper"]) == (900.0, 1160.0)
 
 
 def test_portfolio_band_is_root_sum_of_squares_from_the_unfloored_upper_side():
@@ -1714,8 +1735,10 @@ def test_stock_value_reads_the_marts_count_total():
     session = FakeSession(latest_inventory_period="2024-02", soh={"2024-02": 22_700_825.83})
     with make_client(session) as c:
         body = c.get("/dashboard?principal=unilever", headers={"Authorization": f"Bearer {user_token()}"}).json()
-    snapshot_reads = [s for s, _ in session.calls if "FROM mart.inventory_count" in s]
+    snapshot_reads = [s for s, _ in session.calls if "FROM mart.inventory_count" in s and "SELECT 'sales' AS src" in s]
     assert len(snapshot_reads) == 1, "the month-level marts are read once per request"
+    # Audit AN-6 (2026-12-05): plus one read of one row, the headline count's products with no pack size.
+    assert len([s for s, _ in session.calls if "products_no_pack_size FROM mart.inventory_count" in s]) == 1
     assert body["kpis"]["soh_value"] == 22_700_825.83
     # The legacy field documented as "impossible" now carries the same figure.
     assert body["inventory"]["value"] == 22_700_825.83

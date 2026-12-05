@@ -81,8 +81,8 @@ test('product cover distribution shows the rule and excludes unavailable product
   assert.match(text, /Weeks of cover \(stock on hand ÷ pieces sold per week\)/);
   assert.equal((html.match(/fast-cover-bar is-below/g) || []).length, 3);
   assert.equal((html.match(/fast-cover-bar is-above/g) || []).length, 3);
-  assert.match(text, /Less than SSM’s rule asks: could run out/);
-  assert.match(text, /More than SSM’s rule asks: money tied up/);
+  assert.match(text, /Less than SSM’s rule asks: may run short/);
+  assert.match(text, /More than SSM’s rule asks: cash held in stock/);
   // A product that sold nothing is named as such, not lumped with a missing count.
   assert.match(text, /1 product sold nothing in Feb 2026, so its weeks of cover cannot be worked out/);
   assert.doesNotMatch(text, /no pieces recorded/);
@@ -179,7 +179,7 @@ test('order layers are explained by the legend instead of repeated labels inside
   assert.doesNotMatch(html, /viz-layer is-(?:demand|ss|rest)[^>]*>[^<]+/);
 });
 
-test('top-sellers headline is a neutral label and product, not generated narrative', () => {
+test('top-sellers headline is short: the product, better or worse, and whether price or pieces drove it (adviser B1)', () => {
   const html = renderClassChanges({
     compact: true,
     changes: {
@@ -210,6 +210,7 @@ test('top-sellers headline is a neutral label and product, not generated narrati
   const lede = html.match(/<p class="card-lede">([\s\S]*?)<\/p>/)?.[1];
   assert.ok(lede, 'the selected change has a headline');
   const headline = textOf(lede);
-  assert.match(headline, /−254,961 pcs Largest decrease: Sample product/);
-  assert.doesNotMatch(headline, /worse|returns|price per piece|possible code change|the biggest/i);
+  // The shortened headline (2026-12-05 night, Audrey): of what, good or bad, and why, in one line; figures stay in the row.
+  assert.match(headline, /−254,961 pcs Largest decrease: Sample product\s?, worse · price not comparable: returns met or exceeded sales/);
+  assert.doesNotMatch(headline, /the biggest|₱/);
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { changeCause, excludedAhead, excludedAheadRows, moveTag, netPiecesText, NO_SALES_NOTE, pesoPrice, pickLead, skippedRowsText } from './changeHeadline.js';
+import { causeShort, changeCause, excludedAhead, excludedAheadRows, moveTag, netPiecesText, NO_SALES_NOTE, pesoPrice, pickLead, skippedRowsText } from './changeHeadline.js';
 
 const rows = [
   { key: 'recode', value: -106680, excluded: true },
@@ -78,6 +78,20 @@ test('the skipped rows are named by their own labels', () => {
   assert.equal(skippedRowsText(skipped), 'the 3 rows above it are marked “Possible code change” or “Replaced by a new size”');
   assert.equal(skippedRowsText(skipped.slice(1, 2)), 'the row above it is marked “Replaced by a new size”');
   assert.equal(skippedRowsText([]), '');
+});
+
+test('the short why says whether pieces or price drove the change, in words, with no figures', () => {
+  const sold = (pieces, before, price, beforePrice) => ({ pieces, compare_pieces: before, price_per_piece: price, compare_price_per_piece: beforePrice });
+  assert.equal(causeShort(sold(50, 100, 10, 10.5)), 'mostly fewer pieces sold');
+  assert.equal(causeShort(sold(200, 100, 10, 9.5)), 'mostly more pieces sold');
+  assert.equal(causeShort(sold(100, 102, 5, 10)), 'mostly a lower price per piece');
+  assert.equal(causeShort(sold(100, 102, 20, 10)), 'mostly a higher price per piece');
+  assert.equal(causeShort(sold(200, 100, 20, 10)), 'pieces and price moved about equally');
+  assert.equal(causeShort({ pieces: 0, compare_pieces: 40, class_note: NO_SALES_NOTE }), 'no sale this period');
+  assert.equal(causeShort({ pieces: 40, compare_pieces: 0, compare_class_note: NO_SALES_NOTE }), 'no sale a year earlier');
+  assert.equal(causeShort({ pieces: -22, compare_pieces: 9, change_price_reason: 'returns met or exceeded sales' }),
+    'price not comparable: returns met or exceeded sales');
+  assert.equal(causeShort({ change_pesos: -500 }), '', 'no pieces served (Del Monte): nothing to say');
 });
 
 test('net pieces below 0 say returns exceeded sales, in words', () => {
