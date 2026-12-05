@@ -233,15 +233,16 @@ def test_picture_saved_then_removed(with_pictures, uploads, deletes):
     assert deletes == [object_name]  # the old object is cleaned up once removed
 
 
-@pytest.mark.parametrize("bad", [
-    pytest.param("data:text/plain;base64,QUJD", id="not_an_image"),
-    pytest.param("data:image/png;base64,not*base64", id="bad_base64"),
-    pytest.param("https://example.com/me.png", id="a_link"),
-    pytest.param("data:image/png;base64," + "A" * profile.MAX_AVATAR_DATA_URL_CHARS, id="too_long"),
+@pytest.mark.parametrize("bad,expected", [
+    pytest.param("data:text/plain;base64,QUJD", 422, id="not_an_image"),
+    pytest.param("data:image/png;base64,not*base64", 422, id="bad_base64"),
+    pytest.param("https://example.com/me.png", 422, id="a_link"),
+    # Longer than the route's own limit is also over the 1 MB JSON body cap (backend/input_guard.py), which answers first.
+    pytest.param("data:image/png;base64," + "A" * profile.MAX_AVATAR_DATA_URL_CHARS, 413, id="too_long"),
 ])
-def test_bad_pictures_are_refused(with_pictures, uploads, bad):
+def test_bad_pictures_are_refused(with_pictures, uploads, bad, expected):
     client, session = with_pictures
-    assert client.patch("/auth/me", json={"avatar_data_url": bad}, headers=headers()).status_code == 422
+    assert client.patch("/auth/me", json={"avatar_data_url": bad}, headers=headers()).status_code == expected
     assert session.users[0]["avatar_path"] is None
     assert uploads == []
 
