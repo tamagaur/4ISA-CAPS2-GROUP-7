@@ -1,6 +1,14 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+FIGURE C RECORDED AND TOP-SELLER COUNT (Dated record (2026-12-05), Kelvin's brief; no backend file, database write, stored class or
+  plan value; branch kelvin/figc-topseller from d08ee2c). Committed: figure c in colour and greyscale, its manifest entries, Table
+  4.2.4 in docs/MANUSCRIPT_TABLE_DATA_2026-10-30.md and the colour copy, and docs/MANUSCRIPT_HELD_CHECKS.json re-pinned on purpose
+  (the chapter still prints the figures from before the category update below, so those cells are held, not passed). On the ABC page
+  a product shown as C with "no sales" is no longer counted as a top seller (ABCClassification.jsx, the sentence and the stock
+  check), so the count equals the Class A tile in 2024-12 to 2025-11 too; February 2026 is unchanged. This ends the exception noted
+  in the record below.
+
 SKU AND ABC LABELS (Dated record (2026-12-05), Kelvin's brief; frontend display only; no backend file, database write, stored class,
   Pareto check or plan value; branch kelvin/abc-labels from 425dbf3). A Unilever product the latest ranking did not rank shows C with
   "no sales in the last 12 months" (last class on hover) on SKU Management and the ABC page; the C filter says "665 ranked + 992 no
@@ -8,6 +16,16 @@ SKU AND ABC LABELS (Dated record (2026-12-05), Kelvin's brief; frontend display 
   unchanged. Read on ssm_check (2026-12-05): 2,060 listed = 1,068 ranked (A 177, B 226, C 665) + 425 classed earlier (B 6, C 419)
   + 567 never classed. ABC counts, stock check and Pareto identical before and after for 2026-02 and 2025-06; Reorder 108 / 61 /
   323,868. In 12 months (2024-12 to 2025-11) one product last classed A shows C but is still counted by the stock check.
+
+CATEGORIES FOR 272 UNILEVER PRODUCTS, ON LIVE (Dated record (2026-12-05), Kelvin's brief). A DIRECT UPDATE OF LIVE, outside the
+  migration runner: approved by the brief, and TO BE TURNED INTO A NUMBERED MIGRATION AFTER THE DEFENSE. No code change, no deploy.
+  product_dimension.category_path set for 272 of the 380 products with none (every categorised product of the same brand and product
+  line has that category), summary tables refreshed in the same transaction. No category: 380 -> 108. Plan unchanged 108 / 61
+  ordering / 323,868; forecasts, ABC classes and plan rows identical in a before/after pipeline run on copies of ssm_check.
+  category_path_source left 'unclassified', so a later stock-on-hand file that lists a product overrides it. Table 4.2.4:
+  Unclassified PHP 705,354 (0.18%) -> 308,096 (0.08%); a Beverages row appears at PHP 0.
+  Live backup: local/category_fix_2026-12-05/live_backup.csv (git-ignored, on Kelvin's machine; the set is set.csv beside it).
+  Rollback, from the repo folder: python local/category_fix_2026-12-05/apply_categories.py rollback --db live
 
 REORDER AND SKU LABELS (Dated record (2026-12-05), Kelvin's brief; frontend words only; no backend file, database write, plan value
   or Render deploy; branch kelvin/label-fixes from e8a86c7). Reorder: a row that orders 0 with no target, or with a zero_order_reason,

@@ -20,7 +20,7 @@ import { labelForPrincipal } from '../principals';
 import {
   FIRST_RANKING_NOTE, latestRunFor, requestedAbcPeriod, shownAbcPeriod, DEL_MONTE_REGROUP_PERIOD, isBeforeFirstRanking,
 } from '../utils/abcMonth';
-import { NO_SALES_NOTE, noSalesTitle, shownClass } from '../utils/skuLabels';
+import { NO_SALES_NOTE, isTopSeller, noSalesTitle, shownClass } from '../utils/skuLabels';
 import { parsePeriod } from '../dataCoverage';
 import { isPlaceholderPeriod } from '../dataMode';
 import Pagination from './Pagination';
@@ -547,7 +547,7 @@ const ABCClassification = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const catACount = sourceData.filter(d => d.cat === 'A').length;
+  const catACount = sourceData.filter(isTopSeller).length;
   const carriedCountOf = (cat) => sourceData.filter(d => d.cat === cat && !d.isCurrent).length;
   const currentRunCount = sourceData.filter(d => d.isCurrent).length;
 
@@ -594,6 +594,10 @@ const ABCClassification = () => {
     : isDelMonte ? periodLabel : 'latest ranking';
   const notSoldPhrase = isUnilever ? 'not sold in the last 12 months'
     : isDelMonte ? 'not sold this month' : 'not sold in the period ranked';
+  // What the stock check counts. A Unilever product not sold in the window shows as C, so it is not a top seller.
+  const stockCheckText = isUnilever
+    ? `The stock check counts the top sellers of this ranking: a product ${notSoldPhrase} shows as C and is not counted.`
+    : `The stock check counts every top seller, including those ${notSoldPhrase}.`;
   // "the ranking of the 12 months to Mar 2026" / "the Mar 2026 ranking".
   const rankingText = isUnilever
     ? `the ranking of the 12 months to ${periodLabel}`
@@ -725,7 +729,7 @@ const ABCClassification = () => {
     [dataWithCumulative, isDelMonte]
   );
   const stockBars = useMemo(() => {
-    const top = stockScope.filter((d) => d.cat === 'A');
+    const top = stockScope.filter(isTopSeller);
     const bars = (lpHidden ? STOCK_BARS_NO_LP : STOCK_BARS).map((bar) => {
       const rows = top.filter((d) => bar.statuses.includes(d.status));
       // "% of sales": the products' shares in this ranking (Unilever's 12
@@ -810,8 +814,8 @@ const ABCClassification = () => {
         item.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.product.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (item.brand || '').toLowerCase().includes(searchQuery.toLowerCase());
-      // The pills go by the class shown; the stock check's drill-down (statusFilter) by the class its bars counted.
-      const matchesCat = categoryFilter === 'ALL' || (statusFilter ? item.cat : item.shownCat) === categoryFilter;
+      // By the class shown, as the badges, the top-seller count and the stock check read it.
+      const matchesCat = categoryFilter === 'ALL' || item.shownCat === categoryFilter;
       const matchesBrand = brandFilter === 'ALL' || item.brand === brandFilter;
       const matchesRun = !currentRunOnly || item.isCurrent;
       const matchesStatus = !statusFilter || (statusFilter.statuses.includes(item.status)
@@ -1204,7 +1208,7 @@ const ABCClassification = () => {
               )}
               {stockBasisText && (
                 <li>
-                  {stockBasisText}. The stock check counts every top seller, including those {notSoldPhrase}.
+                  {stockBasisText}. {stockCheckText}
                   {!lpHidden && !isDelMonte && (
                     <>
                       {' '}The Dashboard&apos;s Below safety stock card and the Reorder page check only the products in the
@@ -1337,7 +1341,7 @@ const ABCClassification = () => {
                 lpHidden={lpHidden}
                 onSegment={showStockInTable}
                 onClass={showClassInTable}
-                info={stockTipText ? <>{stockTipText}. The stock check counts every top seller, including those {notSoldPhrase}.</> : null}
+                info={stockTipText ? <>{stockTipText}. {stockCheckText}</> : null}
                 countText={stockCountDate ? `Stock counted ${formatDate(stockCountDate)}` : ''}
                 planText={stockPlanText}
                 delMonteNote={hasDelMonteRows ? (

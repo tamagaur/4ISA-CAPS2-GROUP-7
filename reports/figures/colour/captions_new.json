@@ -18,7 +18,7 @@
    "title": "Sales by Category, Unilever",
    "source": "GET /category-trends (revenue over the last 12 observed months; a negative month counts as 0)",
    "period": "March 2025 – February 2026",
-   "not_shown": "year-over-year change and trend (Table 4.2.4); categories under 0.1% of revenue have bars too short to see and are read from their labels; Other Nutrition sold nothing in the window",
+   "not_shown": "year-over-year change and trend (Table 4.2.4); categories under 0.1% of revenue have bars too short to see and are read from their labels; Beverages and Other Nutrition sold nothing in the window",
    "extra": ""
   },
   "fig_d_abc_pareto.png": {

@@ -36,6 +36,10 @@ export const noSalesTitle = ({ tier, tierPeriod }) => (
   tier ? `C: ${NO_SALES_NOTE} · last class: ${tier}, ${formatMonth(tierPeriod)}` : `C: ${NO_SALES_NOTE}`
 );
 
+// A top seller is a row shown as A: one shown as C for want of sales is not, whatever it was last classed
+// (2026-12-05). So the top-seller count and the stock check agree with the Class A tile and the badges.
+export const isTopSeller = (row) => row.shownCat === 'A';
+
 // Rows already carrying shownClass(): the class pills' counts, and how the C ones split.
 export const classSplit = (rows) => {
   const count = (test) => rows.filter(test).length;

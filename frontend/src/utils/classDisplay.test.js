@@ -6,7 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FIRST_RANKING_NOTE, UNILEVER_FIRST_RANKING, isBeforeFirstRanking } from './abcMonth.js';
-import { NO_CATEGORY, NO_SALES_NOTE, categoryText, classSplit, classSplitText, noSalesTitle, shownClass } from './skuLabels.js';
+import {
+  NO_CATEGORY, NO_SALES_NOTE, categoryText, classSplit, classSplitText, isTopSeller, noSalesTitle, shownClass,
+} from './skuLabels.js';
 
 const source = (name) => readFileSync(new URL(`../components/${name}`, import.meta.url), 'utf8');
 const unilever = (tier, tierPeriod) => ({ principal: 'unilever', tier, tierPeriod, currentRun: '2026-02' });
@@ -62,7 +64,21 @@ test('the pages use them', () => {
     assert.ok(abc.includes(used), used);
   }
   assert.ok(source('ViewSKUModal.jsx').includes('NO_SALES_NOTE'));
-  // The counts the ABC page computes still read the class as ranked or last classed, not the class shown.
+  // The ranked counts still read the ranked rows; the top-seller count and the stock check read the class shown.
   assert.ok(abc.includes('sourceData.filter((d) => d.cat === cat && d.isCurrent).length'), 'ranked counts unchanged');
-  assert.ok(abc.includes("stockScope.filter((d) => d.cat === 'A')"), 'stock check unchanged');
+  assert.ok(abc.includes('sourceData.filter(isTopSeller).length'), 'top-seller count');
+  assert.ok(abc.includes('stockScope.filter(isTopSeller)'), 'stock check');
+  assert.ok(!/d\.cat === 'A'\)\.length|stockScope\.filter\(\(d\) => d\.cat === 'A'\)/.test(abc), 'no count by last class');
+  assert.ok(!abc.includes('including those {notSoldPhrase}'), 'the page no longer says unsold products are counted');
+});
+
+test('a product shown as C for want of sales is not a top seller, so the count equals the ranked Class A', () => {
+  const rows = [['A', '2025-06'], ['A', '2025-06'], ['B', '2025-06'], ['A', '2024-12']].map(([tier, period]) => {
+    const shown = shownClass({ principal: 'unilever', tier, tierPeriod: period, currentRun: '2025-06' });
+    return { cat: tier, isCurrent: period === '2025-06', shownCat: shown.cat };
+  });
+  assert.equal(rows.filter(isTopSeller).length, rows.filter((r) => r.cat === 'A' && r.isCurrent).length);
+  assert.equal(rows.filter(isTopSeller).length, 2);
+  // Del Monte shows a carried-over A as A, so it stays counted there.
+  assert.equal(isTopSeller({ shownCat: shownClass({ principal: 'delmonte', tier: 'A', tierPeriod: '2024-02', currentRun: '2025-12' }).cat }), true);
 });

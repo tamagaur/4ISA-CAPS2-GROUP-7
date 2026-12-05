@@ -400,8 +400,12 @@ def fig_c(plt, d) -> Fig:
             "GET /category-trends (revenue over the last 12 observed months; a negative month counts as 0)",
             "March 2025 – February 2026",
             "year-over-year change and trend (Table 4.2.4); categories under 0.1% of revenue have bars too short to "
-            "see and are read from their labels; Other Nutrition sold nothing in the window")
+            "see and are read from their labels")
     cats = category_table(d)
+    # Named from the data (2026-12-05: Beverages joined Other Nutrition when products were given a category).
+    unsold = sorted(cat_name(c) for c in cats[cats.revenue == 0].category)
+    if unsold:
+        f.not_shown += f"; {' and '.join(unsold)} sold nothing in the window"
     for c, v in TABLE_4_2_4_SALES.items():
         got = cats.set_index("category").loc[c, "revenue"]
         f.check(f"{c} sales (PHP)", round(got), v, basis="Table 4.2.4")
@@ -1541,6 +1545,7 @@ def write_tables(d) -> tuple[Path, list[str]]:
         sales = f"{r.revenue:,.0f}"
         share = f"{100 * r.share:.1f}%"
         rows4.append(f"| {cat_name(c)} | {sales} | {share} | {cell} | {tr} |")
+    unsold4 = " and ".join(sorted(cat_name(c) for c in cats[cats.revenue == 0].category)) or "none"
     if len(rows4) != 16:
         problems.append(f"Table 4.2.4 has {len(rows4)} rows, not 16")
 
@@ -1595,11 +1600,11 @@ rate.
 ³ {'; '.join(na4) or 'none'}.
 
 Rows are in descending order of sales, so Dressings (₱2,323) now precedes Scratch Cooking Aids (₱167); the rebuilt
-draft had them the other way round. The sixteenth row, Other Nutrition, sold nothing in the window and was missing
-from the draft.
+draft had them the other way round. Rows that sold nothing in the window: {unsold4}. Other Nutrition was missing
+from the draft; Beverages appeared when products were given a category (2026-12-05).
 
 Query: Sales and Trend: `GET /category-trends?principal=unilever` (`revenue_last_12`, a negative month counted as 0;
-Theil–Sen direction over 24 months, Mann–Kendall p < 0.05). Share: each category's sales over the sixteen categories'
+Theil–Sen direction over 24 months, Mann–Kendall p < 0.05). Share: each category's sales over the {len(rows4)} categories'
 total. Year-over-year: `GET /dashboard/yoy?principal=unilever&start_period=2025-03&end_period=2026-02` rows
 (`mart.sales_mart_real`), summed per `category_path` over products with `months > 0` and `prior_months > 0`.
 """
