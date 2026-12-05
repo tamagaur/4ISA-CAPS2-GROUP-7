@@ -35,6 +35,35 @@ Run 2026-12-04 19:19 +0800 from commit 7b854f4 plus the working tree. Live reads
 
 Figure f alone was redrawn on 2026-12-05 (dashed line and its label moved from January to March 2025; live read-only, plotted values unchanged). The other charts are from the run above.
 
+## Chart set (Dated record (2026-12-05): checked against live, read-only)
+
+All 22 colour charts, and the 17 greyscale ones in reports/figures/, were redrawn into a scratch folder from commit f9b3d90 and compared pixel by pixel with the committed images: identical. None is drawn from lp_run 10 (115 products). For r to v the redraw reads the same stored outputs, so it does not re-run the simulations. Figure numbers are this manifest's own numbering; a full run of the generator rewrites this file without this section.
+
+| Figure | Chart file | Plan run or data window | Image last changed |
+|---|---|---|---|
+| 4.2.3 | fig_a_monthly_sales_stock.png | Mar 2025 – Feb 2026; stock counts after each month | 2026-11-30 (2c79e6a) |
+| 4.2.5 | fig_b_annual_value_volume.png | calendar years 2023 – 2025 | 2026-11-30 (2c79e6a) |
+| 4.2.7 | fig_c_sales_by_category.png | Mar 2025 – Feb 2026; categories as of 2026-12-05 | 2026-12-05 (e0a9e15) |
+| 4.2.9 | fig_d_abc_pareto.png | ABC as of Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.12 | fig_e_fsn_by_abc.png | ABC and movement class as of Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.16 | fig_f_delmonte_monthly.png | Del Monte, Jan 2023 – Dec 2025 | 2026-12-05 (f9b3d90) |
+| 4.2.19 | fig_g_bakeoff_mase.png | last 6 months of history at the bake-off (stored 2026-09-02) | 2026-11-30 (2c79e6a) |
+| 4.2.22 | fig_k_mase_distribution.png | forecast month March 2026 | 2026-12-03 (3d882be) |
+| 4.2.24 | fig_l_block_results.png | Oct 2023 – Feb 2026 (stored 2026-09-22) | 2026-12-04 (3bf0bbb) |
+| 4.2.26 | fig_h_forecast_vs_actual.png | backtest Mar 2025 – Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.27 | fig_i_monthly_wape.png | backtest Mar 2025 – Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.28 | fig_j_surplus_shortage.png | backtest Mar 2025 – Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.29 | fig_p_error_decomposition.png | backtest Jan 2024 – Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.30 | fig_q_exposure_concentration.png | backtest Jan 2024 – Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.32 | fig_m_plan_by_urgency.png | lp_run 11 (cycle March 2026; 108 / 61 / 323,868) | 2026-12-03 (3d882be) |
+| 4.2.33 | fig_n_plan_by_category.png | lp_run 11 (cycle March 2026; 108 / 61 / 323,868) | 2026-12-03 (3d882be) |
+| 4.2.34 | fig_o_plan_vs_rule.png | lp_run 11 (cycle March 2026; 108 / 61 / 323,868) | 2026-12-03 (3d882be) |
+| no number on record | fig_r_plan_vs_rule_stock_lost_sales.png | no run read; 94 simulated of the 108 products of the March 2026 plan; Mar 2025 – Feb 2026 and held out Sep 2025 – Feb 2026 (stored output 2026-12-03) | 2026-12-04 (3bf0bbb) |
+| no number on record | fig_s_accuracy_by_population.png | backtest Mar 2025 – Feb 2026; order plan 97 of 108 (stored 2026-12-03) | 2026-12-03 (7d46b99) |
+| no number on record | fig_t_shortage_scenarios.png | no run read; 94 simulated of the 108 products of the March 2026 plan; held out Sep 2025 – Feb 2026 (stored output 2026-12-03) | 2026-12-04 (3bf0bbb) |
+| no number on record | fig_u_band_coverage.png | 108 planned and 218 scored products; Mar 2025 – Feb 2026 and held out Sep 2025 – Feb 2026 (stored 2026-12-03) | 2026-12-03 (7d46b99) |
+| no number on record | fig_v_holm_127_alternatives.png | 108 planned or 218 scored products; held out Sep 2025 – Feb 2026 (stored 2026-12-03) | 2026-12-03 (7d46b99) |
+
 ## Numbering scheme
 
 Figures keep the chapter's section-level scheme (Figure 4.2.N within §4.2, Figure 4.3.N within §4.3) and are numbered in order of appearance, so each new figure is inserted where it belongs and the screenshots after it shift. Appending the new figures as 4.2.19 onward would number them out of order of appearance. Tables keep their numbers. §4.3 gains no figure, so Figures 4.3.1–4.3.13 are unchanged; Chapter 5 has no figures.
