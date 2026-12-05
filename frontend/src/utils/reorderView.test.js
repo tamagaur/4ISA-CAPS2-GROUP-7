@@ -771,10 +771,12 @@ test('Act Now notes and the grey line, from the rows own figures and reasons', (
 });
 
 test('one label for a product missing from the stock count, wherever it is shown', () => {
+  // The Reorder page names the count and says 0 was assumed (2026-12-05, zeroOrderLabels.test.js); the other pages
+  // keep "Out of stock (not counted)".
   ['ReorderRecommendations.jsx', 'ReorderNotPlanned.jsx', 'ReorderTableControls.jsx', 'ReorderReviewDrawer.jsx',
     'SKUForecast.jsx', 'OrderCards.jsx', 'DataDictionary.jsx'].forEach((name) => {
     const text = source(name);
-    assert.ok(text.includes('OUT_OF_STOCK_NOT_COUNTED'), name);
+    assert.ok(text.includes(name.startsWith('Reorder') ? 'notInCountLabel' : 'OUT_OF_STOCK_NOT_COUNTED'), name);
     assert.ok(!/Not in (the )?stock count['<]|>Not in count<|LIKELY_OUT_OF_STOCK|ikely out of stock['<`]/.test(text), name);
   });
   // A counted 0 keeps its own label.

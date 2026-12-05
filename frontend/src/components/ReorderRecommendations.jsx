@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { KpiTile } from './KpiTiles';
 import { StatusRulesCard, useLocationCaveat } from './PagePieces';
-import { urgencyRuleFor } from '../utils/statusRules';
+import { notOrdered, urgencyHoverFor, urgencyRuleFor } from '../utils/statusRules';
 import { ActionCard, HowMeasured } from './ui/cardParts';
 import ReorderActionMenu from './ReorderActionMenu';
 import ReorderNotPlanned from './ReorderNotPlanned';
@@ -57,10 +57,10 @@ import {
   planOrderCounts, projectedLabel, projectedNote, revenueShareBasis, rowActions, splitBulkRows, staffNoteText, tableTier,
   viewCounts,
 } from '../utils/reorderView';
-import { BELOW_TARGET, OUT_OF_STOCK_NOT_COUNTED, MANUAL_ORDER, tierShort } from '../labels';
+import { BELOW_TARGET, MANUAL_ORDER, notInCountLabel, tierShort } from '../labels';
 import { prefersReducedMotion } from '../theme/motion';
 import './ReorderRecommendations.css';
-import { URGENCY_HOVER, getUrgencyBadge, urgencyWord } from '../utils/urgency';
+import { getUrgencyBadge, urgencyWord } from '../utils/urgency';
 import { localeOrDash } from '../utils/formatNumber';
 import { actNowSentence } from '../utils/actNowSentence';
 
@@ -106,7 +106,7 @@ const VIEW_LABEL = {
   urgent: { title: 'Urgent', what: 'below target stock' },
   planned: { title: 'Planned', what: 'at or above target stock' },
   review: { title: 'Needs review', what: 'flagged to review before ordering' },
-  not_in_count: { title: OUT_OF_STOCK_NOT_COUNTED, what: 'out of stock (not counted): not in the opening stock count' },
+  not_in_count: { title: notInCountLabel(), what: 'not in the opening stock count, counted as 0' },
   below_target: { title: BELOW_TARGET, what: 'below target stock and in the stock count' },
   review_later: { title: 'Other planned orders', what: 'at or above target stock, with an order to decide' },
   no_order: { title: 'No order needed', what: 'at or above target stock, with nothing to order' },
@@ -135,8 +135,8 @@ const piecesTitle = (pieces, packSize) => {
 };
 
 // Said wherever a 0 on hand was inferred rather than counted.
-const NOT_IN_COUNT_NOTE = `${OUT_OF_STOCK_NOT_COUNTED}: not in the opening stock count, so treated as 0, as the plan does (the `
-  + 'stock file lists no zero-stock rows). Check the shelf before ordering.';
+const NOT_IN_COUNT_NOTE = 'Not in the opening stock count, so counted as 0, as the plan does (the stock file lists no '
+  + 'zero-stock rows). Check the shelf before ordering.';
 
 // The LP's arithmetic for one row, in its Suggested qty tooltip: forecast +
 // target − stock on hand is the need (never below 0), and any cut made to
@@ -805,7 +805,7 @@ const ReorderRecommendations = () => {
       : null),
     [filtered, rankedRows, view, searchQuery, brandOf, classFilter]
   );
-  // Act Now: below target stock or out of stock (not counted), the not counted first.
+  // Act Now: below target stock or not in the stock count, those not counted first.
   const topRows = likelyOutFirst(rankedRows.filter(isActNow));
   const laterRows = rankedRows.filter((r) => !isActNow(r));
   const actNowRows = filteredRows ?? topRows;
@@ -1446,7 +1446,7 @@ const ReorderRecommendations = () => {
           {stockKnown && item.stockNotInCount && (
             <span className="reorder-count-flag">
               <AlertTriangle size={12} aria-hidden="true" />
-              {OUT_OF_STOCK_NOT_COUNTED}
+              {notInCountLabel(item.openingProjected ? null : item.stockCountedOn)}
             </span>
           )}
           {stockKnown && !item.stockNotInCount && formatUnits(item.stock)}
@@ -1467,11 +1467,18 @@ const ReorderRecommendations = () => {
           )}
         </td>
         <td className="reorder-urgency-cell" data-label="Status">
-          <span className={getUrgencyBadge(item.urgency)} title={URGENCY_HOVER[item.urgency]}>
+          <span className={getUrgencyBadge(item.urgency)} title={urgencyHoverFor(item)}>
             {urgencyWord(item.urgency)}
           </span>
           {/* The rule beside the badge (2026-11-30, adviser 1:01:28): the same words as the ABC stock check. */}
           {urgencyRuleFor(item) && <span className="status-rule-line">{urgencyRuleFor(item)}</span>}
+          {/* Nothing ordered and no target to be above, or a 0 the server explains: said in words (2026-12-05). */}
+          {notOrdered(item) && (
+            <span className="status-rule-line reorder-not-ordered">
+              <strong>{notOrdered(item).headline}</strong>
+              <span>{notOrdered(item).reason}</span>
+            </span>
+          )}
         </td>
         <td className="reorder-action-cell" data-label="Decision">
           {renderActionColumn(item)}
@@ -1518,7 +1525,7 @@ const ReorderRecommendations = () => {
             ? { text: notInCountPill(actNow.orderFirst.length, actNow.notCountedNoOrder.length), tone: 'danger' } : null}
           context={`${actNow.orderNow.length.toLocaleString()} below target · ${actNow.checkManually.length.toLocaleString()} outside the plan`}
           verdict="Critical: on hand < safety stock · Urgent: on hand < target stock"
-          tooltip="Below target stock or out of stock (not counted) and still waiting for a decision, plus the top sellers outside the plan to check by hand. Rows drop out as they are decided."
+          tooltip="Below target stock or not in the stock count (counted as 0) and still waiting for a decision, plus the top sellers outside the plan to check by hand. Rows drop out as they are decided."
           onOpen={() => filterFromActNow('below_target')}
         />
         <KpiTile
@@ -1566,7 +1573,7 @@ const ReorderRecommendations = () => {
                 number={1}
                 tone="danger"
                 eyebrow="Act now"
-                title={`Order for the ${actRows.length.toLocaleString()} ${actRows.length === 1 ? 'product' : 'products'} below target or out of stock first`}
+                title={`Order for the ${actRows.length.toLocaleString()} ${actRows.length === 1 ? 'product' : 'products'} below target or not in the stock count first`}
                 cells={[
                   { label: 'Pieces', value: `${pieces(actRows).toLocaleString()} of ${localeOrDash(totalOrderQty)}` },
                   { label: 'First in line', value: first ? `${first.product} · ${first.stockNotInCount ? 'not in the count' : first.stock != null ? `${formatUnits(first.stock)} on hand` : 'no stock figure'}` : null, tone: 'danger' },
@@ -1684,9 +1691,9 @@ const ReorderRecommendations = () => {
                       ? `${VIEW_LABEL[view]?.title ?? 'Search'} — ${listedText}, by revenue at risk`
                       : actNowRows.length > 0
                         ? `${actNowRows.length} ${actNowRows.length === 1 ? 'SKU' : 'SKUs'} below target stock`
-                          + `${actNowRows.some((r) => isLikelyOutOfStock(r) && !isBelowTarget(r)) ? ' or out of stock (not counted)' : ''}`
+                          + `${actNowRows.some((r) => isLikelyOutOfStock(r) && !isBelowTarget(r)) ? ' or not in the stock count' : ''}`
                           + `${actNowRows.some(isLikelyOutOfStock)
-                            ? `, ${OUT_OF_STOCK_NOT_COUNTED.toLowerCase()} first, then by revenue at risk`
+                            ? ', not in the stock count first, then by revenue at risk'
                             : ', by revenue at risk'}`
                         : 'No SKU is below its target stock'}
                   </td>
@@ -1831,8 +1838,8 @@ const ReorderRecommendations = () => {
                   pieces per case). Suggested qty = the month&apos;s forecast + target stock − stock at the start of the month
                   (the stock count that opens it), rounded to whole cases where the product has a pack size. {MONTH_TOTAL_NOTE} A row marked
                   {' '}&ldquo;short&rdquo; was cut to fit the supplier allocation and
-                  ends the month that far below its target. A SKU missing from that stock count shows 0, &ldquo;not in
-                  stock count&rdquo;: the plan treats it as out of stock. Ranked by revenue share × pieces below the target stock.
+                  ends the month that far below its target. A SKU missing from that stock count shows
+                  {' '}&ldquo;{notInCountLabel(openingCount && !isProjectedOpening(openingCount) ? openingCount.counted_on : null)}&rdquo;. Ranked by revenue share × pieces below the target stock.
                   Cover, in each product&apos;s details, is in days: stock in pieces ÷ average daily sales in pieces
                   {coverSalesLabel ? ` over ${coverSalesLabel}` : ''}.
                 </p>
@@ -1915,6 +1922,7 @@ const ReorderRecommendations = () => {
           coverNote={coverNote}
           abcLabel={abcLabel}
           notInCountNote={NOT_IN_COUNT_NOTE}
+          countedOn={openingCount && !isProjectedOpening(openingCount) ? openingCount.counted_on : null}
           query={searchQuery}
           brandOf={brandOf}
           formatSku={formatSKU}
@@ -2330,14 +2338,14 @@ const ReorderRecommendations = () => {
                 <div><dt>Planning cycle</dt><dd>{formatMonth(pendingBulk.rows[0]?.planningCycleDate ?? selectedCycle)}</dd></div>
                 <div><dt>Principal</dt><dd>{bulkPrincipals}</dd></div>
                 <div><dt>Critical</dt><dd>{localeOrDash(bulkFigures.critical)}{bulkFigures.critical != null ? ` ${bulkFigures.critical === 1 ? 'product' : 'products'}` : ''}</dd></div>
-                <div><dt>{OUT_OF_STOCK_NOT_COUNTED}</dt><dd>{localeOrDash(bulkFigures.notInCount)}{bulkFigures.notInCount != null ? ` ${bulkFigures.notInCount === 1 ? 'product' : 'products'}` : ''}</dd></div>
+                <div><dt>{notInCountLabel()}</dt><dd>{localeOrDash(bulkFigures.notInCount)}{bulkFigures.notInCount != null ? ` ${bulkFigures.notInCount === 1 ? 'product' : 'products'}` : ''}</dd></div>
               </dl>
               {bulkFigures.notInCount > 0 && (
                 <p className="reorder-bulk-warning">
                   <AlertTriangle size={15} aria-hidden="true" />
                   <span>
-                    {localeOrDash(bulkFigures.notInCount)} of these {bulkFigures.notInCount === 1 ? 'is' : 'are'} out of
-                    stock (not counted): not in the opening stock count, so the plan treats {bulkFigures.notInCount === 1 ? 'it' : 'them'} as
+                    {localeOrDash(bulkFigures.notInCount)} of these {bulkFigures.notInCount === 1 ? 'is' : 'are'} not in
+                    the opening stock count, so the plan counts {bulkFigures.notInCount === 1 ? 'it' : 'them'} as
                     0 on hand. That 0 was never counted: check the shelf before ordering.
                   </span>
                 </p>

@@ -26,7 +26,7 @@ const StatusBadge = ({ tone = 'neutral', dot = false, title, children, className
 
 // An ABC class letter: A strongest, then B, then C.
 export const ClassBadge = ({ tier, faded = false, title }) => {
-  if (!tier) return <span className="cell-empty">—</span>;
+  if (!tier) return <span className="cell-empty" title={title}>—</span>;
   const t = String(tier).toUpperCase();
   return (
     <span

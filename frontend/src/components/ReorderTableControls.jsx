@@ -7,7 +7,7 @@ import React from 'react';
 import { Filter, Search, X } from 'lucide-react';
 import InfoTip from './InfoTip';
 import ReorderActionMenu from './ReorderActionMenu';
-import { BELOW_TARGET, OUT_OF_STOCK_NOT_COUNTED, tierShort } from '../labels';
+import { BELOW_TARGET, notInCountLabel, tierShort } from '../labels';
 
 // The mockup's Status pills: one urgency each, or all of them.
 const STATUS = [
@@ -20,7 +20,7 @@ const STATUS = [
 // The other views the summary cards open, kept in one Filter menu.
 const MENU_VIEWS = [
   { view: 'review', label: 'Needs review' },
-  { view: 'not_in_count', label: OUT_OF_STOCK_NOT_COUNTED },
+  { view: 'not_in_count', label: notInCountLabel() },
   { view: 'below_target', label: BELOW_TARGET },
   { view: 'review_later', label: 'Review later' },
   { view: 'no_order', label: 'No order needed' },

@@ -1,6 +1,15 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+REORDER AND SKU LABELS (Dated record (2026-12-05), Kelvin's brief; frontend words only; no backend file, database write, plan value
+  or Render deploy; branch kelvin/label-fixes from e8a86c7). Reorder: a row that orders 0 with no target, or with a zero_order_reason,
+  says why in place of "At or above target stock"; the Reorder page's "Out of stock (not counted)" reads "Not in the 2 Mar count
+  (counted as 0)" (Dashboard and SKU Forecast keep the old words). SKU Management: tooltips on a class dash and on "stale";
+  "No category on file" for a category dash. FIXED: the nextForecast crash recorded below (Dashboard.jsx), with a no-undef test.
+  Read on ssm_check (2026-12-05), plan unchanged 108 / 61 ordering / 323,868: of its 47 zero orders 44 are covered by stock and 3
+  (68395711, 68212522, 64957377) have forecast and target 0. SKU list (2,060 Unilever): 567 not classified, none of which sold
+  Mar 2025 - Feb 2026; 380 with no category, none planned or Class A. Chapter 4 was not edited.
+
 TEST PINS MADE TO MATCH THE DEPLOYED BUILD (Dated record (2026-12-05), Kelvin's brief; tests and pins only, no backend or frontend
   source change, no database write, no Render deploy; branch kelvin/test-pins from 6813846). GET /dashboard/count-quality and
   /dashboard/stock-bridge are now in invariant I's asked list; ROUTE_COUNT 102. NOT CACHED, ON RECORD: both carry @cached but neither

@@ -23,6 +23,7 @@ import SlowLoadNotice from './ui/SlowLoadNotice';
 import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod, tierBasisText } from './TierBasisLabel';
 import TopSellersByPeriod from './TopSellersByPeriod';
 import { isPreRegroupDelMonte } from '../utils/abcMonth';
+import { categoryText, noClassTitle, staleClassTitle } from '../utils/skuLabels';
 import './SKUManagement.css';
 import { localeOrDash } from '../utils/formatNumber';
 
@@ -523,7 +524,7 @@ const SKUManagement = () => {
   // carried-forward one explicitly rather than leaving the reader to
   // compare dates.
   const catTitle = (sku) => {
-    if (!sku.cat) return 'No ABC classification in any period';
+    if (!sku.cat) return noClassTitle(sku);
     if (!sku.catPeriod) return `Class ${sku.cat}`;
     const when = formatMonth(sku.catPeriod);
     if (sku.preRegroup) {
@@ -718,7 +719,7 @@ const SKUManagement = () => {
                                 <span className="sku-row-brand">{sku.brand || '—'}</span>
                               </div>
                               <div className="sku-row-right">
-                                <span className={getCatClass(sku.cat)}>{sku.cat || '—'}</span>
+                                <span className={getCatClass(sku.cat)} title={sku.cat ? undefined : noClassTitle(sku)}>{sku.cat || '—'}</span>
                               </div>
                             </div>
                           ))
@@ -748,7 +749,7 @@ const SKUManagement = () => {
                                   <span className="sku-row-brand">{sku.brand || '—'}</span>
                                 </div>
                                 <div className="sku-row-right">
-                                  <span className={getCatClass(sku.cat)}>{sku.cat || '—'}</span>
+                                  <span className={getCatClass(sku.cat)} title={sku.cat ? undefined : noClassTitle(sku)}>{sku.cat || '—'}</span>
                                 </div>
                               </div>
                             ))}
@@ -771,7 +772,7 @@ const SKUManagement = () => {
                                   <span className="sku-row-brand">{sku.brand || '—'}</span>
                                 </div>
                                 <div className="sku-row-right">
-                                  <span className={getCatClass(sku.cat)}>{sku.cat || '—'}</span>
+                                  <span className={getCatClass(sku.cat)} title={sku.cat ? undefined : noClassTitle(sku)}>{sku.cat || '—'}</span>
                                 </div>
                               </div>
                             ))}
@@ -949,9 +950,8 @@ const SKUManagement = () => {
                           Unilever's UNCLASSIFIED bucket means none is recorded. */}
                       <td
                         className={`sku-category-cell ${sku.categoryPath && sku.categoryPath !== UNCLASSIFIED_CATEGORY ? '' : 'cell-empty'}`}
-                        title={sku.categoryPath === UNCLASSIFIED_CATEGORY ? 'No category recorded for this product' : undefined}
                       >
-                        {sku.categoryPath && sku.categoryPath !== UNCLASSIFIED_CATEGORY ? sku.categoryPath : '—'}
+                        {categoryText(sku.categoryPath)}
                       </td>
                       <td className="table-center">
                         {/* The shared class badge; faded when the class is
@@ -963,7 +963,14 @@ const SKUManagement = () => {
                         />
                         {sku.preRegroup
                           ? <span className="sku-chip-regroup">before the Jan 2025 regrouping</span>
-                          : isStaleCat(sku) && <span className="tier-chip-stale">stale</span>}
+                          : isStaleCat(sku) && (
+                            <span
+                              className="tier-chip-stale"
+                              title={staleClassTitle(sku, currentPeriodFor(sku.principal, tierAPeriods, latestCatPeriodByPrincipal[sku.principal]))}
+                            >
+                              stale
+                            </span>
+                          )}
                       </td>
                       {/* Pieces when the pack size converts the warehouse's
                           case count; the cases alone, labelled, when it can't
