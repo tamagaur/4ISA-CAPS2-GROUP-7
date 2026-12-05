@@ -490,9 +490,13 @@ def fig_d(plt, d) -> Fig:
             "(a Class A product added as new sits at its 12-month rank); the Pareto check applies at the top 20% only")
     x = abc_frame(d)
     summ = {t["tier"]: t for t in abc["tier_summary"]}
-    for t, n, share in (("A", 189, 81.0), ("B", 230, 14.0), ("C", 672, 4.6)):
+    # Class shares from unrounded revenue (x.share_calc), never from GET /abc's tier_summary: for this basis it adds up the
+    # stored 4-decimal shares, and 341 Class C products store 0.0000, so C read 4.6% for a true 5.03% (2026-12-05). C is
+    # printed to two decimals so that "above 5%" stays visible.
+    shares = x.groupby("tier").share_calc.sum()
+    for t, n, share in (("A", 189, 81.0), ("B", 230, 14.0), ("C", 672, 5.0)):
         f.check(f"Class {t} products", summ[t]["sku_count"], n, basis="Table 4.2.5")
-        f.check(f"Class {t} share of revenue (%)", round(100 * summ[t]["revenue_share_total"], 1), share,
+        f.check(f"Class {t} share of revenue (%)", round(100 * float(shares[t]), 1), share,
                 basis="Table 4.2.5")
     f.check("products ranked", len(x), 1091, basis="Table 4.2.5")
     f.check("top 20% count", pc["top_count"], 219, basis="§4.2.1.1.4 prose")
@@ -507,7 +511,7 @@ def fig_d(plt, d) -> Fig:
     for t in "ABC":
         s = x[x.tier == t]
         ax.bar(s["rank"], s.total_revenue.fillna(0), width=1.0, color=shade[t], linewidth=0,
-               label=f"Class {t}: {summ[t]['sku_count']} products, {100 * summ[t]['revenue_share_total']:.1f}% of revenue")
+               label=f"Class {t}: {summ[t]['sku_count']} products, {100 * shares[t]:.{2 if t == 'C' else 1}f}% of revenue")
     ax.yaxis.set_major_formatter(millions)
     ax.set_ylabel("Revenue per product (₱ millions)")
     ax.set_xlabel("Products ranked by 12-month revenue (rank 1 = highest)")

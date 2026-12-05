@@ -44,7 +44,7 @@ All 22 colour charts, and the 17 greyscale ones in reports/figures/, were redraw
 | 4.2.3 | fig_a_monthly_sales_stock.png | Mar 2025 – Feb 2026; stock counts after each month | 2026-11-30 (2c79e6a) |
 | 4.2.5 | fig_b_annual_value_volume.png | calendar years 2023 – 2025 | 2026-11-30 (2c79e6a) |
 | 4.2.7 | fig_c_sales_by_category.png | Mar 2025 – Feb 2026; categories as of 2026-12-05 | 2026-12-05 (e0a9e15) |
-| 4.2.9 | fig_d_abc_pareto.png | ABC as of Feb 2026 | 2026-12-03 (3d882be) |
+| 4.2.9 | fig_d_abc_pareto.png | ABC as of Feb 2026 | 2026-12-05 (redrawn: Class C share) |
 | 4.2.12 | fig_e_fsn_by_abc.png | ABC and movement class as of Feb 2026 | 2026-12-03 (3d882be) |
 | 4.2.16 | fig_f_delmonte_monthly.png | Del Monte, Jan 2023 – Dec 2025 | 2026-12-05 (f9b3d90) |
 | 4.2.19 | fig_g_bakeoff_mase.png | last 6 months of history at the bake-off (stored 2026-09-02) | 2026-11-30 (2c79e6a) |
@@ -63,6 +63,8 @@ All 22 colour charts, and the 17 greyscale ones in reports/figures/, were redraw
 | no number on record | fig_t_shortage_scenarios.png | no run read; 94 simulated of the 108 products of the March 2026 plan; held out Sep 2025 – Feb 2026 (stored output 2026-12-03) | 2026-12-04 (3bf0bbb) |
 | no number on record | fig_u_band_coverage.png | 108 planned and 218 scored products; Mar 2025 – Feb 2026 and held out Sep 2025 – Feb 2026 (stored 2026-12-03) | 2026-12-03 (7d46b99) |
 | no number on record | fig_v_holm_127_alternatives.png | 108 planned or 218 scored products; held out Sep 2025 – Feb 2026 (stored 2026-12-03) | 2026-12-03 (7d46b99) |
+
+Figure d alone was redrawn on 2026-12-05: its Class C legend read 4.6% of revenue (a sum of shares stored to four decimals) and now reads 5.03%, summed from unrounded revenue; live read-only, bars and curve unchanged.
 
 ## Numbering scheme
 
