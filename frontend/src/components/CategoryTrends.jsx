@@ -701,6 +701,8 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
   const canSeeProducts = hasPermission(P.DASHBOARD_VIEW);
   const canOpenForecast = hasPermission(P.FORECAST_VIEW);
   const canOpenProducts = hasPermission(P.SKU_VIEW);
+  // With sku.edit the same link is where their category is set (the Edit SKU modal, 2026-12-05).
+  const canAssign = hasPermission(P.SKU_EDIT);
   const isUnilever = section.principal === 'unilever';
   const categories = section.categories || [];
   // The section is re-mounted for every new answer (its key, in CategoryTrends
@@ -1137,7 +1139,8 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                             className="ct-link-btn ct-uncat-link"
                             onClick={() => navigate(`/sku-management?${new URLSearchParams({ category: UNCLASSIFIED })}`)}
                           >
-                            {uncategorisedCount == null ? 'See the products' : `See the ${uncategorisedCount.toLocaleString()} products`}
+                            {canAssign ? 'Assign them in Products'
+                              : uncategorisedCount == null ? 'See the products' : `See the ${uncategorisedCount.toLocaleString()} products`}
                           </button>
                         )}
                       </td>

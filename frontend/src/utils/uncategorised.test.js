@@ -66,3 +66,10 @@ test('in a ranked list of categories the group is last, with no rank; products a
 test('the class list and the range ranking use it', () => {
   for (const file of ['AbcRangeView.jsx', 'ClassProductsModal.jsx']) assert.ok(source(file).includes('rankCategoriesOnly('), file);
 });
+
+test('someone who can edit SKUs is offered to assign them; the link opens the products with no category', () => {
+  const trends = source('CategoryTrends.jsx');
+  assert.ok(trends.includes('hasPermission(P.SKU_EDIT)'));
+  assert.ok(trends.includes("'Assign them in Products'"));
+  assert.ok(trends.includes('new URLSearchParams({ category: UNCLASSIFIED })'));
+});

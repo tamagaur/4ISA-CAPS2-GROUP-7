@@ -129,8 +129,35 @@ def reject_read_only_fields(values: dict) -> None:
         why = "; ".join(f"{k}: {READ_ONLY_SKU_FIELDS[k]}" for k in refused)
         raise HTTPException(
             status_code=422,
-            detail=f"Can't be set here ({', '.join(refused)}). {why}. Only product_name, pack_size, brand and notes are saved.",
+            detail=f"Can't be set here ({', '.join(refused)}). {why}. Only product_name, pack_size, brand, notes and, on an "
+                   "edit, category are saved.",
         )
+
+# Category (2026-12-05). Only a category some Unilever product already has, or "Not yet categorised" (stored
+# 'UNCLASSIFIED'): no free text, no new categories. A hand edit is not from a stock-on-hand file, so it stops saying so
+# (category_path_source NULL). A later stock-on-hand slice load that lists the product still replaces it
+# (scripts/run_canonical_load.run_category_brand_backfill); protecting a hand edit would need a migration.
+UNCATEGORISED = "UNCLASSIFIED"
+CATEGORY_LIST_SQL = """
+    SELECT DISTINCT category_path FROM product_dimension
+    WHERE principal = 'unilever' AND grain = 'sku' AND category_path IS NOT NULL
+"""
+
+
+def category_change(db: Session, before, new: str) -> tuple[dict, str] | None:
+    """(columns to write, audit text) for a category edit, or None when nothing changes. 400 when it is not allowed."""
+    if before["principal"] != "unilever":
+        raise HTTPException(status_code=400, detail="A category can only be set on Unilever products; Del Monte's come from its sales data.")
+    allowed = {r["category_path"] for r in db.execute(text(CATEGORY_LIST_SQL)).mappings().all()} | {UNCATEGORISED}
+    if new not in allowed:
+        raise HTTPException(status_code=400, detail="Choose one of the existing categories, or Not yet categorised.")
+    old = before["category_path"] or UNCATEGORISED
+    if new == old:
+        return None
+    name = lambda c: "Not yet categorised" if c == UNCATEGORISED else c  # noqa: E731
+    source = "unclassified" if new == UNCATEGORISED else None
+    return {"category_path": new, "category_path_source": source}, f"category: {name(old)} → {name(new)}"
+
 
 # Stock is in PIECES (backend/stock_units.py), the unit reorder_point is in;
 # stock_cases rides along because it is what the warehouse counts.
@@ -384,7 +411,7 @@ def update_sku(
         k: v for k, v in payload.model_dump(exclude_unset=True).items()
         if k in _UPDATABLE_COLUMNS and v is not None
     }
-    if not fields:
+    if not fields and payload.category is None:
         # Nothing to update in DB — just return current state
         row = db.execute(
             text(_SELECT_ONE + " WHERE pd.product_key = :key"), _one_row_params(db, product_key)
@@ -394,7 +421,8 @@ def update_sku(
         return _to_item(row)
 
     before = db.execute(
-        text("SELECT product_name, pack_size, brand, notes, grain FROM product_dimension WHERE product_key = :key"),
+        text("SELECT product_name, pack_size, brand, notes, grain, principal, category_path FROM product_dimension "
+             "WHERE product_key = :key"),
         {"key": product_key},
     ).mappings().first()
     if before is None:
@@ -405,9 +433,16 @@ def update_sku(
         raise HTTPException(status_code=400, detail="Only SKU rows can be edited here; Del Monte categories come from the sales data.")
     # Only what actually changed goes in the audit entry; the edit form sends
     # every field whether or not it was touched.
-    changes = ", ".join(
-        f"{key}: {before[key]} → {value}" for key, value in fields.items() if before[key] != value
-    )
+    changes = [f"{key}: {before[key]} → {value}" for key, value in fields.items() if before[key] != value]
+    if payload.category is not None:
+        moved = category_change(db, before, payload.category)
+        if moved:
+            fields.update(moved[0])
+            changes.append(moved[1])
+    changes = ", ".join(changes)
+    if not fields:
+        row = db.execute(text(_SELECT_ONE + " WHERE pd.product_key = :key"), _one_row_params(db, product_key)).mappings().first()
+        return _to_item(row)
     set_clause = ", ".join(f"{key} = :{key}" for key in fields)
     fields["key"] = product_key
     updated = db.execute(

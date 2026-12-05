@@ -5,6 +5,8 @@ import ProductName from './ProductName';
 import SaveResult from './SaveResult';
 import { useSaveResult } from '../utils/useSaveResult';
 import './EditSKUModal.css';
+import { categoryLabel } from '../utils/categoryLabel';
+import { CATEGORY_REACH_NOTE, UNCATEGORISED_VALUE, hasCategoryField, storedCategory } from '../utils/skuEdit';
 
 // Helper to format SKU Code (e.g. SKU-10234)
 const formatSKU = (sku) => {
@@ -40,7 +42,7 @@ const parseProductComponents = (fullProduct) => {
   return { baseName: fullProduct, sizeVal: '', sizeUnit: 'L' };
 };
 
-const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
+const EditSKUModal = ({ isOpen, sku, categories = [], onClose, onSave }) => {
   const [step, setStep] = useState('FORM'); // 'FORM' | 'CONFIRM'; the result after saving is SaveResult's
 
   const [form, setForm] = useState({
@@ -54,6 +56,8 @@ const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
     status: 'ACTIVE'
   });
   const [saveError, setSaveError] = useState('');
+  // The category picked here; null until one is, so the field shows the product's own.
+  const [pickedCategory, setPickedCategory] = useState(null);
   // Also the double-click guard against two PATCH /sku/:id requests.
   const { saving, result, run } = useSaveResult();
 
@@ -73,6 +77,7 @@ const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
       });
       setStep('FORM');
       setSaveError('');
+      setPickedCategory(null);
     }
   }, [sku, isOpen]);
 
@@ -80,6 +85,9 @@ const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
   // shared <Modal> shell below (this file's own keydown listener was one of
   // only three such ad hoc implementations in the app).
   if (!isOpen || !sku) return null;
+
+  const showCategory = hasCategoryField(sku);
+  const category = pickedCategory ?? storedCategory(sku);
 
   const handleClose = () => {
     setStep('FORM');
@@ -130,6 +138,9 @@ const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
     if (form.brand.trim() && form.brand.trim() !== (sku.brand || '').trim()) {
       changes.push({ label: 'Brand', from: sku.brand || '—', to: form.brand.trim() });
     }
+    if (showCategory && category !== storedCategory(sku)) {
+      changes.push({ label: 'Category', from: categoryLabel(storedCategory(sku)), to: categoryLabel(category) });
+    }
     return changes;
   };
 
@@ -138,12 +149,13 @@ const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
   // Confirm changes and save — a green check then close, or a red X then
   // back to this step with the reason.
   const handleConfirmChanges = () => {
-    // Only product name and brand are stored by PATCH /sku; everything else
-    // keeps the SKU's current values.
+    // Only product name, brand and category are stored by PATCH /sku; everything
+    // else keeps the SKU's current values.
     const updatedSKU = {
       ...sku,
       product: constructFullProduct(),
       brand: form.brand.trim() || sku.brand,
+      ...(showCategory ? { categoryPath: category } : {}),
     };
 
     setSaveError('');
@@ -181,7 +193,7 @@ const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
                 {/* Name first, code under it, as the product lists show it. */}
                 <ProductName name={sku.product} code={formatSKU(sku.code)} className="edit-sku-modal-product" />
                 <p className="edit-sku-modal-subtitle">
-                  Update the product name or brand. Changes will be reflected immediately.
+                  {showCategory ? 'Update the product name, brand or category.' : 'Update the product name or brand.'}
                 </p>
               </div>
               <button className="edit-sku-close-btn" onClick={handleClose} aria-label="Close modal">
@@ -258,8 +270,26 @@ const EditSKUModal = ({ isOpen, sku, onClose, onSave }) => {
                   </div>
                 </div>
 
+                {showCategory && (
+                  <div className="edit-form-group full-width">
+                    <label className="edit-form-label" htmlFor="edit-sku-category">CATEGORY</label>
+                    <select
+                      id="edit-sku-category"
+                      name="category"
+                      value={category}
+                      onChange={(e) => setPickedCategory(e.target.value)}
+                      className="edit-form-select"
+                      aria-describedby="edit-sku-category-note"
+                    >
+                      {categories.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+                      <option value={UNCATEGORISED_VALUE}>{categoryLabel(UNCATEGORISED_VALUE)}</option>
+                    </select>
+                    <p id="edit-sku-category-note" className="edit-form-unsaved-note">{CATEGORY_REACH_NOTE}</p>
+                  </div>
+                )}
+
                 {/* Product_Dimension has these columns (migration 0002), but
-                    PATCH /sku only writes product_name, pack_size and brand, so
+                    PATCH /sku does not write these, so
                     they're locked until the endpoint saves them. They used to be
                     editable (unit price was even required) and reported as saved. */}
                 <p className="edit-form-unsaved-note">

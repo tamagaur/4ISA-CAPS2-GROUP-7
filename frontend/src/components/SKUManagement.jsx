@@ -7,6 +7,7 @@ import { ClassBadge } from './ui/StatusBadge';
 import AddSKUModal from './AddSKUModal';
 import { useToast } from './ToastProvider';
 import ViewSKUModal from './ViewSKUModal';
+import { categoryNotSaved, categoryOptions, categoryPatch } from '../utils/skuEdit';
 import EditSKUModal from './EditSKUModal';
 import { getSKUs, createSKU, updateSKU } from '../api/sku';
 import { usePermissions } from '../permissions/context';
@@ -478,9 +479,8 @@ const SKUManagement = () => {
   const handleSaveSKU = async (updatedSKU) => {
     const previousSKU = skus.find(s => s.id === updatedSKU.id);
 
-    // PATCH /sku only persists product_name, pack_size and brand (unit price,
-    // lead time, status and notes have no column yet, so the edit form locks
-    // them). Brand is sent only when it actually changed, so saving an
+    // PATCH /sku persists product_name, pack_size, brand and category from this
+    // form (unit price, lead time, status and notes are locked in it). Brand is sent only when it actually changed, so saving an
     // unrelated edit can never rewrite it.
     // The name is sent only when it changed, like the brand: a save must
     // never rewrite a name the user didn't touch.
@@ -491,9 +491,12 @@ const SKUManagement = () => {
     if (previousSKU && (previousSKU.brand || '') !== (updatedSKU.brand || '') && updatedSKU.brand) {
       payload.brand = updatedSKU.brand;
     }
-    await updateSKU(updatedSKU.id, payload);
+    Object.assign(payload, categoryPatch(previousSKU, updatedSKU));
+    const saved = await updateSKU(updatedSKU.id, payload);
 
     await loadSKUs();
+    const unsaved = categoryNotSaved(payload, saved);
+    if (unsaved) throw new Error(unsaved);
     setSelectedSKU(updatedSKU);
     toast.success(`SKU ${updatedSKU.code} updated`);
   };
@@ -1093,6 +1096,7 @@ const SKUManagement = () => {
       <EditSKUModal
         isOpen={isEditModalOpen}
         sku={editingSKU}
+        categories={categoryOptions(skus)}
         onClose={() => setIsEditModalOpen(false)}
         onSave={handleSaveSKU}
       />

@@ -152,3 +152,6 @@ class SKUUpdate(_SKUText):
     lead_time_days: int | None = None
     status: str | None = None
     notes: str | None = None
+    # The stored category (Product_Dimension.category_path), "UNCLASSIFIED" for Not yet categorised. Unilever only;
+    # checked against the existing categories by the route (2026-12-05).
+    category: str | None = None
