@@ -405,7 +405,7 @@ const entries = {
       term: 'Classification period',
       definition: 'The month the ABC classes were calculated up to: for Unilever, the last of the 12 months ranked; for Del Monte, the one month ranked.',
       plain: 'The month the classes were worked out up to. Unilever’s are based on the 12 months ending then, Del Monte’s on that month alone. It can differ from the Dashboard’s date range.',
-      technical: 'The classification period is shown separately from the dashboard’s selected sales range because a saved ABC run may be for a different period. A product not ranked in the latest run keeps its last class, shown faded with that month.',
+      technical: 'The classification period is shown separately from the dashboard’s selected sales range because a saved ABC run may be for a different period. A Unilever product not ranked in the latest run is shown as C with “no sales in the last 12 months”, and its last class on hover; a Del Monte category keeps its last class, shown faded with that month.',
     },
     {
       term: 'Revenue share and cumulative share',

@@ -31,6 +31,14 @@ export function latestRunFor(tierAPeriods, label) {
   return periods.length ? periods.sort().at(-1) : null;
 }
 
+// Unilever's ranking reads 12 months of sales, so its first one is December 2023 (January to December 2023). A month
+// before it, with nothing to show, says so instead of drawing zeros (2026-12-05). Del Monte is ranked month by month.
+export const UNILEVER_FIRST_RANKING = '2023-12';
+export const FIRST_RANKING_NOTE = 'The first classification is December 2023: it needs 12 months of sales (January to December 2023).';
+export const isBeforeFirstRanking = (principal, month, rows) => (
+  principal === 'unilever' && !!month && month < UNILEVER_FIRST_RANKING && rows === 0
+);
+
 // Del Monte regrouped its product categories in Jan 2025: 82 old
 // sub-category paths (80 of them ever ranked; the other 2 only had returns)
 // became five categories, with no mapping between them

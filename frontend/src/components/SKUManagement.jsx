@@ -23,7 +23,9 @@ import SlowLoadNotice from './ui/SlowLoadNotice';
 import TierBasisLabel, { currentPeriodFor, isStaleTier, latestPeriod, tierBasisText } from './TierBasisLabel';
 import TopSellersByPeriod from './TopSellersByPeriod';
 import { isPreRegroupDelMonte } from '../utils/abcMonth';
-import { categoryText, noClassTitle, staleClassTitle } from '../utils/skuLabels';
+import {
+  NO_SALES_NOTE, categoryText, classSplit, classSplitText, noClassTitle, noSalesTitle, shownClass, staleClassTitle,
+} from '../utils/skuLabels';
 import './SKUManagement.css';
 import { localeOrDash } from '../utils/formatNumber';
 
@@ -54,7 +56,7 @@ const UNCLASSIFIED_CATEGORY = 'UNCLASSIFIED';
 const inProductCategory = (sku, category) => (category === UNCLASSIFIED_CATEGORY
   ? sku.principal === 'unilever' && (!sku.categoryPath || sku.categoryPath === UNCLASSIFIED_CATEGORY)
   : sku.categoryPath === category);
-const productCategoryLabel = (category) => (category === UNCLASSIFIED_CATEGORY ? 'none recorded (Unilever)' : category);
+const productCategoryLabel = (category) => (category === UNCLASSIFIED_CATEGORY ? 'Unclassified' : category);
 
 // A case count, which can be fractional (loose pieces): "12.75 cases".
 const casesText = (n) => `${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })} cases`;
@@ -136,8 +138,21 @@ const SKUManagement = () => {
 
   // Map API shape -> the row shape the rest of this page renders.
   const skus = useMemo(
-    () =>
-      rawItems.map((item) => ({
+    () => {
+      // Each principal's latest ranking: GET /sku's tier_a_periods, else the newest one among its rows.
+      const newest = rawItems.reduce((acc, i) => {
+        if (i.tier_period && !(acc[i.principal] >= i.tier_period)) acc[i.principal] = i.tier_period;
+        return acc;
+      }, {});
+      return rawItems.map((item) => {
+        // What the Class column shows (utils/skuLabels.js shownClass): `cat` below stays the class as stored.
+        const shown = shownClass({
+          principal: item.principal, tier: item.tier, tierPeriod: item.tier_period,
+          currentRun: currentPeriodFor(item.principal, tierAPeriods, newest[item.principal]),
+        });
+        return {
+        shownCat: shown.cat,
+        noSales: shown.noSales,
         id: item.product_key,
         code: item.sku_id,
         principal: item.principal,
@@ -190,8 +205,10 @@ const SKUManagement = () => {
         unitPrice: item.unit_price,
         unitCost: item.unit_cost,
         notes: item.notes,
-      })),
-    [rawItems, planCycle]
+        };
+      });
+    },
+    [rawItems, planCycle, tierAPeriods]
   );
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -284,9 +301,9 @@ const SKUManagement = () => {
         (brandFilter === NO_BRAND ? !sku.brand : sku.brand === brandFilter);
       const matchesCategory =
         categoryFilter === 'All' ||
-        (categoryFilter === NOT_CLASSIFIED ? !sku.cat
+        (categoryFilter === NOT_CLASSIFIED ? !sku.shownCat
           : categoryFilter === PRE_REGROUP ? sku.preRegroup
-            : sku.cat === categoryFilter && !sku.preRegroup);
+            : sku.shownCat === categoryFilter && !sku.preRegroup);
       const matchesProductCategory = !productCategory || inProductCategory(sku, productCategory);
       return matchesSearch && matchesBrand && matchesCategory && matchesProductCategory;
     });
@@ -323,12 +340,12 @@ const SKUManagement = () => {
   const totalSKUs = skus.length;
   // Del Monte's old sub-categories are left out (see preRegroup), so this is
   // the ABC page's Class A for the same runs.
-  const categoryASKUs = skus.filter(s => s.cat === 'A' && !s.preRegroup).length;
+  const categoryASKUs = skus.filter(s => s.shownCat === 'A' && !s.preRegroup).length;
   const preRegroupA = skus.filter(s => s.cat === 'A' && s.preRegroup).length;
   // The same count split by principal, so the card says what the one number is made of
   // (Unilever SKUs and Del Monte categories are different things; 2026-11-18).
   const categoryAByPrincipal = skus.reduce((acc, s) => {
-    if (s.cat === 'A' && !s.preRegroup) acc[s.principal] = (acc[s.principal] || 0) + 1;
+    if (s.shownCat === 'A' && !s.preRegroup) acc[s.principal] = (acc[s.principal] || 0) + 1;
     return acc;
   }, {});
   const categoryAParts = Object.entries(categoryAByPrincipal).map(([p, n]) => `${localeOrDash(n)} ${labelForPrincipal(p)} ${p === 'delmonte' ? (n === 1 ? 'category' : 'categories') : 'SKUs'}`).join(' + ');
@@ -353,7 +370,7 @@ const SKUManagement = () => {
     && isStaleTier(s.catPeriod, latestPeriod(tierAPeriods, latestCatPeriodByPrincipal[s.principal]));
   // Category A's own carried-forward count — the card used to print every
   // tier's (821 of them, 20 of which are A). (as of 2026-09-29)
-  const categoryACarried = skus.filter(s => s.cat === 'A' && !s.preRegroup && s.catPeriod && !isCurrentTier(s)).length;
+  const categoryACarried = skus.filter(s => s.shownCat === 'A' && !s.preRegroup && s.catPeriod && !isCurrentTier(s)).length;
   const noBrandSKUs = skus.filter(s => !s.brand).length;
   // Del Monte's product master mixes item codes with sell-out categories
   // (DEC-03). Categories carry no brand, and item codes are never ranked one
@@ -363,7 +380,9 @@ const SKUManagement = () => {
   // No tier in ANY run up to the latest one — not a stale tier, an absent
   // one. Shown as its own count (and filter) rather than defaulted to C:
   // an invented category is worse than an honest gap.
-  const notClassifiedSKUs = skus.filter(s => !s.cat).length;
+  const notClassifiedSKUs = skus.filter(s => !s.shownCat).length;
+  // The C pill's two parts (2026-12-05): Unilever's ranked C, and the products shown as C for want of sales.
+  const split = classSplit(skus.filter(s => s.principal === 'unilever').map(s => ({ cat: s.shownCat, noSales: s.noSales })));
 
   // The stock column's period line: "counted Apr 6, 2026", or each
   // principal's own count when the list spans both: "Unilever counted Apr
@@ -524,6 +543,7 @@ const SKUManagement = () => {
   // carried-forward one explicitly rather than leaving the reader to
   // compare dates.
   const catTitle = (sku) => {
+    if (sku.noSales) return noSalesTitle({ tier: sku.cat, tierPeriod: sku.catPeriod });
     if (!sku.cat) return noClassTitle(sku);
     if (!sku.catPeriod) return `Class ${sku.cat}`;
     const when = formatMonth(sku.catPeriod);
@@ -604,6 +624,15 @@ const SKUManagement = () => {
               + `Each SKU's class is from the most recent run that ranked it.${categoryACarried > 0
               ? ` ${localeOrDash(categoryACarried)} of these are carried forward from earlier runs.` : ''}`}
           />
+          {notClassifiedSKUs === 0 && split.noSales > 0 ? (
+            <KpiTile
+              label="No sales in 12 months"
+              Icon={Filter}
+              value={localeOrDash(split.noSales)}
+              unit={countUnit}
+              context="shown as class C"
+            />
+          ) : (
           <KpiTile
             label="Not classified"
             Icon={Filter}
@@ -613,6 +642,7 @@ const SKUManagement = () => {
               : unrankedDelMonteItems === notClassifiedSKUs ? 'Del Monte item codes · ranked by category'
                 : `${localeOrDash(unrankedDelMonteItems)} Del Monte item codes · the rest never sold`}
           />
+          )}
           <KpiTile
             label="No brand recorded"
             Icon={Tag}
@@ -719,7 +749,7 @@ const SKUManagement = () => {
                                 <span className="sku-row-brand">{sku.brand || '—'}</span>
                               </div>
                               <div className="sku-row-right">
-                                <span className={getCatClass(sku.cat)} title={sku.cat ? undefined : noClassTitle(sku)}>{sku.cat || '—'}</span>
+                                <span className={getCatClass(sku.shownCat ?? sku.cat)} title={catTitle(sku)}>{(sku.shownCat ?? sku.cat) || '—'}</span>
                               </div>
                             </div>
                           ))
@@ -749,7 +779,7 @@ const SKUManagement = () => {
                                   <span className="sku-row-brand">{sku.brand || '—'}</span>
                                 </div>
                                 <div className="sku-row-right">
-                                  <span className={getCatClass(sku.cat)} title={sku.cat ? undefined : noClassTitle(sku)}>{sku.cat || '—'}</span>
+                                  <span className={getCatClass(sku.shownCat ?? sku.cat)} title={catTitle(sku)}>{(sku.shownCat ?? sku.cat) || '—'}</span>
                                 </div>
                               </div>
                             ))}
@@ -772,7 +802,7 @@ const SKUManagement = () => {
                                   <span className="sku-row-brand">{sku.brand || '—'}</span>
                                 </div>
                                 <div className="sku-row-right">
-                                  <span className={getCatClass(sku.cat)} title={sku.cat ? undefined : noClassTitle(sku)}>{sku.cat || '—'}</span>
+                                  <span className={getCatClass(sku.shownCat ?? sku.cat)} title={catTitle(sku)}>{(sku.shownCat ?? sku.cat) || '—'}</span>
                                 </div>
                               </div>
                             ))}
@@ -790,7 +820,8 @@ const SKUManagement = () => {
                 <span className="sku-filter-label" id="sku-class-label">Class</span>
                 <div className="sku-pills" role="group" aria-labelledby="sku-class-label">
                   {[
-                    ['All', 'All'], ['A', 'A'], ['B', 'B'], ['C', 'C'], [NOT_CLASSIFIED, 'Not classified'],
+                    ['All', 'All'], ['A', 'A'], ['B', 'B'], ['C', 'C'],
+                    ...(notClassifiedSKUs > 0 ? [[NOT_CLASSIFIED, 'Not classified']] : []),
                     ...(preRegroupRows > 0 ? [[PRE_REGROUP, 'Before Jan 2025 regrouping']] : []),
                   ].map(([value, label]) => (
                     <button
@@ -805,6 +836,7 @@ const SKUManagement = () => {
                     </button>
                   ))}
                 </div>
+                {split.noSales > 0 && <span className="sku-class-split">{classSplitText(split.rankedC, split.noSales)}</span>}
                 <label className="sku-brand-select">
                   <span className="sku-filter-label">Brand</span>
                   <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)}>
@@ -957,13 +989,14 @@ const SKUManagement = () => {
                         {/* The shared class badge; faded when the class is
                             carried forward from an earlier run. */}
                         <ClassBadge
-                          tier={sku.cat}
-                          faded={Boolean(sku.catPeriod && !isCurrentTier(sku))}
+                          tier={sku.shownCat}
+                          faded={sku.noSales || Boolean(sku.catPeriod && !isCurrentTier(sku))}
                           title={catTitle(sku)}
                         />
+                        {sku.noSales && <span className="sku-no-sales-note">{NO_SALES_NOTE}</span>}
                         {sku.preRegroup
                           ? <span className="sku-chip-regroup">before the Jan 2025 regrouping</span>
-                          : isStaleCat(sku) && (
+                          : !sku.noSales && isStaleCat(sku) && (
                             <span
                               className="tier-chip-stale"
                               title={staleClassTitle(sku, currentPeriodFor(sku.principal, tierAPeriods, latestCatPeriodByPrincipal[sku.principal]))}

@@ -6,6 +6,7 @@ import { formatDate, formatMonth } from '../utils/formatDate';
 import ProductName from './ProductName';
 import './ViewSKUModal.css';
 import { localeOrDash } from '../utils/formatNumber';
+import { NO_SALES_NOTE } from '../utils/skuLabels';
 
 // Helper to format SKU Code (e.g. SKU-10234)
 const formatSKU = (sku) => {
@@ -83,13 +84,20 @@ const ViewSKUModal = ({ isOpen, sku, onClose, onEdit, onOpenForecast, onOpenReor
             {/* ABC class, with the run it comes from: a last-known class
                 can be months old. Labelled CATEGORY until 2026-10-03, the
                 word Del Monte's product categories also use. */}
-            {sku.cat && (
+            {(sku.shownCat ?? sku.cat) && (
               <div className="view-sku-field">
                 <span className="view-sku-label">ABC CLASS</span>
                 <div className="view-sku-badge-wrapper">
-                  <span className={getCatClass(sku.cat)}>{sku.cat}</span>
-                  {sku.catPeriod && <span className="view-sku-asof">{formatMonth(sku.catPeriod)} run</span>}
+                  <span className={getCatClass(sku.shownCat ?? sku.cat)}>{sku.shownCat ?? sku.cat}</span>
+                  {!sku.noSales && sku.catPeriod && <span className="view-sku-asof">{formatMonth(sku.catPeriod)} run</span>}
                 </div>
+                {/* Not ranked in the latest 12 months (2026-12-05): C, and what it was last classed. */}
+                {sku.noSales && (
+                  <span className="view-sku-asof">
+                    {NO_SALES_NOTE}
+                    {sku.cat && <> · last class: {sku.cat}, {formatMonth(sku.catPeriod)}</>}
+                  </span>
+                )}
                 {/* An old Del Monte sub-category (SKUManagement's preRegroup,
                     2026-10-22): its class is history, not counted. */}
                 {sku.preRegroup && (

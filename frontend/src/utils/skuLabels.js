@@ -2,7 +2,7 @@
 // from, and that no category is on file. Words only.
 import { formatMonth } from './formatDate.js';
 
-export const NO_CATEGORY = 'No category on file';
+export const NO_CATEGORY = 'Unclassified';
 
 // GET /sku's category_path. Unilever's UNCLASSIFIED bucket means none is on file.
 export const categoryText = (categoryPath) => (categoryPath && categoryPath !== 'UNCLASSIFIED' ? categoryPath : NO_CATEGORY);
@@ -20,3 +20,32 @@ export const noClassTitle = ({ principal, grain }) => {
 export const staleClassTitle = ({ cat, catPeriod }, latestRun) => (
   `Class ${cat} comes from the ${formatMonth(catPeriod)} ABC run; the ${formatMonth(latestRun)} run does not rank this product.`
 );
+
+// How a class is shown (2026-12-05), on SKU Management and the ABC page. A Unilever product the latest run did not rank
+// had no sales in that run's 12 months: it reads C with the note below, whatever it was classed before. Display only: the
+// stored class, the ranked counts, the Pareto check and the plan are not touched. Del Monte rows, and a page that does not
+// know the latest run, are left as they are.
+export const NO_SALES_NOTE = 'no sales in the last 12 months';
+
+export const shownClass = ({ principal, tier, tierPeriod, currentRun }) => {
+  if (principal !== 'unilever' || !currentRun || (tier && tierPeriod === currentRun)) return { cat: tier || null, noSales: false };
+  return { cat: 'C', noSales: true };
+};
+
+export const noSalesTitle = ({ tier, tierPeriod }) => (
+  tier ? `C: ${NO_SALES_NOTE} · last class: ${tier}, ${formatMonth(tierPeriod)}` : `C: ${NO_SALES_NOTE}`
+);
+
+// Rows already carrying shownClass(): the class pills' counts, and how the C ones split.
+export const classSplit = (rows) => {
+  const count = (test) => rows.filter(test).length;
+  return {
+    A: count((r) => r.cat === 'A'),
+    B: count((r) => r.cat === 'B'),
+    C: count((r) => r.cat === 'C'),
+    rankedC: count((r) => r.cat === 'C' && !r.noSales),
+    noSales: count((r) => r.noSales),
+  };
+};
+
+export const classSplitText = (ranked, noSales) => `C: ${ranked.toLocaleString('en-US')} ranked + ${noSales.toLocaleString('en-US')} no sales`;
