@@ -1,11 +1,12 @@
 // What the SKU list says where it has a dash (2026-12-05): why a product has no class, which ABC run a stale class comes
 // from, and that no category is on file. Words only.
 import { formatMonth } from './formatDate.js';
+import { UNCATEGORISED_NAME, isUncategorised } from './categoryNames.js';
 
-export const NO_CATEGORY = 'Unclassified';
+export const NO_CATEGORY = UNCATEGORISED_NAME;
 
 // GET /sku's category_path. Unilever's UNCLASSIFIED bucket means none is on file.
-export const categoryText = (categoryPath) => (categoryPath && categoryPath !== 'UNCLASSIFIED' ? categoryPath : NO_CATEGORY);
+export const categoryText = (categoryPath) => (isUncategorised(categoryPath) ? NO_CATEGORY : categoryPath);
 
 // A product no ABC run has ranked. For Unilever that is a product with no sales in the ranking window; Del Monte is
 // ranked by category, so its item codes are never ranked one by one, whatever they sold.

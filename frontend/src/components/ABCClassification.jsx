@@ -21,6 +21,7 @@ import {
   FIRST_RANKING_NOTE, latestRunFor, requestedAbcPeriod, shownAbcPeriod, DEL_MONTE_REGROUP_PERIOD, isBeforeFirstRanking,
 } from '../utils/abcMonth';
 import { NO_SALES_NOTE, isTopSeller, noSalesTitle, shownClass } from '../utils/skuLabels';
+import { UNCATEGORISED_NAME, isUncategorised } from '../utils/categoryNames';
 import { parsePeriod } from '../dataCoverage';
 import { isPlaceholderPeriod } from '../dataMode';
 import Pagination from './Pagination';
@@ -464,7 +465,8 @@ const ABCClassification = () => {
         // and many old sub-categories have no name, so the path is the name
         // then. A Unilever SKU with no name shows its code alone
         // (ProductName's fallback) rather than "Unknown Product".
-        product: item.product_name || (item.principal === 'delmonte' ? item.sku_id : ''),
+        product: item.principal === 'delmonte' && isUncategorised(item.product_name || item.sku_id)
+          ? UNCATEGORISED_NAME : item.product_name || (item.principal === 'delmonte' ? item.sku_id : ''),
         brand: brandLookup?.get(String(item.sku_id)) ?? null,
         cat: item.tier,
         // What the badge and the class pills show (utils/skuLabels.js shownClass): a Unilever row this run did not rank

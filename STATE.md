@@ -1,6 +1,36 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+VASELINE SHAMPOOS TO HAIR CARE, AND ONE NAME IN THE PAPER'S FIGURE (Dated record (2026-12-05), Kelvin's brief; branch
+  kelvin/uncategorised on e819947). A THIRD DIRECT UPDATE OF LIVE (to go into the same migration after the defense): 20279003
+  and 65024649 from SKIN CARE to HAIR CARE. Neither has any real sale, so no sales figure moves; plan 108 / 61 / 323,868 and ABC
+  Feb 2026 177 / 226 / 665 unchanged. Forecasts not re-run. Rollback of this round:
+  python local/category_fix_2026-12-05/apply_categories.py rollback --db live --set set_round3.csv --backup live_backup_round3.csv
+  Figure c, Table 4.2.4 and the held checks now name the group with no category "Not yet categorised" (Chapter 4 as drafted says
+  "Unclassified"). The Del Monte changes summary no longer prints "category_absent": it says "no sales under these category
+  names" (Kelvin's choice: the code means the other period used other category names, not that the sales are uncategorised).
+  No backend file changed; the Render deploy of the record below is still pending.
+
+UNCATEGORISED PRODUCTS, ROUND 2 ON LIVE, AND HOW THE REST IS SHOWN (Dated record (2026-12-05), Kelvin's brief; branch
+  kelvin/uncategorised from 7cad099). A SECOND DIRECT UPDATE OF LIVE, outside the migration runner, approved by the brief; BOTH
+  ROUNDS ARE TO BE TURNED INTO A NUMBERED MIGRATION AFTER THE DEFENSE. 55 Unilever products given a category: 29 by rule (a), same
+  brand and product line as a product whose category came from a stock-on-hand file, 26 by rule (b), at least 90% of that brand's
+  such products (every rule (b) brand was at 100%). 53 stay without one; no category 108 -> 53. Plan unchanged 108 / 61 ordering /
+  323,868; ABC February 2026 unchanged 177 / 226 / 665; matches follow the rules, SSM has not confirmed them. A before/after
+  pipeline run on copies: plan rows, ABC rows and forecast values identical; one planned product's stored MASE moved (still below 1)
+  and its likely range; on a re-run the succession rule would treat 8 product-months inside Mar 2025 - Feb 2026 differently, so
+  published backtest accuracy could move then (nothing was re-run on live). Files in local/category_fix_2026-12-05/ (git-ignored,
+  on Kelvin's machine): set.csv (each assignment with rule and example), dropped.csv, live_backup.csv. Rollback of this round:
+  python local/category_fix_2026-12-05/apply_categories.py rollback --db live
+SHOWN ON THE PAGES (same record). Sales with no category read "Not yet categorised"; never ranked, headlined or given a trend:
+  Category Trends (last row, count and link to the products), ABC categories chart (a line under the bars), ABC range table and
+  class pop-up (last, no rank), Class A changes (last in the lists, not a bar). Classes and counts unchanged. Checked on ssm_check,
+  6,813 calls: every end month and every start-to-end range, Unilever 2023-01..2026-02 (741 ranges), Del Monte 2023-01..2025-12
+  (666); the only non-category group with sales is UNCLASSIFIED (Del Monte: PHP 14.9M, 2023-01..2024-02).
+  BACKEND CHANGED (backend/routers/category_trends.py, no trend fitted to the group): RENDER DEPLOY PENDING.
+  Table 4.2.4 and figure c regenerated and re-pinned; Chapter 4 not edited (held, not passed).
+  Test pins: tests collected 3,206 -> 3,207, passed 3,185 -> 3,186 on a clean clone (with-data 3,213 / 3,195, derived).
+
 FIGURE C RECORDED AND TOP-SELLER COUNT (Dated record (2026-12-05), Kelvin's brief; no backend file, database write, stored class or
   plan value; branch kelvin/figc-topseller from d08ee2c). Committed: figure c in colour and greyscale, its manifest entries, Table
   4.2.4 in docs/MANUSCRIPT_TABLE_DATA_2026-10-30.md and the colour copy, and docs/MANUSCRIPT_HELD_CHECKS.json re-pinned on purpose
@@ -24,8 +54,9 @@ CATEGORIES FOR 272 UNILEVER PRODUCTS, ON LIVE (Dated record (2026-12-05), Kelvin
   ordering / 323,868; forecasts, ABC classes and plan rows identical in a before/after pipeline run on copies of ssm_check.
   category_path_source left 'unclassified', so a later stock-on-hand file that lists a product overrides it. Table 4.2.4:
   Unclassified PHP 705,354 (0.18%) -> 308,096 (0.08%); a Beverages row appears at PHP 0.
-  Live backup: local/category_fix_2026-12-05/live_backup.csv (git-ignored, on Kelvin's machine; the set is set.csv beside it).
-  Rollback, from the repo folder: python local/category_fix_2026-12-05/apply_categories.py rollback --db live
+  Live backup: local/category_fix_2026-12-05/live_backup_round1.csv (git-ignored; the set is set_round1.csv beside it).
+  Rollback, from the repo folder (the files were renamed by round 2, above): python
+  local/category_fix_2026-12-05/apply_categories.py rollback --db live --set set_round1.csv --backup live_backup_round1.csv
 
 REORDER AND SKU LABELS (Dated record (2026-12-05), Kelvin's brief; frontend words only; no backend file, database write, plan value
   or Render deploy; branch kelvin/label-fixes from e8a86c7). Reorder: a row that orders 0 with no target, or with a zero_order_reason,

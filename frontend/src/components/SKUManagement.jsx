@@ -26,6 +26,7 @@ import { isPreRegroupDelMonte } from '../utils/abcMonth';
 import {
   NO_SALES_NOTE, categoryText, classSplit, classSplitText, noClassTitle, noSalesTitle, shownClass, staleClassTitle,
 } from '../utils/skuLabels';
+import { UNCATEGORISED_TIP, isUncategorised, uncategorisedLabel } from '../utils/categoryNames';
 import './SKUManagement.css';
 import { localeOrDash } from '../utils/formatNumber';
 
@@ -56,7 +57,7 @@ const UNCLASSIFIED_CATEGORY = 'UNCLASSIFIED';
 const inProductCategory = (sku, category) => (category === UNCLASSIFIED_CATEGORY
   ? sku.principal === 'unilever' && (!sku.categoryPath || sku.categoryPath === UNCLASSIFIED_CATEGORY)
   : sku.categoryPath === category);
-const productCategoryLabel = (category) => (category === UNCLASSIFIED_CATEGORY ? 'Unclassified' : category);
+const productCategoryLabel = (category, count) => (category === UNCLASSIFIED_CATEGORY ? uncategorisedLabel(count) : category);
 
 // A case count, which can be fractional (loose pieces): "12.75 cases".
 const casesText = (n) => `${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })} cases`;
@@ -857,7 +858,7 @@ const SKUManagement = () => {
 
                 {productCategory && (
                   <span className="sku-active-chip">
-                    <FolderTree size={12} aria-hidden="true" /> Category: {productCategoryLabel(productCategory)}
+                    <FolderTree size={12} aria-hidden="true" /> Category: {productCategoryLabel(productCategory, skus.filter((s) => inProductCategory(s, productCategory)).length)}
                     <button className="sku-chip-remove" onClick={clearProductCategory} aria-label="Remove the category filter">
                       <X size={12} />
                     </button>
@@ -981,7 +982,8 @@ const SKUManagement = () => {
                       {/* The product category as recorded (GET /sku category_path);
                           Unilever's UNCLASSIFIED bucket means none is recorded. */}
                       <td
-                        className={`sku-category-cell ${sku.categoryPath && sku.categoryPath !== UNCLASSIFIED_CATEGORY ? '' : 'cell-empty'}`}
+                        className={`sku-category-cell ${isUncategorised(sku.categoryPath) ? 'cell-empty' : ''}`}
+                        title={isUncategorised(sku.categoryPath) && sku.principal === 'unilever' ? UNCATEGORISED_TIP : undefined}
                       >
                         {categoryText(sku.categoryPath)}
                       </td>

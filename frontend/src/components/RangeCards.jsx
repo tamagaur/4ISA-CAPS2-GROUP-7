@@ -23,6 +23,7 @@ import { ChartTable, ChartViewToggle } from './ChartTable';
 import { GRID_PROPS } from './ChartZoom';
 import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
+import { UNCATEGORISED_NAME, UNCATEGORISED_TIP, isUncategorisedRow } from '../utils/categoryNames';
 import { moveTag, pickLead } from '../utils/changeHeadline';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
@@ -1063,7 +1064,9 @@ const crossesRegroup = (changes, p) => p.principal === 'delmonte'
   && changes.compare_start_period < DEL_MONTE_REGROUP_PERIOD
   && changes.end_period >= DEL_MONTE_REGROUP_PERIOD;
 
-const byChange = (items) => [...items].sort((a, b) => Math.abs(b.change_pesos ?? 0) - Math.abs(a.change_pesos ?? 0));
+// Sales with no category are not a category: after every category, whatever their change (2026-12-05).
+const byChange = (items) => [...items].sort((a, b) => (isUncategorisedRow(a) - isUncategorisedRow(b))
+  || Math.abs(b.change_pesos ?? 0) - Math.abs(a.change_pesos ?? 0));
 
 // Both sides of a change list as one set of diverging bars. The headline above
 // names the largest eligible row in the selected order. Only rows with a served change_pesos are
@@ -1122,7 +1125,14 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
     noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
   });
-  const items = [...entered.map(row('entered')), ...left.map(row('left'))];
+  const named = (list) => list.filter((i) => !isUncategorisedRow(i));
+  const items = [...named(entered).map(row('entered')), ...named(left).map(row('left'))];
+  const unranked = [['joined', entered], ['left', left]].filter(([, list]) => list.some(isUncategorisedRow)).map(([word]) => word);
+  const unrankedNote = unranked.length > 0 && (
+    <p className="range-note" title={UNCATEGORISED_TIP}>
+      {`${UNCATEGORISED_NAME} also ${unranked.join(' and ')} the top sellers; it is not ranked.`}
+    </p>
+  );
   const valued = items.filter((it) => typeof it.value === 'number');
   // The headline follows the sort switch (2026-11-25, Audrey: it showed the
   // biggest drop whatever was picked, so every switch read negative).
@@ -1135,8 +1145,10 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
     setSeenView(view);
     setSorted(false);
   }
-  if (items.length === 0) return <p className="pending-change-empty">None joined or left.</p>;
+  if (items.length === 0) return unrankedNote || <p className="pending-change-empty">None joined or left.</p>;
   // The headline reports the first eligible row in the selected order; possible code changes stay tagged in the list.
+  // A possible code change never leads it (D5): until Yuan confirms a pair, an old code's "drop" may be the same
+  // product sold under its new code.
   const lead = pickLead(items, sort);
   const leadLabel = sort === 'up' ? 'Largest increase'
     : sort === 'down' ? 'Largest decrease'
@@ -1177,6 +1189,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
             ? ': "no data" where the sales of a period were not collected (never counted as 0).' : '.'}
         </p>
       )}
+      {unrankedNote}
       {/* The "Possible code change" and "Price/pc n/a" notes moved to the card's "How this is measured" (2026-12-03,
           Kelvin: the card stood far taller than the class shares beside it; Audrey 2026-11-25: no long text below the
           graphs). Each flagged row still carries its tag. */}
@@ -1188,14 +1201,17 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
 // withholds (null, with its *_revenue_reason — a Del Monte range with
 // nothing collected, since 2026-10-16) is named for what it is, never a ₱0
 // that reads as a real zero.
-const REASON_TEXT = { not_collected: 'not collected' };
+const REASON_TEXT = { not_collected: 'not collected', category_absent: 'no sales under these category names' };
 const whyNone = (reason) => REASON_TEXT[reason] || reason || 'no figure';
+// `category_absent` (Del Monte): the other period was reported, but not under these category names (the Jan 2025
+// renaming), so the side is said as a sentence of its own, not as what "their sales were" (2026-12-05).
+const ABSENT = 'category_absent';
 const sideSentence = (who, before, beforeReason, now, nowReason) => {
   const b = before != null ? <strong>{formatCompactPesos(before)}</strong> : null;
   const n = now != null ? <strong>{formatCompactPesos(now)}</strong> : null;
   if (b && n) return <>The ones that {who} sold {b} a year earlier and {n} now. </>;
-  if (n) return <>The ones that {who} sold {n} now; a year earlier their sales were {whyNone(beforeReason)}. </>;
-  if (b) return <>The ones that {who} sold {b} a year earlier; their sales now are {whyNone(nowReason)}. </>;
+  if (n) return <>The ones that {who} sold {n} now; a year earlier {beforeReason === ABSENT ? 'they had no sales under these category names' : `their sales were ${whyNone(beforeReason)}`}. </>;
+  if (b) return <>The ones that {who} sold {b} a year earlier; {nowReason === ABSENT ? 'now they have no sales under these category names' : `their sales now are ${whyNone(nowReason)}`}. </>;
   return <>The ones that {who} have no sales figure on either side ({whyNone(nowReason)}). </>;
 };
 

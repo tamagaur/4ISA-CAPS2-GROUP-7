@@ -69,6 +69,17 @@ _QUERIES = {
 }
 
 
+NOT_CATEGORISED_LABEL = "Not yet categorised"
+NOT_CATEGORISED_REASON = ("These products could not be matched to a category safely and wait for SSM to confirm. "
+                          "They are kept out of the trend ranking.")
+
+
+def is_uncategorised(name) -> bool:
+    """Sales with no category (2026-12-05): NULL, blank or the stored 'UNCLASSIFIED'. Not a category: never fitted, and
+    listed after every category. A category whose name contains "OTHER" is a category like any other."""
+    return name is None or str(name).strip().upper() in ("", "UNCLASSIFIED")
+
+
 def _series_start(principal: str) -> str | None:
     """The first month a principal's series may use, when it is cut: Del
     Monte's categories start at the regrouping, so the page can say so from
@@ -120,7 +131,9 @@ def trends_for(
     categories = []
     for name, by_period in series.items():
         values = [by_period.get(m, 0.0) for m in observed]
-        projection = project_category(values)
+        not_categorised = is_uncategorised(name)
+        projection = ({"available": False, "points": 0, "label": NOT_CATEGORISED_LABEL, "reason": NOT_CATEGORISED_REASON}
+                      if not_categorised else project_category(values))
         if principal != "unilever" and projection.get("available"):
             # Del Monte: a month the category was not reported in, or no category was (skipped_months below), is a
             # collection gap, not a zero, and the fit spaces observed months as if adjacent. A projection resting on
@@ -152,6 +165,7 @@ def trends_for(
             history.append(point)
         categories.append({
             "category": name,
+            **({"not_categorised": True} if not_categorised else {}),
             # The field keeps its name for its callers; the span is
             # TRAILING_MONTHS, the same one the method block reports.
             "revenue_last_12": round(sum(values[-TRAILING_MONTHS:]), 2),
@@ -159,7 +173,8 @@ def trends_for(
             "projection_periods": ahead if projection.get("available") else [],
             **projection,
         })
-    categories.sort(key=lambda c: c["revenue_last_12"], reverse=True)
+    # Largest revenue first, and the group with no category after every category (2026-12-05).
+    categories.sort(key=lambda c: (bool(c.get("not_categorised")), -c["revenue_last_12"]))
     # Calendar months inside the observed range that the principal has no data for at
     # all are left out of the series (above); name them instead of dropping them silently.
     skipped = [m for m in month_range(observed[0], observed[-1]) if m not in set(observed)]

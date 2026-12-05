@@ -71,6 +71,7 @@ import {
 } from '../labels';
 import { URGENCY_HOVER, getUrgencyBadge } from '../utils/urgency';
 import { localeOrDash } from '../utils/formatNumber';
+import { UNCATEGORISED_NAME, splitUncategorised } from '../utils/categoryNames';
 
 // Pinned-star colour: brand chrome (--color-brand-primary's hex — SVG
 // presentation attributes can't take a CSS var()). It used to be the
@@ -938,9 +939,13 @@ const SKUForecast = () => {
     setMissList({ kind, rows: [], loading: true, error: null });
     const args = { period: rangeEndPeriod, startPeriod: rangeStartPeriod, principal, run_id: runId };
     const request = kind === 'category'
-      // Category rows carry no product: the category is the row's name.
+      // Category rows carry no product: the category is the row's name. Misses with no category are listed last
+      // (2026-12-05), not ranked among the categories.
       ? getForecastAccuracy({ ...args, level: 'category' })
-        .then((res) => (res.rows || []).map((r) => ({ ...r, product_name: r.category_path })))
+        .then((res) => {
+          const { named, other } = splitUncategorised(res.rows || [], 'category_path');
+          return [...named.map((r) => ({ ...r, product_name: r.category_path })), ...other.map((r) => ({ ...r, product_name: UNCATEGORISED_NAME }))];
+        })
       : getForecastAccuracy(args).then((res) => res.over_forecast_runs?.items || []);
     request
       .then((rows) => setMissList((prev) => (prev?.kind === kind ? { kind, rows, loading: false, error: null } : prev)))
@@ -3151,7 +3156,7 @@ const SKUForecast = () => {
             columns: CATEGORY_MISS_COLUMNS,
             firstColumnLabel: 'Category',
             footnote: 'Largest misses in pesos first. A category can be too high in some months and too low in others; '
-              + 'the net miss in pieces says which way it leaned overall.',
+              + `the net miss in pieces says which way it leaned overall. "${UNCATEGORISED_NAME}" is not a category, so it is listed last.`,
           } : {
             title: 'Products over-forecast several months in a row',
             lede: 'Where the forecast keeps overshooting',

@@ -97,10 +97,10 @@ const entries = {
       technical: 'The category’s revenue over the last 12 months ÷ the revenue of all the principal’s categories over the same months, under 1%.',
     },
     {
-      term: 'Unclassified',
-      definition: 'Products listed under the category “Unclassified” in the product list.',
-      plain: 'They have no real category yet. Assign them one on the SKU Management page.',
-      technical: '“UNCLASSIFIED” is a value stored as the product’s category, not an empty field. Category Trends groups these products’ sales as one row.',
+      term: 'Not yet categorised',
+      definition: 'Products that could not be matched to a category safely and wait for SSM to confirm.',
+      plain: 'They are not a category, so no chart ranks them or draws a trend for them. Their sales still count in every total.',
+      technical: 'Stored as the category value “UNCLASSIFIED”. Category Trends lists their sales on a last row of its own, with no trend or projection.',
     },
     {
       term: 'Why some categories have no projection',

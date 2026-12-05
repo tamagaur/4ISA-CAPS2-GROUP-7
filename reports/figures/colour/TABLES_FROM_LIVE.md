@@ -46,22 +46,22 @@ by category, ordered by order pieces.
 
 ## Table 4.2.4 Sales by Category, Unilever (March 2025 – February 2026)
 
-This table re-read from live on 2026-12-05, after 272 products were given a category; the rest of this file is from the run named above.
+This table re-read from live on 2026-12-05, after 327 products in total were given a category; the rest of this file is from the run named above.
 
 | Category | Sales (PHP) | Share | Year-over-year change (same products)¹ | Trend (24 months) |
 |---|---|---|---|---|
 | Cooking Aids | 97,376,250 | 24.8% | +1.5% | Growing |
-| Hair Care | 90,354,380 | 23.0% | −6.7% | Flat |
-| Fabric Cleaning | 79,764,971 | 20.3% | −10.7% | Declining |
+| Hair Care | 90,472,812 | 23.0% | −6.7% | Flat |
+| Fabric Cleaning | 79,784,389 | 20.3% | −10.7% | Declining |
 | Condiments | 61,050,507 | 15.5% | +7.6% | Flat |
 | Deodorants & Fragrances | 24,420,503 | 6.2% | +4.2% | Flat |
 | Fabric Enhancers | 14,280,421 | 3.6% | −24.2% | Flat |
-| Skin Care | 9,947,308 | 2.5% | +11.8% | Flat |
+| Skin Care | 9,977,428 | 2.5% | +11.9% | Flat |
 | Oral Care | 7,276,253 | 1.9% | −19.6% | Flat |
 | Skin Cleansing | 5,027,723 | 1.3% | +12.5% | Flat |
-| Home & Hygiene | 2,050,280 | 0.5% | −3.6% | Flat |
+| Home & Hygiene | 2,053,232 | 0.5% | −4.5% | Flat |
 | Other Foods | 732,264 | 0.2% | +25.8% | Growing |
-| Unclassified | 308,096 | 0.1% | −33.7% | Declining |
+| Not yet categorised | 137,173 | 0.0% | −49.3% | — |
 | Mini Meals | 50,790 | 0.0% | +339.6% | Growing |
 | Dressings | 2,323 | 0.0% | −100% or worse² | Declining |
 | Scratch Cooking Aids | 167 | 0.0% | −100% or worse² | Declining |

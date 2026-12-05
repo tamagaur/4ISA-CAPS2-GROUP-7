@@ -9,6 +9,7 @@ import { AbcCard } from './AbcCards';
 import { CardLede } from './ui/cardParts';
 import './AbcBreakdowns.css';
 import { localeOrDash } from '../utils/formatNumber';
+import { UNCATEGORISED_NAME, UNCATEGORISED_TIP, splitUncategorised } from '../utils/categoryNames';
 
 // The card under the ABC stock check, for the analytical-mapping question
 // the product table can't answer on its own:
@@ -81,12 +82,18 @@ export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInf
 
   const sections = state.data?.principals || [];
   const section = sections[Math.min(sectionIndex, Math.max(sections.length - 1, 0))];
-  const rows = useMemo(
+  const allRows = useMemo(
     () => (section?.rows || []).map((r) => ({
       ...r, sharePct: r.revenue_share * 100,
       piecesPct: r.pieces_share != null ? r.pieces_share * 100 : null,
     })),
     [section]
+  );
+  // Categories only are ranked and headlined; sales with no category are said apart, under the bars (2026-12-05).
+  // Shares stay shares of all sales.
+  const { named: rows, other: uncategorised } = useMemo(
+    () => (grain === 'category' ? splitUncategorised(allRows, 'name') : { named: allRows, other: [] }),
+    [allRows, grain]
   );
   // Pieces exist for Unilever only (GET /pareto's pieces_share); Del Monte sends pesos.
   const piecesAvailable = rows.some((r) => r.piecesPct != null);
@@ -243,6 +250,14 @@ export const ParetoCard = ({ principal, period, onSelectBrand = null, headingInf
                 );
               })}
             </div>
+            {uncategorised.map((r) => (
+              <p key={r.name} className="abcb-note abcb-uncat" title={UNCATEGORISED_TIP}>
+                {section?.principal === 'unilever'
+                  ? `${UNCATEGORISED_NAME} (${(r.products || 0).toLocaleString()} ${r.products === 1 ? 'product' : 'products'} sold)`
+                  : UNCATEGORISED_NAME}
+                {`: ${(valueOf(r) ?? 0).toFixed(1)}% of all ${word}, not ranked.`}
+              </p>
+            ))}
             {grain === 'brand' && typeof onSelectBrand === 'function' && (
               <span className="abcb-hint">Click a brand to see its products and filter the product table to it.</span>
             )}

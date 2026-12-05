@@ -46,7 +46,8 @@ import SlowLoadNotice from './ui/SlowLoadNotice';
 import './CategoryTrends.css';
 import './GapNote.css';
 import { gapLabel } from '../utils/gapReasons';
-import { localeOrDash } from '../utils/formatNumber';
+import { UNCATEGORISED_NAME, UNCATEGORISED_TIP, isUncategorised, splitUncategorised, uncategorisedLabel } from '../utils/categoryNames';
+import useUncategorisedCount from '../utils/useUncategorisedCount';
 
 // formatCompactPesos is unsigned by design (callers such as "falling ₱42k a
 // month" supply the direction in words). Revenue itself can be negative when
@@ -329,7 +330,8 @@ const CategoryProductsModal = ({ isOpen, onClose, category, products, rangeLabel
     </Modal>
   );
 };
-const titleCase = (name) => (name || '').toLowerCase().replace(/(^|[\s/&-])\S/g, (c) => c.toUpperCase());
+const titleCase = (name) => (isUncategorised(name) ? UNCATEGORISED_NAME
+  : (name || '').toLowerCase().replace(/(^|[\s/&-])\S/g, (c) => c.toUpperCase()));
 // 'Mar 2025 – Feb 2026'; null when either end is missing.
 const monthSpan = (start, end) => (start && end ? `${formatMonth(start)} – ${formatMonth(end)}` : null);
 const axisMonth = (period) => {
@@ -704,11 +706,14 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
   // The section is re-mounted for every new answer (its key, in CategoryTrends
   // below, names the principal and period the answer is for), so a changed
   // period starts again from the first category with a trend.
-  const defaultCategory = categories.find((c) => c.available) ?? categories[0];
+  // The group with no category is not one (2026-12-05): it is never charted, ranked or headlined, only listed last.
+  const { named, other: uncategorised } = splitUncategorised(categories, 'category');
+  const defaultCategory = named.find((c) => c.available) ?? named[0];
   const [selected, setSelected] = useState(() => defaultCategory?.category);
-  const current = categories.find((c) => c.category === selected) ?? defaultCategory;
+  const current = named.find((c) => c.category === selected) ?? defaultCategory;
   const observed = section.observed_months || [];
-  const anyProjection = categories.some((c) => c.available);
+  const anyProjection = named.some((c) => c.available);
+  const uncategorisedCount = useUncategorisedCount(section.principal === 'unilever' && uncategorised.length > 0);
   // The table's windows, from the payload: revenue sums the last
   // trailing_months OBSERVED months; every projected category shares the
   // same projection months (they continue from the last observed month).
@@ -787,7 +792,7 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
     share: (c) => c.revenue_last_12 ?? null,
     change: clearChange,
   }[sort.key];
-  const rows = [...categories].sort((a, b) => {
+  const rows = [...named].sort((a, b) => {
     const x = sortValue(a);
     const y = sortValue(b);
     if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
@@ -825,7 +830,7 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
 
   // "Growing or slowing" (2026-11-25 redesign): each category with a clear
   // direction, its served change_pct. Clicking a bar charts the category.
-  const moving = categories.filter((c) => clearChange(c) != null);
+  const moving = named.filter((c) => clearChange(c) != null);
   const fastest = moving.reduce((m, c) => (c.change_pct > (m?.change_pct ?? -Infinity) ? c : m), null);
   const slowest = moving.reduce((m, c) => (c.change_pct < (m?.change_pct ?? Infinity) ? c : m), null);
   const smallMark = (c) => {
@@ -1026,8 +1031,6 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                   const share = shareOf(c);
                   const small = share != null && share < SMALL_CATEGORY_SHARE;
                   const peso = linePesoChange(c, method?.trailing_months);
-                  const unclassified = isUnilever && c.category === UNCLASSIFIED;
-                  const unclassifiedCount = unclassified && productsLoaded ? productsIn(UNCLASSIFIED).length : null;
                   const noTrendTip = c.available
                     ? `No clear direction, so this projection isn't reliable. The line says ${signed(c.change_pct)}`
                       + ` (${signed(c.change_pct_low)} to ${signed(c.change_pct_high)})${peso != null ? `, ${signedPesos(peso)}` : ''}.`
@@ -1056,27 +1059,6 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                               + `${revenueUsesSample ? "This row's revenue adds some of it. " : ''}`
                               + `${trendUsesSample ? "Its trend line and projection fit some of it." : ''}`}
                           </InfoTip>
-                        )}
-                        {unclassified && (
-                          <span className="ct-unclassified-note">
-                            Products without a category
-                            {unclassifiedCount != null ? ` (${localeOrDash(unclassifiedCount)} with sales)` : ''}. Assign them in{' '}
-                            {canOpenProducts ? (
-                              <button
-                                type="button"
-                                className="ct-link-btn"
-                                // ?category= is what SKU Management filters on: a product's
-                                // category_path, or this UNCLASSIFIED bucket, which it reads as
-                                // "Unilever products with no category" (the same COALESCE).
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate(`/sku-management?${new URLSearchParams({ category: c.category })}`);
-                                }}
-                              >
-                                {PAGE_NAMES.products}
-                              </button>
-                            ) : PAGE_NAMES.products}.
-                          </span>
                         )}
                       </td>
                       <td role="cell" className="table-center ct-num ct-cell-revenue">
@@ -1138,6 +1120,37 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
                           </InfoTip>
                         )}
                       </td>
+                    </tr>
+                  );
+                })}
+                {/* Sales with no category: below a divider, greyed, with no trend and nothing to chart or sort. */}
+                {uncategorised.map((c) => {
+                  const share = shareOf(c);
+                  return (
+                    <tr role="row" key={c.category} className="ct-uncat-row">
+                      <td role="cell" className="ct-name">
+                        {uncategorisedLabel(isUnilever ? uncategorisedCount : null)}
+                        <InfoTip label="About the products not yet categorised">{UNCATEGORISED_TIP}</InfoTip>
+                        {isUnilever && canOpenProducts && (
+                          <button
+                            type="button"
+                            className="ct-link-btn ct-uncat-link"
+                            onClick={() => navigate(`/sku-management?${new URLSearchParams({ category: UNCLASSIFIED })}`)}
+                          >
+                            {uncategorisedCount == null ? 'See the products' : `See the ${uncategorisedCount.toLocaleString()} products`}
+                          </button>
+                        )}
+                      </td>
+                      <td role="cell" className="table-center ct-num ct-cell-revenue">
+                        <ExactValue value={c.revenue_last_12} exact={exactPesos(c.revenue_last_12)} label="Exact revenue">
+                          {formatRevenue(c.revenue_last_12)}
+                        </ExactValue>
+                      </td>
+                      <td role="cell" className="table-center ct-num ct-cell-share" data-label="Share">
+                        {share == null ? '—' : share > 0 && share < 0.0005 ? '<0.1%' : `${(share * 100).toFixed(1)}%`}
+                      </td>
+                      <td role="cell" className="table-center ct-cell-trend">-</td>
+                      <td role="cell" className="table-center ct-num ct-cell-pct" data-label="Projected change">-</td>
                     </tr>
                   );
                 })}
@@ -1269,7 +1282,7 @@ const CategoryTrends = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {(section.categories || []).map((c) => (
+                    {(section.categories || []).filter((c) => !isUncategorised(c.category)).map((c) => (
                       <tr key={c.category}>
                         <td>{titleCase(c.category)}</td>
                         <td className="table-center ct-num">{c.mk_p == null ? '—' : c.mk_p < 0.001 ? '< 0.001' : c.mk_p.toFixed(3)}</td>

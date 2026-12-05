@@ -373,11 +373,20 @@ def fig_b(plt, d) -> Fig:
     return f
 
 
-CATEGORY_LABEL = {"DEODORANTS & FRAGRANCES": "Deodorants & Fragrances", "HOME & HYGIENE": "Home & Hygiene"}
+# "UNCLASSIFIED" is the group with no category: named as the pages name it (2026-12-05; backend/routers/category_trends.py
+# NOT_CATEGORISED_LABEL). Chapter 4 as drafted prints "Unclassified" for it.
+NOT_CATEGORISED_LABEL = "Not yet categorised"
+CATEGORY_LABEL = {"DEODORANTS & FRAGRANCES": "Deodorants & Fragrances", "HOME & HYGIENE": "Home & Hygiene",
+                  "UNCLASSIFIED": NOT_CATEGORISED_LABEL}
 
 
 def cat_name(c: str) -> str:
     return CATEGORY_LABEL.get(c, c.title())
+
+
+def pin_name(c: str) -> str:
+    """A category as the held checks name it: the stored code, except the group with no category."""
+    return NOT_CATEGORISED_LABEL if c == "UNCLASSIFIED" else c
 
 
 TABLE_4_2_4_SALES = {  # manuscript Table 4.2.4, Sales (PHP)
@@ -408,7 +417,7 @@ def fig_c(plt, d) -> Fig:
         f.not_shown += f"; {' and '.join(unsold)} sold nothing in the window"
     for c, v in TABLE_4_2_4_SALES.items():
         got = cats.set_index("category").loc[c, "revenue"]
-        f.check(f"{c} sales (PHP)", round(got), v, basis="Table 4.2.4")
+        f.check(f"{pin_name(c)} sales (PHP)", round(got), v, basis="Table 4.2.4")
     f.check("categories", len(cats), 16, basis="Category Trends route (Table 4.2.4 lists 15)")
     top4 = cats.head(4).share.sum()
     f.check("top four categories' share", round(100 * top4, 1), 83.6, basis="§4.2.1.1.3 prose")
@@ -1531,7 +1540,7 @@ def write_tables(d) -> tuple[Path, list[str]]:
         if c in matched.index and matched.loc[c, "prior_pesos"] > 0:
             v = 100 * (matched.loc[c, "pesos"] / matched.loc[c, "prior_pesos"] - 1)
             if c in expected_yoy and round(v, 1) != expected_yoy[c]:
-                problems.append(f"Table 4.2.4 {c}: matched YoY {v:.1f}% != edit list {expected_yoy[c]}%")
+                problems.append(f"Table 4.2.4 {pin_name(c)}: matched YoY {v:.1f}% != edit list {expected_yoy[c]}%")
             cell = fmt_pct(v) if v > -100 else "−100% or worse²"
             if v <= -100:
                 neg4.append(f"{cat_name(c)} {fmt_pct(v)} on {int(nmatch[c])} matched products "
@@ -1541,7 +1550,8 @@ def write_tables(d) -> tuple[Path, list[str]]:
             now, before = (allp.loc[c, "pesos"], allp.loc[c, "prior_pesos"]) if c in allp.index else (0.0, 0.0)
             na4.append(f"{cat_name(c)}: no product sold in both years, so there is no matched change; on all products "
                        f"its net sales were {peso(now)} against {peso(before)} the year before")
-        tr = trend.get(r.get("direction"), r.get("label") or "n/a")
+        # The group with no category is given no trend (2026-12-05, backend/routers/category_trends.py).
+        tr = "—" if r.get("not_categorised") is True else trend.get(r.get("direction"), r.get("label") or "n/a")
         sales = f"{r.revenue:,.0f}"
         share = f"{100 * r.share:.1f}%"
         rows4.append(f"| {cat_name(c)} | {sales} | {share} | {cell} | {tr} |")

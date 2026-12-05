@@ -22,6 +22,7 @@ import KPICard from './KPICard';
 import ProductName from './ProductName';
 import Pagination from './Pagination';
 import ParetoCurve from './ParetoCurve';
+import { rankCategoriesOnly } from '../utils/categoryNames';
 import { ClassBadge } from './ui/StatusBadge';
 import { formatCompactPesos } from '../utils/formatters';
 import { yoyText } from './ClassProductsModal';
@@ -97,13 +98,13 @@ const AbcRangeView = ({ startPeriod, endPeriod, principal, initialClass = null, 
     const yoyByKey = new Map(
       (state.yoy?.principals || []).flatMap((p) => (p.rows || []).map((r) => [`${p.principal}|${r.product_key}`, r])),
     );
-    return blocks.flatMap((block) => (block.classes || []).flatMap((cls) => (cls.products || []).map((item) => ({
+    return blocks.flatMap((block) => rankCategoriesOnly((block.classes || []).flatMap((cls) => (cls.products || []).map((item) => ({
       ...item,
       principal: block.principal,
       isCategory: block.grain === 'category',
       tier: cls.tier,
       yoy: yoyText(yoyByKey.get(`${block.principal}|${item.product_key}`)),
-    }))));
+    })))));
   }, [blocks, state.yoy]);
 
   const filtered = useMemo(() => {
@@ -322,7 +323,7 @@ const AbcRangeView = ({ startPeriod, endPeriod, principal, initialClass = null, 
           <tbody>
             {pageRows.map((r) => (
               <tr key={`${r.principal}|${r.product_key ?? r.category_path}`}>
-                <td className="table-num col-fit">{r.rank}</td>
+                <td className="table-num col-fit">{r.rank ?? '—'}</td>
                 <td className="col-text col-product">
                   <ProductName
                     name={r.product_name || r.category_path}

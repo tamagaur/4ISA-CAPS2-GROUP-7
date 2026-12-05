@@ -97,14 +97,14 @@
   {
    "figure": "c",
    "check": "HAIR CARE sales (PHP)",
-   "live": 90354380,
+   "live": 90472812,
    "manuscript": 90239263,
    "basis": "Table 4.2.4"
   },
   {
    "figure": "c",
    "check": "FABRIC CLEANING sales (PHP)",
-   "live": 79764971,
+   "live": 79784389,
    "manuscript": 79765275,
    "basis": "Table 4.2.4"
   },
@@ -125,7 +125,7 @@
   {
    "figure": "c",
    "check": "SKIN CARE sales (PHP)",
-   "live": 9947308,
+   "live": 9977428,
    "manuscript": 9849363,
    "basis": "Table 4.2.4"
   },
@@ -138,8 +138,15 @@
   },
   {
    "figure": "c",
-   "check": "UNCLASSIFIED sales (PHP)",
-   "live": 308096,
+   "check": "HOME & HYGIENE sales (PHP)",
+   "live": 2053232,
+   "manuscript": 2050280,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "Not yet categorised sales (PHP)",
+   "live": 137173,
    "manuscript": 705354,
    "basis": "Table 4.2.4"
   },
@@ -875,9 +882,10 @@
  ],
  "table_problems": [
   "Table 4.2.4 HAIR CARE: matched YoY -6.7% != edit list -6.6%",
-  "Table 4.2.4 SKIN CARE: matched YoY 11.8% != edit list 11.6%",
+  "Table 4.2.4 SKIN CARE: matched YoY 11.9% != edit list 11.6%",
   "Table 4.2.4 SKIN CLEANSING: matched YoY 12.5% != edit list 12.1%",
-  "Table 4.2.4 UNCLASSIFIED: matched YoY -33.7% != edit list -23.0%",
+  "Table 4.2.4 HOME & HYGIENE: matched YoY -4.5% != edit list -3.6%",
+  "Table 4.2.4 Not yet categorised: matched YoY -49.3% != edit list -23.0%",
   "Table 4.2.4 has 17 rows, not 16"
  ]
 }

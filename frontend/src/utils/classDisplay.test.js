@@ -48,10 +48,10 @@ test('a month before December 2023 says when the first classification is', () =>
   assert.equal(isBeforeFirstRanking('unilever', null, 0), false);
 });
 
-test('a product with no category says Unclassified, the category charts\' word', () => {
-  assert.equal(NO_CATEGORY, 'Unclassified');
-  assert.equal(categoryText('UNCLASSIFIED'), 'Unclassified');
-  assert.equal(categoryText(null), 'Unclassified');
+test('a product with no category says Not yet categorised, the category charts\' words', () => {
+  assert.equal(NO_CATEGORY, 'Not yet categorised');
+  assert.equal(categoryText('UNCLASSIFIED'), 'Not yet categorised');
+  assert.equal(categoryText(null), 'Not yet categorised');
   assert.equal(categoryText('HAIR CARE'), 'HAIR CARE');
 });
 
