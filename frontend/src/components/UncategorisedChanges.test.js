@@ -60,3 +60,24 @@ test('the full lists put it after every category', () => {
   const at = ['Ketchups', 'Juices', 'Not yet categorised'].map((n) => text.indexOf(n));
   assert.ok(at.every((i) => i >= 0) && at[0] < at[1] && at[1] < at[2], String(at));
 });
+
+// Del Monte's raw reason code "category_absent": the categories of the other period were not there under these names
+// (Jan 2025 renaming). It is not the group with no category, and the code itself is never shown.
+test('the changes summary says in words why a side has no sales', () => {
+  const side = (extra) => textOf(render({
+    changes: { ...changes, principals: [{ ...changes.principals[0], entered: [row('BEVERAGE', 700)], ...extra }] },
+    showClassMove: true,
+  }));
+  const text = side({
+    entered_revenue: 700, entered_compare_revenue: null, entered_compare_revenue_reason: 'category_absent',
+    left_revenue: null, left_revenue_reason: 'category_absent', left_compare_revenue: 9600,
+  });
+  assert.ok(!text.includes('category_absent'));
+  assert.ok(text.includes('now; a year earlier they had no sales under these category names.'), text);
+  assert.ok(text.includes('a year earlier; now they have no sales under these category names.'), text);
+  const neither = side({
+    entered_revenue: null, entered_revenue_reason: 'category_absent', entered_compare_revenue: null,
+    entered_compare_revenue_reason: 'category_absent', left_revenue: null, left_compare_revenue: 9600, left_revenue_reason: 'category_absent',
+  });
+  assert.ok(neither.includes('have no sales figure on either side (no sales under these category names).'), neither);
+});

@@ -1,6 +1,16 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+VASELINE SHAMPOOS TO HAIR CARE, AND ONE NAME IN THE PAPER'S FIGURE (Dated record (2026-12-05), Kelvin's brief; branch
+  kelvin/uncategorised on e819947). A THIRD DIRECT UPDATE OF LIVE (to go into the same migration after the defense): 20279003
+  and 65024649 from SKIN CARE to HAIR CARE. Neither has any real sale, so no sales figure moves; plan 108 / 61 / 323,868 and ABC
+  Feb 2026 177 / 226 / 665 unchanged. Forecasts not re-run. Rollback of this round:
+  python local/category_fix_2026-12-05/apply_categories.py rollback --db live --set set_round3.csv --backup live_backup_round3.csv
+  Figure c, Table 4.2.4 and the held checks now name the group with no category "Not yet categorised" (Chapter 4 as drafted says
+  "Unclassified"). The Del Monte changes summary no longer prints "category_absent": it says "no sales under these category
+  names" (Kelvin's choice: the code means the other period used other category names, not that the sales are uncategorised).
+  No backend file changed; the Render deploy of the record below is still pending.
+
 UNCATEGORISED PRODUCTS, ROUND 2 ON LIVE, AND HOW THE REST IS SHOWN (Dated record (2026-12-05), Kelvin's brief; branch
   kelvin/uncategorised from 7cad099). A SECOND DIRECT UPDATE OF LIVE, outside the migration runner, approved by the brief; BOTH
   ROUNDS ARE TO BE TURNED INTO A NUMBERED MIGRATION AFTER THE DEFENSE. 55 Unilever products given a category: 29 by rule (a), same
@@ -20,7 +30,6 @@ SHOWN ON THE PAGES (same record). Sales with no category read "Not yet categoris
   BACKEND CHANGED (backend/routers/category_trends.py, no trend fitted to the group): RENDER DEPLOY PENDING.
   Table 4.2.4 and figure c regenerated and re-pinned; Chapter 4 not edited (held, not passed).
   Test pins: tests collected 3,206 -> 3,207, passed 3,185 -> 3,186 on a clean clone (with-data 3,213 / 3,195, derived).
-  Side finding: the ABC page's changes summary prints the raw code "category_absent" (Del Monte).
 
 FIGURE C RECORDED AND TOP-SELLER COUNT (Dated record (2026-12-05), Kelvin's brief; no backend file, database write, stored class or
   plan value; branch kelvin/figc-topseller from d08ee2c). Committed: figure c in colour and greyscale, its manifest entries, Table

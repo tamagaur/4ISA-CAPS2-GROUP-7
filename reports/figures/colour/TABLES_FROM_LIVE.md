@@ -61,7 +61,7 @@ This table re-read from live on 2026-12-05, after 327 products in total were giv
 | Skin Cleansing | 5,027,723 | 1.3% | +12.5% | Flat |
 | Home & Hygiene | 2,053,232 | 0.5% | −4.5% | Flat |
 | Other Foods | 732,264 | 0.2% | +25.8% | Growing |
-| Unclassified | 137,173 | 0.0% | −49.3% | — |
+| Not yet categorised | 137,173 | 0.0% | −49.3% | — |
 | Mini Meals | 50,790 | 0.0% | +339.6% | Growing |
 | Dressings | 2,323 | 0.0% | −100% or worse² | Declining |
 | Scratch Cooking Aids | 167 | 0.0% | −100% or worse² | Declining |

@@ -57,6 +57,10 @@ def test_the_group_with_no_category_is_never_fitted_and_is_listed_last():
 
     out = category_trends.trends_for(_Db(), "unilever")["categories"]
     assert [c["category"] for c in out] == ["HAIR CARE", "OTHER FOODS", "UNCLASSIFIED"]
+    # The manuscript's figure, table and held checks name the group as the pages do.
+    from scripts import manuscript_figures as mf
+    assert mf.cat_name("UNCLASSIFIED") == mf.pin_name("UNCLASSIFIED") == category_trends.NOT_CATEGORISED_LABEL
+    assert (mf.cat_name("OTHER FOODS"), mf.pin_name("OTHER FOODS")) == ("Other Foods", "OTHER FOODS")
     last = out[-1]
     assert last["not_categorised"] is True and last["available"] is False
     assert "direction" not in last and "change_pct" not in last and not last["projection_periods"]

@@ -140,7 +140,7 @@ Gate: 6 of 17 checks agree with the manuscript or the edit list.
 - **Disagrees:** SKIN CARE sales (PHP): data gives `9977428`, Table 4.2.4 states `9849363`.
 - **Disagrees:** SKIN CLEANSING sales (PHP): data gives `5027723`, Table 4.2.4 states `4980783`.
 - **Disagrees:** HOME & HYGIENE sales (PHP): data gives `2053232`, Table 4.2.4 states `2050280`.
-- **Disagrees:** UNCLASSIFIED sales (PHP): data gives `137173`, Table 4.2.4 states `705354`.
+- **Disagrees:** Not yet categorised sales (PHP): data gives `137173`, Table 4.2.4 states `705354`.
 - **Disagrees:** categories: data gives `17`, Category Trends route (Table 4.2.4 lists 15) states `16`.
 - **Disagrees:** top four categories' share: data gives `83.7`, §4.2.1.1.3 prose states `83.6`.
 

@@ -1234,14 +1234,17 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
 // withholds (null, with its *_revenue_reason — a Del Monte range with
 // nothing collected, since 2026-10-16) is named for what it is, never a ₱0
 // that reads as a real zero.
-const REASON_TEXT = { not_collected: 'not collected' };
+const REASON_TEXT = { not_collected: 'not collected', category_absent: 'no sales under these category names' };
 const whyNone = (reason) => REASON_TEXT[reason] || reason || 'no figure';
+// `category_absent` (Del Monte): the other period was reported, but not under these category names (the Jan 2025
+// renaming), so the side is said as a sentence of its own, not as what "their sales were" (2026-12-05).
+const ABSENT = 'category_absent';
 const sideSentence = (who, before, beforeReason, now, nowReason) => {
   const b = before != null ? <strong>{formatCompactPesos(before)}</strong> : null;
   const n = now != null ? <strong>{formatCompactPesos(now)}</strong> : null;
   if (b && n) return <>The ones that {who} sold {b} a year earlier and {n} now. </>;
-  if (n) return <>The ones that {who} sold {n} now; a year earlier their sales were {whyNone(beforeReason)}. </>;
-  if (b) return <>The ones that {who} sold {b} a year earlier; their sales now are {whyNone(nowReason)}. </>;
+  if (n) return <>The ones that {who} sold {n} now; a year earlier {beforeReason === ABSENT ? 'they had no sales under these category names' : `their sales were ${whyNone(beforeReason)}`}. </>;
+  if (b) return <>The ones that {who} sold {b} a year earlier; {nowReason === ABSENT ? 'now they have no sales under these category names' : `their sales now are ${whyNone(nowReason)}`}. </>;
   return <>The ones that {who} have no sales figure on either side ({whyNone(nowReason)}). </>;
 };
 

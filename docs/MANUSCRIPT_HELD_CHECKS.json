@@ -145,7 +145,7 @@
   },
   {
    "figure": "c",
-   "check": "UNCLASSIFIED sales (PHP)",
+   "check": "Not yet categorised sales (PHP)",
    "live": 137173,
    "manuscript": 705354,
    "basis": "Table 4.2.4"
@@ -885,7 +885,7 @@
   "Table 4.2.4 SKIN CARE: matched YoY 11.9% != edit list 11.6%",
   "Table 4.2.4 SKIN CLEANSING: matched YoY 12.5% != edit list 12.1%",
   "Table 4.2.4 HOME & HYGIENE: matched YoY -4.5% != edit list -3.6%",
-  "Table 4.2.4 UNCLASSIFIED: matched YoY -49.3% != edit list -23.0%",
+  "Table 4.2.4 Not yet categorised: matched YoY -49.3% != edit list -23.0%",
   "Table 4.2.4 has 17 rows, not 16"
  ]
 }
