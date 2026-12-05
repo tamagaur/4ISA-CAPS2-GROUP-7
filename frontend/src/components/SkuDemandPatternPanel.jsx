@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import SectionLede from './ui/SectionLede';
 import { ArrowUpRight, ArrowDownRight, Minus, Activity, CalendarRange, Waves, Gauge } from 'lucide-react';
 import { getSegment } from '../api/segment';
@@ -7,6 +7,7 @@ import { formatMonth } from '../utils/formatDate';
 import { SEMANTIC } from '../theme/colors';
 import { LoadingStatus, SkeletonLine } from './Skeleton';
 import InfoTip from './InfoTip';
+import { buildCvVerification } from '../utils/cvVerification';
 import './SkuDemandPatternPanel.css';
 
 // "Demand pattern" — the SKU's trend and variability, question D4 of the
@@ -146,10 +147,13 @@ const yearlyDescription = (stl) => {
 // measures, test names, the stability group and the bin with its reason).
 const SkuDemandPatternPanel = ({ skuId, principal, compact = false, variant = 'tiles' }) => {
   const [state, setState] = useState({ status: 'loading', data: null, error: null });
+  const [cvVerificationOpen, setCvVerificationOpen] = useState(false);
+  const cvVerificationId = useId();
 
   useEffect(() => {
     if (!skuId) return undefined;
     let cancelled = false;
+    setCvVerificationOpen(false);
     setState({ status: 'loading', data: null, error: null });
     getSegment(skuId, { principal })
       .then((res) => {
@@ -248,6 +252,11 @@ const SkuDemandPatternPanel = ({ skuId, principal, compact = false, variant = 't
   const band = t?.cv_band ? CV_BAND_META[t.cv_band] : null;
   const trend = t?.trend ? TREND_META[t.trend] : null;
   const TrendIcon = trend?.Icon;
+  const cvVerification = t?.cv != null
+    ? buildCvVerification(stl?.series, t.first_sale_period, t.cohort_period)
+    : null;
+  const displayedCvPercent = t?.cv == null ? null : Math.round(t.cv * 100);
+  const recalculatedCvPercent = cvVerification?.cv == null ? null : Math.round(cvVerification.cv * 100);
   const binSegment = data.segments?.find((s) => s.scheme === 'combined_v1')
     ?? data.segments?.find((s) => s.scheme === 'length_v2')
     ?? null;
@@ -337,10 +346,24 @@ const SkuDemandPatternPanel = ({ skuId, principal, compact = false, variant = 't
               </InfoTip>
             </span>
             <span className="sku-pattern-tile-value" title={band?.technical}>{band ? band.label : 'Not measured'}</span>
-            {/* The cv as a share of an average month: 0.43 reads "about 43%". */}
             <span className="sku-pattern-tile-desc">
               {t.cv != null
-                ? `a typical month is about ${Math.round(t.cv * 100)}% above or below average`
+                ? (
+                  <>
+                    a typical month is about{' '}
+                    <button
+                      type="button"
+                      className="sku-pattern-cv-link"
+                      aria-expanded={cvVerificationOpen}
+                      aria-controls={cvVerificationId}
+                      onClick={() => setCvVerificationOpen((open) => !open)}
+                      title="Show the monthly sales and calculation behind this percentage"
+                    >
+                      {displayedCvPercent}%
+                    </button>{' '}
+                    above or below average
+                  </>
+                )
                 : 'the month-to-month swing was not measured'}
             </span>
             </span>
@@ -413,6 +436,75 @@ const SkuDemandPatternPanel = ({ skuId, principal, compact = false, variant = 't
             </div>
           )}
         </div>
+      )}
+
+      {t?.cv != null && (
+        <section
+          id={cvVerificationId}
+          className="sku-pattern-cv-breakdown"
+          aria-label="Verify monthly sales variation"
+          hidden={!cvVerificationOpen}
+        >
+          <h5>How {displayedCvPercent}% was calculated</h5>
+          <p>
+            The reported coefficient of variation (CV) is the sample standard deviation divided by mean monthly pieces,
+            from {t.first_sale_period ? formatMonth(t.first_sale_period) : 'the first sale'} through {formatMonth(t.cohort_period)}.
+            {' '}No-row months after the first sale count as zero; blank-quantity months are excluded.
+          </p>
+          {previewWindow && (
+            <p className="sku-pattern-cv-warning">
+              This preview includes generated sample-data months, not just SSM&apos;s recorded sales.
+            </p>
+          )}
+          {!stl ? (
+            <p role="status">Loading the monthly sales needed to verify this figure…</p>
+          ) : !cvVerification ? (
+            <p role="alert">Monthly sales for this cohort period are not available to verify the figure.</p>
+          ) : (
+            <>
+              {cvVerification.complete && cvVerification.cv != null ? (
+                <p className="sku-pattern-cv-result">
+                  Current series ({cvVerification.knownMonths} known months): mean{' '}
+                  {cvVerification.mean.toLocaleString(undefined, { maximumFractionDigits: 2 })} pcs; sample standard deviation{' '}
+                  {cvVerification.sampleStandardDeviation.toLocaleString(undefined, { maximumFractionDigits: 2 })} pcs;
+                  CV {fixed2(cvVerification.cv)} × 100 rounds to {recalculatedCvPercent}%.
+                  {recalculatedCvPercent === displayedCvPercent
+                    ? ' This matches the reported figure at the displayed precision.'
+                    : ` This does not match the cohort CV (${fixed2(t.cv)}); the reported figure is shown above.`}
+                </p>
+              ) : (
+                <p role="alert">
+                  {cvVerification.complete
+                    ? 'The monthly values do not have a positive mean and at least two known months, so CV cannot be recalculated.'
+                    : 'The returned monthly series is incomplete for this cohort window; the saved figure cannot be verified against it.'}
+                </p>
+              )}
+              <div className="sku-pattern-cv-table-wrap">
+                <table className="sku-pattern-cv-table">
+                  <caption>Monthly quantities in the cohort window</caption>
+                  <thead><tr><th scope="col">Month</th><th scope="col">Pieces</th><th scope="col">CV input</th></tr></thead>
+                  <tbody>
+                    {cvVerification.rows.map((row) => (
+                      <tr key={row.period}>
+                        <th scope="row">{formatMonth(row.period)}</th>
+                        <td>{row.quantity == null ? '—' : row.quantity.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                        <td>
+                          {row.reason === 'blank_capture'
+                            ? 'Blank; excluded'
+                            : row.reason === 'missing_from_series'
+                              ? 'Not returned'
+                              : row.reason === 'no_sale' || row.reason === 'outside_product_lifespan'
+                                ? '0; included'
+                                : 'Included'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
       )}
 
       {/* The bin line that sat here moved to the History tile's "?" and the

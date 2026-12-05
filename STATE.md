@@ -127,6 +127,18 @@ STOCK BRIDGE (2026-12-04; Dated record (2026-12-04)). A read-only, month-selecta
   that and guesses no cause (the territory note and the always-null `unexplained` field are gone; the location caveat is on
   the tab's face). It hatches months whose sales include generated sample data. The plan, forecast, and database schema are unchanged.
 
+STOCK BRIDGE FULL VIEW (2026-12-05; Dated record (2026-12-05)). Each stock-bridge waterfall previews its full chart on hover
+  and focus; clicking the expand icon pins it in the shared accessible dialog. The preview and dialog keep the legend,
+  worked-out-receipts note, and generated-sales marker. The selected month and chart values are unchanged.
+
+SALES-PATTERN CV VERIFICATION (2026-12-05; Dated record (2026-12-05)). The volatility percentage opens a month-by-month
+  verification of the cohort CV, including the sample-standard-deviation/mean calculation. Zero months after first sale
+  count as zero and blank-quantity months are excluded, matching analytics/segmentation/traits.py.
+
+FORECAST-CARD REPORTING (2026-12-05; Dated record (2026-12-05)). The portfolio MAPE comparison and its history-band note
+  use shorter standard-reporting copy; the compared counts, scoring and forecast data are unchanged. The card links to the
+  Reference Guide, which now defines MAPE.
+
 HOW FAR OFF STATUS TAGS (2026-12-04; Dated record (2026-12-04)). Product rows and the full product list use the
   shared status badge style for above requirement, below requirement, below safety stock, and SSM-rule comparisons.
   These tags describe each product's measured status, not its cause.

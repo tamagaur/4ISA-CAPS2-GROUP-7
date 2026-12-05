@@ -6,7 +6,8 @@
 //
 // D2b (the 3-week rule) and D3 ("More than needed") follow the mockup's
 // defaults, decided by Kelvin on 2026-11-30 pending Audrey (STATE.md).
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { Maximize2, X } from 'lucide-react';
 import {
   Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -22,6 +23,7 @@ import { GRID_PROPS } from './ChartZoom';
 import { chartAnim } from '../theme/motion';
 import { formatCompactPesos } from '../utils/formatters';
 import { ProductListModal } from './RangeCards';
+import Modal from './Modal';
 import { MODEL_TONE, MonthsTrack } from './ui/ModelTrack';
 import { FORECAST_WEEKS_PER_MONTH, LABEL_FORECAST, LABEL_SALES, NO_SALES, coverWeeks, weeksInMonth, weeklyFromSales } from '../utils/threeWeekRule';
 import { CHANGE_WORDS, coverChange, coverStatus, monthsBack, weeksFromRule } from '../utils/coverVerdict';
@@ -911,7 +913,9 @@ export const HowFastCard = ({
 
 const signedPcs = (value) => (value == null ? '—' : `${value > 0 ? '+' : ''}${pcs(value)} pcs`);
 
-const StockBridgeWaterfall = ({ bridge, title, generated = false }) => {
+const StockBridgeWaterfall = ({
+  bridge, title, generated = false, onPreview = null, onPreviewEnd = null, onExpand = null,
+}) => {
   const opening = bridge.opening_stock;
   const receipts = bridge.implied_receipts;
   const sold = bridge.pieces_sold;
@@ -939,73 +943,121 @@ const StockBridgeWaterfall = ({ bridge, title, generated = false }) => {
     { key: 'closing', label: 'Closing stock', base: 0, end: closing, color: '#3478B8', amount: closing },
   ];
   const running = [opening, afterReceipts, afterSales];
-  const hatchId = `stock-bridge-hatch-${String(title).replace(/[^a-zA-Z0-9]/g, '-')}`;
+  const hatchId = `stock-bridge-hatch-${useId().replace(/:/g, '')}`;
 
   return (
-    <div className="stock-bridge-waterfall">
-      <svg viewBox="0 0 620 208" role="img" aria-label={title}>
-        <title>{title}</title>
-        <defs>
-          <pattern id={hatchId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="7" height="7" fill="#FFFFFF" fillOpacity="0.24" />
-            <rect width="2" height="7" fill="#27364B" fillOpacity="0.55" />
-          </pattern>
-        </defs>
-        {[0, 0.5, 1].map((fraction) => {
-          const value = maxValue * fraction;
-          const yAt = y(value);
-          return (
-            <g key={fraction}>
-              <line x1="62" x2="568" y1={yAt} y2={yAt} className="stock-bridge-gridline" />
-              <text x="54" y={yAt + 4} textAnchor="end" className="stock-bridge-tick">{pcs(value)}</text>
-            </g>
-          );
-        })}
-        <text x="8" y="17" className="stock-bridge-axis-title">Pieces</text>
-        {running.map((value, index) => (
-          <line
-            key={`connector-${index}`}
-            x1={x[index] + barWidth}
-            x2={x[index + 1]}
-            y1={y(value)}
-            y2={y(value)}
-            className="stock-bridge-connector"
-          />
-        ))}
-        {bars.map((bar, index) => {
-          const barY = y(bar.end);
-          const barBottom = y(bar.base);
-          const height = Math.max(0, barBottom - barY);
-          return (
-            <g key={bar.key}>
-              {height > 0 && (
-                <>
-                  <rect
-                    x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={bar.color}
-                    {...(bar.workedOut ? { fillOpacity: 0.22, stroke: bar.color, strokeWidth: 1.5, strokeDasharray: '4 3' } : {})}
-                  />
-                  {generated && <rect x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={`url(#${hatchId})`} />}
-                </>
-              )}
-              <text x={x[index] + barWidth / 2} y={Math.max(14, barY - 5)} textAnchor="middle" className="stock-bridge-value">
-                {signedPcs(bar.amount)}
-              </text>
-              <text x={x[index] + barWidth / 2} y="180" textAnchor="middle" className="stock-bridge-label">{bar.label}</text>
-            </g>
-          );
-        })}
-      </svg>
+    <div className={`stock-bridge-waterfall${onExpand ? ' is-expandable' : ''}`}>
+      {onExpand && (
+        <button
+          type="button"
+          className="stock-bridge-expand"
+          onMouseEnter={onPreview}
+          onMouseLeave={onPreviewEnd}
+          onFocus={onPreview}
+          onBlur={onPreviewEnd}
+          onClick={onExpand}
+          aria-label={`Preview full view (click to keep open): ${title}`}
+          title="Hover to preview; click to keep open"
+        >
+          <Maximize2 size={14} aria-hidden="true" />
+        </button>
+      )}
+      <div className="stock-bridge-waterfall-plot">
+        <svg viewBox="0 0 620 208" role="img" aria-label={title}>
+          <title>{title}</title>
+          <defs>
+            <pattern id={hatchId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="7" height="7" fill="#FFFFFF" fillOpacity="0.24" />
+              <rect width="2" height="7" fill="#27364B" fillOpacity="0.55" />
+            </pattern>
+          </defs>
+          {[0, 0.5, 1].map((fraction) => {
+            const value = maxValue * fraction;
+            const yAt = y(value);
+            return (
+              <g key={fraction}>
+                <line x1="62" x2="568" y1={yAt} y2={yAt} className="stock-bridge-gridline" />
+                <text x="54" y={yAt + 4} textAnchor="end" className="stock-bridge-tick">{pcs(value)}</text>
+              </g>
+            );
+          })}
+          <text x="8" y="17" className="stock-bridge-axis-title">Pieces</text>
+          {running.map((value, index) => (
+            <line
+              key={`connector-${index}`}
+              x1={x[index] + barWidth}
+              x2={x[index + 1]}
+              y1={y(value)}
+              y2={y(value)}
+              className="stock-bridge-connector"
+            />
+          ))}
+          {bars.map((bar, index) => {
+            const barY = y(bar.end);
+            const barBottom = y(bar.base);
+            const height = Math.max(0, barBottom - barY);
+            return (
+              <g key={bar.key}>
+                {height > 0 && (
+                  <>
+                    <rect
+                      x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={bar.color}
+                      {...(bar.workedOut ? { fillOpacity: 0.22, stroke: bar.color, strokeWidth: 1.5, strokeDasharray: '4 3' } : {})}
+                    />
+                    {generated && <rect x={x[index]} y={barY} width={barWidth} height={height} rx="3" fill={`url(#${hatchId})`} />}
+                  </>
+                )}
+                <text x={x[index] + barWidth / 2} y={Math.max(14, barY - 5)} textAnchor="middle" className="stock-bridge-value">
+                  {signedPcs(bar.amount)}
+                </text>
+                <text x={x[index] + barWidth / 2} y="180" textAnchor="middle" className="stock-bridge-label">{bar.label}</text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     </div>
   );
 };
 
+const StockBridgeFullView = ({ item, data }) => (
+  <>
+    {item.generated && (
+      <p className="stock-bridge-sample-note">Sample-data sales are included for {item.sampleLabel}; the bars are hatched.</p>
+    )}
+    <StockBridgeWaterfall bridge={item.bridge} title={item.title} generated={item.generated} />
+    <div className="stock-bridge-legend" aria-label="Chart legend">
+      <span><i className="stock-bridge-key is-stock" />Opening and closing stock (counted)</span>
+      <span><i className="stock-bridge-key is-receipt" />{data?.receipts_label || 'Receipts, worked out'}: closing − opening + sold</span>
+      <span><i className="stock-bridge-key is-sales" />Pieces sold (recorded)</span>
+      {item.generated && <span><i className="stock-bridge-key is-sample" />Generated sample sales</span>}
+    </div>
+    {data?.receipts_note && <p className="stock-bridge-note">{data.receipts_note}</p>}
+  </>
+);
+
 export const StockBridgeCard = ({ data = null, loading = false, error = null }) => {
   const months = data?.months || [];
   const [selectedPeriod, setSelectedPeriod] = useState(null);
+  const [previewBridge, setPreviewBridge] = useState(null);
+  const [expandedBridge, setExpandedBridge] = useState(null);
   const selected = months.find((month) => month.period === selectedPeriod)
     || [...months].reverse().find((month) => month.available)
     || months[months.length - 1]
     || null;
+  const makeBridgeView = (bridge, title) => ({
+    bridge,
+    title,
+    generated: selected?.generated_sales_month,
+    sampleLabel: selected?.label,
+  });
+  const pinBridge = (item) => {
+    setPreviewBridge(null);
+    setExpandedBridge(item);
+  };
+  const selectedBridgeView = selected
+    ? makeBridgeView(selected, `${selected.label} stock bridge`)
+    : null;
   const controls = months.length > 0 ? (
     <label className="stock-bridge-month-select">
       <span>Month</span>
@@ -1044,8 +1096,11 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
               )}
               <StockBridgeWaterfall
                 bridge={selected}
-                title={`${selected.label} stock bridge`}
+                title={selectedBridgeView.title}
                 generated={selected.generated_sales_month}
+                onPreview={() => setPreviewBridge(selectedBridgeView)}
+                onPreviewEnd={() => setPreviewBridge(null)}
+                onExpand={() => pinBridge(selectedBridgeView)}
               />
               <div className="stock-bridge-legend" aria-label="Chart legend">
                 <span><i className="stock-bridge-key is-stock" />Opening and closing stock (counted)</span>
@@ -1061,17 +1116,24 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
                 </div>
                 {selected.top_products?.length ? (
                   <div className="stock-bridge-product-grid">
-                    {selected.top_products.map((product) => (
-                      <article key={product.product_key} className="stock-bridge-product">
-                        <h6>{product.sku_id || 'Product'}{product.product_name ? ` · ${product.product_name}` : ''}</h6>
-                        <p className="stock-bridge-change">Stock change: {signedPcs(product.stock_change)}</p>
-                        <StockBridgeWaterfall
-                          bridge={product}
-                          title={`${product.sku_id || 'Product'} ${selected.label} stock bridge`}
-                          generated={selected.generated_sales_month}
-                        />
-                      </article>
-                    ))}
+                    {selected.top_products.map((product) => {
+                      const title = `${product.sku_id || 'Product'} ${selected.label} stock bridge`;
+                      const item = makeBridgeView(product, title);
+                      return (
+                        <article key={product.product_key} className="stock-bridge-product">
+                          <h6>{product.sku_id || 'Product'}{product.product_name ? ` · ${product.product_name}` : ''}</h6>
+                          <p className="stock-bridge-change">Stock change: {signedPcs(product.stock_change)}</p>
+                          <StockBridgeWaterfall
+                            bridge={product}
+                            title={title}
+                            generated={selected.generated_sales_month}
+                            onPreview={() => setPreviewBridge(item)}
+                            onPreviewEnd={() => setPreviewBridge(null)}
+                            onExpand={() => pinBridge(item)}
+                          />
+                        </article>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="dashboard-empty-note">No products have both counts and a usable sales quantity for this month.</p>
@@ -1081,6 +1143,34 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
           )}
         </>
       )}
+      {previewBridge && !expandedBridge && (
+        <div className="stock-bridge-hover-preview" aria-hidden="true">
+          <h3>{previewBridge.title}</h3>
+          <StockBridgeFullView item={previewBridge} data={data} />
+        </div>
+      )}
+      <Modal
+        isOpen={Boolean(expandedBridge)}
+        onClose={() => setExpandedBridge(null)}
+        labelledBy="stock-bridge-expanded-title"
+        overlayClassName="stock-bridge-modal-overlay"
+        containerClassName="stock-bridge-modal"
+      >
+        {expandedBridge && (
+          <>
+            <header className="stock-bridge-modal-header">
+              <div>
+                <h2 id="stock-bridge-expanded-title">{expandedBridge.title}</h2>
+                <p>Unilever · pieces</p>
+              </div>
+              <button type="button" className="stock-bridge-modal-close" onClick={() => setExpandedBridge(null)} aria-label="Close full view">
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+            <StockBridgeFullView item={expandedBridge} data={data} />
+          </>
+        )}
+      </Modal>
     </Card>
   );
 };

@@ -10,18 +10,22 @@ let renderTiedUp;
 let renderShelfLife;
 let renderOrderRecipe;
 let renderClassChanges;
+let renderForecastCard;
 
 const ENTRY = 'virtual:dashboard-visuals-render';
 const ENTRY_SOURCE = [
   "import React from 'react';",
   "import { renderToStaticMarkup } from 'react-dom/server';",
+  "import { MemoryRouter } from 'react-router-dom';",
   "import { OrderRecipe, ProductCoverDistribution, ShelfLifeCard, TiedUpCard } from '/src/components/DashboardPieces.jsx';",
+  "import { ForecastVsActualCard } from '/src/components/PagePieces.jsx';",
   "import { ClassChanges } from '/src/components/RangeCards.jsx';",
   'export const renderCover = (props) => renderToStaticMarkup(React.createElement(ProductCoverDistribution, props));',
   'export const renderTiedUp = (props) => renderToStaticMarkup(React.createElement(TiedUpCard, props));',
   'export const renderShelfLife = (props) => renderToStaticMarkup(React.createElement(ShelfLifeCard, props));',
   'export const renderOrderRecipe = (props) => renderToStaticMarkup(React.createElement(OrderRecipe, props));',
   'export const renderClassChanges = (props) => renderToStaticMarkup(React.createElement(ClassChanges, props));',
+  'export const renderForecastCard = (props) => renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(ForecastVsActualCard, props)));',
 ].join(String.fromCharCode(10));
 const entryPlugin = {
   name: 'dashboard-visuals-render',
@@ -35,7 +39,7 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
-  ({ renderCover, renderTiedUp, renderShelfLife, renderOrderRecipe, renderClassChanges } = await server.ssrLoadModule(ENTRY));
+  ({ renderCover, renderTiedUp, renderShelfLife, renderOrderRecipe, renderClassChanges, renderForecastCard } = await server.ssrLoadModule(ENTRY));
 });
 after(async () => { await server?.close(); });
 
@@ -103,10 +107,23 @@ test('excess concentration separates piece shares from priced-value shares', () 
       },
     },
   });
+
   const text = textOf(html);
   assert.match(text, /Top 5 by pieces hold 80% of excess pieces/);
   assert.match(text, /Top 5 by priced value hold 90% of valued excess/);
   assert.match(text, /Value share excludes 1 unpriced product\./);
+});
+
+test('forecast comparison is concise and links to the Reference Guide', () => {
+  const html = renderForecastCard({
+    rows: [{ month: '2026-02', actual_pieces: 10, forecast_pieces: 12 }],
+    otherModels: {
+      overall_line: 'Selected model had lower MAPE than: MA3 in 3/5 products.',
+      overall_note: 'Model selection uses history length; only products scored for both models are counted.',
+    },
+  });
+  assert.match(html, /Selected model had lower MAPE than: MA3 in 3\/5 products/);
+  assert.match(html, /href="\/data-dictionary"[^>]*>Reference Guide<\/a>/);
 });
 
 test('shelf-life category lists are behind a tooltip and only five food rows are shown', () => {

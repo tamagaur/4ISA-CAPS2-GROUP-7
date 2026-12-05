@@ -148,6 +148,13 @@ const entries = {
       technical: 'WAPE = the sum of |forecast − actual| ÷ the sum of actual over the tested months; a month with net returns counts as 0 sold. Each tested month’s forecast was made from the months before it only. “Repeat last month” uses the month before’s sales as the forecast: the simple guess the error is compared with.',
     },
     {
+      // backend/other_models.py (_scores and overall; SKU Forecast model comparisons).
+      term: 'Test error (MAPE)',
+      definition: 'The average monthly forecast miss, as a share of each month’s sales, across the tested months.',
+      plain: 'For each tested month, divide the absolute miss by sales, then average those percentages. Lower is better.',
+      technical: 'MAPE = the mean of |forecast − actual| ÷ actual over the tested months. A month with zero net sales makes MAPE undefined for that product. Model comparisons include only products with a valid score for both models; each forecast uses only data available before its test month.',
+    },
+    {
       // SKUForecast.jsx productAccuracy (share_of_forecast); RangeCards.jsx
       // and analytics/forecasting/diagnostic_metrics.py (wape: sum|a-p| / sum|a|).
       term: 'Usually off by about X%',
