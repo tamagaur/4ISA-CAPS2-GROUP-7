@@ -602,7 +602,9 @@ def fig_f(plt, d) -> Fig:
     f = Fig("f", "fig_f_delmonte_monthly.png", "Monthly Sales, Del Monte (months not collected shown as gaps)",
             "mart.sales_month (Del Monte, real rows; from SellOut_Fact_Real)", "January 2023 – December 2025",
             "the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are "
-            "selling price, ex-VAT; months before and after the January 2025 taxonomy change use different category lists")
+            "selling price, ex-VAT; months before March 2025 and from March 2025 use different category lists",
+            chart_note="The dashed line marks March 2025, the first collected month with the five-category list. It "
+                       "does not date the change: no month from March 2024 to February 2025 was collected.")
     dm = d["sales_month_dm"].set_index("period")
     for m, v in TABLE_4_2_10.items():
         f.check(f"{m} sales (PHP)", round(dm.loc[m, "pesos"]) if m in dm.index else -1, v, basis="Table 4.2.10")
@@ -630,11 +632,13 @@ def fig_f(plt, d) -> Fig:
         txt = "not collected" if a == b else f"not collected\n({b - a + 1} months)"
         ax.text(mid, top * 0.5, txt, rotation=90 if a == b else 0, ha="center", va="center", fontsize=6,
                 color="#555555", bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5})
-    brk = months.index("2025-01")
+    # The line marks the first COLLECTED month with the five-category list, not when the list changed: no month from
+    # March 2024 to February 2025 was collected (2026-12-05; it stood at January 2025 until then).
+    brk = months.index("2025-03")
     ax.axvline(brk - 0.5, color=INK, linewidth=0.8, linestyle="--")
     paths = d["dm_paths"]   # distinct real category paths before 2025 and from 2025 (a literal "82 → 5" until 2026-11-17)
-    ax.text(brk - 0.4, top * 1.01, f"Jan 2025: category list changed ({paths['before']} paths → {paths['after']})",
-            fontsize=6.3, va="bottom")
+    ax.text(brk - 0.6, top * 1.01, f"Mar 2025: first collected month with the {paths['after']}-category list "
+            f"({paths['before']} paths before)", fontsize=6.3, va="bottom", ha="right")   # too long to fit right of the line
     ax.yaxis.set_major_formatter(millions)
     ax.set_ylim(0, top * 1.08)
     ax.set_ylabel("Sales (₱ millions, ex-VAT)")

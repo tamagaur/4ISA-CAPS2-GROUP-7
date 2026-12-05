@@ -90,9 +90,6 @@ def tidy(letter: str, fig, top: float) -> float:
         for t in axes[0].texts:
             if "(2 months)" in t.get_text():
                 t.set_rotation(90)
-            if "category list changed" in t.get_text():  # clear of the dashed break line
-                x, y = t.get_position()
-                t.set_position((x + 0.15, y))
     if letter == "g":                                  # value labels crossed by the MASE = 1 line
         for t in axes[0].texts:
             if "(n =" in t.get_text():

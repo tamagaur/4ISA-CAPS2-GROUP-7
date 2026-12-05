@@ -180,7 +180,9 @@ Gate: 1 of 9 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/fig_f_delmonte_monthly.png`
 
-Caption: Figure 4.2.16 Monthly Sales, Del Monte (months not collected shown as gaps). Source: mart.sales_month (Del Monte, real rows; from SellOut_Fact_Real). Period: January 2023 – December 2025. Not shown: the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before and after the January 2025 taxonomy change use different category lists.
+Caption: Figure 4.2.16 Monthly Sales, Del Monte (months not collected shown as gaps). Source: mart.sales_month (Del Monte, real rows; from SellOut_Fact_Real). Period: January 2023 – December 2025. Not shown: the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before March 2025 and from March 2025 use different category lists.
+
+Chart note: The dashed line marks March 2025, the first collected month with the five-category list. It does not date the change: no month from March 2024 to February 2025 was collected.
 
 Gate: 19 of 19 checks agree with the manuscript or the edit list.
 

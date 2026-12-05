@@ -33,6 +33,8 @@ Run 2026-12-04 19:19 +0800 from commit 7b854f4 plus the working tree. Live reads
 | u | fig_u_band_coverage.png | **from stored output, not live**: local/recode_merge_2026-12-02/holm/sweep_m/g2_intervals/calib.csv (dated 2026-12-03); local/recode_merge_2026-12-02/holm/sweep_m/g2_intervals/fig10.out (dated 2026-12-03) |
 | v | fig_v_holm_127_alternatives.png | **from stored output, not live**: local/recode_merge_2026-12-02/holm/sweep_m/holm4.json (dated 2026-12-03) |
 
+Figure f alone was redrawn on 2026-12-05 (dashed line and its label moved from January to March 2025; live read-only, plotted values unchanged). The other charts are from the run above.
+
 ## Numbering scheme
 
 Figures keep the chapter's section-level scheme (Figure 4.2.N within §4.2, Figure 4.3.N within §4.3) and are numbered in order of appearance, so each new figure is inserted where it belongs and the screenshots after it shift. Appending the new figures as 4.2.19 onward would number them out of order of appearance. Tables keep their numbers. §4.3 gains no figure, so Figures 4.3.1–4.3.13 are unchanged; Chapter 5 has no figures.
@@ -213,7 +215,9 @@ Gate: 1 of 9 checks agree with the manuscript or the edit list.
 
 File: `reports/figures/colour/fig_f_delmonte_monthly.png`
 
-Caption: Figure 4.2.16 Monthly Sales, Del Monte (months not collected shown as gaps). Source: mart.sales_month (Del Monte, real rows; from SellOut_Fact_Real). Period: January 2023 – December 2025. Not shown: the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before and after the January 2025 taxonomy change use different category lists.
+Caption: Figure 4.2.16 Monthly Sales, Del Monte (months not collected shown as gaps). Source: mart.sales_month (Del Monte, real rows; from SellOut_Fact_Real). Period: January 2023 – December 2025. Not shown: the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before March 2025 and from March 2025 use different category lists.
+
+Chart note: The dashed line marks March 2025, the first collected month with the five-category list. It does not date the change: no month from March 2024 to February 2025 was collected.
 
 Gate: 19 of 19 checks agree with the manuscript or the edit list.
 

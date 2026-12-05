@@ -39,7 +39,7 @@
    "title": "Monthly Sales, Del Monte (months not collected shown as gaps)",
    "source": "mart.sales_month (Del Monte, real rows; from SellOut_Fact_Real)",
    "period": "January 2023 – December 2025",
-   "not_shown": "the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before and after the January 2025 taxonomy change use different category lists",
+   "not_shown": "the 19 uncollected months as any value (they are gaps, not zero sales); categories or products; pesos are selling price, ex-VAT; months before March 2025 and from March 2025 use different category lists",
    "extra": ""
   },
   "fig_g_bakeoff_mase.png": {
