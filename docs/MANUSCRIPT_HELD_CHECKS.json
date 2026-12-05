@@ -97,7 +97,7 @@
   {
    "figure": "c",
    "check": "HAIR CARE sales (PHP)",
-   "live": 90232898,
+   "live": 90354380,
    "manuscript": 90239263,
    "basis": "Table 4.2.4"
   },
@@ -110,10 +110,52 @@
   },
   {
    "figure": "c",
+   "check": "DEODORANTS & FRAGRANCES sales (PHP)",
+   "live": 24420503,
+   "manuscript": 24298824,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
    "check": "FABRIC ENHANCERS sales (PHP)",
-   "live": 14271209,
+   "live": 14280421,
    "manuscript": 14277793,
    "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "SKIN CARE sales (PHP)",
+   "live": 9947308,
+   "manuscript": 9849363,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "SKIN CLEANSING sales (PHP)",
+   "live": 5027723,
+   "manuscript": 4980783,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "UNCLASSIFIED sales (PHP)",
+   "live": 308096,
+   "manuscript": 705354,
+   "basis": "Table 4.2.4"
+  },
+  {
+   "figure": "c",
+   "check": "categories",
+   "live": 17,
+   "manuscript": 16,
+   "basis": "Category Trends route (Table 4.2.4 lists 15)"
+  },
+  {
+   "figure": "c",
+   "check": "top four categories' share",
+   "live": 83.7,
+   "manuscript": 83.6,
+   "basis": "§4.2.1.1.3 prose"
   },
   {
    "figure": "d",
@@ -831,5 +873,11 @@
    "basis": "manuscript as published 2026-10-24 (live and the pin moved since)"
   }
  ],
- "table_problems": []
+ "table_problems": [
+  "Table 4.2.4 HAIR CARE: matched YoY -6.7% != edit list -6.6%",
+  "Table 4.2.4 SKIN CARE: matched YoY 11.8% != edit list 11.6%",
+  "Table 4.2.4 SKIN CLEANSING: matched YoY 12.5% != edit list 12.1%",
+  "Table 4.2.4 UNCLASSIFIED: matched YoY -33.7% != edit list -23.0%",
+  "Table 4.2.4 has 17 rows, not 16"
+ ]
 }

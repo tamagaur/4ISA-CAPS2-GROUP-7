@@ -17,7 +17,10 @@ import DateFilter from './DateFilter';
 import { formatDate, formatMonth } from '../utils/formatDate';
 import { useBrandLookup } from '../utils/useBrandLookup';
 import { labelForPrincipal } from '../principals';
-import { latestRunFor, requestedAbcPeriod, shownAbcPeriod, DEL_MONTE_REGROUP_PERIOD } from '../utils/abcMonth';
+import {
+  FIRST_RANKING_NOTE, latestRunFor, requestedAbcPeriod, shownAbcPeriod, DEL_MONTE_REGROUP_PERIOD, isBeforeFirstRanking,
+} from '../utils/abcMonth';
+import { NO_SALES_NOTE, isTopSeller, noSalesTitle, shownClass } from '../utils/skuLabels';
 import { parsePeriod } from '../dataCoverage';
 import { isPlaceholderPeriod } from '../dataMode';
 import Pagination from './Pagination';
@@ -464,6 +467,15 @@ const ABCClassification = () => {
         product: item.product_name || (item.principal === 'delmonte' ? item.sku_id : ''),
         brand: brandLookup?.get(String(item.sku_id)) ?? null,
         cat: item.tier,
+        // What the badge and the class pills show (utils/skuLabels.js shownClass): a Unilever row this run did not rank
+        // reads C. `cat` stays the class as ranked or last classed, which the counts, stock check and sort read.
+        ...(() => {
+          const shown = shownClass({
+            principal: item.principal, tier: item.tier, tierPeriod: item.tier_period,
+            currentRun: currentPeriodFor(item.principal, tierAPeriods, classificationPeriod),
+          });
+          return { shownCat: shown.cat, noSales: shown.noSales };
+        })(),
         // The run this row's tier and shares come from. When it is older than
         // the page's period the tier is carried forward: the SKU had no sales
         // in the later runs, so it was not re-ranked.
@@ -535,7 +547,7 @@ const ABCClassification = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const catACount = sourceData.filter(d => d.cat === 'A').length;
+  const catACount = sourceData.filter(isTopSeller).length;
   const carriedCountOf = (cat) => sourceData.filter(d => d.cat === cat && !d.isCurrent).length;
   const currentRunCount = sourceData.filter(d => d.isCurrent).length;
 
@@ -559,6 +571,9 @@ const ABCClassification = () => {
 
   // The run's month, as every share on the page names it ("Feb 2026").
   const periodLabel = classificationPeriod ? formatMonth(classificationPeriod) : null;
+  // The answer on screen is for a month before the first classification, with nothing to show (2026-12-05).
+  const beforeFirst = basis !== 'range' && !error && loadedKey === `${requestedPeriod ?? ''}|${principal ?? ''}`
+    && isBeforeFirstRanking(principal, requestedPeriod, rawData.length);
   // Each principal's own run ({ Unilever: '2026-02', 'Del Monte': '2025-12' }).
   const runEntries = Object.entries(tierAPeriods || {});
   // What the month view ranks (2026-11-06): Unilever the 12 months up to the
@@ -579,6 +594,10 @@ const ABCClassification = () => {
     : isDelMonte ? periodLabel : 'latest ranking';
   const notSoldPhrase = isUnilever ? 'not sold in the last 12 months'
     : isDelMonte ? 'not sold this month' : 'not sold in the period ranked';
+  // What the stock check counts. A Unilever product not sold in the window shows as C, so it is not a top seller.
+  const stockCheckText = isUnilever
+    ? `The stock check counts the top sellers of this ranking: a product ${notSoldPhrase} shows as C and is not counted.`
+    : `The stock check counts every top seller, including those ${notSoldPhrase}.`;
   // "the ranking of the 12 months to Mar 2026" / "the Mar 2026 ranking".
   const rankingText = isUnilever
     ? `the ranking of the 12 months to ${periodLabel}`
@@ -710,7 +729,7 @@ const ABCClassification = () => {
     [dataWithCumulative, isDelMonte]
   );
   const stockBars = useMemo(() => {
-    const top = stockScope.filter((d) => d.cat === 'A');
+    const top = stockScope.filter(isTopSeller);
     const bars = (lpHidden ? STOCK_BARS_NO_LP : STOCK_BARS).map((bar) => {
       const rows = top.filter((d) => bar.statuses.includes(d.status));
       // "% of sales": the products' shares in this ranking (Unilever's 12
@@ -795,7 +814,8 @@ const ABCClassification = () => {
         item.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.product.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (item.brand || '').toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCat = categoryFilter === 'ALL' || item.cat === categoryFilter;
+      // By the class shown, as the badges, the top-seller count and the stock check read it.
+      const matchesCat = categoryFilter === 'ALL' || item.shownCat === categoryFilter;
       const matchesBrand = brandFilter === 'ALL' || item.brand === brandFilter;
       const matchesRun = !currentRunOnly || item.isCurrent;
       const matchesStatus = !statusFilter || (statusFilter.statuses.includes(item.status)
@@ -869,6 +889,7 @@ const ABCClassification = () => {
   // Hover text for a category badge: which run it came from, and an explicit
   // note when it is carried forward — same wording as SKU Management.
   const catTitle = (item) => {
+    if (item.noSales) return noSalesTitle({ tier: item.cat, tierPeriod: item.catPeriod });
     if (!item.catPeriod) return `Class ${item.cat}`;
     const when = isPlaceholderPeriod(item.catPeriod, placeholder)
       ? `${formatMonth(item.catPeriod)} (generated)`
@@ -968,7 +989,7 @@ const ABCClassification = () => {
         // The mockup's eyebrow (2026-11-30): "Descriptive · Unilever · top sellers as of Feb 2026".
         eyebrow={`Descriptive · ${labelForPrincipal(principal)} · ${basis === 'range'
           ? (rangeLabel || 'selected range')
-          : `top sellers as of ${periodLabel || 'the latest month'}`}`}
+          : beforeFirst ? 'no classification for this month' : `top sellers as of ${periodLabel || 'the latest month'}`}`}
         title="ABC"
         accent="Classification"
         // One plain line in both views (2026-11-06). The A/B/C cutoffs and
@@ -980,7 +1001,7 @@ const ABCClassification = () => {
               Which {isDelMonte ? 'product categories' : 'products'} carry {mostSales}
               {isDelMonte ? '' : ', and whether they have enough stock'}
               {basis !== 'range' && periodPlaceholderNote}.
-              {(basis === 'range' || loadedKey !== null) && (
+              {(basis === 'range' || loadedKey !== null) && !beforeFirst && (
                 <>
                   {' '}
                   <button
@@ -1003,7 +1024,8 @@ const ABCClassification = () => {
         <span className="abc-rank-note">
           {basis === 'range'
             ? `Ranked on ${rangeLabel || 'the selected range'} as picked`
-            : isUnilever ? `Ranked on the 12 months to ${periodLabel || 'the latest month'}` : `Ranked on ${windowText}`}
+            : beforeFirst ? 'Nothing to rank for this month'
+              : isUnilever ? `Ranked on the 12 months to ${periodLabel || 'the latest month'}` : `Ranked on ${windowText}`}
         </span>
         {basis !== 'range' && (
           <div className="abc-rank-month">
@@ -1091,6 +1113,21 @@ const ABCClassification = () => {
     );
   }
 
+  // A month before the first classification has nothing to count: say why instead of drawing zeros (2026-12-05).
+  if (beforeFirst) {
+    return (
+      <div className="abc-page">
+        <div className="abc-content">
+          {header}
+          <p className="ui-note is-info">
+            <Info size={14} aria-hidden="true" />
+            <span>{FIRST_RANKING_NOTE}</span>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   // A failure with nothing behind it is still a full-page message; there is
   // no previous answer to keep. A failure on a REFETCH is reported inline
   // above the retained view instead (below) — throwing away rows someone is
@@ -1171,7 +1208,7 @@ const ABCClassification = () => {
               )}
               {stockBasisText && (
                 <li>
-                  {stockBasisText}. The stock check counts every top seller, including those {notSoldPhrase}.
+                  {stockBasisText}. {stockCheckText}
                   {!lpHidden && !isDelMonte && (
                     <>
                       {' '}The Dashboard&apos;s Below safety stock card and the Reorder page check only the products in the
@@ -1243,13 +1280,13 @@ const ABCClassification = () => {
               value={localeOrDash(carriedCount)}
               unit={rowNoun.unit}
               context={[
-                `no sale in ${windowText}, so they keep the class they last had`,
+                isUnilever ? `no sale in ${windowText}, so shown as C` : `no sale in ${windowText}, so they keep the class they last had`,
                 `${localeOrDash(currentRunCount)} sold`,
                 boundaryCount > 0 ? `${localeOrDash(boundaryCount)} near a cutoff` : null,
               ].filter(Boolean).join(' · ')}
               tooltip={[
                 ['A', 'B', 'C'].filter((cat) => carriedCountOf(cat) > 0)
-                  .map((cat) => `Class ${cat}: ${carriedCountOf(cat).toLocaleString()}`).join(' · '),
+                  .map((cat) => `${isUnilever ? 'Last class' : 'Class'} ${cat}: ${carriedCountOf(cat).toLocaleString()}`).join(' · '),
                 boundaryCount > 0 ? `${localeOrDash(boundaryCount)} close to a group cutoff may move to another group next month.` : null,
               ].filter(Boolean)}
             />
@@ -1304,7 +1341,7 @@ const ABCClassification = () => {
                 lpHidden={lpHidden}
                 onSegment={showStockInTable}
                 onClass={showClassInTable}
-                info={stockTipText ? <>{stockTipText}. The stock check counts every top seller, including those {notSoldPhrase}.</> : null}
+                info={stockTipText ? <>{stockTipText}. {stockCheckText}</> : null}
                 countText={stockCountDate ? `Stock counted ${formatDate(stockCountDate)}` : ''}
                 planText={stockPlanText}
                 delMonteNote={hasDelMonteRows ? (
@@ -1423,7 +1460,7 @@ const ABCClassification = () => {
                                 {item.revPct.toFixed(1)}% of {formatMonth(item.isCurrent ? classificationPeriod : item.catPeriod)} revenue
                               </span>
                             </div>
-                            <span className={getCatBadgeClass(item.cat)}>{item.cat}</span>
+                            <span className={getCatBadgeClass(item.shownCat ?? item.cat)}>{item.shownCat ?? item.cat}</span>
                           </div>
                         ))
                       ) : (
@@ -1453,7 +1490,7 @@ const ABCClassification = () => {
                                   <span className="abc-row-brand">{item.brand}</span>
                                 </div>
                               )}
-                              <span className={getCatBadgeClass(item.cat)}>{item.cat}</span>
+                              <span className={getCatBadgeClass(item.shownCat ?? item.cat)}>{item.shownCat ?? item.cat}</span>
                             </div>
                           ))}
                         </div>
@@ -1478,7 +1515,7 @@ const ABCClassification = () => {
                                 {item.revPct.toFixed(1)}% of {formatMonth(item.isCurrent ? classificationPeriod : item.catPeriod)} revenue
                               </span>
                             </div>
-                            <span className={getCatBadgeClass(item.cat)}>{item.cat}</span>
+                            <span className={getCatBadgeClass(item.shownCat ?? item.cat)}>{item.shownCat ?? item.cat}</span>
                           </div>
                         ))}
                       </div>
@@ -1634,8 +1671,8 @@ const ABCClassification = () => {
                           stay in one straight column whether or not a row is
                           near a tier boundary. */}
                       <span className="abc-cat-cell-inner">
-                        <ClassBadge tier={item.cat} faded={!item.isCurrent} />
-                        {item.isStale && <span className="tier-chip-stale">stale</span>}
+                        <ClassBadge tier={item.shownCat} faded={!item.isCurrent} />
+                        {!item.noSales && item.isStale && <span className="tier-chip-stale">stale</span>}
                         <span className="abc-boundary-slot">
                           {item.nearBoundary && (
                             <AlertTriangle
@@ -1648,6 +1685,7 @@ const ABCClassification = () => {
                           )}
                         </span>
                       </span>
+                      {item.noSales && <span className="abc-cat-sample">{NO_SALES_NOTE}</span>}
                       {/* Sample-data marking on the face, not only in the
                           cell's hover (2026-11-09): same test as catTitle. */}
                       {isPlaceholderPeriod(item.catPeriod, placeholder) && (

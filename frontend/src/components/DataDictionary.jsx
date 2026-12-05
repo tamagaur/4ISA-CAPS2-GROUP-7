@@ -257,7 +257,7 @@ const entries = {
       term: OUT_OF_STOCK_NOT_COUNTED,
       definition: 'A planned product that does not appear in the stock count that opens the plan, so it is treated as 0 on hand.',
       plain: 'Unilever’s stock files never list a product with zero stock, so a missing product is most likely out of stock. Nobody counted that 0, which is why it says “not counted”: a product counted at 0 is just “Out of stock”. For Del Monte, a missing product says nothing about its stock, so it is shown as no data.',
-      technical: 'The plan reads a missing Unilever product as 0 pieces on hand, so it is usually CRITICAL. The Reorder Recommendations page marks it “Out of stock (not counted)” and lists it first under Act now. On the Act Now card it is “Out of stock”: the first tile when it is in the plan (order ready, do first), the third when it is not (manual order). Each product is counted once.',
+      technical: 'The plan reads a missing Unilever product as 0 pieces on hand, so it is usually CRITICAL. The Reorder Recommendations page marks it “Not in the [day] count (counted as 0)” and lists it first under Act now. On the Act Now card it is “Out of stock”: the first tile when it is in the plan (order ready, do first), the third when it is not (manual order). Each product is counted once.',
     },
     {
       // SKUForecast.jsx (togglePinSKU, PINNED_FILTER, planRows): browser
@@ -412,7 +412,7 @@ const entries = {
       term: 'Classification period',
       definition: 'The month the ABC classes were calculated up to: for Unilever, the last of the 12 months ranked; for Del Monte, the one month ranked.',
       plain: 'The month the classes were worked out up to. Unilever’s are based on the 12 months ending then, Del Monte’s on that month alone. It can differ from the Dashboard’s date range.',
-      technical: 'The classification period is shown separately from the dashboard’s selected sales range because a saved ABC run may be for a different period. A product not ranked in the latest run keeps its last class, shown faded with that month.',
+      technical: 'The classification period is shown separately from the dashboard’s selected sales range because a saved ABC run may be for a different period. A Unilever product not ranked in the latest run is shown as C with “no sales in the last 12 months”, and its last class on hover; a Del Monte category keeps its last class, shown faded with that month.',
     },
     {
       term: 'Revenue share and cumulative share',

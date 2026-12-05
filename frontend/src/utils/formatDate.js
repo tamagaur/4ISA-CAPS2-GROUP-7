@@ -31,6 +31,12 @@ export function philippineDay(value) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
+// '2 Mar': the day of a date-only value, for a label that names a stock count. null for anything else.
+export function formatDayMonth(value) {
+  const m = DATE_ONLY.exec(String(value ?? ''));
+  return m && m[3] ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}` : null;
+}
+
 export function formatDateTime(value) {
   if (!value) return '—';
   const d = value instanceof Date ? value : new Date(value);

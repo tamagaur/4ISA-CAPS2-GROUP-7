@@ -737,3 +737,19 @@
    is narrower than that, so the View button scrolled out of sight. */
 .sku-management .sku-table { min-width: 720px; }
 .sku-management .sku-table thead th.table-num { min-width: 112px; }
+
+/* Under a C that stands for no sales (2026-12-05), and the C pill's two parts. */
+.sku-no-sales-note {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--color-text-muted, #64748b);
+  white-space: normal;
+}
+
+.sku-class-split {
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #64748b);
+  white-space: nowrap;
+}

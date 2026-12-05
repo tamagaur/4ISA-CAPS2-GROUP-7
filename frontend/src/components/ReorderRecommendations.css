@@ -1497,6 +1497,15 @@
   color: var(--color-severity-critical);
 }
 
+/* Why a row orders nothing, under its status badge (2026-12-05): wraps, where the status column otherwise doesn't. */
+.reorder-orders-card .reorder-urgency-cell .reorder-not-ordered {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 190px;
+  white-space: normal;
+}
+
 .is-compact .reorder-count-flag,
 .is-tablet .reorder-count-flag {
   padding: 3px 7px;

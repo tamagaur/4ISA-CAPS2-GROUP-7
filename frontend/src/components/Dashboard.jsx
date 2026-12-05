@@ -58,6 +58,7 @@ import DashboardConfidenceStrip from './DashboardConfidenceStrip';
 import { NeedsDataCard } from './ui/cardParts';
 import { calendarYearView } from './calendarYearView';
 import { LABEL_SALES } from '../utils/threeWeekRule';
+import { demandHighlights } from '../utils/forecastHighlights';
 import './Dashboard.css';
 import './Charts.css';
 import { localeOrDash } from '../utils/formatNumber';
@@ -1451,6 +1452,9 @@ const Dashboard = () => {
     // The same month's forecast before the calendar factor (its own month only).
     beforeAdjustment: calendarAdj && pt.period === calendarAdj.forecast_period ? calendarAdj.before_pieces : null,
   }));
+
+  // The month the forecast is for, when no calendar adjustment names it (Del Monte carries none).
+  const nextForecast = demandHighlights(portfolioSeries).next;
 
   const reorderPreview = data.reorder_preview || {};
   const reorderRows = (reorderPreview.rows || []).map((r) => ({

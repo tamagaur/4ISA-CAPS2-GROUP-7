@@ -10,6 +10,7 @@
 // Wording only: nothing here changes a figure. Rules a label summarises (the
 // urgency bands, the 3-week rule, the reliability check) are computed by the
 // backend; these are their names.
+import { formatDayMonth } from './utils/formatDate.js';
 
 // ── Products and classes ────────────────────────────────────────────────
 export const PRODUCT = 'product';
@@ -91,6 +92,12 @@ export const OUT_OF_STOCK = 'Out of stock';
 // ['NO DATA'] above either: that one is the ABC page's, judged on the latest
 // count and covering Del Monte too, whose count does list zeros.
 export const OUT_OF_STOCK_NOT_COUNTED = 'Out of stock (not counted)';
+// The Reorder page says what happened instead (2026-12-05): which count the product is missing from, and that the plan
+// counted it as 0. `countedOn` is the opening count's day (stock_counts[].counted_on); without one, no date is named.
+export const notInCountLabel = (countedOn = null) => {
+  const day = formatDayMonth(countedOn);
+  return `Not in the ${day ?? 'stock'} count (counted as 0)`;
+};
 // The Reorder page's Act Now groups and their filter: in the plan and below target
 // stock (Critical or Urgent, which keep their badges and "Could run out" / "Running
 // low" above their meanings); a top seller outside the plan to order by hand.

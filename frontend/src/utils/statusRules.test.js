@@ -13,7 +13,7 @@ test('a planned row above this month\'s demand + target stock reads More than ne
   assert.equal(urgencyRuleFor({ urgency: 'PLANNED', stock: 401, forecast: 100, rop: 300 }), 'More than needed · above demand + target');
   assert.equal(urgencyRuleFor({ urgency: 'PLANNED', stock: 400, forecast: 100, rop: 300 }), URGENCY_RULE.PLANNED, 'exactly at the need is not above it');
   assert.equal(urgencyRuleFor({ urgency: 'PLANNED', stock: 900, forecast: null, rop: 300 }), URGENCY_RULE.PLANNED, 'an unknown forecast never reads as more than needed');
-  assert.equal(urgencyRuleFor({ urgency: 'PLANNED', stock: 0, forecast: 0, rop: 0, stockNotInCount: true }), URGENCY_RULE.PLANNED,
+  assert.equal(urgencyRuleFor({ urgency: 'PLANNED', stock: 0, forecast: 100, rop: 300, stockNotInCount: true }), URGENCY_RULE.PLANNED,
     'a product missing from the count is read as 0, never as surplus');
 });
 

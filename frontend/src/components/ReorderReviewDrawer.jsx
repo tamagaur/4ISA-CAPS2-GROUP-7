@@ -20,7 +20,8 @@
 // model-output indigo for all three: they are co-equal weights of a single
 // solver objective, not three categories, and the row labels carry identity.
 import React from 'react';
-import { OUT_OF_STOCK_NOT_COUNTED } from '../labels';
+import { notInCountLabel } from '../labels';
+import { urgencyHoverFor } from '../utils/statusRules';
 import { AlertTriangle, ArrowRight, ChevronDown, Info, X } from 'lucide-react';
 import Modal from './Modal';
 import SkuDemandPatternPanel from './SkuDemandPatternPanel';
@@ -34,7 +35,7 @@ import {
   projectedLabel, projectedNote, recommendationReasons, revenueShareBasis,
 } from '../utils/reorderView';
 import { REVIEW_REASON_TEXT } from '../utils/reviewReasons';
-import { URGENCY_HOVER, getUrgencyBadge } from '../utils/urgency';
+import { getUrgencyBadge } from '../utils/urgency';
 import { CHART_COLORS } from '../theme/colors';
 import './ReorderReviewDrawer.css';
 
@@ -116,7 +117,7 @@ const ReorderReviewDrawer = ({
           <p className="reorder-drawer-code">{data.sku}{brand ? ` · ${brand}` : ''}</p>
           <div className="reorder-drawer-badges">
             <TierChip tier={data.tier} tierPeriod={data.tierPeriod} isCurrent={data.tierIsCurrent} anchor={String(data.planningCycleDate || '').slice(0, 7)} />
-            <span className={getUrgencyBadge(data.urgency)} title={URGENCY_HOVER[data.urgency]}>{data.urgency}</span>
+            <span className={getUrgencyBadge(data.urgency)} title={urgencyHoverFor(data)}>{data.urgency}</span>
             <ReviewBadge reason={data.reviewFlag} />
             {openRequest && (
               <span className="pill reorder-request-pill">
@@ -198,7 +199,7 @@ const ReorderReviewDrawer = ({
             label="Opening stock"
             value={data.stock != null ? `${formatUnits(data.stock)} pieces` : '—'}
             sub={data.stockNotInCount
-              ? `${OUT_OF_STOCK_NOT_COUNTED}: not in the stock count, treated as 0`
+              ? notInCountLabel(data.openingProjected ? null : data.stockCountedOn)
               : data.stock == null ? null : `${countLabel}${data.cases?.stock ? ` · ${data.cases.stock}` : ''}`}
           />
           <Figure label="Safety stock" value={`${formatUnits(data.safetyStock)} pieces`} sub={plan} />

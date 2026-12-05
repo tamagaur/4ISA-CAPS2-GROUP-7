@@ -10,7 +10,7 @@ import InfoTip from './InfoTip';
 import ProductName from './ProductName';
 import { formatMonth } from '../utils/formatDate';
 import { formatCoverDays } from '../utils/formatNumber';
-import { MANUAL_ORDER, OUT_OF_STOCK_NOT_COUNTED } from '../labels';
+import { MANUAL_ORDER, notInCountLabel } from '../labels';
 import { matchesSearch, notPlannedByCover, notPlannedLede, notPlannedWhy, revenueShareBasis } from '../utils/reorderView';
 
 // How many rows show before "Show all". A length for the page, not a limit on the
@@ -18,7 +18,7 @@ import { matchesSearch, notPlannedByCover, notPlannedLede, notPlannedWhy, revenu
 const FIRST_ROWS = 10;
 
 const ReorderNotPlanned = ({
-  items, tier, tierPeriod, countLabel, coverSalesLabel, coverNote, abcLabel, notInCountNote, query = '', brandOf, formatSku,
+  items, tier, tierPeriod, countLabel, coverSalesLabel, coverNote, abcLabel, notInCountNote, countedOn = null, query = '', brandOf, formatSku,
   onOpenForecast, onlySkus = null, onlyLabel, onShowAll, manualOrderSkus = [],
 }) => {
   const [showAll, setShowAll] = useState(false);
@@ -110,7 +110,7 @@ const ReorderNotPlanned = ({
                   {item.stock_not_in_count && (
                     <span className="reorder-count-flag" title={notInCountNote}>
                       <AlertTriangle size={12} aria-hidden="true" />
-                      {OUT_OF_STOCK_NOT_COUNTED}
+                      {notInCountLabel(countedOn)}
                     </span>
                   )}
                   {!item.stock_not_in_count && item.current_stock != null && Math.round(item.current_stock).toLocaleString()}

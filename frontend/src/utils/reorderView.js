@@ -9,6 +9,7 @@
 import { formatDate, formatMonth } from './formatDate.js';
 import { wholeUnits } from './formatNumber.js';
 import { REVIEW_REASON_TEXT } from './reviewReasons.js';
+import { notOrdered } from './statusRules.js';
 import { localeOrDash } from './formatNumber.js';
 
 // ── How old the page's figures are ──────────────────────────────────────────
@@ -163,9 +164,12 @@ export function recommendationReasons(row) {
     reasons.push('Opening stock is below safety stock, the plan’s required buffer.');
   } else if (row.stock < row.rop) {
     reasons.push('Opening stock is below target stock. The target covers expected demand over the review and delivery period plus safety stock.');
-  } else {
+  } else if (!notOrdered(row)) {
     reasons.push('Opening stock meets target stock; the plan has no below-target stock trigger for this cycle.');
   }
+  // Why it orders nothing, where that is not simply stock covering it (2026-12-05).
+  const zero = notOrdered(row);
+  if (zero) reasons.push(`${zero.headline}. ${zero.reason}`);
 
   reasons.push(row.forecast == null
     ? 'The cycle forecast is unavailable, so the displayed quantity cannot be checked against forecast demand.'
@@ -187,6 +191,8 @@ export function recommendationReasons(row) {
 // The first is only as good as the count behind it, so a flagged count is named.
 export function noOrderReason(row, { countLabel, countFlag } = {}) {
   if (row.shortUnits > 0) return 'The allocation left nothing for this product, so there is nothing to accept or dismiss.';
+  const zero = notOrdered(row);
+  if (zero) return `${zero.headline}. ${zero.reason} There is nothing to accept or dismiss.`;
   const covered = 'Stock already covers the month’s forecast and the target stock, so there is nothing to accept or dismiss.';
   return countFlag ? `${covered} This depends on the stock ${countLabel}, ${countFlag.replace(/\.$/, '')}.` : covered;
 }
