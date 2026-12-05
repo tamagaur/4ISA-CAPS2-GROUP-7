@@ -1,6 +1,13 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+PUSHED TO maica-current-edit, NOT DEPLOYED (Dated record (2026-12-05) night, Audrey: "push this current workspace to this
+  branch .../tree/maica-current-edit"). Commit 387887a holds the work of the records below that say NOT COMMITTED (67 files),
+  pushed as a fast-forward from ae230a1 to tamagaur maica-current-edit (unprotected, no rules: public API read that night).
+  Main-Front-&-Back stays at d044287, so Vercel and Render serve none of it. Kelvin's f9b3d90, a890b04, fce2c09 and d044287
+  are still not merged into this branch. Left out on purpose: docs/ADVISER_FEEDBACK_PLAN.md, docs/SESSION_HANDOFF_2026-11-30.md,
+  package-lock.json.
+
 LOCAL COPY MADE THE ONE TO SHOW THE ADVISER, NOT COMMITTED (Dated record (2026-12-05) night, Audrey: "do 1-3 to make my local
   copy better one to show because i will push it later to the repo, wait for my instructions"; no database write, no live
   read, no month-load closure file, the plan untouched). (1) Two of Maica's 3176d22 cuts undone, overriding her "neutral
