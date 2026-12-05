@@ -1,3 +1,4 @@
+import { UNCATEGORISED_NAME, isUncategorised } from './categoryNames.js';
 // Display-only label for a Del Monte category path (2026-10-26): the raw
 // "/SWEET SPAG SAUCE/PROMO" reads as "Sweet Spag Sauce · Promo". Keys, links
 // and API calls keep the raw value; nothing here is sent back.
@@ -15,6 +16,7 @@ const titlePart = (part) => part.replace(/[A-Za-z][A-Za-z']*/g, titleWord);
 
 export function categoryLabel(raw) {
   if (raw == null) return raw;
+  if (isUncategorised(raw) && String(raw).trim()) return UNCATEGORISED_NAME;
   const text = String(raw).trim();
   if (!text) return text;
   const parts = text.split('/').map((p) => p.trim()).filter(Boolean);

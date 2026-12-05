@@ -162,17 +162,18 @@ File: `reports/figures/colour/fig_c_sales_by_category.png`
 
 Caption: Figure 4.2.7 Sales by Category, Unilever. Source: GET /category-trends (revenue over the last 12 observed months; a negative month counts as 0). Period: March 2025 – February 2026. Not shown: year-over-year change and trend (Table 4.2.4); categories under 0.1% of revenue have bars too short to see and are read from their labels; Beverages and Other Nutrition sold nothing in the window.
 
-Redrawn alone on 2026-12-05 from live (read-only), after 272 Unilever products were given a category; the other figures are from the run named above.
+Redrawn alone on 2026-12-05 from live (read-only), after 327 Unilever products in total were given a category (272, then 55); the other figures are from the run named above.
 
-Gate: 7 of 17 checks agree with the manuscript or the edit list.
+Gate: 6 of 17 checks agree with the manuscript or the edit list.
 - **Disagrees:** COOKING AIDS sales (PHP): data gives `97376250`, Table 4.2.4 states `97376426`.
-- **Disagrees:** HAIR CARE sales (PHP): data gives `90354380`, Table 4.2.4 states `90239263`.
-- **Disagrees:** FABRIC CLEANING sales (PHP): data gives `79764971`, Table 4.2.4 states `79765275`.
+- **Disagrees:** HAIR CARE sales (PHP): data gives `90472812`, Table 4.2.4 states `90239263`.
+- **Disagrees:** FABRIC CLEANING sales (PHP): data gives `79784389`, Table 4.2.4 states `79765275`.
 - **Disagrees:** DEODORANTS & FRAGRANCES sales (PHP): data gives `24420503`, Table 4.2.4 states `24298824`.
 - **Disagrees:** FABRIC ENHANCERS sales (PHP): data gives `14280421`, Table 4.2.4 states `14277793`.
-- **Disagrees:** SKIN CARE sales (PHP): data gives `9947308`, Table 4.2.4 states `9849363`.
+- **Disagrees:** SKIN CARE sales (PHP): data gives `9977428`, Table 4.2.4 states `9849363`.
 - **Disagrees:** SKIN CLEANSING sales (PHP): data gives `5027723`, Table 4.2.4 states `4980783`.
-- **Disagrees:** UNCLASSIFIED sales (PHP): data gives `308096`, Table 4.2.4 states `705354`.
+- **Disagrees:** HOME & HYGIENE sales (PHP): data gives `2053232`, Table 4.2.4 states `2050280`.
+- **Disagrees:** UNCLASSIFIED sales (PHP): data gives `137173`, Table 4.2.4 states `705354`.
 - **Disagrees:** categories: data gives `17`, Category Trends route (Table 4.2.4 lists 15) states `16`.
 - **Disagrees:** top four categories' share: data gives `83.7`, §4.2.1.1.3 prose states `83.6`.
 

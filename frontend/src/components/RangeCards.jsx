@@ -23,6 +23,7 @@ import { ChartTable, ChartViewToggle } from './ChartTable';
 import { GRID_PROPS } from './ChartZoom';
 import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
+import { UNCATEGORISED_NAME, UNCATEGORISED_TIP, isUncategorisedRow } from '../utils/categoryNames';
 import { changeCause, excludedAheadRows, moveTag, netPiecesText as netPcs, pesoPrice, pickLead, skippedRowsText } from '../utils/changeHeadline';
 import { changeTone } from '../utils/changeVerdict';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
@@ -1064,7 +1065,9 @@ const crossesRegroup = (changes, p) => p.principal === 'delmonte'
   && changes.compare_start_period < DEL_MONTE_REGROUP_PERIOD
   && changes.end_period >= DEL_MONTE_REGROUP_PERIOD;
 
-const byChange = (items) => [...items].sort((a, b) => Math.abs(b.change_pesos ?? 0) - Math.abs(a.change_pesos ?? 0));
+// Sales with no category are not a category: after every category, whatever their change (2026-12-05).
+const byChange = (items) => [...items].sort((a, b) => (isUncategorisedRow(a) - isUncategorisedRow(b))
+  || Math.abs(b.change_pesos ?? 0) - Math.abs(a.change_pesos ?? 0));
 
 // Both sides of a change list as one set of diverging bars, with the biggest
 // drop and rise as the headline. Only rows with a served change_pesos are
@@ -1125,7 +1128,14 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
     noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
   });
-  const items = [...entered.map(row('entered')), ...left.map(row('left'))];
+  const named = (list) => list.filter((i) => !isUncategorisedRow(i));
+  const items = [...named(entered).map(row('entered')), ...named(left).map(row('left'))];
+  const unranked = [['joined', entered], ['left', left]].filter(([, list]) => list.some(isUncategorisedRow)).map(([word]) => word);
+  const unrankedNote = unranked.length > 0 && (
+    <p className="range-note" title={UNCATEGORISED_TIP}>
+      {`${UNCATEGORISED_NAME} also ${unranked.join(' and ')} the top sellers; it is not ranked.`}
+    </p>
+  );
   const valued = items.filter((it) => typeof it.value === 'number');
   // The headline follows the sort switch (2026-11-25, Audrey: it showed the
   // biggest drop whatever was picked, so every switch read negative).
@@ -1138,7 +1148,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
     setSeenView(view);
     setSorted(false);
   }
-  if (items.length === 0) return <p className="pending-change-empty">None joined or left.</p>;
+  if (items.length === 0) return unrankedNote || <p className="pending-change-empty">None joined or left.</p>;
   // The headline is the list's first row in the order picked (2026-12-03, Kelvin), so it is always a row on screen.
   // A possible code change never leads it (D5): until Yuan confirms a pair, an old code's "drop" may be the same
   // product sold under its new code. Those it skips are counted, so the reader knows why the lead is not row one.
@@ -1212,6 +1222,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
             ? ': "no data" where the sales of a period were not collected (never counted as 0).' : '.'}
         </p>
       )}
+      {unrankedNote}
       {/* The "Possible code change" and "Price/pc n/a" notes moved to the card's "How this is measured" (2026-12-03,
           Kelvin: the card stood far taller than the class shares beside it; Audrey 2026-11-25: no long text below the
           graphs). Each flagged row still carries its tag. */}

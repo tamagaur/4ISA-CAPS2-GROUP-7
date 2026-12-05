@@ -31,6 +31,10 @@ import './ui/viz.css';
 import './StockWorthCards.css';
 import './StockBridgeChart.css';
 import { localeOrDash } from '../utils/formatNumber';
+import { UNCATEGORISED_NAME, isUncategorised } from '../utils/categoryNames';
+
+// GET /dashboard sends the category title-cased; the group with none gets its name (2026-12-05).
+const categoryName = (c) => (c != null && isUncategorised(c) ? UNCATEGORISED_NAME : c);
 
 const pcs = (v) => (v == null ? '—' : Math.round(v).toLocaleString());
 const kPcs = (v) => (v == null ? '—' : `${(v / 1000).toFixed(v >= 100000 ? 0 : 1)}k`);
@@ -1365,7 +1369,7 @@ export const ShelfLifeCard = ({ risk, planLabel = null }) => {
       </CardLede>
       <p className="pieces-foot">Products: {risk.product_set} {planLabel ? `${planLabel} plan` : 'Current plan'} · fixed.{unknown?.products > 0
         ? ` Unknown shelf life: ${unknown.products} products, ${unknown.value != null ? formatCompactPesos(unknown.value) : `${pcs(unknown.pieces)} pcs`} above the rule, not counted in either group.`
-        : ' Unknown shelf life (Unclassified): no plan product above the rule.'}</p>
+        : ' Unknown shelf life (not yet categorised): no plan product above the rule.'}</p>
       <InfoTip label="Shelf-life category assumptions" trigger="View category assumptions">
         <span className="chart-tip-line">
           Food, these goods expire: {risk.expiring_categories.join(', ') || 'none listed'}.
@@ -1374,7 +1378,7 @@ export const ShelfLifeCard = ({ risk, planLabel = null }) => {
           Longer shelf life: {(risk.keeping_categories || []).join(', ') || 'household, personal care and fabric'}. Stock above the rule here is money tied up.
         </span>
         {unknown?.categories?.length > 0 && (
-          <span className="chart-tip-line">Unknown shelf life: {unknown.categories.join(', ')}.</span>
+          <span className="chart-tip-line">Unknown shelf life: {unknown.categories.map(categoryName).join(', ')}.</span>
         )}
       </InfoTip>
       {visibleProducts.length > 0 && (
@@ -1383,7 +1387,7 @@ export const ShelfLifeCard = ({ risk, planLabel = null }) => {
           <span className="pieces-th is-num">Pieces above rule</span><span className="pieces-th is-num">Value</span>
           {visibleProducts.map((r) => (
             <React.Fragment key={r.sku_id}>
-              <span className="pieces-table-name"><span title={r.product_name}>{r.product_name}</span><small>{r.category}</small></span>
+              <span className="pieces-table-name"><span title={r.product_name}>{r.product_name}</span><small>{categoryName(r.category)}</small></span>
               <span className="is-num"><b>{r.weeks_of_cover != null ? `${Number(r.weeks_of_cover).toFixed(1)} wk` : '—'}</b></span>
               <span className="is-num">{pcs(r.pieces_above_rule)}</span>
               <span className="is-num">{r.value_above_rule != null ? formatCompactPesos(r.value_above_rule) : '—'}</span>

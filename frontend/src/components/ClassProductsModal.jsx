@@ -12,6 +12,7 @@ import ProductName from './ProductName';
 import { formatCompactPesos } from '../utils/formatters';
 import { getRangePareto, getRangeYoy } from '../api/dashboard';
 import ParetoCurve from './ParetoCurve';
+import { rankCategoriesOnly } from '../utils/categoryNames';
 import { labelForPrincipal } from '../principals';
 import './AtRiskProductsModal.css';
 import { gapLabel } from '../utils/gapReasons';
@@ -64,6 +65,12 @@ export const yoyText = (row) => {
     tone: change >= 0 ? 'up' : 'down',
   };
 };
+
+// This class's rows, numbered over the whole ranking so they match the range table (sales with no category take no
+// number and go last: utils/categoryNames.rankCategoriesOnly).
+const rankedInClass = (block, tier) => rankCategoriesOnly(
+  (block.classes || []).flatMap((c) => (c.products || []).map((p) => ({ ...p, tier: c.tier }))),
+).filter((p) => p.tier === tier);
 
 const ClassProductsModal = ({ isOpen, onClose, tier, args, onOpenProduct, onOpenAbcPage }) => {
   const [state, setState] = useState({ key: null, pareto: null, yoy: null, error: null });
@@ -163,13 +170,13 @@ const ClassProductsModal = ({ isOpen, onClose, tier, args, onOpenProduct, onOpen
                   </tr>
                 </thead>
                 <tbody>
-                  {block.cls.products.map((item) => {
+                  {rankedInClass(block, tier).map((item) => {
                     const yoy = yoyText(yoyByKey.get(`${block.principal}|${item.product_key}`));
                     // Only a product with a SKU code has a forecast page.
                     const canOpen = !isCategory && item.sku_id && onOpenProduct;
                     return (
                       <tr key={item.product_key ?? item.product_name ?? item.category_path}>
-                        <td>{item.rank}</td>
+                        <td>{item.rank ?? '—'}</td>
                         <td className="at-risk-col-product">
                           <ProductName
                             name={item.product_name || item.category_path}

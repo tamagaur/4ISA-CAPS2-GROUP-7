@@ -1541,7 +1541,8 @@ def write_tables(d) -> tuple[Path, list[str]]:
             now, before = (allp.loc[c, "pesos"], allp.loc[c, "prior_pesos"]) if c in allp.index else (0.0, 0.0)
             na4.append(f"{cat_name(c)}: no product sold in both years, so there is no matched change; on all products "
                        f"its net sales were {peso(now)} against {peso(before)} the year before")
-        tr = trend.get(r.get("direction"), r.get("label") or "n/a")
+        # The group with no category is given no trend (2026-12-05, backend/routers/category_trends.py).
+        tr = "—" if r.get("not_categorised") is True else trend.get(r.get("direction"), r.get("label") or "n/a")
         sales = f"{r.revenue:,.0f}"
         share = f"{100 * r.share:.1f}%"
         rows4.append(f"| {cat_name(c)} | {sales} | {share} | {cell} | {tr} |")

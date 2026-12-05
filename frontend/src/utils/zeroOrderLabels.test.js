@@ -79,7 +79,7 @@ test('a SKU with no class says why, by principal; a stale class names its run', 
 });
 
 test('a product with no category says so', () => {
-  assert.equal(NO_CATEGORY, 'Unclassified');
+  assert.equal(NO_CATEGORY, 'Not yet categorised');
   assert.equal(categoryText('UNCLASSIFIED'), NO_CATEGORY);
   assert.equal(categoryText(null), NO_CATEGORY);
   assert.equal(categoryText('COOKING AIDS'), 'COOKING AIDS');

@@ -820,3 +820,8 @@
   background: color-mix(in srgb, #C0396B 14%, transparent);
   outline: 1px solid color-mix(in srgb, #C0396B 35%, transparent);
 }
+
+/* Sales with no category (2026-12-05): below a divider, greyed, nothing to chart. */
+.ct-table tbody tr.ct-uncat-row { border-top: 2px solid var(--color-border-strong, #94a3b8); cursor: default; }
+.ct-table tbody tr.ct-uncat-row td { color: var(--color-text-muted, #64748b); background: var(--color-surface-muted, #f8fafc); }
+.ct-table .ct-uncat-link { display: block; margin-top: 2px; }
