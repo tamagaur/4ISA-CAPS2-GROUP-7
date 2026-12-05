@@ -471,17 +471,32 @@ def _live_checklist(month: str) -> tuple[dict, dict]:
             "month_files": month_files(month, entries)}, status
 
 
-def audit_event(action: str, details: str, user: TokenPayload) -> None:
-    """One entry on the pages' database, in its own transaction. A failure to write it is logged and never stops the batch."""
+def audit_event(action: str, details: str, user: TokenPayload) -> bool:
+    """One entry on the pages' database, in its own transaction. A failure to write it is logged and returns False; only
+    the entries written before a job starts (_audit_before_start) stop anything."""
     session = get_db()
     try:
         db = next(session)
         audit.record(db, action, details, actor=user)
         db.commit()
+        return True
     except Exception as exc:  # noqa: BLE001
         logger.warning("monthly batch: could not write the audit entry %r: %s", action, exc)
+        return False
     finally:
         session.close()
+
+
+AUDIT_FIRST_FAILED = "The audit log could not be written, so nothing was started. Try again in a moment."
+
+
+def _audit_before_start(action: str, details: str, user: TokenPayload) -> None:
+    """Audit BE-6 (2026-12-05): a load, rollback or close has its "Started" entry written BEFORE its job starts, and does not
+    start when that entry cannot be written (503), so no change reaches the database without its entry (backend/audit.py:
+    "no change without its entry"). Before, the entry came after the job started and a failure was only logged. The job's
+    id is on its Completed or Failed entry."""
+    if audit_event(action, details, user) is False:
+        raise ApiError(503, AUDIT_FIRST_FAILED, code="audit_unavailable")
 
 
 def _failed_names(checklist: dict) -> str:
@@ -943,9 +958,9 @@ def _run_live(body: RunBody, user: TokenPayload, can_decide: bool) -> dict:
     if waiting:
         cmd.append("--accept-waiting")
     marks.append({"e": "end", "k": "check_before_run", "ok": True, "t": datetime.now(timezone.utc).timestamp(), "p": "api"})
+    _audit_before_start("Monthly Batch Run Started", f"Month {body.month}, calendar factor {body.calendar_factor}"
+                        + (f", {waiting} waiting orders accepted at the recommended quantity" if waiting else ""), user)
     JOB.start("plan", cmd, body.month, _finish_run_audit(body.month, user), pre_marks=marks, by=_approver(user))
-    audit_event("Monthly Batch Run Started", f"Month {body.month}, job {JOB.state()['id']}, calendar factor {body.calendar_factor}"
-                + (f", {waiting} waiting orders accepted at the recommended quantity" if waiting else ""), user)
     return {"started": "plan"}
 
 
@@ -997,8 +1012,8 @@ def run(body: RunBody, user: TokenPayload = Depends(require_permission("upload.r
     cmd = _month_args(body, user)
     if load_args:
         cmd = [sys.executable, "-m", "scripts.practice_signed_load", "--pressed-by", _approver(user), "--", *cmd[1:], *load_args]
+    _audit_before_start("Monthly Batch Run Started", f"Month {body.month}, calendar factor {body.calendar_factor}", user)
     JOB.start("plan", cmd, body.month, _finish_run_audit(body.month, user))
-    audit_event("Monthly Batch Run Started", f"Month {body.month}, job {JOB.state()['id']}, calendar factor {body.calendar_factor}", user)
     return {"started": "plan"}
 
 
@@ -1016,16 +1031,16 @@ def rollback(body: RollbackBody, user: TokenPayload = Depends(require_permission
         raise ApiError(409, f"{body.month} has no rollback point. It was never loaded, or it is older than the {loaded['max_rollback_points']} newest loads.",
                        code="batch_nothing_to_roll_back")
     later = [entry["month"] for entry in loaded["loaded"] if entry["month"] > body.month]
+    _audit_before_start("Month Rollback Started", f"Rolling back {body.month}" + (f", which also removes {', '.join(later)}" if later else ""), user)
     JOB.start("rollback", [sys.executable, "-m", "scripts.demo_session", "rollback", "--month", body.month, "--by", _approver(user), "--yes", "--target-public"],
               body.month, _finish_audit("Month Rolled Back", "Month Rollback Failed", body.month, user))
-    audit_event("Month Rollback Started", f"Rolling back {body.month}" + (f", which also removes {', '.join(later)}" if later else ""), user)
     return {"started": "rollback", "also_removes": later}
 
 
 @router.post("/close", status_code=202)
 def close(body: CloseBody, user: TokenPayload = Depends(require_permission("upload.run"))) -> dict:
     require_local()
+    _audit_before_start("Monthly Batch Close Started", f"Month {body.month}", user)
     JOB.start("close", _month_args(body, user) + ["--close", "--expect-plan-pieces", str(body.expect_plan_pieces)], body.month,
               _finish_audit("Monthly Batch Close Completed", "Monthly Batch Close Failed", body.month, user))
-    audit_event("Monthly Batch Close Started", f"Month {body.month}, job {JOB.state()['id']}", user)
     return {"started": "close"}

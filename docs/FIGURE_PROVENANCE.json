@@ -855,12 +855,6 @@
    "note": "illustrates a format the code reads or writes; not a statement about data"
   },
   {
-   "file": "frontend/src/components/DataDictionary.jsx",
-   "pattern": "forecast ÷ 4\\.348214 weeks instead\\)\\. Blue under 2\\.5 weeks, grey 2\\.5 to 3\\.5",
-   "kind": "definition",
-   "note": "4.348214 = the plan's weeks per month (backend/three_week_rule.FORMULA_FORECAST, utils/threeWeekRule.js); the chart divides by the month's days / 7 (Charts.jsx weeksOfStock; text corrected 2026-12-04); the bands are the 3-week policy +/- Charts.jsx WEEKS_NEAR_BAND 0.5"
-  },
-  {
    "file": "frontend/src/components/HeroKpis.jsx",
    "pattern": "'\\+6\\.7%'",
    "kind": "example",
@@ -887,12 +881,6 @@
   {
    "file": "frontend/src/components/SKUManagement.jsx",
    "pattern": "\"12\\.75 cases\"",
-   "kind": "example",
-   "note": "illustrates a format the code reads or writes; not a statement about data"
-  },
-  {
-   "file": "frontend/src/components/SkuDemandPatternPanel.jsx",
-   "pattern": "0\\.43 reads \"about 43%\"",
    "kind": "example",
    "note": "illustrates a format the code reads or writes; not a statement about data"
   },

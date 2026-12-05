@@ -76,6 +76,16 @@ test('the selected sample-data month hatches its waterfall and shows the top fiv
   assert.match(html, /fill="url\(#stock-bridge-hatch-/);
 });
 
+test('every waterfall offers a hover preview and sample hatches have unique ids', () => {
+  const html = render({ data: data(true) });
+  const hatchIds = Array.from(html.matchAll(/id="(stock-bridge-hatch-[^"]+)"/g), (match) => match[1]);
+
+  assert.equal((html.match(/aria-label="Preview full view \(click to keep open\):/g) || []).length, 6);
+  assert.equal((html.match(/title="Hover to preview; click to keep open"/g) || []).length, 6);
+  assert.equal(hatchIds.length, 6);
+  assert.equal(new Set(hatchIds).size, hatchIds.length);
+});
+
 test('a real-sales month has no sample-data hatch', () => {
   const html = render({ data: data(false) });
   assert.doesNotMatch(textOf(html), /Sample-data sales are included/);

@@ -11,6 +11,9 @@ Pieces are Unilever's: Del Monte sends category sales in pesos with no pack size
 """
 from __future__ import annotations
 
+import calendar
+
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend import batch, marts
@@ -35,6 +38,21 @@ def _change_pct(now: float | None, then: float | None) -> float | None:
     return round((now - then) / then * 100, 1) if now is not None and then not in (None, 0) else None
 
 
+def _days(period: str) -> int:
+    return calendar.monthrange(int(period[:4]), int(period[5:7]))[1]
+
+
+def _per_day_change_pct(now: float | None, period: str, then: float | None, then_period: str) -> float | None:
+    """Audit AN-2 (2026-12-05): pieces sold is a month's flow, so months of different length are compared per day.
+    Raw totals made Feb against Jan read -9.7% from the three missing days alone, with a 'worse' verdict."""
+    if now is None or then in (None, 0):
+        return None
+    return _change_pct(now / _days(period), then / _days(then_period))
+
+
+PER_DAY_BASIS = "Changes are per day: each month's pieces are divided by its number of days, as months differ in length."
+
+
 def sold_pieces(db: Session, scope: str, period: str | None, mode: str) -> dict:
     """Pieces sold in `period` (the range's end month), beside the month before and the same month a year earlier."""
     if scope != PIECES_PRINCIPAL:
@@ -50,11 +68,31 @@ def sold_pieces(db: Session, scope: str, period: str | None, mode: str) -> dict:
         "available": now is not None,
         "reason": None if now is not None else f"No pieces recorded for {marts.month_label(period)}",
         "period": period, "label": marts.month_label(period), "pieces": now,
-        "previous": {**prev, "change_pct": _change_pct(now, prev["pieces"])},
-        "year_ago": {**ago, "change_pct": _change_pct(now, ago["pieces"])},
+        "previous": {**prev, "days": _days(previous),
+                     "change_pct": _per_day_change_pct(now, period, prev["pieces"], previous)},
+        "year_ago": {**ago, "days": _days(year_ago),
+                     "change_pct": _per_day_change_pct(now, period, ago["pieces"], year_ago)},
+        "days": _days(period), "change_basis": "per_day", "change_basis_note": PER_DAY_BASIS,
         # More pieces sold is better (the tile's verdict reads this, never a colour written in the page).
         "better": "up",
     }
+
+
+# Audit AN-6 (2026-12-05): the pieces total leaves out every counted product with no pack size on file (migration 0083:
+# pieces is NULL there, pieces_flag 'no_pack_size', and SUM skips it). mart.inventory_count already keeps how many; the
+# tile says so instead of "all counted products". Read only.
+_COUNT_COVERAGE_SQL = text(
+    "SELECT products, products_no_pack_size FROM mart.inventory_count "
+    "WHERE principal = :principal AND period = :period AND data_kind = 'real'"
+)
+
+
+def count_pack_size_coverage(db: Session, period: str) -> dict | None:
+    """How many products the real count of `period` holds, and how many of them have no pack size on file."""
+    row = db.execute(_COUNT_COVERAGE_SQL, {"principal": PIECES_PRINCIPAL, "period": period}).mappings().first()
+    if row is None or row["products"] is None:
+        return None
+    return {"products": int(row["products"]), "no_pack_size": int(row["products_no_pack_size"] or 0)}
 
 
 def stock_pieces(db: Session, scope: str, month: str | None) -> dict:
@@ -94,7 +132,13 @@ def stock_pieces(db: Session, scope: str, month: str | None) -> dict:
     else:
         ago = _compared(target, marts.stock_pieces_at(db, target, PIECES_PRINCIPAL), "No pieces in the count for")
     flag = unusual_stock_snapshots(PIECES_PRINCIPAL, [count]).get(count)
+    coverage = count_pack_size_coverage(db, count)
+    left_out = coverage["no_pack_size"] if coverage else None
     return {
+        "products_in_count": coverage["products"] if coverage else None,
+        "products_no_pack_size": left_out,
+        "no_pack_size_note": (f"{left_out:,} of {coverage['products']:,} products in the {marts.month_label(count)} count have no "
+                              "pack size on file, so they are left out of this total.") if left_out else None,
         "partial": partial_stock_counts(PIECES_PRINCIPAL, [count]).get(count),
         "available": now is not None,
         "reason": None if now is not None else f"No pieces in the {marts.month_label(count)} count (no pack size on file).",
@@ -194,7 +238,9 @@ def stock_rule_series(db: Session, scope: str, periods: list[str], mode: str, po
             above = below = rule_total = 0.0
             n_above = n_below = 0
             for k in keys:
-                r_k = rule.rule_from_sales(sold_by.get((k, p), 0.0), p)
+                # Audit AN-5 (2026-12-05): a product whose returns outran its sales that month nets below zero; its rule
+                # is 0, not negative, or its stock would read as above a rule below nothing and shrink the month's total.
+                r_k = rule.rule_from_sales(max(sold_by.get((k, p), 0.0), 0.0), p)
                 stock = on_hand.get(k) or 0.0          # a product missing from the count reads 0, as the plan reads it
                 rule_total += r_k
                 if stock > r_k:

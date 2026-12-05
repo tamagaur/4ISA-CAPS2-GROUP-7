@@ -36,9 +36,22 @@
   cursor: pointer; align-items: center; justify-content: center; }
 .abc-cover-bar.is-unchecked:hover { background: #E5E9EF; color: #334155; }
 .abc-cover-bar.is-unchecked:focus-visible { outline: 2px solid #0F172A; outline-offset: 2px; }
-.abc-cover-legend { display: flex; gap: 8px 16px; flex-wrap: wrap; font-size: 12.5px; color: #475569; align-items: center; }
-.abc-cover-legend em { font-style: normal; color: #64748B; }
-.abc-cover-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.abc-cover-sw { display: inline-block; flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+/* The bar's parts as rows, which are also its legend (2026-12-05). */
+.abc-cover-table { width: 100%; border-collapse: collapse; font-size: 13px; color: #334155; font-variant-numeric: tabular-nums; }
+.abc-cover-table thead th { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B;
+  text-align: right; padding: 0 0 8px 12px; border-bottom: 1px solid #E2E8F0; white-space: nowrap; }
+.abc-cover-table thead th:first-child { text-align: left; padding-left: 0; }
+.abc-cover-table tbody th { text-align: left; font-weight: 600; color: #0F172A; padding: 10px 0; }
+.abc-cover-table tbody td { text-align: right; padding: 10px 0 10px 12px; white-space: nowrap; }
+.abc-cover-table tbody tr { border-bottom: 1px solid #EEF1F5; }
+.abc-cover-table tbody tr:has(+ .is-reason) { border-bottom: 0; }
+.abc-cover-table tr.is-reason th { font-weight: 500; color: #64748B; font-size: 12.5px; padding: 2px 0 6px 20px; }
+.abc-cover-table tr.is-reason td { color: #64748B; font-size: 12.5px; padding-top: 2px; padding-bottom: 6px; }
+.abc-cover-table tr.is-reason:has(+ .is-reason) { border-bottom: 0; }
+.abc-cover-pick { font: inherit; font-weight: 600; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+.abc-cover-pick:hover { color: #3730A3; text-decoration: underline; text-underline-offset: 2px; }
+.abc-cover-pick:focus-visible { outline: 2px solid #0F172A; outline-offset: 2px; border-radius: 3px; }
 
 /* Top 10 products by sales: name | bar | value, the top three darker, Others listed. */
 .abc-top10-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend import account_links, audit, avatar, mfa
@@ -155,6 +156,11 @@ def update_user(
     # Changing an admin account, or making someone an admin, takes an admin:
     # users.manage alone could otherwise be used to become one.
     require_admin_for(current_user, existing["role"], fields.get("role"))
+    # Audit BE-5 (2026-12-05): another account's sign-in email takes an admin too, whatever that account's role. With
+    # email off, users.manage alone could otherwise point a staff account at an address it controls and take it over
+    # with a reset link. Changing your own email is unchanged.
+    if "email" in fields and user_id != current_user.user_id:
+        require_admin_for(current_user, "admin")
     if existing["role"] == "admin" and fields.get("role", "admin") != "admin" and admin_count(db) <= 1:
         raise ApiError(409, LAST_ADMIN, code="last_admin")
     if "email" in fields:
@@ -169,10 +175,23 @@ def update_user(
             )
 
     set_clause = ", ".join(f"{col} = :{col}" for col in fields)
-    row = db.execute(
-        text(f"UPDATE users SET {set_clause} WHERE user_id = :user_id RETURNING {USER_COLUMNS}"),
-        {**fields, "user_id": user_id},
-    ).mappings().first()
+    try:
+        row = db.execute(
+            text(f"UPDATE users SET {set_clause} WHERE user_id = :user_id RETURNING {USER_COLUMNS}"),
+            {**fields, "user_id": user_id},
+        ).mappings().first()
+    except IntegrityError:
+        # Audit BE-9 (2026-12-05): two edits giving the same email at once both pass the check above; the unique index
+        # (migration 0034) stops the second, which now gets the same 409 as the check, not a 500. As in POST /auth/register.
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A user with this email already exists.",
+        ) from None
+    if row is None:
+        # Deleted by someone else between the read above and this write.
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
     changed = {col: value for col, value in fields.items() if existing[col] != value}
     # A new role or sign-in email must not ride on a session started before it.
@@ -217,7 +236,9 @@ def send_link(
     """A fresh link for one account: a new invite while its invite is still
     pending, otherwise a password reset. Retires the account's older links."""
     user = _get_user(db, user_id)
-    require_admin_for(current_user, user["role"])  # a reset link takes the account over
+    # A reset or invite link takes the account over, and when email fails the link itself is handed back here: an admin
+    # only, whatever the account's role (audit BE-5, 2026-12-05; before, only admin accounts were guarded).
+    require_admin_for(current_user, "admin")
     invited = user["status"] == "invited"
     purpose = "invite" if invited else "reset"
     minutes = account_links.INVITE_MINUTES if invited else account_links.ADMIN_RESET_MINUTES

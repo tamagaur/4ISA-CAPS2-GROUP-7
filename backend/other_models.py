@@ -212,28 +212,26 @@ def overall(db: Session, month: str) -> dict:
 
 
 def overall_line(o: dict) -> str | None:
-    """"Across all products: the model chosen by history length had a lower error (MAPE) than MA3 in W of N products, ..." """
+    """Summarize the history-selected model's MAPE comparison with each challenger."""
     if not o.get("head_to_head") or not o.get("months"):
         return None
-    parts = [f"than {h['label']} in {h['wins']} of {h['of']} products" + (f" (tied in {h['ties']})" if h["ties"] else "")
+    parts = [f"{h['label']} in {h['wins']}/{h['of']} products"
+             + (f" ({h['ties']} tie)" if h["ties"] == 1 else f" ({h['ties']} ties)" if h["ties"] else "")
              for h in o["head_to_head"]]
-    line = (f"Across all products: the model chosen by history length had a lower error (MAPE) {'; '.join(parts)} "
-            f"({_month_text(o['months'][0])} – {_month_text(o['months'][1])}, forecasts made before each month).")
+    line = (f"Selected model had lower MAPE than: {'; '.join(parts)} "
+            f"({_month_text(o['months'][0])} – {_month_text(o['months'][1])}).")
     left = o.get("left_out_zero")
     if left:
-        line += (f" {left} {'product' if left == 1 else 'products'} with a tested month that sold nothing "
-                 f"{'is' if left == 1 else 'are'} left out: MAPE is not defined there.")
+        line += f" {left} {'product' if left == 1 else 'products'} with zero-sales test months excluded (MAPE undefined)."
     return line
 
 
 def overall_note(o: dict) -> str | None:
-    """Under the line: which band, and which products each count covers."""
+    """State the history-band date and which products each count covers."""
     if not o.get("head_to_head") or not o.get("band_month"):
         return None
-    note = (f"History band as of the {_month_text(o['band_month'])} forecast: in an earlier month a product may have been "
-            "in another band, or served the 3-month average as a fallback. Each count leaves out the products whose model by "
-            "history length is that model, and those with no tested months to compare.")
-    return note
+    return (f"Model selection uses history length as of {_month_text(o['band_month'])}; earlier months may use another model "
+            "or the 3-month average fallback. Only products scored for both models are counted.")
 
 
 def _month_text(ym: str) -> str:

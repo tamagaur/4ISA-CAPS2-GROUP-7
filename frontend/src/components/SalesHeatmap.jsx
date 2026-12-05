@@ -110,7 +110,10 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
         <div className="heat-stage" ref={stageRef} onMouseLeave={close}>
           <div className="heat-wrap">
             <div className={`heat-grid${focus ? ' is-focusing' : ''}`} role="group" aria-label="Sales by month and year, in pesos">
+              {/* Axis titles (the adviser: axis titles always; 2026-12-05, audit UI-2): Month over the columns, Year over the rows. */}
               <span aria-hidden="true" />
+              <span className="heat-axis-title heat-axis-month" aria-hidden="true">Month</span>
+              <span className="heat-axis-title" aria-hidden="true">Year</span>
               {MONTHS.map((m) => <span key={m} className="heat-col" aria-hidden="true">{m}</span>)}
               {years.map((y, rowIndex) => (
                 <React.Fragment key={y}>

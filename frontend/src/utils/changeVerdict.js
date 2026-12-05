@@ -14,6 +14,17 @@ export function changeTone(change, better) {
   return (change > 0) === (better === 'up') ? 'better' : 'worse';
 }
 
+// Days in a 'YYYY-MM' month (day 0 of the next month is this month's last day).
+export const daysInMonth = (period) => new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0).getDate();
+
+// Percent change in a month's flow per day (audit AN-2, 2026-12-05): months differ in length, so raw totals made Feb
+// against Jan read -9.7% from the three missing days alone. The same sum as backend/dashboard_pieces
+// _per_day_change_pct, for the pieces_series months the page compares itself. Null without a positive earlier month.
+export function perDayChangePct(now, period, then, thenPeriod) {
+  if (typeof now !== 'number' || typeof then !== 'number' || !(then > 0)) return null;
+  return ((now / daysInMonth(period)) / (then / daysInMonth(thenPeriod)) - 1) * 100;
+}
+
 // The short verdict in words, e.g. "Down on Jan 2026 (worse)". `against` names
 // the month or count compared with; the verdict word comes from changeTone.
 export function changeVerdict(change, better, against) {

@@ -101,6 +101,43 @@ def test_a_null_for_a_refused_field_is_not_a_write(admin_client, session):
     assert session.writes == []
 
 
+@pytest.fixture
+def staff_editor(session, monkeypatch):
+    """A staff account granted sku.edit (Kelvin's permissions proposal lets an admin grant it)."""
+    monkeypatch.setattr(sku_router.audit, "record", lambda *a, **k: None)
+    monkeypatch.setattr(sku_router.planning_mart, "refresh", lambda *a, **k: None)
+    app.dependency_overrides[get_db] = lambda: session
+    app.dependency_overrides[get_current_user] = lambda: auth_utils.TokenPayload(
+        user_id=3, email="staff@ssmcapstone.com", role="staff", full_name="Staff",
+        permissions=frozenset({"sku.view", "sku.edit"}))
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+# Audit BE-12 (2026-12-05): a pack size change rewrites past stock in pieces, so it takes an admin even where sku.edit
+# was granted to a staff account. Other fields stay open to sku.edit.
+def test_a_staff_editor_cannot_change_a_pack_size(staff_editor, session):
+    resp = staff_editor.patch("/sku/1", json={"pack_size": "24"})
+    assert resp.status_code == 403
+    assert resp.json()["code"] == "admin_required"
+    assert session.writes == []
+
+
+def test_a_staff_editor_can_still_edit_the_other_fields(staff_editor, session):
+    resp = staff_editor.patch("/sku/1", json={"notes": "case size checked"})
+    assert resp.status_code == 200
+    (sql, _), = session.writes
+    assert "pack_size" not in sql
+
+
+def test_an_admin_can_change_a_pack_size(admin_client, session):
+    resp = admin_client.patch("/sku/1", json={"pack_size": "24"})
+    assert resp.status_code == 200
+    (sql, params), = session.writes
+    assert "pack_size = :pack_size" in sql and params["pack_size"] == "24"
+
+
 def test_patch_saves_notes(admin_client, session):
     resp = admin_client.patch("/sku/1", json={"notes": "supplier changed the case size"})
     assert resp.status_code == 200

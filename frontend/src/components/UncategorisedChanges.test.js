@@ -49,7 +49,7 @@ const changes = {
 test('the compact card is headlined and drawn with categories only', () => {
   const text = textOf(render({ changes, compact: true }));
   assert.ok(!text.includes('UNCLASSIFIED') && !text.includes('Unclassified'));
-  assert.ok(/Ketchups[^.]*the biggest change/.test(text), 'a category leads');
+  assert.ok(/Largest decrease: Ketchups\s?, worse/.test(text), 'a category leads');
   assert.ok(text.includes('Not yet categorised also left the top sellers; it is not ranked.'));
   assert.equal(text.split('Not yet categorised').length - 1, 1, 'said once, in that note: not a bar');
 });

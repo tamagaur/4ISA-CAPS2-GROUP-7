@@ -61,8 +61,8 @@ test('rows that are covered by stock, or that order, read as before', () => {
 });
 
 test('a product missing from the count names the count and says it was counted as 0', () => {
-  assert.equal(notInCountLabel('2026-03-02'), 'Not in the 2 Mar count (counted as 0)');
-  assert.equal(notInCountLabel(null), 'Not in the stock count (counted as 0)');
+  assert.equal(notInCountLabel('2026-03-02'), 'Out of stock: not in the 2 Mar count (counted as 0)');
+  assert.equal(notInCountLabel(null), 'Out of stock: not in the stock count (counted as 0)');
   for (const name of ['ReorderRecommendations.jsx', 'ReorderNotPlanned.jsx', 'ReorderReviewDrawer.jsx', 'ReorderTableControls.jsx']) {
     const text = source(name);
     assert.ok(text.includes('notInCountLabel('), name);

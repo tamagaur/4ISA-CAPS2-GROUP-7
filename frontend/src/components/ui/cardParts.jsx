@@ -110,6 +110,9 @@ export const DivergingBars = ({
   // sits at the edge when every shown row is on one side); the default 'all' scales them to every row, as before.
   // Cards that pass none of these draw as before.
   sorts = SORTS, sortLabel = 'Sort', axisLabel = null, stacked = false, scaleTo = 'all',
+  // Optional (2026-12-05): a shorter format for the scale's end labels, for a narrow bar column where the rows' own
+  // format would run into 0's label. Defaults to `format`, so every other card draws as before.
+  tickFormat = null,
   // Optional (2026-12-03; How far off, the Changes card, Category Trends): `animate` grows the bars out from 0 whenever
   // the sort or `animateKey` (the caller's own toggle, e.g. plan / rule, pieces / pesos) changes, by drawing the rows
   // afresh. Off by default.
@@ -216,7 +219,7 @@ export const DivergingBars = ({
             <span className="diverging-axis-label">{axisLabel}</span>
             <span className="diverging-scale">
               {ticks.map((t) => (
-                <span key={t.key} className={`diverging-tick ${t.cls}`.trim()} style={{ left: `${t.at}%` }}>{t.v === 0 ? '0' : format(t.v)}</span>
+                <span key={t.key} className={`diverging-tick ${t.cls}`.trim()} style={{ left: `${t.at}%` }}>{t.v === 0 ? '0' : (tickFormat || format)(t.v)}</span>
               ))}
             </span>
             {columns ? columns.map((c) => <span key={c} />) : <span />}

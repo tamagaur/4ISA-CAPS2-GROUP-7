@@ -24,7 +24,7 @@ import { GRID_PROPS } from './ChartZoom';
 import { pesoTicks } from '../utils/pesoTicks';
 import { categoryLabel } from '../utils/categoryLabel';
 import { UNCATEGORISED_NAME, UNCATEGORISED_TIP, isUncategorisedRow } from '../utils/categoryNames';
-import { changeCause, excludedAheadRows, moveTag, netPiecesText as netPcs, pesoPrice, pickLead, skippedRowsText } from '../utils/changeHeadline';
+import { causeShort, excludedAheadRows, moveTag, pickLead, skippedRowsText } from '../utils/changeHeadline';
 import { changeTone } from '../utils/changeVerdict';
 import { MISS_STATUS_LABEL, missStatus } from '../utils/forecastHighlights';
 import { BAR_FADE_FLOOR, Fade } from './ui/ChartParts';
@@ -34,10 +34,10 @@ import { generatedMonthsNote } from '../utils/generatedMonths';
 import { CALENDAR_HISTORY_NOTE, CALENDAR_METHOD_FALLBACK, calendarSignoffText } from '../utils/calendarAdjustment';
 import { CHART_COLORS, COLORS } from '../theme/colors';
 import { chartAnim } from '../theme/motion';
-import { formatCompactPesos, isMissing, NOT_COLLECTED } from '../utils/formatters';
+import { formatCompactPesos, formatCompactQty, isMissing, NOT_COLLECTED } from '../utils/formatters';
 import { formatUnits } from '../utils/formatNumber';
 import { formatCount, missShare } from '../utils/missTotals';
-import { formatDate, formatMonth } from '../utils/formatDate';
+import { formatMonth } from '../utils/formatDate';
 import './AtRiskProductsModal.css';
 import './PendingCards.css';
 import './RangeCards.css';
@@ -164,139 +164,26 @@ export const ProductListModal = ({
 // leadVisible: the lead states the card's periods or count date, so it stays
 // on the plain dashboard (Dashboard.css .keep-visible; Technical Adviser,
 // 2 Oct 2026: every number with its period).
-// `controls`: the header's top-right control (2026-11-30: the View by drop-down, adviser B2).
+// `controls`: the header's top-right control (2026-11-30: the View by drop-down, adviser B2). It sits on the title's
+// own row (2026-12-05, Audrey), so the lead under it runs the card's full width instead of being pushed aside.
 const CardShell = ({ title, lede, lead, leadVisible = false, scope, children, blocked, className = '', controls = null }) => (
   <div className={`chart-widget${className ? ` ${className}` : ''}${blocked ? ' chart-widget-empty' : ''}`}>
     <div className="chart-header card-head">
-      <div className="chart-title-area">
-        <h4>{title}</h4>
+      <div className={`chart-title-area${controls ? ' has-controls' : ''}`}>
+        {controls ? (
+          <div className="card-title-row">
+            <h4>{title}</h4>
+            {controls}
+          </div>
+        ) : <h4>{title}</h4>}
         {lede && <SectionLede>{lede}</SectionLede>}
         {lead && <p className={leadVisible ? 'keep-visible' : undefined}>{lead}</p>}
         {scope && <p className="chart-placeholder-note">{scope}</p>}
       </div>
-      {controls}
     </div>
     {children}
   </div>
 );
-
-// Idle stock (GET /dashboard idle_stock): products in the range-end count
-// that sold nothing in the window before it. Del Monte sells by category, so
-// the backend says why no product can be shown unsold.
-// How many idle products the card draws as bars before "Others" and the full list.
-const IDLE_BARS = 5;
-
-export const IdleStockCard = ({ idle, scope, onOpenList, prior = null, blockedNote = null }) => {
-  if (!idle) return null;
-  // Named for what it is, in plain words (2026-10-15).
-  const title = idle.window_rule_months
-    ? <span>Stock with <span className="title-accent">no sale</span> in {idle.window_rule_months} months</span>
-    : <span><span className="title-accent">Idle</span> stock</span>;
-  // The same measure at the comparison period's count ("how long has this
-  // been happening?", the Technical Adviser, 2 Oct 2026). `prior` is the
-  // idle_stock block of GET /dashboard for the date bar's "Compare with"
-  // period; left out when that count is missing or is this same count.
-  const priorUsable = prior && !prior.blocked_reason && prior.products != null
-    && (prior.count_date || prior.count_period)
-    && (prior.count_date !== idle.count_date || prior.count_period !== idle.count_period);
-  const priorChange = priorUsable ? idle.products - prior.products : 0;
-  // Two parts of one sentence, the first set in bold on the card.
-  const priorLead = priorUsable
-    ? `At the earlier stock count (${prior.count_date ? formatDate(prior.count_date) : formatMonth(prior.count_period)}):`
-    : null;
-  const priorRest = priorUsable
-    ? `${localeOrDash(prior.products)} products${prior.pesos != null ? ` worth ${formatCompactPesos(prior.pesos)}` : ''}, `
-      + (priorChange === 0 ? 'the same number as now.'
-        : `${Math.abs(priorChange).toLocaleString()} ${priorChange < 0 ? 'more' : 'fewer'} than now.`)
-    : null;
-  const window = idle.window_start && idle.window_end
-    ? `${formatMonth(idle.window_start)} – ${formatMonth(idle.window_end)}`
-    : `the last ${idle.window_rule_months} months`;
-  if (idle.blocked_reason) {
-    return (
-      <CardShell title={title} blocked className="dash-action-card idle-card">
-        <p className="range-blocked">{blockedNote || idle.blocked_reason}</p>
-      </CardShell>
-    );
-  }
-  return (
-    <CardShell
-      title={title}
-      scope={scope}
-      className="dash-action-card idle-card"
-    >
-      {/* The finding first (2026-10-19): most of these products have never
-          sold at all, which is the question for SSM (why were they bought?).
-          One line since 2026-11-05. A product without a price is a gap in
-          the sum, so it stays on the line. */}
-      <CardLede num={idle.pesos != null ? formatCompactPesos(idle.pesos) : null}>
-        sits in <strong>{localeOrDash(idle.products)} products</strong> that sold nothing in {window}
-      </CardLede>
-      {/* What to do with it (Technical Adviser, 2 Oct 2026: what to order,
-          and what to do with stock that stopped selling). 2026-10-22. */}
-      {/* The largest few by value (the payload's items, already sorted
-          largest first): which products the money is in, before the list.
-          Ranked from 01; the name first, then its SKU code and when it last
-          sold on one muted line, the value at the right. */}
-      {/* Ranked bars (2026-11-25 redesign): the largest few by value, the
-          top three darker, then the rest of the served total as one "Others"
-          line. Others is the served total less the named rows, shown only
-          when every named row has a price (otherwise the sum would not hold). */}
-      {idle.items?.length > 0 && (() => {
-        const named = idle.items.slice(0, IDLE_BARS);
-        const priced = named.filter((r) => r.pesos != null);
-        const maxPesos = Math.max(...priced.map((r) => r.pesos), 1);
-        const namedSum = priced.reduce((s, r) => s + r.pesos, 0);
-        const othersCount = idle.products - named.length;
-        const othersPesos = idle.pesos != null && priced.length === named.length ? idle.pesos - namedSum : null;
-        return (
-          <>
-            <p className="range-list-title">Largest by stock value</p>
-            <ol className="idle-bars">
-              {named.map((r, i) => (
-                <li key={r.product_key ?? r.sku_id} className="idle-bar-row">
-                  <span className="idle-bar-name" title={`${r.product_name || r.sku_id}${r.never_sold ? ' · never sold' : r.last_sale_period ? ` · last sold ${formatMonth(r.last_sale_period)}` : ''}`}>
-                    {r.product_name || r.sku_id}
-                  </span>
-                  <span className="idle-bar-track" aria-hidden="true">
-                    {r.pesos != null && <span className={`idle-bar-fill${i < 3 ? ' is-top' : ''}`} style={{ display: 'block', width: `${(r.pesos / maxPesos) * 100}%` }} />}
-                  </span>
-                  <span className={`idle-bar-value${r.pesos == null ? ' is-missing' : ''}`}>
-                    {r.pesos == null ? 'No price' : formatCompactPesos(r.pesos)}
-                  </span>
-                </li>
-              ))}
-              {othersCount > 0 && (
-                <li className="idle-bar-row">
-                  <span className="idle-bar-name">Others ({localeOrDash(othersCount)})</span>
-                  <span className="range-note" style={{ margin: 0 }}>the rest of the list</span>
-                  <span className="idle-bar-value">{othersPesos != null ? formatCompactPesos(othersPesos) : '—'}</span>
-                </li>
-              )}
-            </ol>
-          </>
-        );
-      })()}
-      <HowMeasured>
-        <p>
-          Products in the stock count at the range&apos;s end that have no sales row in {window}
-          {idle.window_rule_months ? ` (the ${idle.window_rule_months}-month rule)` : ''}, valued {idle.pesos_basis || 'at the last purchase price'}.
-        </p>
-        <p>
-          The five largest are drawn; Others is the rest of the list. A product without a price is listed but left out of
-          the sum.
-        </p>
-      </HowMeasured>
-      {idle.products > 0 && (
-        <div className="dash-card-footer">
-          <button type="button" className="range-card-action" onClick={onOpenList}>
-            See all {localeOrDash(idle.products)} products <ArrowRight size={14} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-    </CardShell>
-  );
-};
 
 export const IDLE_COLUMNS = [
   { key: 'pieces', label: 'Stock (pieces)', render: (r) => (r.pieces == null ? '—' : formatUnits(r.pieces)) },
@@ -439,7 +326,6 @@ const HoverShare = ({ value, sold, label }) => (
     selling-price basis.
   </InfoTip>
 );
-
 
 // The error card's two bases (2026-10-19): the run the card shows first —
 // calendar-adjusted, as the live forecast is made — and the same backtest
@@ -1069,11 +955,13 @@ const crossesRegroup = (changes, p) => p.principal === 'delmonte'
 const byChange = (items) => [...items].sort((a, b) => (isUncategorisedRow(a) - isUncategorisedRow(b))
   || Math.abs(b.change_pesos ?? 0) - Math.abs(a.change_pesos ?? 0));
 
-// Both sides of a change list as one set of diverging bars, with the biggest
-// drop and rise as the headline. Only rows with a served change_pesos are
+// Both sides of a change list as one set of diverging bars, with the largest
+// change in the order picked as the headline. Only rows with a served change_pesos are
 // drawn (DivergingBars drops the rest); their count is said under the bars.
 // A change in pieces, signed, or "—" when a side has no pieces (never 0).
 const signedPiecesPcs = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+' : '−'}${Math.round(Math.abs(value)).toLocaleString()} pcs`);
+// The scale's end labels in a few characters (2026-12-05): the bar column is narrow, and the axis title names the unit.
+const signedPiecesCompact = (value) => `${value >= 0 ? '+' : '−'}${formatCompactQty(Math.abs(value))}`;
 const signedPctText = (value) => (isMissing(value) ? '—' : `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(1)}%`);
 
 // `view` (2026-11-30, adviser B1/B2: "price or quantity?"): the bars follow the
@@ -1089,7 +977,7 @@ const noDataSide = (item) => [item.pieces_note, item.compare_pieces_note].some((
 const NO_DATA_NOTES = new Set(['not_collected', 'category_absent']);
 const hasNoDataSide = (item) => NO_DATA_NOTES.has(item.class_note) || NO_DATA_NOTES.has(item.compare_class_note) || noDataSide(item);
 
-const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this period', compareLabel = 'a year earlier' }) => {
+const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
   const byPieces = view === VIEW_BY.PIECES;
   const format = byPieces ? signedPiecesPcs : signedPesos;
   // The mockup's columns (2026-11-30): Pieces · Pesos · Price/pc on the row's own line, the measure the bars
@@ -1123,7 +1011,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
     detail: [item.sku_id, item.recode_candidate?.merged ? `merged from ${item.recode_candidate.old_code}`
       : item.recode_candidate?.merged_from ? `merged from ${item.recode_candidate.merged_from}` : null]
       .filter(Boolean).join(' · ') || undefined,
-    // The served item, for the headline's figures (both periods' pieces and pesos, the price per piece in each).
+    // The served item, for the headline's short why (pieces and price per piece in each period).
     raw: item,
     noData: hasNoDataSide(item),
     onOpen: item.sku_id && onOpen ? () => onOpen(item.sku_id) : undefined,
@@ -1152,46 +1040,27 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
   // The headline is the list's first row in the order picked (2026-12-03, Kelvin), so it is always a row on screen.
   // A possible code change never leads it (D5): until Yuan confirms a pair, an old code's "drop" may be the same
   // product sold under its new code. Those it skips are counted, so the reader knows why the lead is not row one.
+  // Shortened 2026-12-05 night (Audrey: "shorten it to whats best for our system"): the adviser's three questions in
+  // one line, no more. Of what: the product, with its change in the measure View by shows (the number beside it). Good
+  // or bad: more sold is better (29 Nov: "is it good or bad?"; utils/changeVerdict). Why: whether the number of pieces
+  // or the price per piece moved more (B1: "price-driven or quantity-driven?"; utils/changeHeadline.causeShort). The
+  // figures themselves stay in the row's Pieces, Pesos and Price/pc columns.
   const lead = pickLead(items, sort);
   const skipped = excludedAheadRows(items, lead, sort);
-  const leadWords = {
-    size: lead && lead.value < 0 ? 'the biggest change, a drop' : 'the biggest change, a rise',
-    up: 'the biggest rise',
-    down: 'the biggest drop',
-  }[sort];
-  // Good or bad (adviser 2026-11-29: "is it good or bad?"): more sold is better, in pieces or pesos (utils/changeVerdict).
+  const leadLabel = sort === 'up' ? 'Largest increase'
+    : sort === 'down' ? 'Largest decrease'
+      : lead?.value < 0 ? 'Largest decrease' : lead?.value > 0 ? 'Largest increase' : 'No net change';
   const tone = lead ? changeTone(lead.value, 'up') : null;
   const toneText = tone === 'better' || tone === 'worse' ? `, ${tone}` : '';
+  const why = withPieces && lead ? causeShort(lead.raw) : '';
   // Named with the rows' own labels (2026-12-04): a "Replaced by a new size" row is not called a code change here.
   const aheadText = skipped.length > 0 ? ` · ${skippedRowsText(skipped)}` : '';
-  // Pieces and pesos together, in figures, never a percent (adviser 2026-11-29: B2 "peso and quantity should always
-  // come together", A1 quantity first, A5 a percent can mislead: +3,474% was 606 pieces growing to 21,659). The
-  // measure View by names leads, with both periods' figures; the other measure follows; then whether the change came
-  // from the number of pieces or from the price (B1), from the price per piece in each period (utils/changeHeadline).
-  const r = lead?.raw;
-  const sides = !r ? null : byPieces
-    ? (isMissing(r.compare_pieces) || isMissing(r.pieces) ? null
-      : `${netPcs(r.compare_pieces)} → ${netPcs(r.pieces)}`)
-    : (isMissing(r.compare_revenue) || isMissing(r.revenue) ? null
-      : `${formatCompactPesos(r.compare_revenue)} → ${formatCompactPesos(r.revenue)}`);
-  const other = !r ? null : byPieces
-    ? (isMissing(r.change_pesos) ? null : `pesos ${signedPesos(r.change_pesos)}`)
-    : (isMissing(r.change_pieces) ? null : `pieces ${signedPiecesPcs(r.change_pieces)}`);
-  const cause = withPieces ? changeCause(r) : null;
-  const driverText = { quantity: 'quantity moved more than price', price: 'price moved more than quantity', both: 'quantity and price moved as much' };
-  const causeText = !cause ? null : {
-    price: () => `price per piece ${pesoPrice(cause.before)} → ${pesoPrice(cause.now)} (${signedPctText(cause.pct)}), so ${driverText[cause.driver]}`,
-    no_sale_now: () => `no sale in ${label}, so all of the change is quantity`,
-    no_sale_before: () => `no sale in ${compareLabel}, so all of the change is quantity`,
-    returns: () => 'no price per piece: returns met or exceeded sales in one of the periods',
-  }[cause.kind]();
-  const tail = [other, causeText].filter(Boolean).map((t) => ` · ${t}`).join('');
   return (
     <>
       {lead ? (
         <CardLede num={format(lead.value)}>
-          <strong>{lead.name}</strong> ({sides ? `${sides}${toneText}` : `${lead.side === 'entered' ? 'joined' : 'left'} the top sellers${toneText}`}), {leadWords}
-          {tail}{aheadText}
+          {leadLabel}:{' '}
+          <strong>{lead.name}</strong>{toneText}{why ? ` · ${why}` : ''}{aheadText}
         </CardLede>
       ) : valued.length > 0 && (
         <CardLede num="—">
@@ -1214,6 +1083,9 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS, label = 'this
         upLabel={byPieces ? 'Sold more pieces than a year earlier' : 'Sold more in pesos than a year earlier'}
         downLabel={byPieces ? 'Sold fewer pieces' : 'Sold less in pesos'}
         ariaLabel={`Changes in ${byPieces ? 'pieces sold' : 'revenue'} of the products that joined or left the top sellers`}
+        // The unit on the chart itself (the adviser: axis titles always; 2026-12-05, audit UI-2).
+        axisLabel={byPieces ? 'Change in pieces sold vs a year earlier' : 'Change in revenue (₱) vs a year earlier'}
+        tickFormat={byPieces ? signedPiecesCompact : signedPesos}
       />
       {valued.length < items.length && (
         <p className="range-note">
@@ -1381,8 +1253,6 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                       left={shownLeft}
                       onOpen={openRow}
                       view={p.pieces_basis ? shownView : VIEW_BY.PESOS}
-                      label={changes.label}
-                      compareLabel={changes.compare_label}
                     />
                   </>
                 ) : (
@@ -1399,7 +1269,7 @@ export const ClassChanges = ({ changes, onOpen, showClassMove = false, compact =
                       <p>Pieces: {p.pieces_basis}. Price per piece = pesos ÷ pieces for each period; its change is the newer price against the earlier one. A product with no pieces on a side has no price there, never one worked out from 0.</p>
                     )}
                     {p.pieces_basis && (
-                      <p>The headline is the list&apos;s first row in the order picked, skipping a possible code change: its change in the measure View by shows, with both periods&apos; figures, then its change in the other measure. Then whether the change came more from the number of pieces sold or from the price: the price per piece in each period, and which of the two moved more, each compared as the ratio of now to a year earlier. A product with no sale in one period has no price there, so all of its change is in the number of pieces. More sold is better.</p>
+                      <p>The headline names the largest change for the sort picked (the largest rise, the largest drop, or the largest either way), in the measure View by shows, skipping a possible code change, and says whether it is better or worse: more sold is better. Then whether it came mostly from the number of pieces sold or from the price per piece, each compared as the ratio of now to a year earlier. A product with no sale in one period has no price there, so all of its change is in the number of pieces. The row gives the figures: Pieces, Pesos and Price/pc.</p>
                     )}
                     {p.pieces_basis && (
                       <p>Price/pc n/a: a side with no sale, or with returns at or above sales, has no meaningful price per piece.</p>

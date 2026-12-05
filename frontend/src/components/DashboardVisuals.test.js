@@ -9,16 +9,23 @@ let renderCover;
 let renderTiedUp;
 let renderShelfLife;
 let renderOrderRecipe;
+let renderClassChanges;
+let renderForecastCard;
 
 const ENTRY = 'virtual:dashboard-visuals-render';
 const ENTRY_SOURCE = [
   "import React from 'react';",
   "import { renderToStaticMarkup } from 'react-dom/server';",
+  "import { MemoryRouter } from 'react-router-dom';",
   "import { OrderRecipe, ProductCoverDistribution, ShelfLifeCard, TiedUpCard } from '/src/components/DashboardPieces.jsx';",
+  "import { ForecastVsActualCard } from '/src/components/PagePieces.jsx';",
+  "import { ClassChanges } from '/src/components/RangeCards.jsx';",
   'export const renderCover = (props) => renderToStaticMarkup(React.createElement(ProductCoverDistribution, props));',
   'export const renderTiedUp = (props) => renderToStaticMarkup(React.createElement(TiedUpCard, props));',
   'export const renderShelfLife = (props) => renderToStaticMarkup(React.createElement(ShelfLifeCard, props));',
   'export const renderOrderRecipe = (props) => renderToStaticMarkup(React.createElement(OrderRecipe, props));',
+  'export const renderClassChanges = (props) => renderToStaticMarkup(React.createElement(ClassChanges, props));',
+  'export const renderForecastCard = (props) => renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(ForecastVsActualCard, props)));',
 ].join(String.fromCharCode(10));
 const entryPlugin = {
   name: 'dashboard-visuals-render',
@@ -32,7 +39,7 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
-  ({ renderCover, renderTiedUp, renderShelfLife, renderOrderRecipe } = await server.ssrLoadModule(ENTRY));
+  ({ renderCover, renderTiedUp, renderShelfLife, renderOrderRecipe, renderClassChanges, renderForecastCard } = await server.ssrLoadModule(ENTRY));
 });
 after(async () => { await server?.close(); });
 
@@ -74,8 +81,8 @@ test('product cover distribution shows the rule and excludes unavailable product
   assert.match(text, /Weeks of cover \(stock on hand ÷ pieces sold per week\)/);
   assert.equal((html.match(/fast-cover-bar is-below/g) || []).length, 3);
   assert.equal((html.match(/fast-cover-bar is-above/g) || []).length, 3);
-  assert.match(text, /Less than SSM’s rule asks: could run out/);
-  assert.match(text, /More than SSM’s rule asks: money tied up/);
+  assert.match(text, /Less than SSM’s rule asks: may run short/);
+  assert.match(text, /More than SSM’s rule asks: cash held in stock/);
   // A product that sold nothing is named as such, not lumped with a missing count.
   assert.match(text, /1 product sold nothing in Feb 2026, so its weeks of cover cannot be worked out/);
   assert.doesNotMatch(text, /no pieces recorded/);
@@ -100,10 +107,23 @@ test('excess concentration separates piece shares from priced-value shares', () 
       },
     },
   });
+
   const text = textOf(html);
   assert.match(text, /Top 5 by pieces hold 80% of excess pieces/);
   assert.match(text, /Top 5 by priced value hold 90% of valued excess/);
   assert.match(text, /Value share excludes 1 unpriced product\./);
+});
+
+test('forecast comparison is concise and links to the Reference Guide', () => {
+  const html = renderForecastCard({
+    rows: [{ month: '2026-02', actual_pieces: 10, forecast_pieces: 12 }],
+    otherModels: {
+      overall_line: 'Selected model had lower MAPE than: MA3 in 3/5 products.',
+      overall_note: 'Model selection uses history length; only products scored for both models are counted.',
+    },
+  });
+  assert.match(html, /Selected model had lower MAPE than: MA3 in 3\/5 products/);
+  assert.match(html, /href="\/data-dictionary"[^>]*>Reference Guide<\/a>/);
 });
 
 test('shelf-life category lists are behind a tooltip and only five food rows are shown', () => {
@@ -157,4 +177,40 @@ test('order layers are explained by the legend instead of repeated labels inside
   assert.match(text, /Safety stock 50/);
   assert.match(text, /Rest of target 150/);
   assert.doesNotMatch(html, /viz-layer is-(?:demand|ss|rest)[^>]*>[^<]+/);
+});
+
+test('top-sellers headline is short: the product, better or worse, and whether price or pieces drove it (adviser B1)', () => {
+  const html = renderClassChanges({
+    compact: true,
+    changes: {
+      label: 'Feb 2026',
+      compare_label: 'Feb 2025',
+      principals: [{
+        principal: 'unilever',
+        grain: 'sku',
+        pieces_basis: 'Sales quantities net of returns.',
+        class_a_count: 2,
+        compare_class_a_count: 2,
+        stayed_count: 1,
+        revenue_rule: 'Revenue basis.',
+        entered: [],
+        left: [{
+          sku_id: 'sku-1',
+          product_name: 'Sample product',
+          change_pieces: -254961,
+          change_pesos: -1300000,
+          change_price_pct: null,
+          change_price_reason: 'returns met or exceeded sales',
+          pieces: -22,
+          compare_pieces: 254939,
+        }],
+      }],
+    },
+  });
+  const lede = html.match(/<p class="card-lede">([\s\S]*?)<\/p>/)?.[1];
+  assert.ok(lede, 'the selected change has a headline');
+  const headline = textOf(lede);
+  // The shortened headline (2026-12-05 night, Audrey): of what, good or bad, and why, in one line; figures stay in the row.
+  assert.match(headline, /−254,961 pcs Largest decrease: Sample product\s?, worse · price not comparable: returns met or exceeded sales/);
+  assert.doesNotMatch(headline, /the biggest|₱/);
 });

@@ -25,7 +25,7 @@ const ReorderActNowCard = ({
     {
       key: 'orderFirst',
       tone: 'is-first',
-      label: 'Not counted, order waiting for a decision',
+      label: 'Out of stock: not counted, order waiting for a decision',
       n: orderFirst.length,
       chip: 'Order ready · do first',
       hint: 'Not in the stock count, so treated as 0.',

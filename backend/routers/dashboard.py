@@ -292,7 +292,11 @@ zero):
     Never fabricated into a clean synchronized run. A bucket's band is the
     SKUs' half-widths combined as a root-sum-of-squares (an approximate 90%
     range if the SKUs' misses are independent), not their bounds summed —
-    see the comment at the bucket loop.
+    see the comment at the bucket loop. Beside it, together_lower/upper: the
+    range if every SKU missed the same way at once (each SKU's own lower bound,
+    floored at 0, added; its half-width added above), the outer limit when
+    misses move together (audit FC-14, 2026-12-05; lower side per SKU since
+    the re-audit of that night, FC-N9).
     gated_sku_count is computed from the same gated-row set. Null/empty
     across the board (gated_sku_count=0, series=[]) when nothing passes
     the gate.
@@ -2355,15 +2359,25 @@ def get_dashboard(
         # true range wider — and the card says so. The lower bound is floored
         # at 0 like each SKU's. A SKU with no band (no holdout RMSE) adds
         # nothing to it; none of the 73 gated SKUs lacks one (2026-10-01).
+        # Audit FC-14 (2026-12-05): the calendar factor moves every SKU the same way in a month, so misses are not
+        # independent and this band is too narrow. Which correlation to assume is a method call (Thea), so the band is
+        # unchanged; beside it the card gets the other limit, every SKU missing the same way at once (the half-widths
+        # added, lower floored at 0), so it can state both. No new figure is assumed: both come from the stored bands.
+        # The lower side adds each SKU's own floored lower bound (FC-N9): flooring the total instead let one SKU's band
+        # below 0 pull the others down (F 10 and 1,000, half-widths 50 and 100: 860 instead of 900).
         forecast_buckets: dict[str, dict] = {}
         for r in gated_rows:
             d = r["forecast_date"]
             p = f"{d.year:04d}-{d.month:02d}" if hasattr(d, "year") else str(d)[:7]
-            b = forecast_buckets.setdefault(p, {"forecast": 0.0, "half_width_sq": 0.0, "band_seen": False})
+            b = forecast_buckets.setdefault(p, {"forecast": 0.0, "half_width_sq": 0.0, "half_width_sum": 0.0,
+                                                "together_floor": 0.0, "band_seen": False})
             value = float(r["forecast_value"] or 0)
             b["forecast"] += value
+            half = float(r["confidence_upper"]) - value if r["confidence_upper"] is not None else 0.0
+            b["together_floor"] += max(0.0, value - half)
             if r["confidence_upper"] is not None:
-                b["half_width_sq"] += (float(r["confidence_upper"]) - value) ** 2
+                b["half_width_sq"] += half ** 2
+                b["half_width_sum"] += half
                 b["band_seen"] = True
 
         for p, b in forecast_buckets.items():
@@ -2374,6 +2388,9 @@ def get_dashboard(
             half_width = b["half_width_sq"] ** 0.5
             entry["confidence_lower"] = round(max(0.0, b["forecast"] - half_width), 2) if b["band_seen"] else None
             entry["confidence_upper"] = round(b["forecast"] + half_width, 2) if b["band_seen"] else None
+            together = b["half_width_sum"]
+            entry["together_lower"] = round(b["together_floor"], 2) if b["band_seen"] else None
+            entry["together_upper"] = round(b["forecast"] + together, 2) if b["band_seen"] else None
 
     portfolio_series = [series_by_period[p] for p in sorted(series_by_period.keys())]
     portfolio_forecast = {

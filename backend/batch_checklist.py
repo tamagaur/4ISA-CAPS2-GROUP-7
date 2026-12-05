@@ -369,9 +369,14 @@ def parse_steps(lines: list[str]) -> tuple[list[dict], str | None]:
     """The stages a job reached, from the lines run_month prints, and the one it stopped at. Never a percentage: nothing reports one."""
     seen: dict[str, str] = {}
     failed = None
+    # Audit ETL-6 (2026-12-05): some refusals come after the load saved the month's rollback point (and may have accepted the
+    # waiting orders). The load says so in its own lines, so such a refusal is not reported as "before changing anything".
+    rollback_point = False
     for line in lines:
+        if line.startswith("[load] ") and ("rollback point saved" in line or "its rollback point is kept" in line):
+            rollback_point = True
         if line.startswith("REFUSED:"):
-            failed = failed or "preflight"
+            failed = failed or ("after_rollback_point" if rollback_point else "preflight")
             continue
         match = _STEP.match(line)
         if not match:
@@ -393,6 +398,10 @@ def parse_steps(lines: list[str]) -> tuple[list[dict], str | None]:
 
 _FAILURES = {
     "preflight": ("Checks before the run", "The run stopped before changing anything, because a check did not pass.", "Run validation and resolve what it shows."),
+    "after_rollback_point": ("Loading the month", "A check stopped the run after this month's rollback point was saved, so waiting orders "
+                             "may already have been accepted at the recommended quantity.",
+                             "Read the reason in the technical log. Roll the month back under Loaded months to undo it, or fix the "
+                             "cause and run again: the run continues from the saved rollback point."),
     "load": ("Loading the files", "The files could not be loaded.", "Run validation to see what the files need, then run again."),
     "abc": ("ABC classification", "The classification step stopped.", "Run again: finished steps are skipped. If it repeats, keep the technical log."),
     "forecast": ("Forecast", "The forecast step stopped.", "Run again: finished steps are skipped. If it repeats, keep the technical log."),

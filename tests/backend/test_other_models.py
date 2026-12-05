@@ -76,11 +76,14 @@ def test_the_overall_line_is_head_to_head_on_mape_across_all_products_and_names_
          "products_compared": 6, "left_out_zero": 4, "forecast_products": 10, "band_month": "2026-04",
          "months": ["2025-03", "2026-02"]}
     line = om.overall_line(o)
-    assert line.startswith("Across all products: the model chosen by history length had a lower error (MAPE) than MA3 in 3 of 5 "
-                           "products; than XGBoost+MA3 in 1 of 2 products (tied in 1)")
-    assert "Mar 2025 – Feb 2026" in line and "best" not in line and "WAPE" not in line
-    assert line.endswith("4 products with a tested month that sold nothing are left out: MAPE is not defined there.")
-    assert om.overall_note(o).startswith("History band as of the Apr 2026 forecast")
+    assert line == (
+        "Selected model had lower MAPE than: MA3 in 3/5 products; XGBoost+MA3 in 1/2 products (1 tie) "
+        "(Mar 2025 – Feb 2026). 4 products with zero-sales test months excluded (MAPE undefined)."
+    )
+    assert om.overall_note(o) == (
+        "Model selection uses history length as of Apr 2026; earlier months may use another model or the 3-month "
+        "average fallback. Only products scored for both models are counted."
+    )
     assert om.overall_line({"head_to_head": [], "months": None}) is None
 
 

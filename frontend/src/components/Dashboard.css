@@ -635,12 +635,6 @@
   border-top: 1px solid var(--color-border);
 }
 
-/* The space the footer keeps from the content above it, now that its own
-   top margin is "auto" (whatever height is left over, possibly none). */
-.dash-action-card .idle-rank-list {
-  margin-bottom: 12px;
-}
-
 .dash-card-footer a,
 .dash-card-footer button {
   display: inline-flex;
@@ -982,22 +976,6 @@
   .dashboard .hero-card {
     padding-left: 16px;
     padding-right: 16px;
-  }
-
-  /* Stock with no sale: the two figures stay side by side (stacked, the
-     second kept the divider meant to sit between them). */
-  .dashboard .range-stat-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 14px 16px;
-  }
-
-  .dashboard .range-stat-row .range-stat {
-    padding-right: 14px;
-  }
-
-  .dashboard .range-stat-row .range-stat + .range-stat {
-    padding-left: 14px;
   }
 
   /* The top-seller changes show their first three products a side; "See
@@ -1393,17 +1371,6 @@
   margin-top: 10px;
 }
 
-.idle-more {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 8px;
-}
-
-.idle-summary {
-  margin: 0 0 12px;
-}
-
 @media (max-width: 1024px) {
   .dash-question {
     font-size: 20px;
@@ -1657,6 +1624,9 @@
 .dashboard .kpi-tiles .kpi-tile.is-above,
 .dashboard .kpi-tiles .kpi-tile.is-above:hover { border-color: #BFD3EA; }
 .dashboard .kpi-tiles .kpi-tile-label { font-size: 11px; }
+/* Room for two label lines on every tile (2026-12-05, audit AN-1: "Could run out · below safety stock" wraps), so
+   the figures in the row stay level. 2.7em = two lines at line-height 1.35. */
+.dashboard .kpi-tiles .kpi-tile-label { min-height: 2.7em; }
 .kpi-tile-label-end { white-space: nowrap; }
 .dashboard .kpi-tiles .kpi-tile-unit { font-size: 16px; }
 .dashboard .kpi-tiles .kpi-tile-visual { min-height: 30px; }
@@ -1961,33 +1931,23 @@
 .pieces-table-name > i.is-rest { background: #93A6D6; }
 .pieces-axis-x { display: block; text-align: center; margin-top: 2px; }
 
-/* How fast is stock moving? (2026-12-03, Kelvin; adviser A3 and A5): the verdict under the figure, said good or bad
-   with an icon and words as well as colour, then the month before and the same month a year earlier. */
-.fast-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13.5px; line-height: 1.5; color: #334155; }
-.fast-status { display: inline-flex; align-items: center; gap: 5px; flex: none; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; font-weight: 700; }
-.fast-verdict.is-above .fast-status { background: #EAF0F9; color: #1E4E8C; }
-.fast-verdict.is-below .fast-status { background: #FDECEA; color: #B42318; }
-.fast-verdict.is-on .fast-status { background: #E3F4F6; color: #0B5F6A; }
-.fast-verdict-text { flex: 1 1 280px; min-width: 0; }
-/* The flagged count's reason, said once on the face (2026-12-04; it was behind a chip). Plain text, not a strip. */
-.fast-flag-note { display: flex; align-items: flex-start; gap: 6px; margin: -4px 0 0; font-size: 12.5px; line-height: 1.5; color: #475569; }
-.fast-flag-note > svg { flex: none; margin-top: 3px; color: #B45309; }
-.fast-flag-note strong { color: #8A5300; }
-.fast-compare { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 20px; font-size: 13.5px; color: #334155; }
-.fast-compare li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fast-compare-name { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
-.fast-compare-missing { color: #64748B; }
-.fast-change { font-weight: 600; }
-/* Two columns, as the mockup (2026-12-04, Audrey: the card took too much space): the graph on the left, the formula
-   boxes on the right at their own height; the graph fills the row's height, never under 200px. Narrower than the two
-   minimums, the boxes drop under the graph. The reading (figure, verdict, comparisons) sits above both, full width. */
-.fast-layout { display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px 24px; }
+/* Compact weeks-of-cover summary with detail kept beside each metric in InfoTips. */
+.fast-subtitle { margin: -5px 0 0; color: #64748B; font-size: 13px; line-height: 1.4; }
+.fast-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fast-summary-card { min-width: 0; padding: 10px 12px; border: 1px solid #E7EBF0; border-radius: 12px; background: #fff; }
+.fast-summary-label { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; color: #64748B; font-size: 11px; font-weight: 700; line-height: 1.35; }
+.fast-summary-label > span { min-width: 0; }
+.fast-summary-value { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; color: #0F172A; font-size: 25px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fast-summary-value small { color: #64748B; font-size: 12px; font-weight: 600; }
+.fast-summary-status { margin-top: 5px; color: #334155; font-size: 11.5px; font-weight: 700; line-height: 1.35; }
+.fast-summary-status.is-flagged { color: #9A5B00; }
+.fast-summary-note { margin-top: 3px; color: #64748B; font-size: 10.5px; line-height: 1.35; }
+/* The graph fills the row and the formula boxes stay at their own height; on narrow cards they wrap below it. */
+.fast-layout { display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px 24px; margin-top: 2px; }
 .fast-chart { flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .fast-chart-plot { position: relative; flex: 1 1 auto; min-height: 200px; }
 .fast-chart-fill { position: absolute; inset: 0; }
 .pieces-card.is-fast { gap: 10px; }
-.pieces-card.is-fast .fast-compare { gap: 6px 24px; }
-.pieces-card.is-fast .how-measured + .how-measured { margin-top: 0; }
 .fast-cover-distribution.is-bare { margin-top: 0; padding-top: 4px; border-top: 0; }
 .fast-cover-distribution { margin-top: 6px; padding-top: 12px; border-top: 1px solid #E7EBF0; }
 .fast-cover-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -2009,8 +1969,13 @@
 .fast-cover-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 .fast-formulas { flex: 2 1 300px; align-self: flex-start; }
 .fast-formulas > div { flex: none; }
-.fast-change.is-closer { color: #15803D; }
-.fast-change.is-further { color: #B42318; }
+.fast-formula-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fast-days-value { color: #0F172A; font-size: 23px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fast-formula-context { color: #64748B; font-size: 11.5px; line-height: 1.4; }
+
+@media (max-width: 820px) {
+  .fast-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* Readability pass on the Summary's tables and formula boxes (2026-11-30): bold column names, larger figures. */
 .pieces-th { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #0F172A; padding-bottom: 6px; border-bottom: 1px solid #E2E8F0; }

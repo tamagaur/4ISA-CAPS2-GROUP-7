@@ -7,6 +7,7 @@
 // The status words and rules are backend/stock_status.py's; D3 ("More than needed" = stock above this month's demand +
 // target stock) follows the mockup's default, decided by Kelvin on 2026-11-30 pending Audrey (STATE.md).
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Bar, CartesianGrid, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -347,7 +348,12 @@ export const ForecastVsActualCard = ({ rows = [], id, otherModels = null }) => {
         <span><i style={{ background: BELOW }} />{BELOW_WORDS}</span>
       </div>
       {otherModels?.overall_line && <p className="range-note pp-other-models-overall">{otherModels.overall_line}</p>}
-      {otherModels?.overall_note && <p className="range-note pp-other-models-overall">{otherModels.overall_note}</p>}
+      {otherModels?.overall_note && (
+        <p className="range-note pp-other-models-overall">
+          {otherModels.overall_note}{' '}
+          <Link to="/data-dictionary">Reference Guide</Link>
+        </p>
+      )}
       <HowMeasured>
         <p>
           {range}, {source}. Each month&apos;s forecast was made using only the months before it, so these months were
