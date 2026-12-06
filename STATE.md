@@ -14,6 +14,10 @@ DATA MANAGEMENT PAGE: THE THREE READS START TOGETHER, THE LAST ANSWERS SHOW AT O
   deployed Render API not measured): first visit, mount to panel 16.7 s before, 18.6 and 21.7 s after (no change beyond the spread of single runs);
   checklist answered at 52.7 s before, 19.2 s after; repeat visit, mount to panel 15.4 s before, 0 ms after, checklist answered 32.7 s before, 19.1 s
   after. The three requests start within 1 ms of each other. Not a benchmark; says nothing about Render to Supabase. Test: utils/batchPage.test.js.
+  CHECK RESULT: `scripts/check.sh --full` at e6a905ee (16:10, 872 s), on the local copy ssm_check (not live): GREEN, 14 of 14 steps; frontend 498 of 498
+  node tests (487 before, 11 new in utils/batchPage.test.js), build passes; pytest unchanged (3185 passed, 18 skipped, 0 failed; 3227 of 3245 with the
+  invariants); pins 51/51, evaluation figures 180/180. Evidence: local/check_runs/20261206T161030. NOT measured: the page in the deployed Render/Vercel
+  build; two `batch_status` children now run at once on the server for a page load (each peaked about 32 MB working set on Windows; Render not measured).
 
 LOCAL SCRATCH DATABASES DROPPED, RETENTION NOTE (Dated record (2026-12-06), Kelvin's brief; local only: no live, no Render, no code, no migration).
   On the local server (local/pg_throwaway, 127.0.0.1:55432) DROP DATABASE of ssm_rehearsal, ssm_http_rehearsal, ssm_recode_rehearsal,
