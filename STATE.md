@@ -1,6 +1,14 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+CHECK COPY REBUILT FROM A FRESH LIVE BACKUP (Dated record (2026-12-06), Yuan's brief; read-only on live, no live write, no code change).
+  Audit Log commit 5d64a995 is on team/Main-Front-&-Back; Vercel commit status: success. `python -m scripts.backup_everything` (read-only,
+  PASS, every file matches its manifest) wrote backups/full_backup_20261206T062448Z (taken 2026-12-06 06:28 UTC; a folder, not a .dump:
+  pg_dump is not installed here). ssm_check restored from it with `check_copy make --from` (plain `make` picks the newest .dump, the stale
+  2026-11-30 one): 67 tables, 703,362 rows. It holds lp_run 11, cycle 2026-03-01, 108 rows, 323,868 pieces = the plan: line.
+  check.sh --fast on that copy: GREEN, 9 of 9 steps. Before the rebuild the copy held lp_run 10 (115 rows) and 4 steps failed on that alone.
+  The last GREEN full run on record is 2026-12-05 22:21 (d044287), on a copy from full_backup_20261202T133946Z: 51/51 and 180/180.
+
 AUDIT LOG "WHO" CELL (Dated record (2026-12-06), Kelvin's brief; frontend only: no backend, no stored row, no database, no Render).
   A failed sign-in is stored with the actor "sha256:<hex>" (backend/routers/auth.py _email_digest) and no name. The page now shows
   "Unrecognised email" (muted) for that, the full value in the cell's tooltip; named users unchanged. Export CSV is UNCHANGED: it keeps
