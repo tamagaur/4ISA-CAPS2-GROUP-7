@@ -1,6 +1,18 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+LOCAL SCRATCH DATABASES DROPPED, RETENTION NOTE (Dated record (2026-12-06), Kelvin's brief; local only: no live, no Render, no code, no migration).
+  On the local server (local/pg_throwaway, 127.0.0.1:55432) DROP DATABASE of ssm_rehearsal, ssm_http_rehearsal, ssm_recode_rehearsal,
+  ssm_recode_merge and ssm_resume_test (no connection to any of them first; plain DROP, not FORCE). local/pg_throwaway 7,260,094 KB to
+  4,642,580 KB by du (2,617,514 KB freed). The four kept databases (ssm_check, ssm_practice, ssm_local, ssm_challenger) connect read only;
+  restoring one from a backup was not exercised. scripts/month_load_rehearsal.py, month_load_http_rehearsal.py and apply_recode_merge.py
+  re-create their own copy; scripts/data_management_app.py --rehearsal names ssm_rehearsal as its default and needs --restore after this.
+  Still on the server, not named by the brief: 10 scratch databases (ssm_rb_test, ssm_recode_impact, ssm_recode_final, ssm_recode_v2,
+  ssm_live_standin, ssm_recode_undo, ssm_grid_recode, ssm_screens, ssm_fe_items, ssm_pre0083). docs/DATA_GOVERNANCE.md section 5 gained a
+  dated note: the schedule is adopted, not built; the build is after the defence; sessions keep open rows; demo runs and failed sign-in
+  audit rows stay under the section's existing rows. CHECK RESULT: check.sh --fast after the drop, on the local copy ssm_check (not live): GREEN, 9 of 9 steps,
+  156 s, 0 connections beyond this machine; one run, after the doc edits.
+
 CHECK COPY REBUILT FROM A FRESH LIVE BACKUP (Dated record (2026-12-06), Yuan's brief; read-only on live, no live write, no code change).
   Audit Log commit 5d64a995 is on team/Main-Front-&-Back; Vercel commit status: success. `python -m scripts.backup_everything` (read-only,
   PASS, every file matches its manifest) wrote backups/full_backup_20261206T062448Z (taken 2026-12-06 06:28 UTC; a folder, not a .dump:

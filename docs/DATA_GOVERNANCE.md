@@ -239,6 +239,14 @@ Copies on other laptops or drives are not counted here. Disk encryption (BitLock
 | Demonstration data | Until the capstone is archived | Drop the `demo` schema |
 | SSM business data | Held only for the duration of the capstone; returned or deleted at project close; deleted on SSM's request at any time | Delete from the database, `backups/`, `local/` and every copy; confirm person by person (section 10) |
 
+**Note, 2026-12-06 (Kelvin's brief; status of this section, no data changed by it).** The schedule above is adopted, not yet built: no
+code prunes anything today. The build is scheduled after the defence. Its size was estimated in the recon of 2026-12-06 at about 24 to 37
+hours (an estimate, not a measurement; it depends on how a prune is triggered, as the repo has no scheduler). Three points are settled
+for that build: when sessions are pruned, the open sessions are kept (a deleted session row signs that browser out, `backend/deps.py`);
+demo runs stay under the row "Demonstration data" above, until the capstone is archived; failed sign-in audit rows stay under the row
+"Audit trail" above (3 years), and are removed only by the reviewed purge that `0072_audit_log_append_only.sql` describes. Nothing
+else in this section changed.
+
 ## 6. Privacy and incident handling (draft)
 
 1. **Collect only what is needed**: name, work email, role. No government IDs, no phone numbers.
