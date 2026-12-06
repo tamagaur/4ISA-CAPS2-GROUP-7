@@ -29,6 +29,8 @@ scripts.run_month then applies its own refusals when it starts, so nothing here 
 from __future__ import annotations
 
 import collections
+import contextlib
+import contextvars
 import hashlib
 import json
 import logging
@@ -49,7 +51,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend import audit, batch_checklist, batch_timing, month_calendar, month_store, practice_copy, recode_state, response_cache
+from backend import audit, batch_checklist, batch_timing, month_calendar, month_store, practice_copy, recode_state, response_cache, shared_run
 from backend.api_errors import ApiError
 from backend.auth_utils import TokenPayload
 from backend.deps import get_db
@@ -218,6 +220,7 @@ class Job:
             self.lines.clear()
             self.marks = list(pre_marks or [])
             self.by = by
+        SHARED_STATUS.clear()                # a step is starting: what batch_status says is about to change
         self.thread = threading.Thread(target=self._run, args=(cmd, on_finish), daemon=True)
         self.thread.start()
 
@@ -268,6 +271,7 @@ class Job:
             self.exit_code = code
             self.finished_at = datetime.now(timezone.utc).isoformat()
         response_cache.invalidate()    # the step wrote from another process, and the pages read this copy
+        SHARED_STATUS.clear()          # and what batch_status says changed with it
         if self.kind in ("plan", "rollback") and is_live():
             try:
                 save_run(self)
@@ -346,11 +350,34 @@ def _script_json(*args: str, failure: tuple[str, str] = STATUS_FAILED) -> dict:
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
-def read_status(month: str | None = None, slices: tuple[str, ...] = (), run_key: str | None = None) -> dict:
+def _read_status_now(month: str | None, slices: tuple[str, ...], run_key: str | None) -> dict:
     args = ["--month", month] if month else []
     for spec in slices:
         args += ["--slice", spec]
     return _script_json("scripts.batch_status", *args, *(["--run-key", run_key] if run_key else []))
+
+
+# One run of scripts.batch_status for a page load (2026-12-06): GET /batch/status and GET /batch/checklist ask for the same month at the same moment,
+# and each used to start its own (12-13 s). While those two GET routes are answering on the live database, `read_status` waits on one shared run and
+# the answer is kept 60 s (backend/shared_run.py). Every route that decides or changes something (validate, run, rollback, close, the checks before a
+# run) still reads fresh, and everything that changes what the read would say clears it: a job starting or ending, an upload, a removal, a validation.
+SHARED_STATUS = shared_run.SharedRun(wait_s=SCRIPT_TIMEOUT_S + 15)
+_SHARE_STATUS_READS = contextvars.ContextVar("batch_status_shared", default=False)
+
+
+@contextlib.contextmanager
+def _sharing_status():
+    token = _SHARE_STATUS_READS.set(True)
+    try:
+        yield
+    finally:
+        _SHARE_STATUS_READS.reset(token)
+
+
+def read_status(month: str | None = None, slices: tuple[str, ...] = (), run_key: str | None = None) -> dict:
+    if _SHARE_STATUS_READS.get() and is_live():
+        return SHARED_STATUS.get((month, tuple(slices), run_key), lambda: _read_status_now(month, slices, run_key))
+    return _read_status_now(month, slices, run_key)
 
 
 def replay_decisions(month: str) -> dict:
@@ -692,7 +719,8 @@ def status(month: str | None = Query(default=None, pattern=MONTH),
     if found is None:
         return {"enabled": False}
     if found == "live":
-        return _live_status(month)
+        with _sharing_status():
+            return _live_status(month)
     current = read_status(month)
     job = JOB.state()
     return {"enabled": True, "mode": "practice", "practice_note": PRACTICE_NOTE, **current, "files": uploaded_files(current["month"]), "practice_month": PRACTICE_MONTH,
@@ -703,7 +731,8 @@ def status(month: str | None = Query(default=None, pattern=MONTH),
 def checklist(month: str | None = Query(default=None, pattern=MONTH), _user: TokenPayload = Depends(require_permission("upload.run"))) -> dict:
     """Where the month stands, check by check, read fresh. Reads only: the decisions are carried over by POST /batch/validate."""
     found = require_available()
-    return checklist_for(month if month or found != "live" else live_month())[0]
+    with _sharing_status():
+        return checklist_for(month if month or found != "live" else live_month())[0]
 
 
 @router.get("/job")
@@ -755,6 +784,7 @@ def _live_upload(month: str, file: UploadFile, by: str | None = None) -> dict:
         entry = used.add(month, "sales", name, held, digest.hexdigest(), checked, by)
     finally:
         shutil.rmtree(holding, ignore_errors=True)
+        SHARED_STATUS.clear()
     public = {k: v for k, v in checked.items() if k != "products"}
     return {"kind": "sales", "name": name, "bytes": written, "check": public, "file": _public(entry), "month_files": month_files(month)}
 
@@ -800,6 +830,7 @@ def upload_file(month: str = Form(pattern=MONTH), kind: str = Form(), file: Uplo
         held.replace(folder / name)
     finally:
         shutil.rmtree(holding, ignore_errors=True)
+        SHARED_STATUS.clear()
     return {"kind": kind, "name": name, "bytes": written, "check": checked}
 
 
@@ -818,6 +849,7 @@ def remove_file(file_id: str, month: str = Query(pattern=MONTH), user: TokenPayl
         raise ApiError(409, "Files are removed on the live system only.", code="batch_local_only")
     _refuse_while_running()
     gone = store().remove(month, file_id)
+    SHARED_STATUS.clear()
     if gone is None:
         raise ApiError(404, "That file is not among the files uploaded for this month.", code="batch_file_not_found")
     audit_event("Monthly Batch File Removed", f"{gone['name']} (month {month})", user)
@@ -850,6 +882,7 @@ def _validate_live(month: str, user: TokenPayload) -> dict:
         if clash:
             checked = {**checked, "ok": False, "message": clash}
         used.set_check(month, entry["id"], checked)
+    SHARED_STATUS.clear()
     current, _ = checklist_for(month)
     failing = _failed_names(current)
     audit_event("Monthly Batch Validation Failed" if failing else "Monthly Batch Validation Passed",
@@ -911,6 +944,7 @@ def signoff(body: PracticeBody, user: TokenPayload = Depends(require_permission(
     if done.returncode != 0:
         logger.warning("monthly batch: the sign-off command exited %s", done.returncode)
         raise ApiError(502, "The approval could not be recorded. Run validation again and retry.", code="batch_signoff_failed")
+    SHARED_STATUS.clear()
     audit_event("Monthly Batch File Approved", f"Month {body.month}: {', '.join(e['name'] for e in hashes.values())}", user)
     return {"practice_note": PRACTICE_NOTE, "signed": True, "by": by, "files": [e["name"] for e in hashes.values()]}
 

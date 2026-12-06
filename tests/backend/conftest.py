@@ -76,6 +76,16 @@ def _profile_probe_isolated(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _batch_status_not_shared_between_tests():
+    """backend/routers/monthly_batch.py keeps one run of scripts.batch_status for 60 s (backend/shared_run.py). Every test starts as a fresh server
+    would: nothing kept, so one test's stubbed answer is never served to the next."""
+    from backend.routers import monthly_batch
+    monthly_batch.SHARED_STATUS.clear()
+    yield
+    monthly_batch.SHARED_STATUS.clear()
+
+
+@pytest.fixture(autouse=True)
 def _mfa_not_applied(request, monkeypatch):
     if request.node.get_closest_marker("real_mfa") is None:
         monkeypatch.setattr(mfa, "mfa_ready", lambda db: False)

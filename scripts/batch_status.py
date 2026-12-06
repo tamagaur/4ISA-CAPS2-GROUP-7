@@ -50,31 +50,41 @@ def main() -> int:
     load_dotenv(REPO / ".env")
     if not os.environ.get("SUPABASE_DB_URL"):
         sys.exit("SUPABASE_DB_URL is not set")
-    month = args.month or rm.current_month()
-    params = cycle_params(month, PRINCIPAL)
-    status = rm._status(params)
-    facts = rm._facts(params)
-    row = status["cycle_row"]
+    # One connection and one read-only transaction for every query (2026-12-06; there were six connections, one per run_month._read call). run_month's own
+    # functions are used as they are: only the way they reach the database is swapped in this process, so the SQL and the answers are the ones run_month asks.
+    import psycopg2
+    from scripts.close_cycle import transaction
+    conn = psycopg2.connect(os.environ["SUPABASE_DB_URL"])
+    try:
+        with transaction(conn, "public", read_only=True) as shared:
+            rm._read = lambda fn: fn(shared)
+            month = args.month or rm.current_month()
+            params = cycle_params(month, PRINCIPAL)
+            status = rm._status(params)
+            facts = rm._facts(params)
+            row = status["cycle_row"]
 
-    def newest_plan(cur):     # the month the Reorder page shows: backend/lp_cycle.current_cycle moves at Run, this month at Close
-        cur.execute(rm.NEWEST_PLAN_SQL, {"principal": PRINCIPAL})
-        return cur.fetchone()[0]
-    reorder_page = rm._read(newest_plan)
-    live = is_live_target()
-    from scripts.replay_practice_decisions import preview_if_separate
-    print(json.dumps({
-        "month": f"{month:%Y-%m}", "next_month": f"{params['next_cycle']:%Y-%m}", "live": live,
-        "reorder_page_month": f"{reorder_page:%Y-%m}" if reorder_page else None,
-        "checks": status["checks"], "cycle_state": row["state"] if row else "open",
-        "latest_sales_month": facts["latest_sales_month"], "synthetic_rows": facts["synthetic_rows"], "generated_rows": facts["generated_rows"],
-        "plan": rm._plan(params, params["cycle"]), "next_plan": rm._plan(params, params["next_cycle"]),
-        "count_lines": [line.strip() for line in rm.count_lines(rm._counts(params))],
-        "decisions": facts["decisions"],
-        "preflight": [{"code": code, "message": sentence} for code, sentence in rm.preflight_items(month, facts, status["checks"], args.slice, live)],
-        "close_missing": missing_checks(status, params),
-        "signoff": signoff_state(args.run_key),
-        "replay": preview_if_separate(month),
-    }))
+            def newest_plan(cur):     # the month the Reorder page shows: backend/lp_cycle.current_cycle moves at Run, this month at Close
+                cur.execute(rm.NEWEST_PLAN_SQL, {"principal": PRINCIPAL})
+                return cur.fetchone()[0]
+            reorder_page = rm._read(newest_plan)
+            live = is_live_target()
+            from scripts.replay_practice_decisions import preview_if_separate
+            print(json.dumps({
+                "month": f"{month:%Y-%m}", "next_month": f"{params['next_cycle']:%Y-%m}", "live": live,
+                "reorder_page_month": f"{reorder_page:%Y-%m}" if reorder_page else None,
+                "checks": status["checks"], "cycle_state": row["state"] if row else "open",
+                "latest_sales_month": facts["latest_sales_month"], "synthetic_rows": facts["synthetic_rows"], "generated_rows": facts["generated_rows"],
+                "plan": rm._plan(params, params["cycle"]), "next_plan": rm._plan(params, params["next_cycle"]),
+                "count_lines": [line.strip() for line in rm.count_lines(rm._counts(params))],
+                "decisions": facts["decisions"],
+                "preflight": [{"code": code, "message": sentence} for code, sentence in rm.preflight_items(month, facts, status["checks"], args.slice, live)],
+                "close_missing": missing_checks(status, params),
+                "signoff": signoff_state(args.run_key),
+                "replay": preview_if_separate(month),
+            }))
+    finally:
+        conn.close()
     return 0
 
 

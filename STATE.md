@@ -1,6 +1,21 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+DATA MANAGEMENT: ONE batch_status RUN PER PAGE LOAD, AND ONE DATABASE CONNECTION IN IT (Dated record (2026-12-06), Kelvin's brief; backend and one script,
+  no frontend, no migration, no live write, nothing in the month-load closure: scripts.demo_rehearsal.FILES, 110 files today, holds neither
+  backend/routers/monthly_batch.py nor scripts/batch_status.py, and tests/test_demo_rehearsal.py still passes). (1) GET /batch/status and GET
+  /batch/checklist on the live database wait on ONE run of scripts.batch_status (backend/shared_run.py SharedRun; read_status in
+  backend/routers/monthly_batch.py shares only while those two GET routes answer), kept in memory 60 s (TTL_S), cleared by a job starting, a job
+  ending, an upload, a removal and a validation; every read that decides something (the checks before a run, validate, rollback) is fresh; each
+  asker gets its own deep copy, so the checklist's added `unfinished_load` never reaches the status answer. The practice copy is not shared. The
+  Reorder page's accept/dismiss does NOT clear it: the decision counts in /batch/status can be up to 60 s old; POST /batch/run asks again.
+  (2) scripts/batch_status.py asks on one connection and one read-only transaction (it opened six): run_month's functions are used as they are, only
+  run_month._read is swapped in that process. Same JSON on live before and after (17 keys, compared once). Measured on this machine against live,
+  GET only, one page load = status and checklist started together: batch_status runs 2 before, 1 after; status 18.0 s to 10.6 s, checklist 21.7 s to
+  12.9 s (wall 21.7 s to 12.9 s); a second load a second later 7.8 s with 0 batch_status runs; scripts.batch_status alone 11.1-13.1 s to 4.2-4.5 s. Both
+  routes' bodies equal before and after except job.server_now. Still 3 `scripts.demo_session status` runs per load (read_loaded, twice in the checklist
+  once the page asks without a month); not touched. Not measured: Render. Tests: tests/backend/test_shared_status.py (17), tests/test_batch_status_one_connection.py (2).
+
 DATA MANAGEMENT PAGE: THE THREE READS START TOGETHER, THE LAST ANSWERS SHOW AT ONCE (Dated record (2026-12-06), Kelvin's brief; frontend only:
   no backend, no script, no database, no Render; what /batch/status and /batch/checklist compute is unchanged). DataUpload.jsx starts GET /batch/status,
   /batch/checklist (no month: the server answers for the month in play) and /batch/runs?limit=10 in the same moment (api/monthlyBatch.js startBatchPage
