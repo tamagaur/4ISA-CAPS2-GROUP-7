@@ -15,6 +15,11 @@ DATA MANAGEMENT: ONE batch_status RUN PER PAGE LOAD, AND ONE DATABASE CONNECTION
   12.9 s (wall 21.7 s to 12.9 s); a second load a second later 7.8 s with 0 batch_status runs; scripts.batch_status alone 11.1-13.1 s to 4.2-4.5 s. Both
   routes' bodies equal before and after except job.server_now. Still 3 `scripts.demo_session status` runs per load (read_loaded, twice in the checklist
   once the page asks without a month); not touched. Not measured: Render. Tests: tests/backend/test_shared_status.py (17), tests/test_batch_status_one_connection.py (2).
+  CHECK RESULT: `scripts/check.sh --full` at 97925384 (16:43, 759 s), on the local copy ssm_check (not live): GREEN, 14 of 14 steps; pytest 3,204 passed,
+  18 skipped (the opt-in tests), 0 failed in the suite, 3,246 passed of 3,264 with the invariants (was 3,227 of 3,245: +19 new tests, re-pinned in
+  docs/CHAPTER4_CODE_FIGURES.json, only those four totals changed); frontend 498 of 498, build passes; pins 51/51, evaluation figures 180/180.
+  Evidence: local/check_runs/20261206T164334. Pushed to team/Main-Front-&-Back and team/kelvin-be (fast-forward, same commit). Render NOT deployed: Yuan
+  presses Deploy, then checks the live page. The local branch kelvin-be (01761e62) was not moved.
 
 DATA MANAGEMENT PAGE: THE THREE READS START TOGETHER, THE LAST ANSWERS SHOW AT ONCE (Dated record (2026-12-06), Kelvin's brief; frontend only:
   no backend, no script, no database, no Render; what /batch/status and /batch/checklist compute is unchanged). DataUpload.jsx starts GET /batch/status,
