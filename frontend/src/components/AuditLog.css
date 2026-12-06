@@ -226,6 +226,12 @@
   color: var(--color-text);
 }
 
+.audit-user-unrecognised {
+  color: var(--color-text-subtle);
+  font-style: italic;
+  cursor: help;
+}
+
 .audit-user-handle {
   font-size: 0.9rem;
   color: var(--color-text-subtle);

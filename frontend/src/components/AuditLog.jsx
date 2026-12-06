@@ -9,6 +9,7 @@ import PageHeader from './ui/PageHeader';
 import { KpiTile } from './KpiTiles';
 import './AuditLog.css';
 import { localeOrDash } from '../utils/formatNumber';
+import { UNRECOGNISED_EMAIL, isHashedActor } from '../utils/auditActor';
 
 // The log shows RECENT_CHANGES_LIMIT entries and grows by the same step with
 // "Show more". GET /audit-log has a limit (at most 1000) and no offset or date
@@ -125,6 +126,18 @@ const UserBadge = ({ name, email }) => {
       </div>
     </div>
   );
+};
+
+// The "Who" cell of one entry: a known user as before; a hashed actor as muted text, with the full value in the tooltip.
+export const WhoCell = ({ entry }) => {
+  if (!entry.user_name && isHashedActor(entry.user_email)) {
+    return (
+      <span className="audit-user-unrecognised" title={`Recorded as ${entry.user_email}`}>
+        {UNRECOGNISED_EMAIL}
+      </span>
+    );
+  }
+  return <UserBadge name={entry.user_name || entry.user_email} />;
 };
 
 // Loads one section's data; each section fails or loads on its own, so a
@@ -277,14 +290,15 @@ const AuditLog = () => {
   const q = query.trim().toLowerCase();
   const filterTest = (FILTERS.find((f) => f.key === filter) || FILTERS[0]).test;
   const filtered = listLog.items.filter((e) => filterTest(kindOf(e.action)) && (!q || [
-    e.user_name, e.user_email, actionLabel(e.action), e.action, e.details,
+    e.user_name, isHashedActor(e.user_email) ? UNRECOGNISED_EMAIL : null, e.user_email, actionLabel(e.action), e.action, e.details,
   ].some((t) => String(t || '').toLowerCase().includes(q))));
   const rows = filtered.slice(0, shown);
   const rowTimes = rows.map((r) => r.created_at).filter(Boolean).sort();
   const rowsSpan = daySpan(rowTimes[0], rowTimes[rowTimes.length - 1]);
   const pickFilter = (key) => { setFilter(key); setShown(RECENT_CHANGES_LIMIT); };
   const search = (text) => { setQuery(text); setShown(RECENT_CHANGES_LIMIT); };
-  // The entries under the filter and search, every one of them, as a CSV file.
+  // The entries under the filter and search, every one of them, as a CSV file. The file keeps the stored values: a
+  // hashed actor stays "sha256:..." in the Email column (the page shows "Unrecognised email" instead).
   const exportCsv = () => {
     const lines = [['When', 'Who', 'Email', 'What', 'Action code', 'Detail'],
       ...filtered.map((e) => [e.created_at, e.user_name || '', e.user_email || '', actionLabel(e.action), e.action, e.details || ''])]
@@ -472,7 +486,7 @@ const AuditLog = () => {
                     return (
                       <tr key={e.audit_log_key}>
                         <td className="audit-stack-head audit-timestamp-cell">{formatDateTime(e.created_at)}</td>
-                        <td data-label="Who"><UserBadge name={e.user_name || e.user_email} /></td>
+                        <td data-label="Who"><WhoCell entry={e} /></td>
                         <td data-label="What"><span className={`audit-kind-tag is-${kind}`}>{actionLabel(e.action)}</span></td>
                         <td data-label="Detail" className="audit-desc-cell">{e.details || '—'}</td>
                       </tr>
