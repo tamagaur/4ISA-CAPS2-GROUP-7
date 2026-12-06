@@ -13,6 +13,15 @@ LOCAL SCRATCH DATABASES DROPPED, RETENTION NOTE (Dated record (2026-12-06), Kelv
   audit rows stay under the section's existing rows. CHECK RESULT: check.sh --fast after the drop, on the local copy ssm_check (not live): GREEN, 9 of 9 steps,
   156 s, 0 connections beyond this machine; one run, after the doc edits.
 
+FULL CHECK ON THE REBUILT COPY: GREEN (Dated record (2026-12-06), Yuan's brief; no code or test change, no live write).
+  dd38c0f4 pushed to team/Main-Front-&-Back. `scripts/check.sh --full` started at dd38c0f4 (14:38:52, 663 s), on ssm_check restored from
+  full_backup_20261206T062448Z (taken 06:28 UTC): 14 of 14 steps PASS; database: LOCAL COPY (127.0.0.1/ssm_check), not live.
+  Python: 3203 collected, 3185 passed, 18 skipped (the opt-in tests), 0 failed in the whole suite, plus 42 of 42 invariants: 3245
+  collected, 3227 passed, 18 skipped, 0 failed (3 of 3 real-data tests ran). Pinned figures 51 of 51; evaluation figures 180 of 180.
+  Frontend 487 of 487, build passes. Evidence: local/check_runs/20261206T143853, log local/check_full_dd38c0f4_2026-12-06/.
+  A doc-only commit a4a82646 (DATA_GOVERNANCE, STATE.md; another session) landed at 14:45 during the run: the tested commit is
+  dd38c0f4, and the pytest step may have read either version of those two files. Proves the suite, not live itself.
+
 CHECK COPY REBUILT FROM A FRESH LIVE BACKUP (Dated record (2026-12-06), Yuan's brief; read-only on live, no live write, no code change).
   Audit Log commit 5d64a995 is on team/Main-Front-&-Back; Vercel commit status: success. `python -m scripts.backup_everything` (read-only,
   PASS, every file matches its manifest) wrote backups/full_backup_20261206T062448Z (taken 2026-12-06 06:28 UTC; a folder, not a .dump:
