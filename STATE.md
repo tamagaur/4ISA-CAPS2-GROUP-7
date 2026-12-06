@@ -1,6 +1,20 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+DATA MANAGEMENT PAGE: THE THREE READS START TOGETHER, THE LAST ANSWERS SHOW AT ONCE (Dated record (2026-12-06), Kelvin's brief; frontend only:
+  no backend, no script, no database, no Render; what /batch/status and /batch/checklist compute is unchanged). DataUpload.jsx starts GET /batch/status,
+  /batch/checklist (no month: the server answers for the month in play) and /batch/runs?limit=10 in the same moment (api/monthlyBatch.js startBatchPage
+  through utils/batchPage.js startTogether); before, the panel asked checklist and runs only after the status had answered. The three answers are
+  kept by the existing GET cache (api/cache.js, NOT changed: DEFAULT_TTL_MS stays 0 and every other page is as before) through a per-call
+  ttlMs, BATCH_KEEP_MS (a choice made here, not a measurement), so a repeat visit draws them on the first frame and reads again; invalidateCache()
+  after a load or rollback, and sign-out, drop them. While the status or the checklist is being read again the panel says "Refreshing…" and every
+  button that acts (Run analytics, Validate, Rollback, upload, remove, Close) is off; act() refuses too; a failed status read replaces the kept page
+  with the error, so an old status is never left to act on. This is a deliberate exception to the 2026-09-23 rule in api/cache.js (nothing kept):
+  this page's status is shown stale on purpose, and says so. Measured once each on this machine (headless Edge, local API on live, GET only, the
+  deployed Render API not measured): first visit, mount to panel 16.7 s before, 18.6 and 21.7 s after (no change beyond the spread of single runs);
+  checklist answered at 52.7 s before, 19.2 s after; repeat visit, mount to panel 15.4 s before, 0 ms after, checklist answered 32.7 s before, 19.1 s
+  after. The three requests start within 1 ms of each other. Not a benchmark; says nothing about Render to Supabase. Test: utils/batchPage.test.js.
+
 LOCAL SCRATCH DATABASES DROPPED, RETENTION NOTE (Dated record (2026-12-06), Kelvin's brief; local only: no live, no Render, no code, no migration).
   On the local server (local/pg_throwaway, 127.0.0.1:55432) DROP DATABASE of ssm_rehearsal, ssm_http_rehearsal, ssm_recode_rehearsal,
   ssm_recode_merge and ssm_resume_test (no connection to any of them first; plain DROP, not FORCE). local/pg_throwaway 7,260,094 KB to

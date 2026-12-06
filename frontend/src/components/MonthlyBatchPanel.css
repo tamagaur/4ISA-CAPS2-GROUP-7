@@ -26,6 +26,17 @@
   color: var(--color-text-muted);
 }
 
+/* The page shows the last answers while the server is asked again (DataUpload): the buttons that act stay off until it has answered. */
+.mb-refreshing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
 /* Small status words on the shared tints: the deeper ink of each same hue, all
    system tokens, because the shared badge inks measure under 4.5:1 on their tints
    (warning 3.7, brand 4.05, success 4.16, critical 4.31). Here only; the other pages keep the shared ones. */

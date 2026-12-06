@@ -17,6 +17,7 @@ import {
   closeBatch, generatePracticeMonth, getBatchChecklist, getBatchFeedback, getBatchJob, getBatchRuns, getBatchStatus, removeBatchFile, rollbackMonth, runBatch, signoffBatch, uploadBatchFile, validateBatch,
 } from '../api/monthlyBatch';
 import { canRunAnalytics, clockSkewMs, runClock, runReasons } from '../utils/monthFiles';
+import { inputsAreLocked } from '../utils/batchPage';
 import {
   batchStage, canRun, decisionsBlocked, durationText, elapsedText, fileRefusals, formatBytes, formatWhen, monthName, planChange, processingFacts, removedWith, reorderPath, runHint, runningStage, runTracker, STEP_STATE, WORKFLOW, workflowStages,
 } from '../utils/monthlyBatchSteps';
@@ -402,12 +403,15 @@ const RunResult = ({ result, job }) => {
 
 // The Data Management page's monthly batch. DataUpload shows this only when the
 // backend says it is enabled, which today means the local practice database.
-const MonthlyBatchPanel = ({ initialStatus }) => {
+// DataUpload starts the page's three reads together and hands their answers down (2026-12-06): `initialStatus`, `checklistFeed` and `runsFeed` may be
+// the last visit's answers, drawn at once; `refreshing` is true until the server has answered the status and the checklist again, and every
+// button that acts stays off meanwhile, so nobody acts on an old status.
+const MonthlyBatchPanel = ({ initialStatus, checklistFeed = null, checklistError = null, runsFeed = null, refreshing = false }) => {
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
   const [status, setStatus] = useState(initialStatus);
   const [job, setJob] = useState(initialStatus.job);
-  const [checklist, setChecklist] = useState(null);
+  const [checklist, setChecklist] = useState(checklistFeed);
   const [feedback, setFeedback] = useState(null);
   const [calendarFactor, setCalendarFactor] = useState(null);
   const [reviewed, setReviewed] = useState(false);
@@ -419,8 +423,11 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
   const [rollbackTarget, setRollbackTarget] = useState(null);
   const [lostJob, setLostJob] = useState(null);     // a job this page saw running that the server no longer knows (it restarted), { kind, month }
   const [rejectedFiles, setRejectedFiles] = useState([]);   // live: files an upload turned away, each with its reason
-  const [runs, setRuns] = useState([]);                     // live: the newest runs with their stage timing (GET /batch/runs)
-  const [typical, setTypical] = useState(null);             // live: what a load usually takes here (GET /batch/runs `typical`)
+  const [runs, setRuns] = useState(runsFeed?.runs || []);  // live: the newest runs with their stage timing (GET /batch/runs)
+  const [typical, setTypical] = useState(runsFeed?.typical || null);   // live: what a load usually takes here (GET /batch/runs `typical`)
+  const ownRead = useRef(false);                      // this panel has read the server itself (after a step): what the page started with is older than that
+  const refreshingNow = useRef(refreshing);           // read by act(), which must not run on a status the server has not confirmed
+  useEffect(() => { refreshingNow.current = refreshing; }, [refreshing]);
   const followed = useRef(null);                      // the running job being followed: { kind, month }
   const uploadStep = useRef(null);
   const live = status.mode === 'live';             // the database the pages read: months are loaded and rolled back, not closed
@@ -433,6 +440,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
   // server is asked for the month in play instead of the one this page last showed.
   const refresh = useCallback(async (forMonth) => {
     const ask = initialStatus.mode === 'live' ? undefined : forMonth;
+    ownRead.current = true;
     const [next, list] = await Promise.all([getBatchStatus(ask), getBatchChecklist(ask)]);
     setStatus(next);
     setJob(next.job);
@@ -440,7 +448,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
     return list;
   }, [initialStatus.mode]);
 
-  // The earlier runs, for the timing comparison: read when the page opens and again whenever a job ends.
+  // The earlier runs, for the timing comparison: DataUpload reads them when the page opens (runsFeed); this reads them again whenever a job ends.
   const readRuns = useCallback(async () => {
     if (initialStatus.mode !== 'live') return;
     try {
@@ -452,21 +460,26 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
       setTypical(null);
     }
   }, [initialStatus.mode]);
-  useEffect(() => { readRuns(); }, [readRuns]);
 
+  // The page's own reads arrive after this panel is drawn when it started from the last visit's answers: take them in, unless this panel has read newer.
   useEffect(() => {
-    let current = true;
-    getBatchChecklist(initialStatus.month)
-      .then((list) => { if (current) setChecklist(list); })
-      .catch((e) => { if (current) setError(e.message); });
-    return () => { current = false; };
-  }, [initialStatus.month]);
+    if (ownRead.current) return;
+    setStatus(initialStatus);
+    setJob(initialStatus.job);
+  }, [initialStatus]);
+  useEffect(() => { if (!ownRead.current) setChecklist(checklistFeed); }, [checklistFeed]);
+  useEffect(() => { if (checklistError) setError(checklistError); }, [checklistError]);
+  useEffect(() => {
+    if (ownRead.current || !runsFeed) return;
+    setRuns(runsFeed.runs || []);
+    setTypical(runsFeed.typical || null);
+  }, [runsFeed]);
 
   // One request at a time. `busy` disables the buttons on the next render, which
   // is too late for a second click on the same button; this answers at once.
   const inFlight = useRef(false);
   const act = async (fn) => {
-    if (inFlight.current) return;
+    if (inFlight.current || refreshingNow.current) return;
     inFlight.current = true;
     setError('');
     setNotice('');
@@ -611,7 +624,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
   const generatedMonths = (status.loaded || []).map((entry) => entry.month);
   const waitingOrders = checklist?.decisions?.unresolved || 0;
   const hint = runHint(checklist, calendarFactor);
-  const inputsLocked = running || busy;
+  const inputsLocked = inputsAreLocked({ running, busy, refreshing });
   const finished = !live && (stage === 'review' || stage === 'closed');
   const closeMissing = status.close_missing || [];
   const validating = running && job.kind === 'validate';
@@ -689,6 +702,11 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
 
         <WorkflowStages stages={live ? stages.slice(0, 3) : stages} />
 
+        {refreshing && (
+          <p className="mb-refreshing" role="status">
+            <Loader2 className="mb-spin" size={14} aria-hidden="true" /> Refreshing… the buttons stay off until the server has said where the month stands.
+          </p>
+        )}
         {error && <p className="ui-note is-warning mb-note-raised" role="alert"><AlertTriangle size={16} aria-hidden="true" /><span>{error}</span></p>}
         {notice && <p className="ui-note is-success mb-note-raised" role="status"><CheckCircle2 size={16} aria-hidden="true" /><span>{notice}</span></p>}
         <RunResult result={shownResult} job={job} />
@@ -880,7 +898,7 @@ const MonthlyBatchPanel = ({ initialStatus }) => {
                 <button
                   type="button"
                   className="btn mb-close-btn"
-                  disabled={stage !== 'review' || !reviewed || !calendarFactorForClose(calendarFactor) || busy}
+                  disabled={stage !== 'review' || !reviewed || !calendarFactorForClose(calendarFactor) || inputsAreLocked({ busy, refreshing })}
                   onClick={() => act(() => closeBatch(month, calendarFactorForClose(calendarFactor), expectedTotal))}
                 >
                   <Lock size={15} aria-hidden="true" />

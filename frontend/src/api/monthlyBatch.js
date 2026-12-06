@@ -1,5 +1,7 @@
 import { apiFetch as rawApiFetch } from '../auth';
+import { cachedRequest, peekCache } from './cache';
 import { batchErrorMessage, networkErrorMessage } from '../utils/batchErrors';
+import { startTogether } from '../utils/batchPage';
 
 // A request that never got an answer says so in words (2026-11-30); a sign-out on 401 is still apiFetch's.
 async function apiFetch(path, options) {
@@ -31,31 +33,76 @@ async function readJson(res, fallback) {
   return body;
 }
 
+// How long the page's last three answers are kept for the next visit. Only these three GETs ask api/cache.js to keep an answer; every other page
+// keeps the cache's own rule (nothing kept: a figure on screen is what the database held when the page opened). Here a kept answer is shown at
+// once and read again at the same moment, and the page's buttons stay off until the new answer is in (MonthlyBatchPanel `refreshing`).
+export const BATCH_KEEP_MS = 10 * 60 * 1000;
+const STATUS_KEY = '/batch/status';
+const CHECKLIST_KEY = '/batch/checklist';
+const RUNS_KEY = '/batch/runs?limit=10';
+const withMonth = (key, month) => (month ? `${key}${key.includes('?') ? '&' : '?'}month=${encodeURIComponent(month)}` : key);
+
+// Always a real request (force), and the answer is kept for the next visit's peek. Invalidating the cache (a load or a rollback ends) drops it.
+const asked = (key, fetcher) => cachedRequest(key, fetcher, { ttlMs: BATCH_KEEP_MS, force: true });
+
+async function fetchStatus() {
+  const res = await apiFetch('/batch/status');
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const error = new Error(batchErrorMessage(res.status, body, 'The status of monthly processing could not be read.'));
+    error.status = res.status;
+    error.code = body?.code;
+    throw error;
+  }
+  return body;
+}
+
 // The panel's status, null when the server names no database to process ({ enabled: false }), or { error } when the
 // status could not be read (a timeout, a 5xx, a refusal), with the server's own reason. Until 2026-11-17 every failure read
 // as "not available", so a slow or failing server looked like a server with no database.
 export async function getBatchAvailable() {
   try {
-    const res = await apiFetch('/batch/status');
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
-      return { error: batchErrorMessage(res.status, body, 'The status of monthly processing could not be read.'), status: res.status, code: body?.code };
-    }
+    const body = await asked(STATUS_KEY, fetchStatus);
     return body?.enabled ? body : null;
   } catch (e) {
-    return { error: e?.message || networkErrorMessage(e) };
+    return { error: e?.message || networkErrorMessage(e), status: e?.status, code: e?.code };
   }
 }
 
+// Read again after each step: a real request whose answer is kept too, so the next visit never shows less than this page last saw.
 export async function getBatchStatus(month) {
-  const query = month ? `?month=${encodeURIComponent(month)}` : '';
-  return readJson(await apiFetch(`/batch/status${query}`), 'Could not read where the batch stands.');
+  return asked(withMonth(STATUS_KEY, month), async () => readJson(await apiFetch(withMonth('/batch/status', month)), 'Could not read where the batch stands.'));
 }
 
-// Where the month stands, check by check. Reads only.
+// Where the month stands, check by check. Reads only. Without a month the server answers for the month in play, so it can be asked at the
+// same moment as the status (the page does).
 export async function getBatchChecklist(month) {
-  const query = month ? `?month=${encodeURIComponent(month)}` : '';
-  return readJson(await apiFetch(`/batch/checklist${query}`), 'Could not read the checklist.');
+  return asked(withMonth(CHECKLIST_KEY, month), async () => readJson(await apiFetch(withMonth('/batch/checklist', month)), 'Could not read the checklist.'));
+}
+
+// The newest loads and rollbacks with their stage timing, newest first.
+export async function getBatchRuns(limit = 10) {
+  const key = limit === 10 ? RUNS_KEY : `/batch/runs?limit=${limit}`;
+  return asked(key, async () => readJson(await apiFetch(`/batch/runs?limit=${limit}`), 'Could not read the earlier runs.'));
+}
+
+// What the last visit kept, or null when nothing usable is kept (no status, or the server named no database to process). Synchronous, so the page
+// can draw on its first frame. The three answers are separate entries: any one may be missing.
+export function peekBatchPage() {
+  const status = peekCache(STATUS_KEY);
+  if (!status?.enabled) return null;
+  return { status, checklist: peekCache(CHECKLIST_KEY) ?? null, runs: peekCache(RUNS_KEY) ?? null };
+}
+
+// The page's three reads, started at the same moment. None waits for another. Each promise settles on its own: the status as getBatchAvailable
+// answers it, the other two with their answer or their error.
+export function startBatchPage() {
+  const settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+  return startTogether({
+    status: () => getBatchAvailable(),
+    checklist: () => settle(getBatchChecklist()),
+    runs: () => settle(getBatchRuns(10)),
+  });
 }
 
 export async function getBatchJob() {
@@ -109,7 +156,3 @@ export async function removeBatchFile(month, fileId) {
   return readJson(await apiFetch(path, { method: 'DELETE' }), 'The file could not be removed.');
 }
 
-// The newest loads and rollbacks with their stage timing, newest first.
-export async function getBatchRuns(limit = 10) {
-  return readJson(await apiFetch(`/batch/runs?limit=${limit}`), 'Could not read the earlier runs.');
-}
