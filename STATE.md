@@ -12,6 +12,7 @@ DEC 7 REVISIONS, BACKEND (Dated record (2026-12-08), Kelvin's brief; branch back
   CHECK RESULT (2026-12-08): `scripts/check.sh --full` on the tree committed as a335403f, on the local copy ssm_check (not live): GREEN, 14 of 14
   steps (883 s); 3,285 passed, 18 skipped (the opt-in tests), 0 failed of 3,303; frontend 498 of 498, build passes; pins 51/51.
   Evidence: local/check_runs/20261208T014709. NOT run: against live, on Render, or by the frontend against the new routes.
+  PUSHED (2026-12-08, Kelvin's approval): merge f87c4418 and this note to team "Main-Front-&-Back" and team kelvin-be (fast-forward, no force). Render NOT deployed.
 
 DATA MANAGEMENT: ONE batch_status RUN PER PAGE LOAD, AND ONE DATABASE CONNECTION IN IT (Dated record (2026-12-06), Kelvin's brief; backend and one script,
   no frontend, no migration, no live write, nothing in the month-load closure: scripts.demo_rehearsal.FILES, 110 files today, holds neither
