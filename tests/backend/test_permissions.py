@@ -336,7 +336,7 @@ def _routes():
 # /dashboard/error-decomposition/{product,aggregate,concentration} reads (2026-10-23); 72 when the two branches met (2026-10-24), this branch adding
 # GET /dashboard/stock-detail (the lists behind the stock cards, 2026-10-19) and POST /auth/change-password
 # (My profile's Change password, 2026-10-20). Change it when a route is added or removed.
-ROUTE_COUNT = 102  # 2026-12-04: +2, GET /dashboard/count-quality and /dashboard/stock-bridge; was 100; 2026-11-30 (the two buttons): +3, GET /batch/files, DELETE /batch/files/{file_id}, GET /batch/runs; was 97; 2026-11-30: +2, GET /summary/v2/comparison and /summary/v2/stock-lines (backend/routers/summary_v2.py); was 95; 2026-11-06: +11, backend/routers/monthly_batch.py is always mounted (Data Management is the one way in); was 84; 2026-10-28: +8, backend/routers/reorder_requests.py; +3, backend/routers/notifications.py; 2026-11-02: +1 GET /inventory/receipt-signals (Main-BE) when Main-FE was merged
+ROUTE_COUNT = 106  # 2026-12-08: +4, GET /product-trend/products, /product-trend/{sku_id}, /forecast-pesos, /stock-days (backend/routers/dec7.py); was 102; 2026-12-04: +2, GET /dashboard/count-quality and /dashboard/stock-bridge; was 100; 2026-11-30 (the two buttons): +3, GET /batch/files, DELETE /batch/files/{file_id}, GET /batch/runs; was 97; 2026-11-30: +2, GET /summary/v2/comparison and /summary/v2/stock-lines (backend/routers/summary_v2.py); was 95; 2026-11-06: +11, backend/routers/monthly_batch.py is always mounted (Data Management is the one way in); was 84; 2026-10-28: +8, backend/routers/reorder_requests.py; +3, backend/routers/notifications.py; 2026-11-02: +1 GET /inventory/receipt-signals (Main-BE) when Main-FE was merged
 
 
 def test_the_walk_finds_every_route():

@@ -38,6 +38,7 @@ from analytics.classification.abc import TIER_A_CUTOFF, TIER_B_CUTOFF, pareto_ch
 from analytics.params import DEAD_SKU_MONTHS, REVIEW_OVER_RUN_MONTHS
 from backend import batch, marts
 from backend.count_quality import stock_count_quality
+from backend.stock_bridge import find_product as find_bridge_product
 from backend.stock_bridge import stock_bridge as build_stock_bridge
 from backend.data_mode import PREVIEW, get_data_mode, preview_block
 from backend.periods import PERIOD_PATTERN
@@ -88,13 +89,21 @@ def get_stock_bridge(
     principal: str | None = PrincipalQuery,
     mode: str = Depends(get_data_mode),
     db: Session = Depends(get_db),
+    sku: str | None = Query(None, max_length=40, description="One Unilever product: the bridge is that product's alone. "
+                                                            "Omit for the whole stock."),
 ) -> dict:
-    """Monthly Unilever stock bridges, with receipts inferred when no SKU receipt source exists."""
+    """Monthly Unilever stock bridges, with receipts inferred when no SKU receipt source exists.
+    One month: send the same 'YYYY-MM' as period and start_period."""
     scope = normalize_principal(principal) or "all"
     if scope != "unilever":
         return {"available": False, "reason": "The stock bridge is available for Unilever only."}
     start, end = resolve_range(db, period, start_period, scope)
-    return build_stock_bridge(db, start, end, mode)
+    if sku is None:
+        return build_stock_bridge(db, start, end, mode)
+    product = find_bridge_product(db, sku)
+    if product is None:
+        raise HTTPException(status_code=404, detail=f"No Unilever product found for '{sku}'")
+    return build_stock_bridge(db, start, end, mode, product=product)
 
 
 def resolve_range(db: Session, period: str | None, start_period: str | None, scope: str) -> tuple[str, str]:
