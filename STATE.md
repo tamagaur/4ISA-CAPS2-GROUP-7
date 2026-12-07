@@ -9,6 +9,9 @@ DEC 7 REVISIONS, BACKEND (Dated record (2026-12-08), Kelvin's brief; branch back
   re-pinned in docs/CHAPTER4_CODE_FIGURES.json: the manuscript's Chapter 4 prints them, so it follows this commit only if the branch is taken.
   Checked on the local copy ssm_check (restored 2026-12-06): the 52 existing GET answers captured before the change are identical after it; plan
   108 rows / 323,868 pieces unchanged.
+  CHECK RESULT (2026-12-08): `scripts/check.sh --full` on the tree committed as a335403f, on the local copy ssm_check (not live): GREEN, 14 of 14
+  steps (883 s); 3,285 passed, 18 skipped (the opt-in tests), 0 failed of 3,303; frontend 498 of 498, build passes; pins 51/51.
+  Evidence: local/check_runs/junit_20261204b. NOT run: against live, on Render, or by the frontend against the new routes.
 
 DATA MANAGEMENT: ONE batch_status RUN PER PAGE LOAD, AND ONE DATABASE CONNECTION IN IT (Dated record (2026-12-06), Kelvin's brief; backend and one script,
   no frontend, no migration, no live write, nothing in the month-load closure: scripts.demo_rehearsal.FILES, 110 files today, holds neither
