@@ -1,6 +1,15 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+DEC 7 REVISIONS, BACKEND (Dated record (2026-12-08), Kelvin's brief; branch backend/dec7-revisions from "Main-Front-&-Back" 6d4c3057; committed there,
+  NOT pushed, nothing deployed; no migration, no stored data, no live access, no frontend file, nothing in the month-load closure). Four new GET
+  routes (backend/routers/dec7.py: /product-trend/products, /product-trend/{sku_id}, /forecast-pesos, /stock-days) and one optional `sku` on
+  GET /dashboard/stock-bridge. The expected-expiry route is NOT built: no shelf life in months and no stock age exist. Parameters and examples:
+  "API for Dec 7 revisions" at the end of this file. Routes 102 to 106 (sign-in 92 to 96, named permission 77 to 81) and the pytest totals
+  re-pinned in docs/CHAPTER4_CODE_FIGURES.json: the manuscript's Chapter 4 prints them, so it follows this commit only if the branch is taken.
+  Checked on the local copy ssm_check (restored 2026-12-06): the 52 existing GET answers captured before the change are identical after it; plan
+  108 rows / 323,868 pieces unchanged.
+
 DATA MANAGEMENT: ONE batch_status RUN PER PAGE LOAD, AND ONE DATABASE CONNECTION IN IT (Dated record (2026-12-06), Kelvin's brief; backend and one script,
   no frontend, no migration, no live write, nothing in the month-load closure: scripts.demo_rehearsal.FILES, 110 files today, holds neither
   backend/routers/monthly_batch.py nor scripts/batch_status.py, and tests/test_demo_rehearsal.py still passes). (1) GET /batch/status and GET
@@ -2641,3 +2650,110 @@ Blocked (nothing below is ours to decide):
     New sales files remain the one thing no workaround replaces on live.
   Yuan: lifting the hold on prescriptive claims; approving any dead-SKU disable (837 would go; nobody approved; DEC-45).
   Whoever owns the Vercel project: the live frontend address. FRONTEND_URL in the local .env is https://ssm-dsd-six.vercel.app, which answered 404 DEPLOYMENT_NOT_FOUND on 2026-11-03 at /, /set-password, /logo.png and /email/warehouse.png, so account emails from a server using it carry a dead link and a broken hero image. No other Vercel address is named in this checkout; the hosted server's own setting is unchecked.
+
+## API for Dec 7 revisions (2026-12-08)
+
+For the frontend team. Branch `backend/dec7-revisions`, not pushed, not deployed. Read-only GET routes; every existing route answers as before.
+Send the usual `Authorization: Bearer <token>`. Unilever only: `principal=delmonte` answers `{"available": false, "reason": "..."}`.
+**Every example below uses MADE-UP products and numbers to show the shape.** They are not SSM data (hard rule 9: real samples stay in the
+git-ignored `local/dec7_samples/`). Lists are cut to one or two entries. A null value always comes with a reason; never draw it as 0.
+
+### 1a. GET /product-trend/products (permission dashboard.view): the product dropdown
+
+Parameters: `principal` (optional). Sorted Class A first, then B, C, unclassified (`abc_class: null`).
+
+```json
+{"available": true, "principal": "unilever", "count": 2, "class_a_count": 1,
+ "abc": {"method": "t12m_new", "period": "2099-02"},
+ "products": [{"sku_id": "EXAMPLE-A", "product_name": "Example product A", "abc_class": "A", "has_sales": true, "has_stock": true},
+              {"sku_id": "EXAMPLE-B", "product_name": "Example product B", "abc_class": null, "has_sales": false, "has_stock": true}]}
+```
+
+### 1b. GET /product-trend/{sku_id} (dashboard.view): stock on hand and pieces sold per month
+
+Parameters: `months` = 6 or 12 (default 12; anything else is 422); `end` = `YYYY-MM` (default, and at most, the latest month with sales);
+`principal`. Unknown code: 404. `short_history` is true under 6 months since the first sale.
+`stock_reason`: `not_in_count` (a real 0), `no_stock_count`, `no_pack_size`, `outside_product_lifespan`.
+`sold_reason`: `no_sale` (a real 0), `blank_capture`, `outside_product_lifespan` (before the first or after the last sale).
+
+```json
+{"available": true, "principal": "unilever", "sku_id": "EXAMPLE-A", "product_name": "Example product A", "abc_class": "A",
+ "abc_period": "2099-02", "window": {"start": "2099-01", "end": "2099-02", "months": 12, "label": "Jan 2099 - Feb 2099"},
+ "requested_end": null, "months_of_history": 2, "short_history": true, "stock_basis": "...", "sold_basis": "...",
+ "points": [{"month": "2099-02", "label": "Feb 2099", "stock_pieces": 120.0, "stock_reason": null, "count_date": "2099-03-02",
+             "sold_pieces": 0.0, "sold_reason": "no_sale",
+             "bridge_query": {"principal": "unilever", "period": "2099-02", "start_period": "2099-02", "sku": "EXAMPLE-A"}}],
+ "reasons": {"no_sale": "..."}, "gap_note": "..."}
+```
+
+### 1c. GET /dashboard/stock-bridge (existing): the new OPTIONAL `sku`
+
+Pass a point's `bridge_query` as the query string. A month was already selectable (`period` = `start_period` = the month); `sku` is new and
+makes every figure that product's alone. Without `sku` the answer is unchanged. With it the answer adds `product` and, per month,
+`opening_not_in_count` / `closing_not_in_count`. Unknown code: 404. `implied_receipts` is worked out (closing - opening + sold), so for one
+product it can be NEGATIVE; show it as it is, with `receipts_note`.
+
+```json
+{"available": true, "principal": "unilever", "product": {"sku_id": "EXAMPLE-A", "product_name": "Example product A"},
+ "start_period": "2099-02", "end_period": "2099-02", "receipts_source": "implied", "receipts_label": "Receipts, worked out",
+ "receipts_note": "...", "product_ranking_basis": "...",
+ "months": [{"period": "2099-02", "label": "Feb 2099", "available": true, "reason": null, "opening_stock": 100.0,
+             "implied_receipts": 70.0, "pieces_sold": 50.0, "closing_stock": 120.0, "generated_sales_month": false,
+             "top_products": [{"...": "the one product"}], "eligible_products": 1,
+             "opening_not_in_count": false, "closing_not_in_count": false}]}
+```
+
+### 2. GET /forecast-pesos (dashboard.view): forecast beside actual, pieces and pesos
+
+Parameters: `period`, `start_period` (as GET /dashboard); `sku` (one product; omit for the Forecast card's total); `principal`.
+Pieces equal `portfolio_forecast.tested` and the card's plan-month forecast. Pesos are at SELLING price, VAT-inclusive (the actual sales'
+own basis): each product-month at its own recorded price, or its latest earlier one when it sold nothing and for the plan month. A product
+with no price is left out of BOTH peso figures and counted in `products_without_price`; its pieces stay in. Pesos are null, not 0, when
+nothing is priced. With `sku`, each month also has `price_per_piece` and `price_month`, `plan_month` has `status` and `passes_plan_check`
+instead of `by_product`, and a product with no stored forecast answers `available: false` with a reason.
+
+```json
+{"available": true, "reason": null, "principal": "unilever", "product": null,
+ "window": {"start_period": "2099-01", "end_period": "2099-02", "label": "Jan 2099 - Feb 2099"},
+ "price_basis": {"label": "selling price, VAT-inclusive", "price": "selling", "rule": "..."}, "run_label": "...",
+ "months": [{"month": "2099-02", "forecast_pieces": 110.0, "actual_pieces": 100.0, "forecast_pesos": 1100.0, "actual_pesos": 1000.0,
+             "products_scored": 2, "products_without_price": 0, "forecast_pieces_without_price": 0.0,
+             "products_priced_from_an_earlier_month": 0}],
+ "untested_months": [], "left_out_generated": [],
+ "plan_month": {"month": "2099-03", "forecast_pieces": 130.0, "forecast_pesos": 1200.0, "products": 2, "products_without_price": 1,
+                "forecast_pieces_without_price": 10.0,
+                "by_product": [{"sku_id": "EXAMPLE-A", "product_name": "Example product A", "forecast_pieces": 120.0,
+                                "price_per_piece": 10.0, "price_month": "2099-02", "forecast_pesos": 1200.0, "reason": null},
+                               {"sku_id": "EXAMPLE-B", "product_name": "Example product B", "forecast_pieces": 10.0,
+                                "price_per_piece": null, "price_month": null, "forecast_pesos": null, "reason": "no_selling_price"}]}}
+```
+
+### 3. GET /stock-days (permission lp.view): the Call to Action, keyed by product code
+
+Parameter: `principal`. `items` holds only products that could run out (stock above 0, below safety stock) or are out of stock (0 on hand).
+`days_left` = stock / (the plan month's forecast / days in it), rounded down: 0 means under a day. It is null with `days_left_reason`
+`zero_forecast`, `no_forecast` or `out_of_stock`. For an out-of-stock product show `out_of_stock_since.label` and NO number of days.
+`in_plan: false` = a Class A product the plan does not cover. `in_could_run_out_tile` marks the rows the Dashboard's "Could run out" tile
+counts (it includes the out-of-stock ones below safety stock). Accepted orders not yet received are not added to the stock.
+
+```json
+{"available": true, "principal": "unilever", "planning_cycle_date": "2099-03-01", "days_in_month": 31,
+ "stock_count": {"period": "2099-02", "label": "Feb 2099", "count_date": "2099-03-02"},
+ "counts": {"could_run_out": 1, "out_of_stock": 1, "not_checked": 0}, "not_checked": [], "basis": {"...": "..."}, "reasons": {"...": "..."},
+ "items": {
+  "EXAMPLE-A": {"sku_id": "EXAMPLE-A", "product_name": "Example product A", "status": "could_run_out", "in_plan": true,
+                "stock_pieces": 20.0, "not_in_count": false, "safety_stock": 40.0, "forecast_pieces": 124.0, "days_left": 5,
+                "days_left_reason": null, "out_of_stock_since": null, "out_of_stock_since_reason": null, "in_could_run_out_tile": true},
+  "EXAMPLE-B": {"sku_id": "EXAMPLE-B", "product_name": "Example product B", "status": "out_of_stock", "in_plan": true,
+                "stock_pieces": 0.0, "not_in_count": true, "safety_stock": 40.0, "forecast_pieces": 124.0, "days_left": null,
+                "days_left_reason": "out_of_stock",
+                "out_of_stock_since": {"month": "2099-01", "count_date": "2099-02-02", "label": "out of stock since the January 2099 count"},
+                "out_of_stock_since_reason": null, "in_could_run_out_tile": true}}}
+```
+
+### 4. Expected expiry percentage: NOT BUILT (no endpoint exists; do not draw a placeholder figure)
+
+Blocked on data. The "Could the extra stock spoil?" card holds only category GROUPS (food / longer shelf life / unknown,
+`backend/dashboard_pieces.py`), no shelf life in months, and no source says how old the stock on hand is (no lot or receipt date per
+product). "Pieces expected to expire within a month" needs both. To build it: a shelf life in months per category, and an agreed rule for
+the age of stock on hand, from SSM or as a team assumption the teaching assistant accepts.

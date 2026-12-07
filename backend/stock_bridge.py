@@ -119,8 +119,32 @@ def _product_bridges(
     return products[:limit], len(products)
 
 
-def stock_bridge(db: Session, start: str, end: str, mode: str = marts.REAL) -> dict:
-    """Return one month-selectable waterfall per count month, plus its five largest SKU changes."""
+PRODUCT_SQL = """
+    SELECT product_key, sku_code, product_name FROM product_dimension WHERE principal = 'unilever' AND sku_code = :sku
+"""
+
+
+def find_product(db: Session, sku: str) -> dict | None:
+    """The Unilever product the optional `sku` names, or None."""
+    rows = batch.rows(db, PRODUCT_SQL, {"sku": sku})
+    return ({"product_key": int(rows[0]["product_key"]), "sku_id": rows[0]["sku_code"], "product_name": rows[0]["product_name"]}
+            if rows else None)
+
+
+def _one_product(counted: dict[int, dict], product: dict) -> tuple[dict[int, dict], bool]:
+    """(that product's row only, whether it was missing). A count that was not taken stays empty (no figure); a
+    product missing from a count that was taken holds 0 there, as Unilever's count lists no zero-stock item."""
+    if not counted:
+        return {}, False
+    key = product["product_key"]
+    absent = key not in counted
+    row = counted.get(key) or {"sku_id": product["sku_id"], "product_name": product["product_name"], "pieces": 0.0}
+    return {key: row}, absent
+
+
+def stock_bridge(db: Session, start: str, end: str, mode: str = marts.REAL, product: dict | None = None) -> dict:
+    """Return one month-selectable waterfall per count month, plus its five largest SKU changes. With `product`
+    (find_product's row) every figure is that product's alone."""
     periods = _periods_between(start, end)
     if not periods:
         return {"available": False, "reason": "No months are available for this range."}
@@ -136,9 +160,15 @@ def stock_bridge(db: Session, start: str, end: str, mode: str = marts.REAL) -> d
         opening_period = marts.month_add(period, -1)
         opening_rows = stocks.get(opening_period, {})
         closing_rows = stocks.get(period, {})
+        sales_period = sales.get(period, {"by_product": {}, "has_rows": False, "has_blank": False, "sample": False})
+        if product is not None:
+            opening_rows, opening_absent = _one_product(opening_rows, product)
+            closing_rows, closing_absent = _one_product(closing_rows, product)
+            quantity = sales_period["by_product"].get(product["product_key"], 0.0)
+            sales_period = {"by_product": {product["product_key"]: quantity}, "has_rows": True,
+                            "has_blank": quantity is None, "sample": sales_period["sample"]}
         opening_stock = _total_stock(opening_rows)
         closing_stock = _total_stock(closing_rows)
-        sales_period = sales.get(period, {"by_product": {}, "has_rows": False, "has_blank": False, "sample": False})
         pieces_sold = None if sales_period["has_blank"] else (
             sum(sales_period["by_product"].values()) if sales_period["has_rows"] else 0.0
         )
@@ -167,8 +197,11 @@ def stock_bridge(db: Session, start: str, end: str, mode: str = marts.REAL) -> d
             "top_products": top_products,
             "eligible_products": eligible_products,
         })
+        if product is not None:
+            months[-1].update({"opening_not_in_count": opening_absent, "closing_not_in_count": closing_absent})
 
     return {
+        **({"product": {"sku_id": product["sku_id"], "product_name": product["product_name"]}} if product else {}),
         "available": True,
         "principal": "unilever",
         "start_period": periods[0],
