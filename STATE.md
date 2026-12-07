@@ -2656,10 +2656,22 @@ Blocked (nothing below is ours to decide):
 
 ## API for Dec 7 revisions (2026-12-08)
 
-For the frontend team. Branch `backend/dec7-revisions`, not pushed, not deployed. Read-only GET routes; every existing route answers as before.
+For the frontend team. Code from branch `backend/dec7-revisions`, merged into "Main-Front-&-Back" (2026-12-08). The new routes answer only on a
+server running that code: Render Auto-Deploy is off. Read-only GET routes; every existing route answers as before.
 Send the usual `Authorization: Bearer <token>`. Unilever only: `principal=delmonte` answers `{"available": false, "reason": "..."}`.
 **Every example below uses MADE-UP products and numbers to show the shape.** They are not SSM data (hard rule 9: real samples stay in the
 git-ignored `local/dec7_samples/`). Lists are cut to one or two entries. A null value always comes with a reason; never draw it as 0.
+
+### OPEN, not decided (2026-12-08)
+
+The routes below are built as described, but none of these is settled; the frontend should not treat the wording or the peso rule as final.
+- OPEN: the source of shelf life and stock age for the expected expiry percentage (section 4). Waiting on the teaching assistant.
+- OPEN: the price rule for forecast pesos (section 2). The error card prices its misses differently (one average price per product per run), so its
+  peso miss does not equal forecast_pesos minus actual_pesos here.
+- OPEN: the "out of stock since" wording (section 3). The month named is the last count that HAD stock above zero.
+
+Pinned counts that moved with these routes (docs/CHAPTER4_CODE_FIGURES.json, 2026-12-08): routes 102→106, sign-in 92→96, named permission
+77→81, collected tests 3,264→3,303. The Chapter 4 manuscript may still quote the old numbers.
 
 ### 1a. GET /product-trend/products (permission dashboard.view): the product dropdown
 
