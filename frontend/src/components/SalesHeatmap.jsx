@@ -1,5 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CardLede, HowMeasured } from './ui/cardParts';
+import { GRID_PROPS } from './ChartZoom';
+import { SOLID_LINE, lineHoverDot } from './ui/lineDesign';
+import { CHART_COLORS } from '../theme/colors';
+import { chartAnim } from '../theme/motion';
 import { formatCompactPesos } from '../utils/formatters';
 import { gapLabel } from '../utils/gapReasons';
 
@@ -26,11 +31,34 @@ const mix = (t) => {
   return `rgb(${RGB[i].map((c, k) => Math.round(c + (RGB[i + 1][k] - c) * f)).join(',')})`;
 };
 const POP_HALF = 120; // half the pop-up's width, to keep it inside the card
+// Dec 7 #1.4 (Sir Catubag, Go Deeper, busiest month: "Can you put there also a drop down kung gusto niya na naka-line
+// graph view or naka-heatmap view?"): the same monthly pesos as a line per year, January to December. Older years
+// lighter, the latest year darkest; the same served figures as the heatmap, nothing new computed.
+const VIEWS = [{ value: 'heatmap', label: 'Heatmap' }, { value: 'line', label: 'Line graph' }];
+const YEAR_TONES = ['#C3CEDD', '#8FA3C4', '#5B7BB5', '#2F4F8F', '#0B5F6A'];
+const yearTone = (i, n) => YEAR_TONES[Math.max(0, YEAR_TONES.length - n + i)];
+const AXIS_TITLE = { fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel };
+
+// A month's figures under the line view: each year's pesos, a generated month said as such.
+const YearLinesTip = ({ active, payload, label, years }) => {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  return (
+    <div className="chart-tooltip">
+      <strong>{MONTHS_LONG[MONTHS.indexOf(label)]}</strong>
+      {years.filter((y) => row[y] != null).map((y) => (
+        <div key={y}>{y}: {formatCompactPesos(row[y])}{row[`${y}_gen`] ? ' (generated: SSM has not sent this month)' : ''}</div>
+      ))}
+    </div>
+  );
+};
 
 const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
   const stageRef = useRef(null);
   // The cell the pop-up is about: { period, x, y, below }, in the stage's pixels.
   const [focus, setFocus] = useState(null);
+  const [view, setView] = useState('heatmap');
+  const viewId = useId();
   const { years, byPeriod, lo, hi, busiest, quietest } = useMemo(() => {
     const map = new Map(points.map((p) => [p.period, p]));
     const real = points.filter((p) => typeof p.sales === 'number');
@@ -103,6 +131,51 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
   }
   else if (failed) body = <p className="dashboard-empty-note">The monthly sales for every year could not be loaded. The rest of the page is unaffected.</p>;
   else if (years.length === 0) body = <p className="dashboard-empty-note">No monthly sales on record for this principal.</p>;
+  else if (view === 'line') {
+    // Dec 7 #1.4: one row per calendar month, one column per year; a month with no figure is a gap, never a zero.
+    const rows = MONTHS.map((m, i) => {
+      const row = { month: m };
+      years.forEach((y) => {
+        const p = byPeriod.get(`${y}-${String(i + 1).padStart(2, '0')}`);
+        row[y] = p && typeof p.sales === 'number' ? p.sales : null;
+        row[`${y}_gen`] = Boolean(p?.salesGenerated);
+      });
+      return row;
+    });
+    const genDot = (y, color) => ({ cx, cy, payload, index }) => (cx == null || cy == null || payload?.[y] == null ? null
+      : payload[`${y}_gen`]
+        ? <circle key={`g-${y}-${index}`} cx={cx} cy={cy} r={4.5} fill="#fff" stroke="#94A3B8" strokeWidth={2} strokeDasharray="2 2" />
+        : <circle key={`d-${y}-${index}`} cx={cx} cy={cy} r={3.5} fill="#fff" stroke={color} strokeWidth={2} />);
+    body = (
+      <>
+        <div className="heat-lines" style={{ width: '100%', height: 300 }}>
+          <ResponsiveContainer width="99%" height="100%">
+            <LineChart data={rows} margin={{ top: 10, right: 16, bottom: 4, left: 0 }}>
+              <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
+              <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: '#E2E8F0' }} tick={{ fontSize: 11.5, fill: '#64748B' }} height={40}
+                label={{ value: 'Month', position: 'insideBottom', offset: 0, ...AXIS_TITLE }} />
+              <YAxis tickFormatter={(v) => formatCompactPesos(v)} tickLine={false} axisLine={false} width={72} tick={{ fontSize: 11.5, fill: '#8792A2' }}
+                label={{ value: 'Sales (₱)', angle: -90, position: 'insideLeft', textAnchor: 'middle', ...AXIS_TITLE }} />
+              <Tooltip content={<YearLinesTip years={years} />} cursor={{ stroke: '#CBD5E1', strokeWidth: 1 }} />
+              {years.map((y, i) => {
+                const color = yearTone(i, years.length);
+                return (
+                  <Line key={y} {...SOLID_LINE} strokeWidth={i === years.length - 1 ? 3 : 2.25} dataKey={y} name={y} stroke={color}
+                    dot={genDot(y, color)} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(i)} />
+                );
+              })}
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="legend pieces-legend heat-lines-legend">
+          {years.map((y, i) => (
+            <span key={y}><svg width="26" height="10" aria-hidden="true"><line x1="2" x2="24" y1="5" y2="5" stroke={yearTone(i, years.length)} strokeWidth="3" strokeLinecap="round" /></svg>{y}</span>
+          ))}
+          {generatedLabels.length > 0 && <span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="#fff" stroke="#94A3B8" strokeWidth="2" strokeDasharray="2 2" /></svg>Generated, SSM has not sent {generatedLabels.join(', ')}</span>}
+        </div>
+      </>
+    );
+  }
   else {
     const pop = focus ? details(focus.period) : null;
     body = (
@@ -191,6 +264,13 @@ const SalesHeatmap = ({ points = [], loading = false, failed = false }) => {
           {/* The unit in the title (2026-11-30, adviser A4): this card stays in pesos. */}
           <h4>Sales by month and year (₱)</h4>
         </div>
+        {/* Dec 7 #1.4: the view switch, a labelled drop-down at the header's right, as the cards' View by. */}
+        <span className="view-by">
+          <label htmlFor={viewId} className="view-by-label">View</label>
+          <select id={viewId} className="view-by-select" value={view} onChange={(e) => { setView(e.target.value); setFocus(null); }}>
+            {VIEWS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+          </select>
+        </span>
       </div>
       {!loading && !failed && busiest && (
         <CardLede num={busiest}>

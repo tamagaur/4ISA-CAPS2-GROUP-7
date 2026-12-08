@@ -1507,6 +1507,14 @@ const SKUForecast = () => {
     ].filter(Boolean);
   }, [zoom.view, testedStart, testedEnd, isDemoParams]);
 
+  // Dec 7 #2.2: the served forecast's last tested month, marked with a ring (the line ends there; the NEXT zone starts there).
+  const servedEndDot = useMemo(() => {
+    const lastServed = zoom.view.reduce((k, p, i) => (p.served != null ? i : k), -1);
+    return ({ cx, cy, index }) => (index === lastServed && cx != null && cy != null
+      ? <circle key={`served-end-${index}`} cx={cx} cy={cy} r={4} fill="var(--color-surface, #fff)" stroke={forecastColor} strokeWidth={2} />
+      : null);
+  }, [zoom.view, forecastColor]);
+
   // The forecast month's most likely range, as a bar through its dot.
   const nextRange = useMemo(() => {
     const pt = zoom.view.find((p) => p.actual == null && p.forecast != null && Array.isArray(p.ci) && p.ci[0] !== p.ci[1]);
@@ -2101,8 +2109,10 @@ const SKUForecast = () => {
                             minTickGap={12}
                             height={44 + MONTH_TICK_EXTRA_HEIGHT}
                             interval={zoom.labelInterval}
-                            // Room past the last month for the range bar and its dot.
-                            padding={{ left: 0, right: 14 }}
+                            // Room past the last month for the range bar and its dot. Dec 7 #2.2 (Sir Catubag: "bakit yung
+                            // nandoon sa dulo natatakpan ng box yung line?"): wider, so the next month's dot and range
+                            // bar sit inside the plot instead of on its right edge (was 14).
+                            padding={{ left: 0, right: 34 }}
                             label={{ value: 'Month', position: 'insideBottom', offset: 0, ...AXIS_TITLE }}
                           />
                           <YAxis
@@ -2127,10 +2137,12 @@ const SKUForecast = () => {
                             <ReferenceLine
                               segment={nextRange}
                               stroke={forecastColor}
-                              strokeWidth={6}
+                              strokeWidth={4}
                               strokeOpacity={0.25}
                               strokeLinecap="round"
                               ifOverflow="extendDomain"
+                              // Dec 7 #2.2: behind the lines, so the bar never covers the forecast's end or its dot.
+                              zIndex={ZONE_Z_INDEX}
                             />
                           )}
                           {/* Last year: thinner, dotted, a paler teal (the mockup's). */}
@@ -2183,7 +2195,9 @@ const SKUForecast = () => {
                               type={LINE_TYPE}
                               dataKey="served"
                               stroke={forecastColor}
-                              dot={false}
+                              // Dec 7 #2.2: a ring on the served forecast's last tested month, so the line visibly ends
+                              // at that month instead of looking cut off by the NEXT zone that starts there.
+                              dot={servedEndDot}
                               activeDot={lineHoverDot}
                               name="Forecast served"
                               {...zoom.zoomAnim(2)}

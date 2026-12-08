@@ -2857,6 +2857,7 @@
 .pf-evidence-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748B; }
 .pf-evidence-value { font-size: 13.5px; font-weight: 600; color: #0F172A; }
 .pf-evidence-sub { font-size: 12px; color: #64748B; line-height: 1.4; }
+.pf-evidence-note { margin: 10px 0 0; }
 .pf-foot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .pf-foot-note { font-size: 12.5px; color: #64748B; }
 .pf-evidence-link {

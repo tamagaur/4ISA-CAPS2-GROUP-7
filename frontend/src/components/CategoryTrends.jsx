@@ -895,7 +895,12 @@ const PrincipalSection = ({ section, method, placeholder = null }) => {
               // the unit on the chart, the title and axis in agreement; 2026-10-02: every chart names what its axis counts).
               axisLabel="Projected change in revenue (%)"
               zeroAt="data"
-              // Bars grow out from 0 on each sort (2026-12-03, Kelvin), as on How far off.
+              // One fixed order, no sort buttons (2026-12-06, Audrey: "yes remove it"): with a handful of categories,
+              // all on screen, "Biggest first" and "Rises first" gave the same order whenever every rise outsized the
+              // drops. Largest rise at the top, largest drop at the bottom, so blue then orange.
+              sort="up"
+              sorts={null}
+              // Bars grow out from 0 when the card is drawn (2026-12-03, Kelvin), as on How far off.
               animate
             />
             <HowMeasured>

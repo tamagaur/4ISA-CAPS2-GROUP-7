@@ -301,3 +301,10 @@
   }
   .stock-bridge-hover-preview .stock-bridge-waterfall svg { max-height: 44vh; }
 }
+
+/* Dec 7 #1.2: the per-product months card above the stock bridge. */
+.product-months-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-left: auto; }
+.product-months-controls .view-by { margin-left: 0; }
+.product-months-select { max-width: 300px; }
+.product-months-plot { height: 280px; }
+.product-months-hint { color: #64748B; font-style: italic; }

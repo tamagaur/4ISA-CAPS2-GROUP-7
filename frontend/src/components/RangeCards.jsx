@@ -1058,7 +1058,9 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
   return (
     <>
       {lead ? (
-        <CardLede num={format(lead.value)}>
+        // Dec 7 #1.5 (Sir Catubag: "Ano tong negative…?… Anything that you wanted to convey is bad. Make it
+        // red."): a fall in what a top seller sold is bad, so the headline's figure is red when it is a decrease.
+        <CardLede num={format(lead.value)} tone={lead.value < 0 ? 'danger' : null}>
           {leadLabel}:{' '}
           <strong>{lead.name}</strong>{toneText}{why ? ` · ${why}` : ''}{aheadText}
         </CardLede>
@@ -1069,6 +1071,8 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
             : sort === 'up' ? 'None of these products sold more than a year earlier.' : 'None of these products sold less than a year earlier.'}
         </CardLede>
       )}
+      {/* Dec 7 #1.5: on this card the drops (bars, figures, legend) are red, not orange (RangeCards.css .changes-bad-red). */}
+      <div className="changes-bad-red">
       <DivergingBars
         items={items}
         format={format}
@@ -1087,6 +1091,7 @@ const ChangeBars = ({ entered, left, onOpen, view = VIEW_BY.PESOS }) => {
         axisLabel={byPieces ? 'Change in pieces sold vs a year earlier' : 'Change in revenue (₱) vs a year earlier'}
         tickFormat={byPieces ? signedPiecesCompact : signedPesos}
       />
+      </div>
       {valued.length < items.length && (
         <p className="range-note">
           {(items.length - valued.length).toLocaleString()} without a {byPieces ? 'pieces' : 'revenue'} figure on both sides are not drawn

@@ -17,7 +17,8 @@ import {
 import { PlanOrdersCard, PlanVsRuleCard } from './OrderCards';
 import { formatCompactPesos } from '../utils/formatters';
 import {
-  getClassChanges, getDashboardData, getIdleStock, getStockBridge, getStockCountQuality, getStockDetail, peekDashboardData,
+  getClassChanges, getDashboardData, getIdleStock, getProductTrend, getProductTrendProducts, getStockBridge, getStockCountQuality,
+  getStockDays, getStockDetail, peekDashboardData,
 } from '../api/dashboard';
 import { CHART_COLORS } from '../theme/colors';
 import { ALL_PRINCIPALS, DEFAULT_PRINCIPAL, labelForPrincipal } from '../principals';
@@ -53,7 +54,7 @@ import { changeTone, changeVerdict, perDayChangePct } from '../utils/changeVerdi
 import { monthsBack } from '../utils/coverVerdict';
 import { partialCountText } from '../utils/partialCount';
 import LocationCaveat from './ui/LocationCaveat';
-import { ForecastByProductTable, ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ShelfLifeCard, StockBridgeCard, TiedUpCard } from './DashboardPieces';
+import { ALL_PRODUCTS, ForecastByProductTable, ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ProductStockMonthsCard, ShelfLifeCard, StockBridgeCard, TiedUpCard } from './DashboardPieces';
 import DashboardConfidenceStrip from './DashboardConfidenceStrip';
 import { NeedsDataCard } from './ui/cardParts';
 import { calendarYearView } from './calendarYearView';
@@ -386,7 +387,7 @@ const TAB_SKELETON = {
     cards: [
       { title: 'Pieces sold and stock on hand, by month', variant: 'bars', height: 300 },
       { title: 'How far off is each product?', variant: 'hbars', rows: 5, height: 220 },
-      { title: 'How fast is stock moving?', variant: 'line', height: 180 },
+      { title: 'How fast is stock moving?', variant: 'line', height: 400 },
     ],
   },
   sales: {
@@ -654,6 +655,18 @@ const Dashboard = () => {
   const [countQualityState, setCountQualityState] = useState({ key: null, data: null, loading: false, error: null });
   const [stockDetailState, setStockDetailState] = useState({ key: null, data: null, loading: false, error: null });
   const [stockBridgeState, setStockBridgeState] = useState({ key: null, data: null, loading: false, error: null });
+  // Dec 7 #1.2/#1.3: the product on the card above the stock bridge (a product code; null: the list's first product
+  // with sales and stock; ALL_PRODUCTS: all products), its window (12 or 6 months), and the month clicked on it, which
+  // the bridge below shows. Kelvin's routes (backend/routers/dec7.py): GET /product-trend/products, /product-trend/{sku},
+  // and GET /dashboard/stock-bridge?sku= for that product's own bridge.
+  const [bridgeProduct, setBridgeProduct] = useState(null);
+  const [bridgeWindow, setBridgeWindow] = useState(12);
+  const [bridgeMonth, setBridgeMonth] = useState(null);
+  const [productListState, setProductListState] = useState({ key: null, data: null, error: null });
+  const [productTrendState, setProductTrendState] = useState({ key: null, data: null, error: null });
+  const [productBridgeState, setProductBridgeState] = useState({ key: null, data: null, error: null });
+  // Dec 7 #1.11: the call to action's days (GET /stock-days, Kelvin), keyed by product code.
+  const [stockDaysState, setStockDaysState] = useState({ key: null, data: null });
   // The class whose products are listed for the range (ClassProductsModal), or null.
   const [listedClass, setListedClass] = useState(null);
   // The class picked on the ABC ring, which filters "Changes in the top sellers" beside it (F5, 2026-11-09).
@@ -675,8 +688,23 @@ const Dashboard = () => {
   // separate GET /dashboard it fetched for that scope, are on branch
   // parked/all-principals-filter.
   const pagePrincipal = principal ?? DEFAULT_PRINCIPAL;
-  const stockBridgeRequestKey = `${pagePrincipal}|${startPeriod ?? ''}|${period ?? ''}`;
-  const stockDetailRequestKey = stockBridgeRequestKey;
+  const stockRangeKey = `${pagePrincipal}|${startPeriod ?? ''}|${period ?? ''}`;
+  const stockBridgeRequestKey = stockRangeKey;
+  const stockDetailRequestKey = stockRangeKey;
+  // Dec 7 #1.2: the product drawn above the bridge. The list is Kelvin's (Class A first); with nothing picked, its first
+  // product that has both sales and a stock count.
+  const productListKey = pagePrincipal === 'unilever' ? 'unilever' : null;
+  const productList = productListState.key === productListKey ? productListState : { key: productListKey, data: null, error: null };
+  const defaultSku = (productList.data?.products || []).find((o) => o.has_sales && o.has_stock)?.sku_id ?? null;
+  const pickedSku = pagePrincipal === 'unilever' ? (bridgeProduct ?? defaultSku) : null;
+  const productMode = Boolean(pickedSku) && pickedSku !== ALL_PRODUCTS;
+  const productTrendKey = productMode ? `${pickedSku}|${bridgeWindow}|${period ?? ''}` : null;
+  const productTrend = productTrendState.key === productTrendKey ? productTrendState : { key: productTrendKey, data: null, error: null };
+  const trendWindow = productTrend.data?.available ? productTrend.data.window : null;
+  const productBridgeKey = productMode && trendWindow ? `${pickedSku}|${trendWindow.start}|${trendWindow.end}` : null;
+  const productBridge = productBridgeState.key === productBridgeKey ? productBridgeState : { key: productBridgeKey, data: null, error: null };
+  const stockDaysKey = pagePrincipal === 'unilever' && hasPermission(P.LP_VIEW) ? `unilever|${attempt}` : null;
+  const stockDays = stockDaysState.key === stockDaysKey ? stockDaysState.data : null;
 
   useEffect(() => {
     if (loadedKey === requestKey) return undefined;
@@ -727,6 +755,45 @@ const Dashboard = () => {
       });
     return () => { cancelled = true; };
   }, [stockBridgeRequestKey, pagePrincipal, period, startPeriod]);
+
+  // Dec 7 #1.2/#1.3 (Kelvin's routes): the product list, the picked product's months, then that product's bridge over
+  // the same months, so a month clicked on the chart is in the bridge's own month list.
+  useEffect(() => {
+    if (!productListKey) return undefined;
+    let cancelled = false;
+    getProductTrendProducts({ principal: 'unilever' })
+      .then((res) => { if (!cancelled) setProductListState({ key: productListKey, data: res, error: null }); })
+      .catch((err) => { if (!cancelled) setProductListState({ key: productListKey, data: null, error: err.message }); });
+    return () => { cancelled = true; };
+  }, [productListKey]);
+
+  useEffect(() => {
+    if (!productTrendKey) return undefined;
+    let cancelled = false;
+    getProductTrend(pickedSku, { months: bridgeWindow, end: period ?? undefined, principal: 'unilever' })
+      .then((res) => { if (!cancelled) setProductTrendState({ key: productTrendKey, data: res, error: null }); })
+      .catch((err) => { if (!cancelled) setProductTrendState({ key: productTrendKey, data: null, error: err.message }); });
+    return () => { cancelled = true; };
+  }, [productTrendKey, pickedSku, bridgeWindow, period]);
+
+  useEffect(() => {
+    if (!productBridgeKey) return undefined;
+    let cancelled = false;
+    getStockBridge({ period: trendWindow.end, startPeriod: trendWindow.start, principal: 'unilever', sku: pickedSku })
+      .then((res) => { if (!cancelled) setProductBridgeState({ key: productBridgeKey, data: res, error: null }); })
+      .catch((err) => { if (!cancelled) setProductBridgeState({ key: productBridgeKey, data: null, error: err.message }); });
+    return () => { cancelled = true; };
+  }, [productBridgeKey, pickedSku, trendWindow]);
+
+  // Dec 7 #1.11 (Kelvin's GET /stock-days): days left under Could run out, the last count with stock under Out of stock.
+  useEffect(() => {
+    if (!stockDaysKey) return undefined;
+    let cancelled = false;
+    getStockDays({ principal: 'unilever' })
+      .then((res) => { if (!cancelled) setStockDaysState({ key: stockDaysKey, data: res }); })
+      .catch(() => { if (!cancelled) setStockDaysState({ key: stockDaysKey, data: null }); });
+    return () => { cancelled = true; };
+  }, [stockDaysKey]);
 
   useEffect(() => {
     if (pagePrincipal !== 'unilever') {
@@ -1374,6 +1441,9 @@ const Dashboard = () => {
     // This month's forecast (forecast_units), the first layer of the need (the order explainer, 2026-11-30).
     forecast: r.forecast_units ?? null,
     notInCount: Boolean(r.stock_not_in_count),
+    // Dec 7 #1.11: the product's call-to-action line from GET /stock-days (Kelvin): days left when it could run out, the
+    // last count with stock when it is out; null when the route has no row for it.
+    stockDay: stockDays?.items?.[r.sku_id] ?? null,
     // What the supplier allocation left the order short of the need (short_units), and the product's ABC class as the
     // Reorder page shows it (tier, tier_period, tier_is_current): What to order's Orders card (2026-12-04).
     short: r.short_units ?? null,
@@ -2354,11 +2424,30 @@ const Dashboard = () => {
                 {/* The monthly stock bridge (Maica, 2026-12-04) stays on Summary: the why-question guide puts it in chapter 1,
                     "Can we trust the numbers?" (Q3, receipts up or sales down?), after the count check (Q1). Its receipts are
                     worked out from the counts and sales, so a count error lands in them: that is why Q1 comes first. */}
+                {/* Dec 7 #1.2/#1.3: one product's stock and pieces sold by month, above the bridge; a month clicked
+                    there is the bridge's month, and a picked product's own bridge is shown. */}
+                {pagePrincipal === 'unilever' && (
+                  <ProductStockMonthsCard
+                    list={productList.data}
+                    listError={productList.error}
+                    trend={productTrend.data}
+                    trendError={productTrend.error}
+                    total={stockBridge.data}
+                    sku={pickedSku}
+                    onSku={setBridgeProduct}
+                    windowMonths={bridgeWindow}
+                    onWindowMonths={setBridgeWindow}
+                    selectedPeriod={bridgeMonth}
+                    onSelectPeriod={setBridgeMonth}
+                  />
+                )}
                 {pagePrincipal === 'unilever' && (
                   <StockBridgeCard
-                    data={stockBridge.data}
-                    loading={stockBridge.loading}
-                    error={stockBridge.error}
+                    data={productMode ? productBridge.data : stockBridge.data}
+                    loading={productMode ? !productBridge.data && !productBridge.error && !productTrend.error : stockBridge.loading}
+                    error={productMode ? productBridge.error || productTrend.error : stockBridge.error}
+                    selectedPeriod={bridgeMonth}
+                    onSelectPeriod={setBridgeMonth}
                   />
                 )}
                 {/* The mockup's "In pesos · What is that stock worth?" (2026-11-30): the money above the plan's need beside
@@ -2533,6 +2622,8 @@ const Dashboard = () => {
                   </Link>
                 ) : null}
                 tested={pagePrincipal !== 'delmonte' ? portfolioForecast.tested ?? null : null}
+                // Dec 7 #1.7: the range the Pesos view asks Kelvin's GET /forecast-pesos for (the card's own months).
+                pesosArgs={pagePrincipal !== 'delmonte' ? { period, startPeriod, principal: pagePrincipal } : null}
               />
               {/* The card opened up (2026-11-30, adviser D1/D2/I1): what moves the forecast and the models. Each product's
                   forecast opens from the card's header since 2026-12-03. */}
@@ -2586,6 +2677,7 @@ const Dashboard = () => {
                       actNowText={actNowWords}
                       actNowRest={actNowRest}
                       notCountedBy={reorderPreview.out_of_stock_by_urgency ?? null}
+                      stockDayReasons={stockDays?.reasons ?? null}
                     />
                   )}
                   {/* The plan against SSM's 3-week rule, by class (the stock with no sale moved to Sales & stock, 2026-11-30). */}

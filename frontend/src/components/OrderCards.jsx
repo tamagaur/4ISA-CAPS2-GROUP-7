@@ -20,6 +20,7 @@ import {
   ORDER_STATUS, classLine, className, missingClassesNote, orderStatus, pctText, planVsRuleVerdict, ruleDirection, ruleSidesVerdict,
   sideLines, sideName,
 } from '../utils/planVsRule';
+import { stockDayText, stockDayWhy } from '../utils/orderStatusText';
 import './OrderCards.css';
 
 // The What to order tab's two cards (2026-12-04, Kelvin: the redesign mockup, "apply all of them and do what is best").
@@ -72,6 +73,8 @@ export const PlanOrdersCard = ({
   // The not-counted rows inside Could run out / Running low (GET /dashboard reorder_preview.out_of_stock_by_urgency), so
   // Could run out also gives the total the Could run out tile shows, which counts them.
   notCountedBy = null,
+  // Dec 7 #1.11: GET /stock-days's reasons (code to text), for the hover on each row's line.
+  stockDayReasons = null,
 }) => {
   const navigate = useNavigate();
   const has = rows.length > 0;
@@ -209,6 +212,12 @@ export const PlanOrdersCard = ({
                       </td>
                       <td>
                         <span className={`order-status${st.tone ? ` is-${st.tone}` : ''}`} title={statusWhy(r)}>{st.label}</span>
+                        {/* Dec 7 #1.11 (Sir Catubag: "Kung could run out siya, pwede nyo malagay ilang days… At dapat niyo
+                            siyang ilagay"): Kelvin's GET /stock-days line for the row: days left under Could run out, the
+                            last count with stock under Out of stock (no number of days: counts are monthly). */}
+                        {stockDayText(r.stockDay) && (
+                          <small className="order-days-left" title={stockDayWhy(r.stockDay, stockDayReasons)}>{stockDayText(r.stockDay)}</small>
+                        )}
                       </td>
                     </tr>
                   );

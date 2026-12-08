@@ -81,9 +81,11 @@ const ClassShareCard = ({
             <CardLede num={pctText(aCountPct)}>
               {/* The lede names its measures (adviser C1), pieces first where served (adviser 29 Nov, pieces-first;
                   2026-12-05, audit UI-3). The ranking itself stays on pesos, as the line above says. */}
-              of {units} make{' '}
+              {/* Dec 7 #1.6 (Sir Catubag: "16% make 91% of pieces and 80% of pesos. Ano yung ibig sabihin nun?"): his
+                  wording, "16% of products account for 91% of pieces sold and 80% of peso sales". */}
+              of {units} account for{' '}
               {aPieces != null && <><strong>{pctText(Number(aPieces))}</strong> of pieces sold and </>}
-              <strong>{pctText(Number(a.sharePct))}</strong> of {pcs ? 'pesos sold' : 'sales'} (Class A)
+              <strong>{pctText(Number(a.sharePct))}</strong> of {pcs ? 'peso sales' : 'sales'} (Class A)
             </CardLede>
           )}
           <p className="range-note" style={{ margin: '0 0 6px' }}>

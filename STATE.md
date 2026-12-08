@@ -88,6 +88,74 @@ AUDIT LOG "WHO" CELL (Dated record (2026-12-06), Kelvin's brief; frontend only: 
   Checked once: frontend tests 487 of 487, oxlint 0 errors, build passes. Display only; what is stored is not changed.
   NOTE: the record below says the merge c32de01 is NOT PUSHED; team/Main-Front-&-Back was d4901657 when this was written (fetched), so it is.
 
+DEC 7 FRONTEND ON KELVIN'S ROUTES, COMMITTED AND PUSHED TO maica-current-edit (Dated record (2026-12-08), Audrey: "the back
+  end should follow kelvin's commit and not mine"; then "can u push this to the maica-current-edit tab"). Committed on
+  thea-dashboardedits on top of 57ea9e0 with the #1.1 record below, and pushed to the team's maica-current-edit (unprotected,
+  no rules, read 2026-12-08), a fast-forward from b2eec54, so that branch now also carries Kelvin's commits up to 57ea9e0.
+  Main-Front-&-Back and kelvin-be NOT pushed. Also in it: Audrey's 6 Dec Category Trends change (no sort buttons on "Growing or
+  slowing", CategoryTrends.jsx, ui/cardParts.jsx, ui/DivergingBarsSort.test.js). Staff see every fix: the staff preset holds
+  dashboard.view and lp.view, the one staff account on live has no override, and the staff screenshots of all 11 places equal
+  the admin ones. Fast-forwarded 6d4c305 -> 57ea9e0 (Kelvin's six commits, the Dec 7 backend); STATE.md merged
+  without a conflict. Every backend change of this workspace's Dec 7 work was dropped before the merge (a stock_bridge
+  `product_key`, pesos in backend/forecast_tested.py, a backend/not_counted.py, their tests; a copy is in the session's
+  scratch folder only), so backend/ and tests/backend/ are exactly 57ea9e0. The frontend reads Kelvin's routes
+  (frontend/src/api/dashboard.js getProductTrendProducts / getProductTrend / getForecastPesos / getStockDays):
+  #1.2/#1.3 Summary card "Stock on hand and pieces sold, by product" above "Stock bridge": his drop-down (Class A first),
+  GET /product-trend/{sku} for 12 or 6 months, and the picked product's bridge from GET /dashboard/stock-bridge?sku= over
+  the same months; clicking a month sets the bridge's month. #1.7 "Forecast vs actual" View in: Pieces / Pesos (₱), pesos
+  from GET /forecast-pesos (each product-month at its own selling price), asked only when Pesos is picked. #1.11 "Orders
+  for <month>" Status line from GET /stock-days: "N days left" (his rule: stock / (plan month's forecast / its days),
+  rounded down; 0 reads "under 1 day left") and "out of stock since the <month> count" (no number of days). Frontend
+  only, also kept: #1.1, #1.4 heatmap/line view, #1.5 drops red, #1.6 ABC headline, #1.7 neutral lines with pink/green,
+  #1.8 the evidence boxes kept with a line that their figures are read from the database and the model rule's reason
+  (router.py:20-23, DEC-26), #1.10 "months of sales history (not a target)", #2.2 SKU Forecast range bar. Kelvin's pesos
+  rule and "out of stock since" wording stay OPEN in his API notes. Checked once: frontend 504 of 504, build, lint 0
+  errors, backend 186 passed on the merged tree (his Dec 7 tests, the stock bridge, forecast_tested, dashboard,
+  test_demo_rehearsal), figure_provenance GREEN, and his three routes plus the cards read on live through a read-only API
+  copy (screenshots). Render NOT redeployed: his routes answer only on a server running 57ea9e0.
+DEC 7 #1.1 REALITY OVER WEEKS OF COVER, COMMITTED WITH THE RECORD ABOVE (Dated record (2026-12-07), Sir Catubag's meeting of the day; Audrey:
+  "undo it and do it on the how fast card"). A first try split "Pieces sold and stock on hand" into stacked panels; it was the
+  wrong card and was undone (git checkout, that card is as at 6d4c305). Now "How fast is stock moving?" (DashboardPieces.jsx
+  HowFastCard) draws the reality on top, stock on hand at month end (line) and pieces sold per week, each month's average
+  (bars), on one pieces axis, and the weeks-of-cover chart stacked under it, same month slots, shared hover. Frontend only,
+  same served points and the existing weekly computation: no figure moves. Comments carry "Dec 7 #1.1". Checked once:
+  frontend 500 of 500, build, no unused name, figure_provenance GREEN, and a headless screenshot on a read-only API copy.
+PULLED AGAIN, NOT COMMITTED (Dated record (2026-12-07), Audrey: "check for any conflict in the latest push that kelvin had").
+  Fast-forward d490165 -> 6d4c305 (9 commits); the only overlap was this file, both sides adding records at the top: the
+  records below down to RETENTION BUILD were written in this workspace on 2026-12-06 and kept, under Kelvin's.
+MAIN-FRONT-&-BACK PULLED INTO thea-dashboardedits, AND THE RECORD BELOW IS OUT OF DATE (Dated record (2026-12-06), Audrey: "check
+  the main front and back for any conflicts before pulling and merging it to the current workspace"; no database, no code edit).
+  Fast-forward b2eec54 -> d490165: b2eec54 is an ancestor of Main-Front-&-Back, so no conflict was possible. Since the record
+  below, Kelvin pushed c32de01, c9cd093 and d490165 to the team's Main-Front-&-Back; Render /health reports d490165 (Vercel
+  deploys that branch on push, not checked). d490165 makes the test expect 413, and it passes. Checked once: frontend 483 of 483,
+  build, no unused name, backend 53 passed (test_sku_category, test_profile, test_sku, test_demo_rehearsal), figure_provenance
+  GREEN; check.sh --full not re-run.
+CHECK RUN ON d490165 (same record, later; Audrey: "run everything"; live read-only, no write). check.sh --full --live: RED on 2 of
+  13 (pytest 7 failed, 3,169 passed, 21 skipped (the allow-listed opt-ins), 1 error; Chapter 4 totals: failed pinned 0, ran 8);
+  every other step PASS (51 pinned figures, 180 evaluation figures, Chapter 4 code figures, invariants 42, manuscript statements,
+  frontend tests and build, provenance). 6 of the 8 were dropped live connections or a failed DNS lookup: each passed when re-run
+  (test_marts x2, test_planning_mart x3, test_published_snapshot). The other 2, tests/test_check_upload.py (a sales header with a
+  line break in a cell is not matched), fail on this laptop at d044287, 24f5697 and 6813846 too; the code and test are unchanged
+  since 09d3f16 (2026-11-04) and Kelvin's run of the day did not list them, so the cause is on this laptop (UNVERIFIED which).
+CATEGORY TRENDS SORT BUTTONS REMOVED, NOT COMMITTED (Dated record (2026-12-06), Audrey: "yes remove it"; frontend only, no figure
+  moves). "Growing or slowing" no longer offers Biggest first / Rises first / Drops first: with its few categories, all on
+  screen, the first two gave the same order whenever every rise outsized the drops. It shows one fixed order, largest rise to
+  largest drop (CategoryTrends.jsx sort="up" sorts={null}; cardParts.jsx DivergingBars draws no sort row when sorts is null).
+  The Dashboard's cards keep their sort buttons. New test ui/DivergingBarsSort.test.js. Checked once: frontend 485 of 485,
+  build, no unused name.
+SPEED AUDIT, READ ONLY, NOTHING CHANGED (Dated record (2026-12-06), Audrey's pasted performance and retention brief, phases 1-3;
+  live read inside one READ ONLY transaction, rolled back; no code edit). Measurements and scripts in local/perf_audit_2026-12-06/
+  (git-ignored), taken from this laptop with the response cache bypassed, so every time is a first visit. 54 GET routes:
+  34 under 1 s, 18 at 1-5 s, /dashboard 9.2 s (51 statements), /recommendations?cycle=all 36.3 s. The Reorder page's form
+  (unilever, 2025-03..2026-02) 16.1 s, 14.7 s of it inside statements, most of that recommendations.py _attach_avg_pieces running
+  once per cycle (0.8-1.1 s each). Month load on record 493 s, 229 s of it summary-table refreshes. Render /docs answers 200.
+  The fixes and who can make them are in the session's report; none is made. recommendations.py, deps.py, marts.py and
+  response_cache.py are in the month-load closure.
+RETENTION BUILD DEFERRED TO AFTER THE DEFENCE (Dated record (2026-12-06), Kelvin's reply: estimate 24-37 h, no Render redeploy
+  before the live demo; he writes the DATA_GOVERNANCE note). Audrey's local cleanup: local/pg_throwaway (795 MB) holds only
+  postgres, ssm_local (176 MB) and ssm_practice (179 MB), none of the five to drop, so nothing was dropped; server started to list
+  and stopped again. No ssm_check here, so check.sh --fast stops at its first step ("no local copy"), not from any drop.
+
 MAICA-CURRENT-EDIT MERGED LOCALLY, NOT PUSHED: ONE TEST FAILS (Dated record (2026-12-06), Kelvin's brief; no live write, no
   migration, no analytics file). Merge commit c32de01 (b2eec546 into d044287) on the local Main-Front-&-Back; team's is still
   d044287, so Vercel and Render are unchanged. One conflict, STATE.md, both sides' records kept. The records below that say NOT

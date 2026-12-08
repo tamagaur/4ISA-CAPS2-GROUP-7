@@ -1947,6 +1947,9 @@
 .fast-chart { flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .fast-chart-plot { position: relative; flex: 1 1 auto; min-height: 200px; }
 .fast-chart-fill { position: absolute; inset: 0; }
+/* Dec 7 #1.1: the reality (stock on hand, pieces sold per week) above the weeks of cover. */
+.fast-reality-plot { height: 170px; flex: none; }
+.fast-chart .fast-outcome-title { margin-top: 10px; }
 .pieces-card.is-fast { gap: 10px; }
 .fast-cover-distribution.is-bare { margin-top: 0; padding-top: 4px; border-top: 0; }
 .fast-cover-distribution { margin-top: 6px; padding-top: 12px; border-top: 1px solid #E7EBF0; }

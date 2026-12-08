@@ -108,3 +108,46 @@ export function getRangePareto(args = {}) {
 export function getRangeYoy(args = {}) {
   return getRange('yoy', args, 'Failed to load the year-over-year figures');
 }
+
+// The Dec 7 revisions' read routes (backend/routers/dec7.py, Kelvin, 2026-12-08; STATE.md "API for Dec 7 revisions"):
+// the product drop-down and one product's monthly stock and sales, the forecast beside actual in pesos, and the call to
+// action's days. Unilever only; principal=delmonte answers available: false with the reason.
+function dec7Path(route, params = {}) {
+  const { principal, ...rest } = params;
+  const query = new URLSearchParams();
+  Object.entries(rest).forEach(([key, value]) => {
+    if (value != null) query.append(key, value);
+  });
+  appendPrincipal(query, principal);
+  const qs = query.toString();
+  return `/${route}${qs ? `?${qs}` : ''}`;
+}
+
+function getDec7(route, params, failure) {
+  const path = dec7Path(route, params);
+  return cachedRequest(path, async () => {
+    const res = await apiFetch(path);
+    if (!res.ok) {
+      const err = new Error(failure);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  });
+}
+
+export function getProductTrendProducts({ principal } = {}) {
+  return getDec7('product-trend/products', { principal }, 'Failed to load the product list');
+}
+
+export function getProductTrend(sku, { months, end, principal } = {}) {
+  return getDec7(`product-trend/${encodeURIComponent(sku)}`, { months, end, principal }, "Failed to load the product's stock and sales");
+}
+
+export function getForecastPesos({ period, startPeriod, principal } = {}) {
+  return getDec7('forecast-pesos', { period, start_period: startPeriod, principal }, 'Failed to load the forecast in pesos');
+}
+
+export function getStockDays({ principal } = {}) {
+  return getDec7('stock-days', { principal }, 'Failed to load the days left');
+}

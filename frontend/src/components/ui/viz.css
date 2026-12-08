@@ -44,6 +44,8 @@
 .viz-track-marker.is-end b { left: auto; right: 6px; }
 .viz-track-scale { position: relative; height: 16px; font-size: 11.5px; color: #64748B; }
 .viz-track-scale span { position: absolute; transform: translateX(-50%); } .viz-track-scale span:first-child { transform: none; }
+/* Dec 7 #1.10: the track's axis title. */
+.viz-track-title { display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: #8792A2; text-align: center; }
 .viz-hist { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; height: 150px; align-items: end; padding-bottom: 18px; }
 .viz-hist-col { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
 .viz-hist-bar { width: 70%; max-width: 30px; background: #CBD5E1; border-radius: 4px 4px 0 0; max-height: 82%; }

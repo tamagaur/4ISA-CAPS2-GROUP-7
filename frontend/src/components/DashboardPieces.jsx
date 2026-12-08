@@ -48,6 +48,8 @@ const qty = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixe
 const signedQty = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${qty(Math.abs(v))}`);
 
 const AXIS_TICK = { fontSize: 11.5, fill: '#8792A2' };
+// Dec 7 #1.1: one axis width for the How fast card's two stacked charts, so their month slots line up.
+const FAST_AXIS_WIDTH = 64;
 const SOLD = '#18A6B5';
 const SOLD_BEFORE = '#A8DDE3';
 const STOCK = '#3B5BA9';
@@ -611,6 +613,8 @@ export const ProductCoverDistribution = ({ detail, loading = false, error = null
 export const HowFastCard = ({
   series, caveat = null, earlier = [], productDetail = null, productDetailLoading = false, productDetailError = null,
 }) => {
+  // Dec 7 #1.1: the two stacked charts share hover (called before any early return, as hooks must be).
+  const syncId = useId();
   if (!series?.available) return null;
   const w = series.policy_weeks;
   // The count before the range's first month (served), so the first month has an average stock too.
@@ -800,6 +804,22 @@ export const HowFastCard = ({
       detail: <span className="chart-tip-line">SSM&apos;s rule is to keep about {w} weeks of sales in stock. The dashed line marks that level.</span>,
     },
   ];
+  // Dec 7 #1.1: the reality panel's pieces axis (round steps, from the served stock and the computed weekly sales) and tip.
+  const realityTicks = pieceTicks(points.flatMap((p) => [p.stock, p.weekly]));
+  const realityTip = ({ active, payload }) => {
+    if (!active || !payload?.length) return null;
+    const p = payload[0].payload;
+    return (
+      <div className="pieces-tip">
+        <strong>{p.label}</strong>
+        <span>Stock on hand <b>{p.stock == null ? 'no count' : `${pcs(p.stock)} pcs`}</b></span>
+        <span>Pieces sold per week <b>{p.weekly == null ? '—' : `${pcs(p.weekly)} pcs`}</b></span>
+        {p.sold != null && <p className="pieces-tip-note">{pcs(p.sold)} pcs sold in {p.label} ÷ {(weeksInMonth(p.period)).toFixed(2)} weeks</p>}
+        {(p.unusual || p.partial) && <p className="pieces-tip-note pieces-tip-warn">Count flagged: {p.unusual || p.partial}</p>}
+      </div>
+    );
+  };
+  const realitySummary = `Stock on hand at month end and pieces sold per week (each month's average), by month, ${points[0].label} to ${lastPoint.label}.`;
   const chartSummary = `Weeks of cover by month, ${points[0].label} to ${lastPoint.label}, against SSM's ${w}-week rule. `
     + `Shaded above the rule: ${COVER_BANDS.above.label}. Shaded below it: ${COVER_BANDS.below.label}.`;
   return (
@@ -822,15 +842,49 @@ export const HowFastCard = ({
       </div>
       <div className="fast-layout">
         <div className="fast-chart">
-          <span className="pieces-axis">Weeks of cover · {shortRange(points[0].period, lastPoint.period)}</span>
+          {/* Dec 7 #1.1 (Sir Catubag): "Pakita nyo doon sa taas muna yung reality, meaning ito ang stocks on hand… And
+              then this is the weekly sales… hindi overlay… pagpatungin ninyo sa ilalim ito". The reality first: stock on
+              hand and pieces sold per week, the two inputs of the weeks below; then the outcome, weeks of cover, stacked
+              under it on the same month slots (scale="band", same axis width), hovered together (syncId). Weekly sales
+              is each month's pieces ÷ (days in the month ÷ 7): sales are recorded by month, so it is that month's
+              average per week, not a week-by-week count. */}
+          <span className="pieces-axis">Stock on hand and pieces sold per week · {shortRange(points[0].period, lastPoint.period)}</span>
+          <p className="visually-hidden">{realitySummary}</p>
+          <div className="fast-reality-plot">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={points} syncId={syncId} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
+                <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
+                <XAxis dataKey="period" scale="band" hide padding={{ left: 14, right: 14 }} />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  ticks={realityTicks || undefined}
+                  domain={realityTicks ? [0, realityTicks[realityTicks.length - 1]] : [0, 'auto']}
+                  tickFormatter={pieceTick}
+                  tick={AXIS_TICK}
+                  width={FAST_AXIS_WIDTH}
+                  label={{ value: 'Pieces', angle: -90, position: 'insideLeft', textAnchor: 'middle', fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }}
+                />
+                <Tooltip content={realityTip} cursor={{ fill: 'rgba(91,95,239,0.06)' }} />
+                <Bar dataKey="weekly" name="Pieces sold per week" fill={SOLD} radius={[4, 4, 0, 0]} maxBarSize={22} {...chartAnim(0)} />
+                <Line {...SOLID_LINE} dataKey="stock" name="Stock on hand at month end" stroke={STOCK} dot={sayingDots(STOCK, { key: 'stock', every: true })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(1)} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="legend pieces-legend">
+            <span><i style={{ background: SOLD }} />Pieces sold per week (the month&apos;s average)</span>
+            <span><LineKey color={STOCK} marker="ring" />Stock on hand at month end</span>
+          </div>
+          <span className="pieces-axis fast-outcome-title">Weeks of cover · {shortRange(points[0].period, lastPoint.period)}</span>
           <p className="visually-hidden">{chartSummary}</p>
           <div className="fast-chart-plot">
             <div className="fast-chart-fill">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={points} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
+                <ComposedChart data={points} syncId={syncId} margin={{ top: 12, right: 12, bottom: 4, left: 0 }}>
                   <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
                   <XAxis
                     dataKey="period"
+                    scale="band"
                     axisLine={{ stroke: '#E2E8F0' }}
                     tickLine={false}
                     tickFormatter={monthName}
@@ -844,10 +898,11 @@ export const HowFastCard = ({
                     tickFormatter={(v) => `${v} wk`}
                     tickLine={false}
                     axisLine={false}
-                    width={44}
+                    width={FAST_AXIS_WIDTH}
                     tick={AXIS_TICK}
                     allowDecimals={false}
                     domain={[0, axisTop]}
+                    label={{ value: 'Weeks', angle: -90, position: 'insideLeft', textAnchor: 'middle', fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }}
                   />
                   <Tooltip content={tip} cursor={{ stroke: '#CBD5E1', strokeWidth: 1 }} />
                   {/* Above the rule to the top of the axis, and 0 to the rule; each labelled on the left, away from the
@@ -1055,15 +1110,152 @@ const StockBridgeFullView = ({ item, data }) => (
   </>
 );
 
-export const StockBridgeCard = ({ data = null, loading = false, error = null }) => {
+// ── Dec 7 #1.2 (Sir Catubag, Part 1 04:53–06:36): "Can we supplement it dun sa taas lang nito before the stock bridge?…
+// wag yung ilagay yung top five, papiliin yung sila ng produkto… an entire year or six month period that has two
+// overlapping lines. The one is the items in inventory. Tapos the another line is number of items sold per month…
+// Kapag kinlick nila yung January, magbabago yung graph sa baba." One product at a time (Kelvin's drop-down, Class A
+// first), its stock on hand and pieces sold per month as two lines over 6 or 12 months, and a click on a month opens that
+// month's stock bridge below (#1.3). Every figure is Kelvin's GET /product-trend/products and /product-trend/{sku}
+// (backend/product_trend.py); "All Unilever products" draws GET /dashboard/stock-bridge's own monthly totals. ──────
+const PRODUCT_WINDOWS = [{ value: 12, label: 'Last 12 months' }, { value: 6, label: 'Last 6 months' }];
+export const ALL_PRODUCTS = 'total';
+
+const CLASS_GROUPS = [['A', 'Class A (top sellers)'], ['B', 'Class B'], ['C', 'Class C'], [null, 'Not classified']];
+
+export const ProductStockMonthsCard = ({
+  list = null, listError = null, trend = null, trendError = null, total = null, sku = null, onSku,
+  windowMonths = 12, onWindowMonths, selectedPeriod = null, onSelectPeriod,
+}) => {
+  const productId = useId();
+  const windowId = useId();
+  if (list && !list.available) return null;
+  const isTotal = sku === ALL_PRODUCTS;
+  // A product with neither sales nor a stock count has nothing to draw, so it is not offered.
+  const products = (list?.products || []).filter((o) => o.has_sales || o.has_stock);
+  const reasons = trend?.reasons || {};
+  const source = isTotal
+    ? (total?.months || []).slice(-windowMonths).map((m) => ({ period: m.period, label: m.label, stock: m.closing_stock, pieces_sold: m.pieces_sold, generated_sales_month: m.generated_sales_month }))
+    : (trend?.available ? trend.points : []).map((p) => ({
+      period: p.month, label: p.label, stock: p.stock_pieces, pieces_sold: p.sold_pieces,
+      stockWhy: p.stock_reason ? reasons[p.stock_reason] || p.stock_reason : null,
+      soldWhy: p.sold_reason ? reasons[p.sold_reason] || p.sold_reason : null,
+      notInCount: p.stock_reason === 'not_in_count', countDate: p.count_date,
+    }));
+  const shown = source;
+  const name = isTotal ? 'All Unilever products' : trend?.product_name || trend?.sku_id || 'Product';
+  const picked = shown.find((m) => m.period === selectedPeriod) ? selectedPeriod : null;
+  const ticks = pieceTicks(shown.flatMap((m) => [m.stock, m.pieces_sold]));
+  const loading = isTotal ? !total : (!trend && !trendError);
+  const error = isTotal ? null : trendError || listError;
+  const tip = ({ active, payload }) => {
+    if (!active || !payload?.length) return null;
+    const m = payload[0].payload;
+    return (
+      <div className="pieces-tip">
+        <strong>{m.label}</strong>
+        <span>Stock on hand <b>{m.stock == null ? 'no figure' : `${pcs(m.stock)} pcs`}</b></span>
+        {m.stockWhy && <p className="pieces-tip-note">{m.stockWhy}</p>}
+        <span>Pieces sold in the month <b>{m.pieces_sold == null ? 'no figure' : `${pcs(m.pieces_sold)} pcs`}</b></span>
+        {m.soldWhy && <p className="pieces-tip-note">{m.soldWhy}</p>}
+        {m.generated_sales_month && <p className="pieces-tip-note pieces-tip-warn">Generated sales: SSM has not sent this month.</p>}
+        <p className="pieces-tip-note">Click to see {m.label}&apos;s stock bridge below.</p>
+      </div>
+    );
+  };
+  const pick = (state) => {
+    const period = state?.activeLabel ?? state?.activePayload?.[0]?.payload?.period;
+    if (period) onSelectPeriod?.(period);
+  };
+  const controls = (
+    <div className="product-months-controls">
+      <span className="view-by">
+        <label htmlFor={productId} className="view-by-label">Product</label>
+        <select id={productId} className="view-by-select product-months-select" value={sku ?? ''}
+          onChange={(e) => onSku?.(e.target.value)}>
+          <option value={ALL_PRODUCTS}>All Unilever products (total)</option>
+          {CLASS_GROUPS.map(([cls, label]) => {
+            const group = products.filter((o) => (o.abc_class ?? null) === cls);
+            return group.length ? (
+              <optgroup key={label} label={label}>
+                {group.map((o) => <option key={o.sku_id} value={o.sku_id}>{o.product_name || o.sku_id}</option>)}
+              </optgroup>
+            ) : null;
+          })}
+        </select>
+      </span>
+      <span className="view-by">
+        <label htmlFor={windowId} className="view-by-label">Period</label>
+        <select id={windowId} className="view-by-select" value={windowMonths} onChange={(e) => onWindowMonths?.(Number(e.target.value))}>
+          {PRODUCT_WINDOWS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
+        </select>
+      </span>
+    </div>
+  );
+  return (
+    <Card title="Stock on hand and pieces sold, by product" tag="Unilever · pieces" controls={controls} className="product-months-card">
+      {loading && <p className="dashboard-empty-note" role="status">Loading the product&apos;s monthly stock and sales…</p>}
+      {!loading && error && <p className="stock-bridge-error" role="alert">Could not load the monthly stock and sales: {error}</p>}
+      {!loading && !error && !isTotal && trend && !trend.available && (
+        <p className="dashboard-empty-note">{trend.reason || 'No stock count or sales for this product in these months.'}</p>
+      )}
+      {!loading && !error && shown.length > 0 && (
+        <>
+          <span className="pieces-axis">{name} · {shortRange(shown[0].period, shown[shown.length - 1].period)}{trend?.short_history && !isTotal ? ' · under 6 months of sales history' : ''}</span>
+          <p className="visually-hidden">{`${name}: stock on hand and pieces sold per month, ${shown[0].label} to ${shown[shown.length - 1].label}. Click a month to show its stock bridge below.`}</p>
+          <div className="product-months-plot">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={shown} margin={{ top: 12, right: 16, bottom: 4, left: 0 }} onClick={pick} style={{ cursor: 'pointer' }}>
+                <CartesianGrid {...GRID_PROPS} stroke="#E9EDF3" />
+                {picked && (
+                  <ReferenceArea x1={picked} x2={picked} fill="#E8EEF9" fillOpacity={1} stroke="#94A3B8" strokeDasharray="3 3" zIndex={ZONE_Z_INDEX}
+                    label={{ value: 'IN THE BRIDGE BELOW', position: 'insideTop', offset: 6, fontSize: 10, fontWeight: 700, letterSpacing: 0.6, fill: '#475569' }} />
+                )}
+                <XAxis dataKey="period" scale="band" axisLine={{ stroke: '#E2E8F0' }} tickLine={false} tickFormatter={monthName} minTickGap={12}
+                  tick={<MonthTick fill="#64748B" fontSize={11.5} />} height={40 + MONTH_TICK_EXTRA_HEIGHT}
+                  label={{ value: 'Month', position: 'insideBottom', offset: 0, fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }} />
+                <YAxis axisLine={false} tickLine={false} ticks={ticks || undefined} domain={ticks ? [0, ticks[ticks.length - 1]] : [0, 'auto']}
+                  tickFormatter={pieceTick} tick={AXIS_TICK} width={64}
+                  label={{ value: 'Pieces', angle: -90, position: 'insideLeft', textAnchor: 'middle', fontSize: 11, fontWeight: 600, fill: CHART_COLORS.axisLabel }} />
+                <Tooltip content={tip} cursor={{ fill: 'rgba(91,95,239,0.06)' }} />
+                <Line {...SOLID_LINE} dataKey="stock" name="Stock on hand" stroke={STOCK} dot={sayingDots(STOCK, { key: 'stock', every: true })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(0)} />
+                <Line {...SOLID_LINE} dataKey="pieces_sold" name="Pieces sold per month" stroke={SOLD} dot={sayingDots(SOLD, { key: 'pieces_sold', every: true })} activeDot={lineHoverDot} connectNulls={false} {...chartAnim(1)} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="legend pieces-legend">
+            <span><LineKey color={STOCK} marker="ring" />Stock on hand</span>
+            <span><LineKey color={SOLD} marker="ring" />Pieces sold per month</span>
+            <span className="product-months-hint">Click a month to see its stock bridge below{picked ? ` (showing ${monthOf(picked)})` : ''}.</span>
+          </div>
+          {!isTotal && trend?.stock_basis && <p className="pieces-foot">{trend.stock_basis} {trend.sold_basis}</p>}
+          {!isTotal && trend?.gap_note && <p className="pieces-foot">{trend.gap_note}</p>}
+          {!isTotal && list?.abc?.period && <p className="pieces-foot">Products listed Class A first, by the ABC run of {monthOf(list.abc.period)}, then B, C and not classified.</p>}
+        </>
+      )}
+    </Card>
+  );
+};
+
+export const StockBridgeCard = ({
+  data = null, loading = false, error = null,
+  // Dec 7 #1.3: the month picked on the card above (ProductStockMonthsCard); without it the card keeps its own month.
+  selectedPeriod: pickedPeriod = undefined, onSelectPeriod = null,
+}) => {
   const months = data?.months || [];
-  const [selectedPeriod, setSelectedPeriod] = useState(null);
+  const [ownPeriod, setOwnPeriod] = useState(null);
+  const selectedPeriod = pickedPeriod !== undefined ? pickedPeriod : ownPeriod;
+  const setSelectedPeriod = onSelectPeriod || setOwnPeriod;
+  // Dec 7 #1.3: a picked product's own bridge ("this will explain what's the movement for that specific month"): Kelvin's
+  // GET /dashboard/stock-bridge?sku= answer carries `product`; without it the whole-principal bridge and its top products.
+  const productView = data?.product || null;
   const [previewBridge, setPreviewBridge] = useState(null);
   const [expandedBridge, setExpandedBridge] = useState(null);
-  const selected = months.find((month) => month.period === selectedPeriod)
-    || [...months].reverse().find((month) => month.available)
-    || months[months.length - 1]
+  const bridgeMonths = months;
+  const selected = bridgeMonths.find((month) => month.period === selectedPeriod)
+    || [...bridgeMonths].reverse().find((month) => month.available)
+    || bridgeMonths[bridgeMonths.length - 1]
     || null;
+  const productName = productView ? (productView.product_name || productView.sku_id) : null;
   const makeBridgeView = (bridge, title) => ({
     bridge,
     title,
@@ -1075,13 +1267,13 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
     setExpandedBridge(item);
   };
   const selectedBridgeView = selected
-    ? makeBridgeView(selected, `${selected.label} stock bridge`)
+    ? makeBridgeView(selected, `${selected.label} stock bridge${productName ? ` · ${productName}` : ''}`)
     : null;
   const controls = months.length > 0 ? (
     <label className="stock-bridge-month-select">
       <span>Month</span>
       <select value={selected?.period || ''} onChange={(event) => setSelectedPeriod(event.target.value)} aria-label="Stock bridge month">
-        {months.map((month) => (
+        {bridgeMonths.map((month) => (
           <option key={month.period} value={month.period}>
             {month.label}{month.generated_sales_month ? ' · sample data' : ''}{!month.available ? ' · no bridge' : ''}
           </option>
@@ -1101,7 +1293,7 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
   }
 
   return (
-    <Card title="Stock bridge" tag="Unilever · pieces" controls={controls} className="stock-bridge-card">
+    <Card title="Stock bridge" tag={productName ? `${productName} · pieces` : 'Unilever · pieces'} controls={controls} className="stock-bridge-card">
       {loading && <p className="dashboard-empty-note" role="status">Loading monthly stock bridge…</p>}
       {!loading && error && <p className="stock-bridge-error" role="alert">Could not load stock bridge: {error}</p>}
       {!loading && !error && data?.available && selected && (
@@ -1128,7 +1320,15 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
                 {selected.generated_sales_month && <span><i className="stock-bridge-key is-sample" />Generated sample sales</span>}
               </div>
               <p className="stock-bridge-note">{data.receipts_note}</p>
-              <p className="stock-bridge-note">{BRIDGE_VS_COUNT_CHECK}</p>
+              {!productView && <p className="stock-bridge-note">{BRIDGE_VS_COUNT_CHECK}</p>}
+              {productView && (selected.opening_not_in_count || selected.closing_not_in_count) && (
+                <p className="stock-bridge-note">
+                  {selected.opening_not_in_count && selected.closing_not_in_count
+                    ? 'Neither the opening nor the closing count listed this product, so it reads 0 on hand at both, as the plan reads it.'
+                    : `The ${selected.opening_not_in_count ? 'opening' : 'closing'} count did not list this product, so it reads 0 on hand there, as the plan reads it.`}
+                </p>
+              )}
+              {!productView && (
               <section className="stock-bridge-products" aria-labelledby="stock-bridge-products-title">
                 <div className="stock-bridge-products-heading">
                   <h5 id="stock-bridge-products-title">Top products by stock change</h5>
@@ -1159,6 +1359,7 @@ export const StockBridgeCard = ({ data = null, loading = false, error = null }) 
                   <p className="dashboard-empty-note">No products have both counts and a usable sales quantity for this month.</p>
                 )}
               </section>
+              )}
             </>
           )}
         </>

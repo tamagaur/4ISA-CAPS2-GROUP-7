@@ -103,7 +103,8 @@ export const DivergingBars = ({
   // (Category Trends, Audrey: "maximize the space").
   zeroAt = 'middle',
   // Optional, per card (2026-12-03, How far off, adviser principles 1 and 3): `sorts` renames the three sorts in the
-  // card's own words (same keys: size / up / down) and `sortLabel` the word before them; `axisLabel` names the unit
+  // card's own words (same keys: size / up / down) and `sortLabel` the word before them (`sorts={null}` draws no sort
+  // row, for a card whose few rows read best in one fixed order passed as `sort`; Category Trends, 2026-12-06); `axisLabel` names the unit
   // under the bars and marks both ends of the scale and 0. `stacked` draws the mockup's rows: the item's `tag` as a
   // badge before the name (coloured by `tagTone`), its `detail` on a second line under the name, and the value alone
   // on the right in the bar's `tone`. `scaleTo="shown"` scales the bars to the rows on screen (with zeroAt 'data', 0
@@ -152,15 +153,17 @@ export const DivergingBars = ({
   ].filter((t) => t.show && (t.key === 'zero' || t.v !== 0));
   return (
     <div className="diverging" aria-label={ariaLabel}>
-      <div className="diverging-sorts" role="group" aria-label="Sort the rows">
-        {/* The mockup's small "Sort" label before the pills (2026-11-27). */}
-        <span className="diverging-sort-label" aria-hidden="true">{sortLabel}</span>
-        {sorts.map((s) => (
-          <button key={s.key} type="button" className={`diverging-sort${sort === s.key ? ' is-on' : ''}`} aria-pressed={sort === s.key} onClick={() => setSort(s.key)}>
-            {s.label}
-          </button>
-        ))}
-      </div>
+      {sorts?.length > 0 && (
+        <div className="diverging-sorts" role="group" aria-label="Sort the rows">
+          {/* The mockup's small "Sort" label before the pills (2026-11-27). */}
+          <span className="diverging-sort-label" aria-hidden="true">{sortLabel}</span>
+          {sorts.map((s) => (
+            <button key={s.key} type="button" className={`diverging-sort${sort === s.key ? ' is-on' : ''}`} aria-pressed={sort === s.key} onClick={() => setSort(s.key)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
       <ul
         key={animate ? `${sort}|${animateKey ?? ''}` : undefined}
         className={`diverging-rows${columns ? ' has-cells' : ''}${stacked ? ' is-stacked' : ''}${animate ? ' is-animated' : ''}`}

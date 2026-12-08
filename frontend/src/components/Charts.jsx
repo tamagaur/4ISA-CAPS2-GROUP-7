@@ -2796,6 +2796,8 @@ export const PortfolioForecastWidget = ({
   comparison = null,
   // GET /dashboard portfolio_forecast.tested (2026-12-03): forecast vs actual over the tested months, in the chart body.
   tested = null,
+  // Dec 7 #1.7: the range its Pesos view asks GET /forecast-pesos for ({ period, startPeriod, principal }); null: no view.
+  pesosArgs = null,
 }) => {
   const [byProductOpen, setByProductOpen] = useState(false);
   const hasData = series.length > 0;
@@ -3247,7 +3249,7 @@ export const PortfolioForecastWidget = ({
                   </>
                 )}
               </ul>
-              <ForecastTestedChart tested={tested} />
+              <ForecastTestedChart tested={tested} pesosArgs={pesosArgs} />
             </>
           )}
         </div>
@@ -3260,7 +3262,7 @@ export const PortfolioForecastWidget = ({
           GET /dashboard forecast_accuracy.entry_test, the plan's own entry
           test. The per-model counts the mockup showed are not served, so the
           models are named without them. */}
-      {hasData && entryTest?.mase_scored > 0 && (
+      {hasData && entryTest?.mase_scored > 0 && (<>
         <div className="pf-evidence">
           {/* No "Models used" box (2026-11-28, Audrey: nothing written in): GET
               /dashboard does not serve which models the products use. */}
@@ -3273,6 +3275,12 @@ export const PortfolioForecastWidget = ({
             <span className="pf-evidence-sub">
               Counted in months with a sale: 3–11, 3-month average · 12–23, TSB · 24 or more, the machine-learning model (XGBoost) and the 3-month average, averaged.
               Fewer than 3: a provisional average.
+            </span>
+            {/* Dec 7 #1.8 (Sir Catubag: "just be very specific lang when you explain the narrative"): why each length gets
+                its model, as analytics/forecasting/router.py:20-23 states it (DEC-26): served because they use the whole
+                history, never because they are more accurate. */}
+            <span className="pf-evidence-sub">
+              Why: TSB and the machine-learning model learn from a product&apos;s whole sales history, so they are used only where there is enough of it. On SSM&apos;s sales they tie with the 3-month average; they are not more accurate.
             </span>
           </div>
           <div className="pf-evidence-box">
@@ -3314,7 +3322,13 @@ export const PortfolioForecastWidget = ({
             </div>
           )}
         </div>
-      )}
+        {/* Dec 7 #1.8 (Sir Catubag: "nagpapalit ba yan kapag nag-update kayo ng data? Hindi diba?… tanggalin nyo"): they
+            do change. Every figure in these boxes is served by GET /dashboard from the stored runs and plan; only the
+            model rule is fixed text. Said on the card, so the answer is in front of the panel. */}
+        <p className="range-note pf-evidence-note">
+          Every figure in these boxes is read from the database each time the page loads (none is typed in), so it follows the latest stored runs and plan. Only &ldquo;How a model is picked&rdquo; is fixed: it is the forecast&apos;s model rule.
+        </p>
+      </>)}
       {hasData && footer && <div className="pf-foot-row">{footer}</div>}
       {hasData && (
         <HowMeasured>

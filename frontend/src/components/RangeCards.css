@@ -956,3 +956,11 @@
 .chart-title-area.has-controls { flex: 1 1 100%; min-width: 0; }
 .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 4px; }
 .card-title-row h4 { margin: 0; min-width: 0; }
+
+/* Dec 7 #1.5 (Sir Catubag: "Anything that you wanted to convey is bad. Make it red."): in Changes in the top sellers a
+   drop is bad, so its bar, its figures and its legend swatch are red (the danger red of the lede), not orange. */
+.changes-bad-red { display: contents; }
+.changes-bad-red .diverging-bar.is-down,
+.changes-bad-red .diverging-sw.is-down { background: #C84040; }
+.changes-bad-red .diverging-value.is-down,
+.changes-bad-red .diverging-cell.is-on.is-down { color: #B42318; }
