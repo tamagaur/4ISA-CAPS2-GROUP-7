@@ -7,6 +7,11 @@ CLAUDE.MD OPENING-STOCK SENTENCE CORRECTED (Dated record (2026-12-08), Kelvin's 
   f00dc0d9 was pushed to team "Main-Front-&-Back" and team kelvin-be, Vercel status success. This commit: figure-provenance check only,
   check.sh not run.
 
+TEMPORARY HIDE FOR THE DEFENSE, REVERT AFTER (Dated record (2026-12-09), Kelvin's brief; frontend only: no backend, route, database or Render).
+  HIDE_FOR_DEFENSE in frontend/src/defenseHide.js hides the top bar's "Include sample data" switch (data mode held at real, a tab's stored choice
+  not read) and the Dashboard's "Data notes" card. Nothing deleted, no test skipped. Undo: revert the one commit that added that file.
+  Checked 2026-12-09, none of it on live: frontend tests 521 of 521 before and after, npm run build passes. check.sh --full not run.
+
 UNDO ACCEPT IS ADMIN ONLY (Dated record (2026-12-08), Kelvin's brief; replaces "the same rule as Accept and Dismiss" and the 403 sentence in
   the record below). "Undo accept" is now offered only to the admin role holding lp.decide, the reverse route's own rule; a non-admin who holds
   lp.decide no longer sees it. CLAUDE.md's "a decision is made once" sentence replaced with the reversal rule. Of the record below: d85d4cc9 was

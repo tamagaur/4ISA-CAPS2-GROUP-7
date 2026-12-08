@@ -11,6 +11,8 @@
 // Kept for the browser tab only (sessionStorage): a new tab, or the next
 // session, opens on real data, so nobody lands in preview without choosing it.
 
+import { HIDE_FOR_DEFENSE } from './defenseHide';
+
 export const DATA_MODES = { REAL: 'real', PREVIEW: 'preview' };
 export const DATA_MODE_HEADER = 'X-Data-Mode';
 const STORAGE_KEY = 'san2_data_mode';
@@ -24,6 +26,8 @@ export const PLACEHOLDER_END_PERIOD = '2022-12';
 export const PLACEHOLDER_PRINCIPAL = 'unilever';
 
 const readStored = () => {
+  // temporary for defense, revert after: with the switch hidden, a tab's stored choice is not read.
+  if (HIDE_FOR_DEFENSE) return DATA_MODES.REAL;
   try {
     return sessionStorage.getItem(STORAGE_KEY) === DATA_MODES.PREVIEW ? DATA_MODES.PREVIEW : DATA_MODES.REAL;
   } catch {

@@ -6,6 +6,7 @@ import { DATA_MODES, isPreviewMode } from '../dataMode';
 import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import { INCLUDE_SAMPLE_DATA } from '../labels';
+import { HIDE_FOR_DEFENSE } from '../defenseHide';
 import NotificationBell from './NotificationBell';
 import './Topbar.css';
 
@@ -121,7 +122,8 @@ const Topbar = ({
             banner under this bar says what it adds whenever it is on. Greyed
             out while the server has no synthetic data to show, unless it is
             already on, so it can always be turned off. */}
-        {showPrincipalFilter && (
+        {/* temporary for defense, revert after: the switch is hidden (../defenseHide). */}
+        {!HIDE_FOR_DEFENSE && showPrincipalFilter && (
           <button
             type="button"
             role="switch"

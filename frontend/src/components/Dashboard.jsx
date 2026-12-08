@@ -56,6 +56,7 @@ import { partialCountText } from '../utils/partialCount';
 import LocationCaveat from './ui/LocationCaveat';
 import { ALL_PRODUCTS, ForecastByProductTable, ForecastDetails, HowFarOffCard, HowFastCard, IdleStockTable, OrderPlanExplainer, PiecesStockCard, ProductStockMonthsCard, ShelfLifeCard, StockBridgeCard, TiedUpCard } from './DashboardPieces';
 import DashboardConfidenceStrip from './DashboardConfidenceStrip';
+import { HIDE_FOR_DEFENSE } from '../defenseHide';
 import { NeedsDataCard } from './ui/cardParts';
 import { calendarYearView } from './calendarYearView';
 import { LABEL_SALES } from '../utils/threeWeekRule';
@@ -2345,7 +2346,8 @@ const Dashboard = () => {
           id="dash-tabpanel"
           aria-labelledby={`dash-tab-${tab}`}
         >
-          {confidenceNotes.length > 0 && <DashboardConfidenceStrip items={confidenceNotes} />}
+          {/* temporary for defense, revert after: the Data notes card is hidden (../defenseHide). */}
+          {!HIDE_FOR_DEFENSE && confidenceNotes.length > 0 && <DashboardConfidenceStrip items={confidenceNotes} />}
 
           {/* Hero strip — the four figures that answer "what is happening
               right now": money in, money parked, service risk, and work
