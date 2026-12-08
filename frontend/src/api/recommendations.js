@@ -169,6 +169,14 @@ export function rejectQuantityChange(changeKey, reason) {
   return postJson(`/recommendations/changes/${changeKey}/reject`, { reason: reason.trim() }, 'Failed to reject the change');
 }
 
+// Return an accepted row to pending (admin; reorder_approval.py reverse_decision).
+// `reason` is required, at most 500 characters. The server keeps the original
+// decision and answers with the row as it now stands. 403 admin_required, or
+// 409 when the row is already pending or its cycle has been superseded.
+export function reverseDecision(recommendationKey, reason) {
+  return postJson(`/recommendations/${recommendationKey}/reverse`, { reason: reason.trim() }, 'Failed to undo the accept');
+}
+
 // Ask an admin to dismiss a row (lp.propose; an admin dismisses directly and
 // gets 400 use_direct_dismissal). The row stays pending until it is decided.
 export function requestDismissal(recommendationKey, { reason, stockObservation = null }) {

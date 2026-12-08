@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, XOctagon } from 'lucide-react';
+import { Undo2, X, XOctagon } from 'lucide-react';
 import Modal from './Modal';
 import SaveResult from './SaveResult';
 import { useSaveResult } from '../utils/useSaveResult';
@@ -25,6 +25,30 @@ import './OverrideReasonModal.css';
 // and target stock. allowStockCount adds the optional stock count section
 // (only once the server has migration 0070). onConfirm(reason,
 // stockObservation) — the second argument is null when no count was typed.
+//
+// 2026-12-08: mode 'undo' is the same dialog for taking back an accept (POST
+// /recommendations/{key}/reverse). Same required reason; no stock count, the
+// route takes none.
+
+// What each mode calls itself, from its title to its result.
+const MODES = {
+  direct: {
+    title: 'Dismiss recommendation', confirm: 'Confirm dismiss', saved: 'Recommendation dismissed',
+    failed: "Couldn't save the decision", fallback: "Couldn't save the decision. Please try again.",
+    placeholder: 'e.g., Supplier out of stock this cycle, reordering next week instead.',
+  },
+  request: {
+    title: 'Request dismissal', confirm: 'Send request', saved: 'Dismissal requested',
+    failed: "Couldn't send the request", fallback: "Couldn't save the decision. Please try again.",
+    placeholder: 'e.g., Supplier out of stock this cycle, reordering next week instead.',
+  },
+  undo: {
+    title: 'Undo accept', confirm: 'Confirm undo', saved: 'Accept undone',
+    failed: "Couldn't undo the accept", fallback: "Couldn't undo the accept. Please try again.",
+    placeholder: 'e.g., Accepted the wrong row by mistake.',
+  },
+};
+
 const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct', allowStockCount = false }) => {
   const [reason, setReason] = useState('');
   const [count, setCount] = useState(EMPTY_COUNT);
@@ -43,6 +67,9 @@ const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct
   if (!isOpen || !item) return null;
 
   const isRequest = mode === 'request';
+  const isUndo = mode === 'undo';
+  const words = MODES[mode];
+  const Icon = isUndo ? Undo2 : XOctagon;
   const countError = allowStockCount ? stockCountError(count, item.packSize) : null;
   const isValid = reason.trim().length >= 8 && !countError;
 
@@ -51,7 +78,7 @@ const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct
     run(() => onConfirm(reason.trim(), allowStockCount ? stockObservationPayload(count) : null), {
       onSaved: onCancel,
       onFailed: setSaveError,
-      fallbackError: "Couldn't save the decision. Please try again.",
+      fallbackError: words.fallback,
     });
   };
 
@@ -59,7 +86,7 @@ const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct
     <Modal
       isOpen={isOpen}
       onClose={onCancel}
-      label={isRequest ? 'Request dismissal' : 'Dismiss recommendation'}
+      label={words.title}
       overlayClassName="override-modal-overlay"
       containerClassName="override-modal-card"
       closeOnOverlayClick={!saving}
@@ -68,23 +95,21 @@ const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct
       {result ? (
         <SaveResult
           ok={result.ok}
-          title={result.ok
-            ? (isRequest ? 'Dismissal requested' : 'Recommendation dismissed')
-            : (isRequest ? "Couldn't send the request" : "Couldn't save the decision")}
-          message={result.ok
-            ? (isRequest
-              ? <>An admin will approve or reject dismissing <strong>{item.product}</strong> ({item.sku}). It stays pending until then.</>
-              : <>Your reason for <strong>{item.product}</strong> ({item.sku}) is in the decision log.</>)
-            : result.message}
+          title={result.ok ? words.saved : words.failed}
+          message={!result.ok ? result.message
+            : isUndo ? <><strong>{item.product}</strong> ({item.sku}) is pending again. Your reason is in the Audit Log.</>
+              : isRequest
+                ? <>An admin will approve or reject dismissing <strong>{item.product}</strong> ({item.sku}). It stays pending until then.</>
+                : <>Your reason for <strong>{item.product}</strong> ({item.sku}) is in the decision log.</>}
         />
       ) : (
         <>
           <div className="override-modal-header">
             <div className="override-icon-wrap override-icon-dismiss">
-              <XOctagon size={18} />
+              <Icon size={18} />
             </div>
             <div>
-              <h3 className="override-modal-title">{isRequest ? 'Request dismissal' : 'Dismiss recommendation'}</h3>
+              <h3 className="override-modal-title">{words.title}</h3>
               {/* Name first, then the code (Sir Catubag, 2 Oct 2026). */}
               <p className="override-modal-subtitle">{item.product} · {item.sku}</p>
             </div>
@@ -94,7 +119,14 @@ const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct
           </div>
 
           <div className="override-modal-body">
-            {isRequest ? (
+            {isUndo ? (
+              <p className="override-modal-copy">
+                You&apos;re undoing the accepted order of <strong>{formatUnits(item.planQty ?? item.orderQty)} pieces</strong>
+                {item.planningCycleDate ? ` for the ${formatMonth(item.planningCycleDate)} plan` : ''}. The row goes back to pending,
+                and the order no longer counts as stock on the way unless a stock count has already taken it in. The original
+                accept stays in the Audit Log, beside your reason.
+              </p>
+            ) : isRequest ? (
               <>
                 <p className="override-modal-copy">
                   You&apos;re asking an admin to dismiss the order plan&apos;s suggested order of{' '}
@@ -122,10 +154,10 @@ const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct
               id="override-reason"
               className="override-textarea"
               rows={3}
-              placeholder="e.g., Supplier out of stock this cycle, reordering next week instead."
+              placeholder={words.placeholder}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              // PATCH /recommendations rejects a reason over 500 characters.
+              // PATCH /recommendations and /reverse reject a reason over 500 characters.
               maxLength={500}
               autoFocus
             />
@@ -147,7 +179,7 @@ const OverrideReasonModal = ({ isOpen, item, onCancel, onConfirm, mode = 'direct
               disabled={!isValid || saving}
               onClick={handleConfirm}
             >
-              {saving ? 'Saving…' : isRequest ? 'Send request' : 'Confirm dismiss'}
+              {saving ? 'Saving…' : words.confirm}
             </button>
           </div>
         </>

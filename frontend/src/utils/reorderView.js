@@ -482,7 +482,14 @@ export function rowActions(row, ctx) {
   const history = canSeeHistory && !whatIf ? [{ id: 'history', label: 'History' }] : [];
 
   if (row.loadingAction) return { state: 'loading', primary: null, secondary: [] };
-  if (row.actionStatus) return { state: 'decided', primary: null, secondary: [review, ...history] };
+  if (row.actionStatus) {
+    // Undo accept (2026-12-08): offered by the same rule as Accept and Dismiss.
+    // The server also asks for the admin role and says so (403) in the dialog.
+    const undo = row.actionStatus === 'ACCEPTED' && canDecide
+      ? [{ id: 'undo_accept', label: 'Undo accept', disabled: bulkRunning }]
+      : [];
+    return { state: 'decided', primary: null, secondary: [review, ...undo, ...history] };
+  }
   if (whatIf) return { state: 'what_if', primary: null, secondary: [review] };
 
   // A request is waiting: the server refuses any other decision (409) until
@@ -523,6 +530,22 @@ export function rowActions(row, ctx) {
   }
 
   return { state: 'view_only', primary: review, secondary: history };
+}
+
+// ── Undo accept (2026-12-08) ────────────────────────────────────────────────
+// POST /recommendations/{key}/reverse returns the row to pending. Only the
+// decision changes, so only those fields are taken from the answer: replacing
+// the page's loaded rows would drop what was decided since they were read.
+export function rowAfterReversal(row, saved) {
+  return { ...row, loadingAction: null, actionStatus: null, planQty: saved?.plan_q_i ?? saved?.q_i ?? row.orderQty };
+}
+
+// The server first, the row only once it has said yes. A refusal is thrown on,
+// so the dialog shows the server's own sentence and the row stays accepted.
+export async function undoAccept({ item, reason, reverse, setRows }) {
+  const saved = await reverse(item.id, reason);
+  setRows((rows) => rows.map((row) => (row.id === item.id ? rowAfterReversal(row, saved) : row)));
+  return saved;
 }
 
 // ── The footer note for an account that can't accept or dismiss ─────────────

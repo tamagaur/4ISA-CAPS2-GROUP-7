@@ -11,6 +11,7 @@ import {
   notPlannedWhy, ordersNothing, paramsWithView, parseView, planOrderCounts, projectedLabel, actNowGroups,
   checkManuallyNote, confirmLine, isActNow, likelyOutFirst, notPlannedLikelyOut, belowTargetHint,
   projectedNote, provisionalDetail, recommendationReasons, revenueShareBasis, rowActions, splitBulkRows, staffNoteText, tableTier, viewCounts,
+  rowAfterReversal,
 } from './reorderView.js';
 
 const source = (name) => readFileSync(new URL(`../components/${name}`, import.meta.url), 'utf8');
@@ -185,6 +186,65 @@ test('the staff note sits in the footer where an admin has Accept all, not above
   assert.equal(page.indexOf('reorder-view-only-note', note + tag.length), -1, 'one note only');
 });
 
+// ── Undo accept (2026-12-08) ────────────────────────────────────────────────
+
+const accepted = (over = {}) => row(1, { actionStatus: 'ACCEPTED', ...over });
+
+test('admin, accepted row: Undo accept in the menu, beside Review order and History', () => {
+  const a = rowActions(accepted(), ADMIN);
+  assert.equal(a.state, 'decided');
+  assert.equal(a.primary, null);
+  assert.deepEqual(a.secondary.map((s) => s.id), ['review_order', 'undo_accept', 'history']);
+  assert.equal(label(a, 'undo_accept'), 'Undo accept');
+  // History needs the server's request tables; the undo does not.
+  assert.deepEqual(all(rowActions(accepted(), { ...ADMIN, canSeeHistory: false })), ['review_order', 'undo_accept']);
+});
+
+test('accepted at 0 recommended pieces (a quantity was set): it can still be undone', () => {
+  assert.ok(all(rowActions(accepted({ orderQty: 0, planQty: 600 }), ADMIN)).includes('undo_accept'));
+});
+
+test('no Undo accept without lp.decide, whatever else the account holds', () => {
+  [STAFF, { ...STAFF, appliesDirectly: true }, VIEWER].forEach((ctx) => {
+    assert.ok(!all(rowActions(accepted(), ctx)).includes('undo_accept'));
+  });
+});
+
+// The menu follows Accept and Dismiss (lp.decide). The server also asks for the admin role and answers 403, which the
+// dialog shows.
+test('lp.decide without the admin role is offered it, as it is offered Accept', () => {
+  assert.ok(all(rowActions(accepted(), { ...ADMIN, isAdmin: false })).includes('undo_accept'));
+});
+
+test('no Undo accept on a row that is not accepted: pending, dismissed, no order, request open, what-if', () => {
+  const rowsAndContexts = [
+    [row(1), ADMIN],
+    [row(1, { actionStatus: 'DISMISSED' }), ADMIN],
+    [row(1, { orderQty: 0 }), ADMIN],
+    [row(1), { ...ADMIN, openRequest: { kind: 'quantity_change', key: 7 } }],
+    [row(1), { ...ADMIN, whatIf: true }],
+    [row(1, { actionStatus: 'ACCEPTED', loadingAction: 'ACCEPTED' }), ADMIN],
+  ];
+  rowsAndContexts.forEach(([r, ctx]) => assert.ok(!all(rowActions(r, ctx)).includes('undo_accept')));
+});
+
+test('Undo accept waits while a bulk accept is running', () => {
+  const a = rowActions(accepted(), { ...ADMIN, bulkRunning: true });
+  assert.equal(a.secondary.find((s) => s.id === 'undo_accept').disabled, true);
+});
+
+test('after the server reverses it, the row is pending again at the recommended quantity', () => {
+  const before = accepted({ orderQty: 100, planQty: 240, loadingAction: null });
+  const after = rowAfterReversal(before, { status: 'pending', q_i: 100, plan_q_i: 100 });
+  assert.equal(after.actionStatus, null);
+  assert.equal(after.loadingAction, null);
+  assert.equal(after.planQty, 100);
+  assert.equal(after.product, before.product);
+  assert.equal(rowActions(after, ADMIN).primary.id, 'accept');
+  // A server answer without a plan quantity falls back to the row's recommended one.
+  assert.equal(rowAfterReversal(before, {}).planQty, 100);
+});
+
 test('view only: Review order and nothing that writes', () => {
   const a = rowActions(row(1), VIEWER);
   assert.equal(a.state, 'view_only');
@@ -222,7 +282,9 @@ test('an accepted or dismissed row has nothing left to decide, for anyone', () =
       const a = rowActions(row(1, { actionStatus }), ctx);
       assert.equal(a.state, 'decided');
       assert.equal(a.primary, null);
-      assert.deepEqual(a.secondary.map((s) => s.id), ['review_order', 'history']);
+      // The one thing left (2026-12-08): an admin can take an accept back. Nothing decides the row again from here.
+      const undo = actionStatus === 'ACCEPTED' && ctx === ADMIN ? ['undo_accept'] : [];
+      assert.deepEqual(a.secondary.map((s) => s.id), ['review_order', ...undo, 'history']);
     });
   });
 });

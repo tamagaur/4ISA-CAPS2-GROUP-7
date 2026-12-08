@@ -28,6 +28,7 @@ import { usePermissions } from '../permissions/context';
 import { P } from '../permissions/keys';
 import {
   getRecommendations, decideRecommendation, getOpenRequests, getDirectApplyStatus, requestQuantityChange, requestDismissal,
+  reverseDecision,
 } from '../api/recommendations';
 import { HistoryModal, QuantityChangeModal, StaffRequestsTab } from './ReorderRequests';
 import { useStaffRequests } from '../utils/useStaffRequests';
@@ -54,7 +55,7 @@ import {
   casesNote, filterRows, forecastsNoSales, formatUpdatedAgo, isActNow, isBelowTarget, isLikelyOutOfStock, isProjectedOpening,
   likelyOutFirst, noOrderReason, ordersNothing, paramsWithView, parseView,
   planOrderCounts, projectedLabel, projectedNote, revenueShareBasis, rowActions, splitBulkRows, staffNoteText, tableTier,
-  viewCounts,
+  undoAccept, viewCounts,
 } from '../utils/reorderView';
 import { BELOW_TARGET, MANUAL_ORDER, notInCountLabel, tierShort } from '../labels';
 import { prefersReducedMotion } from '../theme/motion';
@@ -559,6 +560,7 @@ const ReorderRecommendations = () => {
 
   const [pendingQtyChange, setPendingQtyChange] = useState(null); // the row whose quantity is being changed
   const [pendingDismissRequest, setPendingDismissRequest] = useState(null); // the row a dismissal is asked for
+  const [pendingUndo, setPendingUndo] = useState(null); // the accepted row being returned to pending
   const [historyFor, setHistoryFor] = useState(null); // { id, product, sku, packSize }
 
   // Audit FE-2 (2026-12-05): a second GET /recommendations?cycle=current used to fill a `decisions` state that nothing
@@ -997,7 +999,7 @@ const ReorderRecommendations = () => {
   // One overlay at a time. An action from the drawer closes it while its dialog
   // is up, and the drawer comes back after, showing the row as it now stands.
   const [drawerReturn, setDrawerReturn] = useState(false);
-  const dialogOpen = Boolean(pendingAccept || pendingOverride || pendingDismissRequest || pendingQtyChange || historyFor);
+  const dialogOpen = Boolean(pendingAccept || pendingOverride || pendingDismissRequest || pendingQtyChange || pendingUndo || historyFor);
   useEffect(() => {
     if (drawerReturn && !dialogOpen) {
       setDrawerReturn(false);
@@ -1043,6 +1045,7 @@ const ReorderRecommendations = () => {
     else if (id === 'dismiss') handleAction(item, 'DISMISSED');
     else if (id === 'quantity') setPendingQtyChange(item);
     else if (id === 'request_dismissal') setPendingDismissRequest(item);
+    else if (id === 'undo_accept') setPendingUndo(item);
     else if (id === 'history') openHistory(item);
     else if (id === 'review_order') handleOpenDetails(item);
     else if (id === 'review_request') reviewRequest(item);
@@ -1164,6 +1167,13 @@ const ReorderRecommendations = () => {
 
   const handleSubmitDismissRequest = async (reason, stockObservation) => {
     await requestDismissal(pendingDismissRequest.id, { reason, stockObservation });
+    refreshRequests();
+  };
+
+  // Undo accept (2026-12-08). A refusal is thrown to the dialog, which shows
+  // it; the requests list is reread so an approved change shows as reversed.
+  const handleConfirmUndo = async (reason) => {
+    await undoAccept({ item: pendingUndo, reason, reverse: reverseDecision, setRows: setLocalData });
     refreshRequests();
   };
 
@@ -2177,6 +2187,15 @@ const ReorderRecommendations = () => {
         onCancel={() => setPendingDismissRequest(null)}
         onConfirm={handleSubmitDismissRequest}
         allowStockCount={openRequests.ready}
+      />
+
+      {/* Undo accept (2026-12-08): the Dismiss dialog, asking why. */}
+      <OverrideReasonModal
+        isOpen={Boolean(pendingUndo)}
+        item={pendingUndo}
+        mode="undo"
+        onCancel={() => setPendingUndo(null)}
+        onConfirm={handleConfirmUndo}
       />
 
       <QuantityChangeModal
