@@ -88,6 +88,13 @@ AUDIT LOG "WHO" CELL (Dated record (2026-12-06), Kelvin's brief; frontend only: 
   Checked once: frontend tests 487 of 487, oxlint 0 errors, build passes. Display only; what is stored is not changed.
   NOTE: the record below says the merge c32de01 is NOT PUSHED; team/Main-Front-&-Back was d4901657 when this was written (fetched), so it is.
 
+STOCK BRIDGE: NO TOP FIVE, PUSHED TO maica-current-edit (Dated record (2026-12-08), Audrey: "the checking should be by product instead of
+  top"; Sir Catubag, Dec 7 #1.2: "wag yung ilagay yung top five, papiliin sila ng produkto"). On "All products" the Stock
+  bridge card (DashboardPieces.jsx StockBridgeCard) no longer draws "Top products by stock change" (the five small bridges
+  from the served top_products); it says to pick a product in "Stock on hand and pieces sold, by product" above, whose pick
+  already draws that product's bridge. Their styles removed from StockBridgeChart.css; StockBridgeCard.test.js now expects
+  them gone. Backend unchanged (it still serves top_products). Checked once: frontend 504 of 504, oxlint 0 errors, build.
+  Committed on top of 18ea8bb and pushed to maica-current-edit (fast-forward; unprotected, no rules, read 2026-12-08).
 DEC 7 FRONTEND ON KELVIN'S ROUTES, COMMITTED AND PUSHED TO maica-current-edit (Dated record (2026-12-08), Audrey: "the back
   end should follow kelvin's commit and not mine"; then "can u push this to the maica-current-edit tab"). Committed as
   ba62748 on thea-dashboardedits on top of 57ea9e0 with the #1.1 record below, and pushed to the team's maica-current-edit (unprotected,

@@ -63,15 +63,17 @@ const data = (generated) => ({
   }],
 });
 
-test('the selected sample-data month hatches its waterfall and shows the top five bridges', () => {
+test('the selected sample-data month hatches its waterfall; products are checked one at a time, not as a top five', () => {
   const html = render({ data: data(true) });
   const text = textOf(html);
 
   assert.match(text, /Mar 2026 · sample data/);
   assert.match(text, /Sample-data sales are included for Mar 2026; the bars are hatched/);
   assert.match(text, /Receipts here are not recorded/);
-  assert.match(text, /Top products by stock change/);
-  assert.match(text, /SKU-5 · Product 5/);
+  // Dec 7 #1.2: the served top_products are not drawn; the card points to the product picker instead.
+  assert.doesNotMatch(text, /Top products by stock change/);
+  assert.doesNotMatch(text, /SKU-5/);
+  assert.match(text, /To check one product’s bridge, pick it in “Stock on hand and pieces sold, by product” above/);
   assert.match(html, /patternTransform="rotate\(45\)"/);
   assert.match(html, /fill="url\(#stock-bridge-hatch-/);
 });
@@ -80,9 +82,9 @@ test('every waterfall offers a hover preview and sample hatches have unique ids'
   const html = render({ data: data(true) });
   const hatchIds = Array.from(html.matchAll(/id="(stock-bridge-hatch-[^"]+)"/g), (match) => match[1]);
 
-  assert.equal((html.match(/aria-label="Preview full view \(click to keep open\):/g) || []).length, 6);
-  assert.equal((html.match(/title="Hover to preview; click to keep open"/g) || []).length, 6);
-  assert.equal(hatchIds.length, 6);
+  assert.equal((html.match(/aria-label="Preview full view \(click to keep open\):/g) || []).length, 1);
+  assert.equal((html.match(/title="Hover to preview; click to keep open"/g) || []).length, 1);
+  assert.equal(hatchIds.length, 1);
   assert.equal(new Set(hatchIds).size, hatchIds.length);
 });
 

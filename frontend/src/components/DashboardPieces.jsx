@@ -1328,37 +1328,12 @@ export const StockBridgeCard = ({
                     : `The ${selected.opening_not_in_count ? 'opening' : 'closing'} count did not list this product, so it reads 0 on hand there, as the plan reads it.`}
                 </p>
               )}
+              {/* Dec 7 #1.2: checked one product at a time, not as the top five by stock change ("wag yung ilagay
+                  yung top five, papiliin sila ng produkto"); the served top_products are no longer drawn. */}
               {!productView && (
-              <section className="stock-bridge-products" aria-labelledby="stock-bridge-products-title">
-                <div className="stock-bridge-products-heading">
-                  <h5 id="stock-bridge-products-title">Top products by stock change</h5>
-                  <p>{data.product_ranking_basis}</p>
-                </div>
-                {selected.top_products?.length ? (
-                  <div className="stock-bridge-product-grid">
-                    {selected.top_products.map((product) => {
-                      const title = `${product.sku_id || 'Product'} ${selected.label} stock bridge`;
-                      const item = makeBridgeView(product, title);
-                      return (
-                        <article key={product.product_key} className="stock-bridge-product">
-                          <h6>{product.sku_id || 'Product'}{product.product_name ? ` · ${product.product_name}` : ''}</h6>
-                          <p className="stock-bridge-change">Stock change: {signedPcs(product.stock_change)}</p>
-                          <StockBridgeWaterfall
-                            bridge={product}
-                            title={title}
-                            generated={selected.generated_sales_month}
-                            onPreview={() => setPreviewBridge(item)}
-                            onPreviewEnd={() => setPreviewBridge(null)}
-                            onExpand={() => pinBridge(item)}
-                          />
-                        </article>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="dashboard-empty-note">No products have both counts and a usable sales quantity for this month.</p>
-                )}
-              </section>
+                <p className="stock-bridge-note">
+                  To check one product’s bridge, pick it in “Stock on hand and pieces sold, by product” above.
+                </p>
               )}
             </>
           )}
