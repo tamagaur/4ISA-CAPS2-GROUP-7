@@ -89,8 +89,8 @@ AUDIT LOG "WHO" CELL (Dated record (2026-12-06), Kelvin's brief; frontend only: 
   NOTE: the record below says the merge c32de01 is NOT PUSHED; team/Main-Front-&-Back was d4901657 when this was written (fetched), so it is.
 
 DEC 7 FRONTEND ON KELVIN'S ROUTES, COMMITTED AND PUSHED TO maica-current-edit (Dated record (2026-12-08), Audrey: "the back
-  end should follow kelvin's commit and not mine"; then "can u push this to the maica-current-edit tab"). Committed on
-  thea-dashboardedits on top of 57ea9e0 with the #1.1 record below, and pushed to the team's maica-current-edit (unprotected,
+  end should follow kelvin's commit and not mine"; then "can u push this to the maica-current-edit tab"). Committed as
+  ba62748 on thea-dashboardedits on top of 57ea9e0 with the #1.1 record below, and pushed to the team's maica-current-edit (unprotected,
   no rules, read 2026-12-08), a fast-forward from b2eec54, so that branch now also carries Kelvin's commits up to 57ea9e0.
   Main-Front-&-Back and kelvin-be NOT pushed. Also in it: Audrey's 6 Dec Category Trends change (no sort buttons on "Growing or
   slowing", CategoryTrends.jsx, ui/cardParts.jsx, ui/DivergingBarsSort.test.js). Staff see every fix: the staff preset holds
