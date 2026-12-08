@@ -1,6 +1,11 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+DEC 7 FRONTEND PUSHED, ROUTES ANSWERING (Dated record (2026-12-08), Kelvin's brief; replaces "nothing pushed or deployed" in the record below).
+  0cc4cd36 pushed fast-forward from 57ea9e0e to team "Main-Front-&-Back" and team kelvin-be. Render deployed by hand before the push: /health
+  57ea9e0eabcb. Vercel status for 0cc4cd36: success. Unsigned GET on Render: /product-trend/products, /forecast-pesos and /stock-days answer 401
+  (the routes exist; a made-up path answers 404). NOT checked: signed-in answers, how the new screens look, which commit Vercel production serves.
+
 INTEGRATE/MAICA CHECKED, LOCAL ONLY (Dated record (2026-12-08), Kelvin's brief; no code change, nothing pushed or deployed). Local branch
   integrate/maica is team "Main-Front-&-Back" 57ea9e0e fast-forwarded to team maica-current-edit; tested tip 36ddd922. scripts/check.sh --full on
   the local copy ssm_check (from full_backup_20261206T062448Z; not live): GREEN, 14 of 14 steps (605 s). Frontend 504 of 504 tests (70 files),
