@@ -1,6 +1,14 @@
 # STATE (current state only; reference lives in CLAUDE.md / ARCHITECTURE.md). Last verified 2026-12-03 (merged re-codes Phase 2b: check.sh --fast on the local merged copy, month load re-rehearsed EVERY STEP EXACT and 11 of 11 over HTTP; before that 2026-12-02: D6-D8 and the Data Management timer: check.sh --full on the local copy; before that Dashboard fixes D1-D5: check.sh --full on the local copy after re-pinning the pytest totals, month load re-rehearsed EVERY STEP EXACT; before that 2026-11-30 (two buttons, stage timing and local checks: 11 of 11 over HTTP with March in two uploads, outputs identical to 6187fd0; before that the memory pass: both loads fit a 400 MB cap, every table identical, re-rehearsed 11 of 11; earlier that day Data Management over HTTP 11 of 11 EXACT, Summary v2 routes, morning runbook; before that 2026-11-29 (memory and platform run: the load plus the API fits 450 MiB on Linux, Render shows the Linux plan, re-rehearsed 11 of 11 EXACT; before that 2026-11-18, close-it-out run: FSN blank captures, staff badge, Category Trends labels, closure read and re-rehearsal; master fix-and-audit sweep; scenario audit; figure provenance and demo runs 10-12 of 2026-11-17).
 # Keep the `plan:` line exact: tests/invariants/test_a_plan_agreement.py fails if it disagrees with live.
 
+INTEGRATE/MAICA CHECKED, LOCAL ONLY (Dated record (2026-12-08), Kelvin's brief; no code change, nothing pushed or deployed). Local branch
+  integrate/maica is team "Main-Front-&-Back" 57ea9e0e fast-forwarded to team maica-current-edit; tested tip 36ddd922. scripts/check.sh --full on
+  the local copy ssm_check (from full_backup_20261206T062448Z; not live): GREEN, 14 of 14 steps (605 s). Frontend 504 of 504 tests (70 files),
+  build passes. Python 3,303 collected, 3,285 passed, 18 skipped (the allow-listed opt-ins, not run), 0 failed. Pinned figures 51/51, evaluation
+  figures 180/180, plan 108 rows / 323,868 pieces (lp_run 11). Manuscript: 265 statements, 141 agree, 124 disagree, each on record (not passed).
+  Evidence: local/check_runs/20261208T190642. NOT checked: how the new screens look, against live, or on Render (/health read 6d4c3057 today,
+  which has no Dec 7 routes).
+
 DEC 7 REVISIONS, BACKEND (Dated record (2026-12-08), Kelvin's brief; branch backend/dec7-revisions from "Main-Front-&-Back" 6d4c3057; committed there,
   NOT pushed, nothing deployed; no migration, no stored data, no live access, no frontend file, nothing in the month-load closure). Four new GET
   routes (backend/routers/dec7.py: /product-trend/products, /product-trend/{sku_id}, /forecast-pesos, /stock-days) and one optional `sku` on
