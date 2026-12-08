@@ -179,7 +179,9 @@ const drawerText = (row, ctx) => textOf(app.drawer({
 test('the review drawer has the button for an admin on an accepted row, and not otherwise', () => {
   assert.match(drawerText(item(), ADMIN), /Undo accept/);
   assert.doesNotMatch(drawerText(item(), STAFF), /Undo accept/);
+  assert.doesNotMatch(drawerText(item(), { ...STAFF, canDecide: true }), /Undo accept/); // lp.decide, not an admin
   assert.doesNotMatch(drawerText(item({ actionStatus: null }), ADMIN), /Undo accept/);
+  assert.doesNotMatch(drawerText(item({ actionStatus: 'DISMISSED' }), ADMIN), /Undo accept/);
 });
 
 test('the page opens the dialog from the menu and the drawer, and runs it through undoAccept', () => {

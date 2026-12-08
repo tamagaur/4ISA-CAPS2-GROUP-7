@@ -204,16 +204,18 @@ test('accepted at 0 recommended pieces (a quantity was set): it can still be und
   assert.ok(all(rowActions(accepted({ orderQty: 0, planQty: 600 }), ADMIN)).includes('undo_accept'));
 });
 
-test('no Undo accept without lp.decide, whatever else the account holds', () => {
-  [STAFF, { ...STAFF, appliesDirectly: true }, VIEWER].forEach((ctx) => {
-    assert.ok(!all(rowActions(accepted(), ctx)).includes('undo_accept'));
-  });
+// The server's own rule for POST /recommendations/{key}/reverse (reorder_approval.py require_lp_admin): the admin role
+// AND lp.decide. Either one alone is not enough.
+test('no Undo accept for a non-admin who holds lp.decide, though Accept and Dismiss are theirs', () => {
+  const holder = { ...STAFF, canDecide: true };
+  assert.deepEqual(all(rowActions(accepted(), holder)), ['review_order', 'history']);
+  assert.equal(rowActions(row(1), holder).primary.id, 'accept');
 });
 
-// The menu follows Accept and Dismiss (lp.decide). The server also asks for the admin role and answers 403, which the
-// dialog shows.
-test('lp.decide without the admin role is offered it, as it is offered Accept', () => {
-  assert.ok(all(rowActions(accepted(), { ...ADMIN, isAdmin: false })).includes('undo_accept'));
+test('no Undo accept for staff, a viewer, or an admin role without lp.decide', () => {
+  [STAFF, { ...STAFF, appliesDirectly: true }, VIEWER, { ...ADMIN, canDecide: false }].forEach((ctx) => {
+    assert.ok(!all(rowActions(accepted(), ctx)).includes('undo_accept'));
+  });
 });
 
 test('no Undo accept on a row that is not accepted: pending, dismissed, no order, request open, what-if', () => {

@@ -483,9 +483,10 @@ export function rowActions(row, ctx) {
 
   if (row.loadingAction) return { state: 'loading', primary: null, secondary: [] };
   if (row.actionStatus) {
-    // Undo accept (2026-12-08): offered by the same rule as Accept and Dismiss.
-    // The server also asks for the admin role and says so (403) in the dialog.
-    const undo = row.actionStatus === 'ACCEPTED' && canDecide
+    // Undo accept (2026-12-08): the reverse route's own rule, the admin role AND
+    // lp.decide (reorder_approval.py require_lp_admin). Accept and Dismiss need
+    // lp.decide alone, so a non-admin who holds it decides but cannot undo.
+    const undo = row.actionStatus === 'ACCEPTED' && isAdmin && canDecide
       ? [{ id: 'undo_accept', label: 'Undo accept', disabled: bulkRunning }]
       : [];
     return { state: 'decided', primary: null, secondary: [review, ...undo, ...history] };
